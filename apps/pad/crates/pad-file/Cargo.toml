@@ -1,0 +1,35 @@
+[package]
+name = "pad-file"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[dependencies]
+dxf = "0.6.2"
+pad-core = { path = "../pad-core" }
+pad-parse = { path = "../pad-parse" }
+pad-units = { path = "../pad-units" }
+# preserve_order: 모르는 키·ProseMirror 본문의 키 순서를 읽은 그대로 되쓴다. arbitrary_precision: 숫자 원문(큰 정수·1e5 표기)을 그대로 되쓴다(design-plan 2.2).
+# serde(derive)는 쓰지 않는다 — Value 를 손으로 오가므로 serde_json 만으로 충분하다.
+serde_json = { version = "1.0.154", features = ["preserve_order", "arbitrary_precision"] }
+# P5 의존성(W6-11 P5-D9, 쓰는 코드는 뒤 갈래 — 지금은 tests/p5_deps.rs 가 왕복만 확인). 판은 단계 계획 3절·crates.io API 재확인(2026-11-13), 기능은 최소.
+# zip: 기본 기능(암호·bzip2·lzma·ppmd·zstd·xz·time)을 끄고 deflate 만 — xlsx·묶음은 deflate 만 쓴다. calamine·rust_xlsxwriter 가 어차피 "deflate"(zlib-rs + zopfli)를 켠다.
+# "=": 단계 계획의 9.2.2 에 고정(crates.io 에 9.5.1 까지 나왔으나 같은 9.x·MIT, 올릴 때 이 줄과 docs/licenses.md 를 함께 고친다). `cargo update -p zip --precise` 는 windows-sys 등 다른 판을 흔들어 쓰지 않는다.
+zip = { version = "=9.2.2", default-features = false, features = ["deflate"] }
+# calamine: xlsx 읽기. 기본 기능 없음(chrono 날짜 변환·그림 끔).
+calamine = "0.38.0"
+# rust_xlsxwriter: xlsx 쓰기. 기본 기능 없음.
+rust_xlsxwriter = "0.102.0"
+# wasmi: WASM 플러그인 실행기(Q-WA ①, note-0371). 판 2.0.0 은 [AI 제안]. wat(텍스트 형식 파서)·memory64·auto-dispatch 를 끄고 portable-dispatch(루프 방식)로 고정한다 — 플러그인은 .wasm 바이너리로만 받고 검증은 켠다. 쓰는 곳은 pad-core(builtin/wasm.rs).
+wasmi = { version = "=2.0.4", default-features = false, features = ["std", "validate", "portable-dispatch"] }
+# quick-xml: .mcdx(OPC zip 안 XML) 읽기(W7-7 P5-MC1). Cargo.lock 에 이미 있는 0.42.0, 기능 추가 없음.
+quick-xml = "0.42.0"
+
+[[bench]]
+name = "perf_target"
+harness = false
+
+[[bench]]
+name = "edit_profile"
+harness = false

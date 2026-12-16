@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-labels-usage"
+description = "Enables the labels_usage command without any pre-configured scope."
+commands.allow = ["labels_usage"]
+
+[[permission]]
+identifier = "deny-labels-usage"
+description = "Denies the labels_usage command without any pre-configured scope."
+commands.deny = ["labels_usage"]

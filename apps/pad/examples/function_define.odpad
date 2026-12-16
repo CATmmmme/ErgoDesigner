@@ -1,0 +1,67 @@
+{
+  "id": "example-function-define",
+  "meta": {
+    "title": "함수 정의와 호출",
+    "format_version": {
+      "major": 1,
+      "minor": 7
+    },
+    "units_system": "SI",
+    "page": {
+      "size": "A4",
+      "orientation": "portrait"
+    }
+  },
+  "sections": [
+    {
+      "id": "s1",
+      "kind": "flow",
+      "regions": [
+        {
+          "id": "r1",
+          "type": "text",
+          "calc_on": true,
+          "body": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "`이름(인자) := 식` 으로 함수를 정의하고 아래 줄에서 부른다."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "r2",
+          "type": "math",
+          "calc_on": true,
+          "source": "f(x) := x^2 + 3*x"
+        },
+        {
+          "id": "r3",
+          "type": "math",
+          "calc_on": true,
+          "source": "y := f(4)"
+        },
+        {
+          "id": "r4",
+          "type": "math",
+          "calc_on": true,
+          "source": "g(a, b) := sqrt(a^2 + b^2)"
+        },
+        {
+          "id": "r5",
+          "type": "math",
+          "calc_on": true,
+          "source": "h := g(3, 4)"
+        }
+      ],
+      "children": []
+    }
+  ]
+}

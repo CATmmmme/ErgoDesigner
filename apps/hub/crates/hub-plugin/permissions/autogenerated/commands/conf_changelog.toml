@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-conf-changelog"
+description = "Enables the conf_changelog command without any pre-configured scope."
+commands.allow = ["conf_changelog"]
+
+[[permission]]
+identifier = "deny-conf-changelog"
+description = "Denies the conf_changelog command without any pre-configured scope."
+commands.deny = ["conf_changelog"]

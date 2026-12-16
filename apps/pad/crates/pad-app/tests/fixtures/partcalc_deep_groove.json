@@ -1,0 +1,310 @@
+{
+ "tool_id": "partbook",
+ "card_id": "deep_groove_ball_bearing",
+ "report": {
+  "ok": true,
+  "tool": "partbook",
+  "input": {
+   "model": "",
+   "card": "deep_groove_ball_bearing",
+   "function": "any",
+   "load": "any",
+   "precision": "any",
+   "speed": "any",
+   "service": "any",
+   "maintenance": "any",
+   "cost": "any",
+   "bk_Fr_N": 2500.0,
+   "bk_n_rpm": 900.0
+  },
+  "verdict": "info",
+  "verdict_label": "참고",
+  "verdict_color": "info",
+  "complete": true,
+  "headline": "맞는 구매품 카드 6개",
+  "items": [
+   {
+    "key": "bk_Fr",
+    "name": "반경 하중 Fr (하중계수 적용)",
+    "value": 2500.0,
+    "value_text": "2,500",
+    "allowed": null,
+    "allowed_text": "",
+    "unit": "N",
+    "comparison": null,
+    "required": false,
+    "status": "info",
+    "status_label": "참고",
+    "value_state": "finite",
+    "utilization": null,
+    "ratio": null,
+    "note": "하중계수 fw 1.00 (넣지 않아 1.0)",
+    "source_refs": [
+     {
+      "formula_id": "A28-(5.8)",
+      "book": "NSK_Bearings.pdf (mdesign/catalog/NSK/BEARING_selection.json)",
+      "where": "인쇄 쪽 A28 · 식 (5.8) 하중계수 fw",
+      "checked": true,
+      "note": ""
+     }
+    ]
+   },
+   {
+    "key": "bk_Fa",
+    "name": "축 하중 Fa (하중계수 적용)",
+    "value": 0.0,
+    "value_text": "0",
+    "allowed": null,
+    "allowed_text": "",
+    "unit": "N",
+    "comparison": null,
+    "required": false,
+    "status": "info",
+    "status_label": "참고",
+    "value_state": "finite",
+    "utilization": null,
+    "ratio": null,
+    "note": "",
+    "source_refs": [
+     {
+      "formula_id": "A28-(5.8)",
+      "book": "NSK_Bearings.pdf (mdesign/catalog/NSK/BEARING_selection.json)",
+      "where": "인쇄 쪽 A28 · 식 (5.8) 하중계수 fw",
+      "checked": true,
+      "note": ""
+     }
+    ]
+   },
+   {
+    "key": "bk_fn",
+    "name": "속도계수 fn",
+    "value": 0.33333333333333337,
+    "value_text": "0.333",
+    "allowed": null,
+    "allowed_text": "",
+    "unit": "",
+    "comparison": null,
+    "required": false,
+    "status": "info",
+    "status_label": "참고",
+    "value_state": "finite",
+    "utilization": null,
+    "ratio": null,
+    "note": "",
+    "source_refs": [
+     {
+      "formula_id": "A25-T5.2-fn_ball",
+      "book": "NSK_Bearings.pdf (mdesign/catalog/NSK/BEARING_selection.json)",
+      "where": "인쇄 쪽 A25 · 표 5.2 속도계수 fn(볼)",
+      "checked": true,
+      "note": ""
+     }
+    ]
+   },
+   {
+    "key": "bk_P",
+    "name": "동등가 하중 P",
+    "value": 2500.0,
+    "value_text": "2,500",
+    "allowed": null,
+    "allowed_text": "",
+    "unit": "N",
+    "comparison": null,
+    "required": false,
+    "status": "info",
+    "status_label": "참고",
+    "value_state": "finite",
+    "utilization": null,
+    "ratio": null,
+    "note": "",
+    "source_refs": [
+     {
+      "formula_id": "A31-(5.25)",
+      "book": "NSK_Bearings.pdf (mdesign/catalog/NSK/BEARING_selection.json)",
+      "where": "인쇄 쪽 A31 · 식 (5.25) P = X·Fr + Y·Fa",
+      "checked": true,
+      "note": ""
+     },
+     {
+      "formula_id": "B9-P",
+      "book": "NSK_Bearings.pdf (mdesign/catalog/NSK/DGBB_models.json)",
+      "where": "인쇄 쪽 B9 · X·Y·e 표와 P = X·Fr + Y·Fa",
+      "checked": true,
+      "note": ""
+     }
+    ]
+   },
+   {
+    "key": "bk_marks",
+    "name": "줄 판정",
+    "value": null,
+    "value_text": "충족 1줄 · 미달 1줄 · 판정 못 함 16줄",
+    "allowed": null,
+    "allowed_text": "",
+    "unit": "",
+    "comparison": null,
+    "required": false,
+    "status": "info",
+    "status_label": "참고",
+    "value_state": "finite",
+    "utilization": null,
+    "ratio": null,
+    "note": "요약은 가장 나쁜 판정. 표마다 marks(줄 요약)·mark_parts(수명 life·속도 speed·정적 static)·mark_notes(이유)·calc(줄별 값)",
+    "source_refs": []
+   },
+   {
+    "key": "bk_basis",
+    "name": "계산 근거·해석",
+    "value": null,
+    "value_text": "P = X·Fr + Y·Fa (A31 식 5.25) · 깊은홈 볼 X·Y·e = f0·Fa/C0r 선형 보간(사용자 2026-12-09) · 표 범위 밖 끝 행은 판정을 바꾸면 확정 못 함 · 수명 Lh = 10⁶/(60n)·(C/P)^p (A25 표 5.2), 필요 C = fh·P/fn (A26 식 5.3) · 하중계수 fw 는 Fr·Fa 에 곱함(A28 식 5.8, 사용자 입력) · 수명식 적용 한계 P > min(C0r, 0.5Cr) 이면 확정 못 함(A27) · 정적 fs = C0/P0 (A32 식 5.33) — 하한을 넣지 않아 계산만 · 허용회전수는 표 값(보정 곡선 없음), 그리스 값 이하 통과·오일 값 이하 확정 못 함 [AI 제안]",
+    "allowed": null,
+    "allowed_text": "",
+    "unit": "",
+    "comparison": null,
+    "required": false,
+    "status": "info",
+    "status_label": "참고",
+    "value_state": "finite",
+    "utilization": null,
+    "ratio": null,
+    "note": "[AI 제안] 표시는 사용자 확인 전",
+    "source_refs": []
+   }
+  ],
+  "card": {
+   "id": "deep_groove_ball_bearing",
+   "order": 1,
+   "title": "가상 카드 1",
+   "group": "묶음 1",
+   "summary": "지어낸 요약 1",
+   "body": [],
+   "pros": [],
+   "cons": [],
+   "uses": [],
+   "attrs": {
+    "function": "bearing",
+    "load": "moment",
+    "precision": [
+     "normal",
+     "medium"
+    ],
+    "service": "consumable",
+    "maintenance": [
+     "none",
+     "grease"
+    ],
+    "cost": "mid"
+   },
+   "facts": [],
+   "tables": [
+    {
+     "title": "가 표",
+     "columns": [
+      "형번",
+      "Cr (N)",
+      "C0r (N)",
+      "f0",
+      "허용회전수 그리스 (min⁻¹)",
+      "허용회전수 오일 (min⁻¹)"
+     ],
+     "rows": [
+      [
+       "가1",
+       "30000",
+       "18000",
+       "13",
+       "9000",
+       "11000"
+      ],
+      [
+       "가3",
+       "90000",
+       "90000",
+       "12",
+       "3000",
+       "4000"
+      ],
+      [
+       "가12",
+       "40000",
+       "25000",
+       "11.5",
+       "100",
+       "200"
+      ]
+     ],
+     "ref": 0,
+     "marks": [
+      "판정 못 함",
+      "충족",
+      "미달"
+     ],
+     "mark_parts": [
+      {
+       "speed": "판정 못 함"
+      },
+      {
+       "speed": "충족"
+      },
+      {
+       "speed": "미달"
+      }
+     ],
+     "mark_notes": [
+      "P 2,500 N · 속도 n 900 ≤ 허용 9,000(그리스) / 11,000(오일) — 확정 못 함 · P 가 C 의 8% 를 넘거나 Fa 가 Fr 의 20% 를 넘어 허용회전수 보정(그림 6.1·6.2)이 필요한데 곡선뿐이라 반영하지 않았다 (해석 P5).",
+      "P 2,500 N · 속도 n 900 ≤ 허용 3,000(그리스) / 4,000(오일)",
+      "P 2,500 N · 속도 n 900 > 허용 100(그리스) / 200(오일)"
+     ],
+     "calc": {
+      "columns": [
+       "P (N)",
+       "필요 Cr (N)",
+       "Lh (h)",
+       "fh",
+       "fs"
+      ],
+      "rows": [
+       [
+        2500.0,
+        null,
+        32000.0,
+        4.000000000000001,
+        7.2
+       ],
+       [
+        2500.0,
+        null,
+        864000.0,
+        12.000000000000002,
+        36.0
+       ],
+       [
+        2500.0,
+        null,
+        75851.85185185185,
+        5.333333333333334,
+        10.0
+       ]
+      ]
+     }
+    }
+   ],
+   "conflicts": [],
+   "related_tools": [],
+   "refs": [],
+   "figure": "",
+   "figure_idea": {
+    "style": "diagram",
+    "what": "지어낸 그림",
+    "labels": [
+     "가"
+    ]
+   },
+   "figure_svg": ""
+  },
+  "notes": [
+   "지어낸 요약 1"
+  ],
+  "cautions": []
+ }
+}

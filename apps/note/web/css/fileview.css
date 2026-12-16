@@ -1,0 +1,98 @@
+/* 노트 아닌 파일 보기(사용자 2026-10-25) — web/js/fileview.js. 새로 뜨는 창은 없음(저장 확인은 .dialog 그대로) */
+.fv-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.fv-bar { flex: none; display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s4); border-bottom: var(--line-w) solid var(--line); flex-wrap: wrap; }
+.fv-bar .grow { flex: 1; }
+.fv-bar [hidden] { display: none; } /* .btn 의 display 가 hidden 을 이김 — 자르기 적용은 자르기 중에만 */
+.fv-sep { width: var(--line-w); align-self: stretch; margin: var(--s1) var(--s2); background: var(--line); }
+.fv-zoom, .fv-count { min-width: 3.5em; text-align: center; font-variant-numeric: tabular-nums; color: var(--text-2); font-size: var(--fs-xs); }
+.fv-dirty { font-size: var(--fs-xs); color: var(--warn-text, var(--text-2)); }
+.fv-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fv-hint { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fv-page { width: 4.5em; }
+
+/* 그림 */
+.fv-stage { position: relative; flex: 1; min-height: 0; overflow: hidden; cursor: grab; outline: none; touch-action: none;
+  background: repeating-conic-gradient(var(--bg-input) 0 25%, transparent 0 50%) 0 0 / 20px 20px; }
+.fv-stage:active { cursor: grabbing; }
+.fv-stage.cropping { cursor: crosshair; }
+.fv-stage:focus-visible { box-shadow: inset 0 0 0 2px var(--acc-ink); }
+.fv-img { position: absolute; left: 0; top: 0; transform-origin: 0 0; max-width: none; user-select: none; image-rendering: auto; }
+.fv-crop { position: absolute; border: 2px dashed var(--acc-ink); background: rgba(255, 255, 255, 0.08); pointer-events: none; }
+
+/* PDF */
+.fv-pdf-main { flex: 1; min-height: 0; display: flex; }
+.fv-pdf-box { flex: 1; min-width: 0; display: flex; }
+.fv-pdf { flex: 1; width: 100%; height: 100%; border: 0; background: var(--bg-input); }
+.fv-memos { width: 280px; flex: none; display: flex; flex-direction: column; gap: var(--s3); padding: var(--s3) var(--s4); border-left: var(--line-w) solid var(--line); overflow-y: auto; }
+.fv-memos[hidden] { display: none; }
+.fv-memos-head { display: flex; align-items: center; }
+.fv-memo-add { display: flex; gap: var(--s2); }
+.fv-memo-text { flex: 1; min-width: 0; }
+.fv-memo { display: flex; align-items: flex-start; gap: var(--s1); }
+.fv-memo-go { flex: 1; display: flex; gap: var(--s3); text-align: left; background: none; border: 0; color: var(--text); padding: var(--s2); border-radius: var(--r); cursor: pointer; }
+.fv-memo-go:hover { background: var(--hover); }
+.fv-memo-page { flex: none; color: var(--acc-ink); font-variant-numeric: tabular-nums; }
+
+/* 현재 쪽 하나만 보관한다. 글자층 위에서 고르고, 강조 단추는 Tab 으로도 접근한다. */
+.fv-pdf-reader { position: relative; flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.fv-pdf-stage { flex: 1; min-height: 0; overflow: auto; padding: 16px 16px 72px; background: var(--bg-input); }
+.fv-pdf-status { padding: var(--s4); }
+.fv-pdf-page { position: relative; margin: 0 auto; background: white; color: black; isolation: isolate; }
+.fv-pdf-page > canvas { display: block; }
+.fv-pdf-page .textLayer { z-index: 2; }
+.fv-highlight-layer { position: absolute; inset: 0; z-index: 1; pointer-events: none; }
+.fv-highlight { position: absolute; border: 0; padding: 0; border-radius: 2px; mix-blend-mode: multiply; pointer-events: auto; }
+.fv-highlight:focus-visible { outline: 2px solid #111; outline-offset: 2px; }
+.fv-highlight[data-color="yellow"] { background: #ffe45e99; }
+.fv-highlight[data-color="green"] { background: #83e68c99; }
+.fv-highlight[data-color="blue"] { background: #80bfff99; }
+.fv-highlight[data-color="pink"] { background: #ffa5d299; }
+.fv-highlight-tools { position: absolute; z-index: 5; bottom: 12px; left: 12px; right: 12px; width: fit-content; max-width: calc(100% - 24px); display: flex; flex-wrap: wrap; gap: 4px; padding: 6px; background: var(--bg-side); color: var(--text); border: var(--line-w) solid var(--line); border-radius: var(--r); box-shadow: 0 4px 16px #0003; }
+.fv-highlight-tools[hidden], .fv-highlight-tools [hidden] { display: none; }
+.fv-highlight-tools .btn { min-height: 36px; min-width: 42px; }
+.fv-highlight-tools [data-color] { border-bottom: 4px solid; }
+.fv-highlight-tools [data-color="yellow"] { border-bottom-color: #d4af00; }
+.fv-highlight-tools [data-color="green"] { border-bottom-color: #328b3b; }
+.fv-highlight-tools [data-color="blue"] { border-bottom-color: #3575b5; }
+.fv-highlight-tools [data-color="pink"] { border-bottom-color: #bc477e; }
+@media (max-width: 760px) { .fv-memos { width: 180px; } .fv-pdf-wrap .fv-hint { display: none; } }
+
+/* 소리·영상 */
+.fv-media-box { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; padding: var(--s6); }
+.fv-video { max-width: 100%; max-height: 100%; background: #000; border-radius: var(--r); }
+.fv-audio { width: min(640px, 100%); }
+.fv-rate { width: auto; }
+
+/* csv 표 */
+.fv-sheet-scroll { padding: var(--s4); }
+.fv-sheet { border-collapse: collapse; font-size: var(--fs-ui); font-variant-numeric: tabular-nums; }
+.fv-sheet td, .fv-sheet th { border: var(--line-w) solid var(--line); padding: var(--s1) var(--s3); min-width: 4em; max-width: 32em; white-space: pre-wrap; vertical-align: top; text-align: left; }
+.fv-sheet tr:first-child td { font-weight: 600; background: var(--bg-input); position: sticky; top: 0; }
+.fv-sheet td:focus { outline: 2px solid var(--acc-ink); outline-offset: -2px; background: var(--bg); }
+.fv-sheet .fv-rn { color: var(--text-3, var(--text-2)); font-weight: 400; min-width: 2.5em; text-align: right; user-select: none; }
+.fv-raw { white-space: pre-wrap; font-family: var(--font-mono); font-size: var(--fs-ui); }
+
+/* 모르는 형식 */
+.fv-other { display: flex; flex-direction: column; align-items: center; gap: var(--s4); padding-top: var(--s8, 48px); text-align: center; }
+.fv-other-ico .icon { width: 56px; height: 56px; color: var(--text-2); }
+.fv-other-name { margin: 0; word-break: break-all; }
+.fv-facts { display: grid; grid-template-columns: auto 1fr; gap: var(--s1) var(--s4); text-align: left; margin: 0; }
+.fv-facts dt { color: var(--text-2); }
+.fv-facts dd { margin: 0; word-break: break-all; }
+.fv-acts { display: flex; gap: var(--s3); flex-wrap: wrap; justify-content: center; }
+
+/* 노트 안 끼움 */
+.fv-embed { margin-top: var(--s3); }
+.fv-embed-pdf { display: block; width: 100%; height: 600px; border-radius: var(--r); border: var(--line-w) solid var(--line); }
+.fv-embed .fv-video { display: block; max-height: 480px; }
+.fv-embed-sheet { overflow: auto; max-height: 420px; }
+
+/* .html 그려진 모습(R0690): 문서 바탕은 문서 것. 틀은 자기 바탕을 깔지 않는다(투명 — 문서가 못 덮은 자리는 상자 바탕 = 앱 테마 바탕이 비친다).
+   color-scheme 은 앱 테마를 물려받는다: 밝게는 바탕 없는 문서에 앱 바탕이 비치고, 어둡게는 브라우저가 바탕 없는(=검은 글자) 문서에 흰 종이를 깐다(읽히게).
+   주의(윈도 WebView2 실측 2026-12-07): 투명 웹뷰의 격리 틀은 문서 html 바탕을 문서 높이까지만 칠한다 — 틀 바탕·color-scheme 로는 못 고치고(설계도 '원인 확정') 문서가 body 를 창 높이만큼 직접 칠해야 한다. */
+.html-seg { display: flex; align-items: center; gap: var(--s1); }
+.fv-html-box { flex: 1; min-height: 0; display: flex; padding: var(--s4); background: var(--bg-input); }
+.fv-html { flex: 1; width: 100%; height: 100%; border: var(--line-w) solid var(--line); border-radius: var(--r); background: transparent; display: block; }
+.fv-html-status { margin: var(--s3) var(--s4) 0; }
+.fv-html-status[hidden] { display: none; }
+.fv-switch { display: inline-flex; align-items: center; gap: var(--s2); cursor: pointer; font-size: var(--fs-small); color: var(--text-2); }

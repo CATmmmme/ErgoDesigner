@@ -1,0 +1,71 @@
+/* 탭 줄 + 제목 줄(한 줄, 높이 = 껍데기 BAR_H). 값은 theme.css 이름만. 창 단추 모양은 노트 css/titlebar.css 와 같다(46px 폭·10×10 선). */
+#bar { display: flex; align-items: stretch; height: 100%; box-sizing: border-box; background: var(--bg); border-bottom: 1px solid var(--plate-edge); user-select: none; -webkit-user-select: none; }
+#tabs { display: flex; gap: 4px; align-items: center; padding: 0 8px; }
+#gap { flex: 1 1 0; min-width: 24px; }
+.tools { display: flex; gap: 4px; align-items: center; padding: 0 4px; }
+#tabs button, .tools button {
+  position: relative; font: inherit; color: var(--text-muted); background: transparent; border: 0; border-radius: var(--r-pill);
+  padding: 0 14px; height: 30px; cursor: pointer; display: flex; align-items: center; gap: 6px;
+}
+#tabs button[hidden] { display: none; }
+/* 탭 아이콘(icons/*.svg 인라인, bar.js `tabIcon`) — 판은 테마 판 색, 고리(r0~r2)·띠(b0~b2) 색만 앱 대표색 변수로 칠한다. 변수(--ic-<앱>-a·b·c·hi)는 껍데기(colors.rs)가 색 파일의 앱 줄에서 뽑아 넣는다:
+   a 고리 밝은 끝·b 가운데·c 짙은 끝·hi 띠 밝은 끝(orca-ui make_icons.py 의 a·b·c·hi, 띠 = hi → a → b). 줄이 없으면 앱 기본색 — 아래 var 둘째 값은 변수가 없을 때(껍데기 밖)의 같은 기본색. */
+.ic { display: inline-flex; flex: none; width: 20px; height: 20px; }
+.ic svg { width: 20px; height: 20px; }
+.ic-note { --ia: var(--ic-note-a, #6fd6ff); --ib: var(--ic-note-b, #2f86ff); --ic: var(--ic-note-c, #3a4be0); --ih: var(--ic-note-hi, #bfe6ff); }
+.ic-pad { --ia: var(--ic-pad-a, #ffd166); --ib: var(--ic-pad-b, #ff8f2e); --ic: var(--ic-pad-c, #e7462c); --ih: var(--ic-pad-hi, #ffe19c); }
+.ic-hub { --ia: var(--ic-hub-a, #d7b5ff); --ib: var(--ic-hub-b, #9b5cff); --ic: var(--ic-hub-c, #5a2fd8); --ih: var(--ic-hub-hi, #eedfff); }
+.ic .r0 { stop-color: var(--ia); } .ic .r1 { stop-color: var(--ib); } .ic .r2 { stop-color: var(--ic); }
+.ic .b0 { stop-color: var(--ih); } .ic .b1 { stop-color: var(--ia); } .ic .b2 { stop-color: var(--ib); }
+/* 판(svg 의 tile 그라데이션)도 테마 판 색(--plate-a·b, theme.css)을 따른다 — 밝게 테마의 짙게 누른 앱 색은 껍데기(colors.rs)가 --ic-* 에 넣는다(사용자 2026-12-09 C안) */
+.ic linearGradient[id$="-tile"] stop:first-child { stop-color: var(--plate-a); }
+.ic linearGradient[id$="-tile"] stop:last-child { stop-color: var(--plate-b); }
+.tools button { padding: 0 9px; }
+.tools .tool-glyph { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; }   /* 작은 판 아이콘(icons/*.svg) — 16px 에서는 앱마다 다른 그림처럼 뭉개져 20 으로(사용자 2026-12-03) */
+.tools .tool-glyph.gear { stroke-width: 2.1; }   /* 24 칸 그림 — 20 칸 돋보기와 같은 굵기로 보이게 */
+#tabs .name { white-space: nowrap; }
+/* 이름까지 다 그리면 탭 788 + 빈 곳 24 + 창 단추 138 = 950px(실측) — 그보다 좁으면 이름이 세로로 접히거나 닫기 단추가 밀려나므로 아이콘만 남긴다 */
+@media (max-width: 950px) { #tabs button:has(.ic) .name { display: none; } }
+#tabs button:hover, .tools button:hover { background: var(--hover); }
+#tabs button:focus-visible, .tools button:focus-visible { outline: 2px solid var(--acc-ink); outline-offset: 1px; }   /* 키보드 초점 링 — 브라우저 기본(흰 겹 + 어두운 겹, 두 겹)을 허브와 같은 한 겹으로(점검표 '상태 테두리 모양'), 알약 모양을 따라 그려진다 */
+#tabs button:active, .tools button:active { background: var(--tab-sel); }   /* 눌림 — 크기 .97 는 ui/motion.css 가 준다. 선택 표시는 전이 없이 즉시(탭 바꿈에 전이를 넣지 않는다, R0721) */
+#tabs button[aria-selected="true"], .tools button[aria-selected="true"] { color: var(--text); background: var(--tab-sel); }
+#tabs button[aria-selected="true"]::after, .tools button[aria-selected="true"]::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: 0; height: 3px; border-radius: var(--r-pill); background: var(--fill); }
+@media (max-width: 720px) { #tabs button { padding: 0 8px; } #tabs button[aria-selected="true"]::after { left: 8px; right: 8px; } }
+#tabs button[data-badge]::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--acc-ink); }
+/* 탭을 처음 여는 동안(1초 넘을 때만 bar.js 가 단다) 오른쪽 안쪽 여백에 도는 고리 — transform 만 움직인다 */
+#tabs .busy, .tools .busy { position: absolute; right: 2px; top: calc(50% - 4.5px); width: 9px; height: 9px; box-sizing: border-box; border: 2px solid var(--text-faint); border-top-color: transparent; border-radius: 50%; animation: bar-spin 800ms linear infinite; pointer-events: none; }
+@keyframes bar-spin { to { transform: rotate(360deg); } }
+@keyframes bar-pulse { 50% { opacity: 0.3; } }
+@media (prefers-reduced-motion: reduce) { #tabs .busy { border-top-color: var(--text-faint); animation: bar-pulse 1200ms ease-in-out infinite; } }
+/* 공용 알림(ui/toast.css)은 오른쪽 아래가 기본이지만 막대는 40px 한 줄이라 창 단추 왼쪽 빈 곳에 한 줄로 앉힌다 — 놓친 알림 목록은 막대에 자리가 없어 접어 둔다 */
+.otoast-root { top: 5px; right: 142px; bottom: auto; max-width: 280px; }
+.otoast { padding: 3px 6px 3px 10px; }
+.otoast-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.otoast-badge, .otoast-panel { display: none; }
+/* 상태 점(bar.js `paintStatus`) — 점 색이 상태: ok 초록·warn 노랑(대기 중 볼트·충돌·폴더 없음)·error 빨강(동기화 실패)·off 회색(볼트 없음). 이름은 좁은 창에서 숨긴다(아이콘 탭과 같은 기준). 색만으로 말하지 않게 title·aria-label 에 글이 있다 */
+#status { font: inherit; font-size: 0.9em; color: var(--text-muted); background: transparent; border: 0; border-radius: var(--r-pill); height: 30px; padding: 0 10px; margin: auto 4px; cursor: pointer; display: flex; align-items: center; gap: 7px; max-width: 220px; }
+#status:hover { background: var(--hover); }
+#status:active { background: var(--tab-sel); }
+#status:focus-visible { outline: 2px solid var(--acc-ink); outline-offset: 1px; }
+#status .dot { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--text-faint); }
+#status[data-level="ok"] .dot { background: var(--ok); }
+#status[data-level="warn"] .dot { background: var(--warn); }
+#status[data-level="error"] .dot { background: var(--error); }
+#status .label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#status .label:empty { display: none; }
+@media (max-width: 950px) { #status .label { display: none; } }
+#wc { display: flex; }
+.wc-btn { display: inline-flex; align-items: center; justify-content: center; width: 46px; height: 100%; padding: 0; border: 0; border-radius: 0; background: transparent; color: var(--text-muted); cursor: default; }
+.wc-btn:hover { background: var(--hover); color: var(--text); }
+.wc-btn:active { background: var(--tab-sel); transform: none; }   /* 창 단추는 칸 전체가 눌림 바탕 — 크기 줄이기(motion.css)는 끈다 */
+.wc-btn.wc-close:hover, .wc-btn.wc-close:active { background: var(--wc-close-bg); color: var(--wc-close-fg); }
+.wc-glyph { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1px; vector-effect: non-scaling-stroke; shape-rendering: crispEdges; }
+.wc-glyph * { vector-effect: non-scaling-stroke; }
+#wc-max .wc-restore-glyph { display: none; }
+:root[data-maximized] #wc-max .wc-max-glyph { display: none; }
+:root[data-maximized] #wc-max .wc-restore-glyph { display: inline; }
+.tools button[aria-selected="true"]::after { left: 9px; right: 9px; }
+
+/* 알림은 오른쪽 모음(찾기·상태·설정·창 단추) 왼쪽에 — bar.js 가 --bar-right 를 맞춘다(R0746 결함 찾기 15) */
+.otoast-root { right: var(--bar-right, 16px); bottom: 4px; }

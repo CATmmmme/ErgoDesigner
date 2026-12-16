@@ -1,0 +1,57 @@
+/* 떠 있는 창(web/float/*.html) — 본 창의 딥 테마 모양(loop.css·app.css)을 그대로 쓰고 여기는 새 창에만 있는 것만 더한다. 색은 tokens.css 의 변수만. */
+.fl-head { padding-left: 18px; }
+.fl-head h1 { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.fl-head .wc { margin-left: 4px; }
+.fl-head .btn.on { background: var(--checked); color: var(--text); }
+.fl-body { flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; border-radius: var(--r-pane); background: var(--plate); border: 1px solid var(--plate-edge); padding: 10px; }
+:root[data-theme="light"] .fl-page .stage { border-radius: var(--r-pane); background: var(--plate); border: 1px solid var(--plate-edge); }   /* 떠 있는 탭 창(tab.html)의 내용 영역 — 밝게는 도구 모음·회의·알람처럼 판 위에 놓는다(판 없이 창 바탕 #d8dbe1 위면 카드·입력칸이 회색 위 회색). 어둡게는 판 없는 지금 모양 그대로 */
+.fl-sub { margin: 0 0 6px; padding: 0 4px; color: var(--text-muted); font-size: var(--fs-small); flex: none; }
+.fl-tools { flex: 1; min-height: 0; overflow-y: auto; border-top: 0; padding-top: 0; display: flex; flex-direction: column; }
+.fl-grip { position: fixed; right: 4px; bottom: 4px; z-index: 60; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--text-faint); cursor: nwse-resize; line-height: 1; }
+.fl-grip:hover { background: var(--hover); color: var(--text); }
+
+/* 탭을 새 창으로 보낸 자리 — 본 창 탭 칸에 남는 자리표시 */
+.fl-place { margin: auto; max-width: 440px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 0 16px; }
+.fl-place h2 { margin: 0; font-size: var(--fs-title); font-weight: 300; }
+.fl-place p { margin: 0; line-height: 1.6; }
+.fl-place .faint { color: var(--text-faint); }
+.fl-place .btn { margin-top: 6px; }
+
+/* 바탕화면 시계 창 — 창이 투명이라 시계 판(.ck)이 창 모양이다. 모서리 둥글기는 시계 모양 설정(rounding)을 따른다. 판은 늘 불투명(딥 테마 R0645 — 설정 bg_alpha 는 읽고 보존만 하고 그리지 않는다), 떠 있는 창이라 테두리는 float-edge */
+html:has(> body.ck-page), .ck-page { background: transparent; }
+.ck-page #app { display: block; width: max-content; }
+.ck { display: flex; flex-direction: column; align-items: center; gap: 6px; width: max-content; padding: 12px 16px 10px; border: 1px solid var(--float-edge); background: var(--plate); color: var(--text); }
+.ck-main { display: flex; flex-direction: column; align-items: center; }
+.ck-digital { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.ck-time { line-height: 1.1; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ck-date, .ck-ad { color: var(--text-muted); font-size: var(--fs-small); white-space: nowrap; }
+.ck-analog { display: flex; align-items: center; gap: 12px; }
+.ck-adt { display: flex; flex-direction: column; gap: 2px; }
+.ck-face { flex: none; }
+.ck-ring { fill: var(--rail); stroke: var(--border-strong); stroke-width: 1.5; }
+.ck-tick { stroke: var(--text-faint); }
+.ck-tick.hi { stroke: var(--text-muted); }
+.ck-hand { stroke: var(--text); stroke-linecap: round; }
+.ck-sec, .ck-hub { stroke: var(--primary); }
+.ck-hub { fill: var(--primary); }
+.ck-next { color: var(--text-muted); font-size: var(--fs-small); white-space: nowrap; }
+.ck-btns { display: flex; align-items: center; gap: 2px; }
+.ck-pct { min-width: 3.4em; justify-content: center; }
+.ck-grip { cursor: move; }
+.ck-grip:disabled { cursor: not-allowed; opacity: 0.5; }
+
+/* 바탕화면 회의 창 — 읽기 전용 글 상자가 본문 전부 */
+.fl-handle { cursor: move; color: var(--text-faint); padding-right: 8px; user-select: none; }
+.mt-text { flex: 1; min-height: 0; width: 100%; height: auto; padding: 10px 14px; border-radius: var(--r-tile); resize: none; line-height: 1.5; white-space: pre-wrap; user-select: text; }
+
+/* 알람 울림 창 — 할 일 알람(줄마다 [열기]·[10분 뒤 다시]·[끄기])·놓친 알람·쉬는 시간 알림([확인]만). 판은 불투명(딥 테마 R0645) */
+.al-list { flex: 0 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
+.al-note { margin: 0; flex: none; color: var(--text-muted); font-size: var(--fs-small); line-height: 1.5; }
+.al-row { display: flex; flex-direction: column; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--edge); }
+.al-row:last-child { border-bottom: 0; padding-bottom: 0; }
+.al-title { margin: 0; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.al-at { margin-right: 8px; color: var(--text-muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+.al-btns { display: flex; flex-wrap: wrap; gap: 6px; }
+.al-foot { flex: none; display: flex; justify-content: flex-end; padding-top: 10px; }
+.al-msg { margin: 0; line-height: 1.6; overflow-wrap: anywhere; white-space: pre-wrap; }
+.al-head { margin: 0 0 6px; font-weight: 600; color: var(--ok-ink); }

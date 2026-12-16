@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-shortcuts-icon-thumbs"
+description = "Enables the shortcuts_icon_thumbs command without any pre-configured scope."
+commands.allow = ["shortcuts_icon_thumbs"]
+
+[[permission]]
+identifier = "deny-shortcuts-icon-thumbs"
+description = "Denies the shortcuts_icon_thumbs command without any pre-configured scope."
+commands.deny = ["shortcuts_icon_thumbs"]

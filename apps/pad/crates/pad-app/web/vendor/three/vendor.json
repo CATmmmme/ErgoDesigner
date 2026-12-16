@@ -1,0 +1,38 @@
+{
+ "name": "three",
+ "version": "0.187.0",
+ "license": "MIT",
+ "url": "https://registry.npmjs.org/three/-/three-0.187.0.tgz",
+ "tarball_sha256": "ff540832ded0cfe919764d24a3d88f3e2a05f23303f876423e4f893841e90728",
+ "tarball_integrity": "sha512-Qiu7R+Cmh8CstZsY1uJOSWnVlfo7ZtNLV7mF8Jltk3LB3AtDu9cRZlcnRKkAk8Y4z6KKw35z7Y7Urd7jWY8etA==",
+ "downloaded": "2026-11-13",
+ "from_package": {
+  "three.module.js": "build/three.module.js",
+  "three.core.js": "build/three.core.js",
+  "OrbitControls.js": "examples/jsm/controls/OrbitControls.js",
+  "LICENSE.txt": "LICENSE"
+ },
+ "changed": "OrbitControls.js 의 `from 'three'` 한 곳만 `from './three.module.js'` 로(ProseMirror 와 같은 방식). three-bundle.js 는 우리가 쓴 입구 파일.",
+ "files": {
+  "three.module.js": {
+   "bytes": 658900,
+   "sha256": "104f56145899722094556490d787aae0617cc2fc3382f31df02d724ea1aee341"
+  },
+  "three.core.js": {
+   "bytes": 1474799,
+   "sha256": "613e370f76638fdef83926642bf256dc9615684922de1ce1f63a8583e5d78578"
+  },
+  "OrbitControls.js": {
+   "bytes": 40930,
+   "sha256": "a747d56dd959510407777f1800792b2b52c0a435980fd6e40caf303d8a674b9e"
+  },
+  "three-bundle.js": {
+   "bytes": 335,
+   "sha256": "663789d2d15417e8716d713397f92f15c366eba34e1992fab0130fd17dc8195b"
+  },
+  "LICENSE.txt": {
+   "bytes": 1081,
+   "sha256": "8b378ebe60e2fe500158cb0ac71cb5e8b7d92953c2abcc63a0eb90499653b5bc"
+  }
+ }
+}

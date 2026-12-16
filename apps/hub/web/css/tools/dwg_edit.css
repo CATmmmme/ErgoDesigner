@@ -1,0 +1,20 @@
+/* 도면 수정 화면 모양(W6) — 이 도구 안쪽 클래스는 `.t-dwg-edit`(화면)·`.t-dwg-rules`(규칙 편집 창) 아래에만 쓴다(다른 도구·틀과 겹치지 않게).
+   표·막대·진행·경로 줄 같은 공용 부품 모양은 bom_compare.css 앞쪽(세 도구 뿌리 클래스를 묶어 적용)에 있다. 색·크기는 theme.css 변수만, 인라인 style 은 쓰지 않는다(CSP). */
+
+.t-dwg-edit .de-note { flex: 1 1 240px; min-width: 0; color: var(--text-muted); overflow-wrap: anywhere; }
+
+/* 규칙 편집 창 — 고른 작업의 규칙을 표로 고친다. 줄마다 칸 + [×] */
+.dialog.t-dwg-rules { width: min(720px, 100%); overflow-y: auto; }
+.t-dwg-rules > * { flex: none; min-width: 0; }
+.t-dwg-rules .dr-info { margin: 0; color: var(--text-muted); overflow-wrap: anywhere; line-height: 1.5; }
+.t-dwg-rules .dr-table { min-height: 120px; max-height: min(320px, 38vh); overflow: auto; border-radius: var(--r-tile); background: var(--inner); border: 1px solid var(--hair); outline-offset: -2px; }
+.t-dwg-rules .dr-grid { display: grid; grid-template-columns: var(--dr-cols); gap: 6px; padding: 0 8px 8px; align-items: center; }
+.t-dwg-rules .dr-h { position: sticky; top: 0; z-index: 1; align-self: stretch; padding: 8px 6px 6px; background: var(--menu); border-bottom: 1px solid var(--hair); color: var(--text-muted); font-size: var(--fs-small); font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.t-dwg-rules .dr-c { width: 100%; min-width: 0; }
+.t-dwg-rules .dr-sel { color-scheme: var(--scheme, dark); padding: 0 10px 0 12px; }
+.t-dwg-rules .dr-sel option { background: var(--card); color: var(--text); }
+.t-dwg-rules .dr-x { justify-self: center; }
+.t-dwg-rules .dr-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.t-dwg-rules .dr-msg { color: var(--text-muted); overflow-wrap: anywhere; }
+.t-dwg-rules .dr-msg.warn { color: var(--warn-ink); }
+.t-dwg-rules .dr-msg[hidden] { display: none; }

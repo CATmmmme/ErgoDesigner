@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-conf-location-state"
+description = "Enables the conf_location_state command without any pre-configured scope."
+commands.allow = ["conf_location_state"]
+
+[[permission]]
+identifier = "deny-conf-location-state"
+description = "Denies the conf_location_state command without any pre-configured scope."
+commands.deny = ["conf_location_state"]

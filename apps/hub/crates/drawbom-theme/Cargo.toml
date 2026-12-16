@@ -1,0 +1,9 @@
+[package]
+name = "drawbom-theme"
+description = "DrawBOM 테마·시계 색 계산(원본 ui/theme.py) — 파일·네트워크·화면을 쓰지 않는 순수 계산"
+version.workspace = true
+edition.workspace = true
+publish = false
+
+[dependencies]
+serde_json = { version = "1", features = ["preserve_order", "arbitrary_precision"] } # core 와 같은 기능

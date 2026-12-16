@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-dialog-open-file"
+description = "Enables the dialog_open_file command without any pre-configured scope."
+commands.allow = ["dialog_open_file"]
+
+[[permission]]
+identifier = "deny-dialog-open-file"
+description = "Denies the dialog_open_file command without any pre-configured scope."
+commands.deny = ["dialog_open_file"]

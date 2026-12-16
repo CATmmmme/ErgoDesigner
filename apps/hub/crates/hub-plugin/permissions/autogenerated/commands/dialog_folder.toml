@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-dialog-folder"
+description = "Enables the dialog_folder command without any pre-configured scope."
+commands.allow = ["dialog_folder"]
+
+[[permission]]
+identifier = "deny-dialog-folder"
+description = "Denies the dialog_folder command without any pre-configured scope."
+commands.deny = ["dialog_folder"]

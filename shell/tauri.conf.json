@@ -1,0 +1,33 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "ErgoDesigner",
+  "version": "0.1.3",
+  "identifier": "app.ergo.designer",
+  "build": {
+    "frontendDist": "./web"
+  },
+  "app": {
+    "windows": [],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost; media-src 'self' blob: http://asset.localhost; object-src 'none'; frame-src blob: http://asset.localhost ergohtml: http://ergohtml.localhost; base-uri 'none'; form-action 'none'",
+      "freezePrototype": false,
+      "assetProtocol": {
+        "enable": true,
+        "scope": []
+      }
+    },
+    "withGlobalTauri": true
+  },
+  "bundle": {
+    "active": false,
+    "icon": [
+      "icons/icon.png",
+      "icons/icon.ico"
+    ]
+  },
+  "plugins": {
+    "fs": {
+      "requireLiteralLeadingDot": false
+    }
+  }
+}

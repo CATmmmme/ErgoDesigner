@@ -1,0 +1,2646 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "PermissionFile",
+  "description": "Permission file that can define a default permission, a set of permissions or a list of inlined permissions.",
+  "type": "object",
+  "properties": {
+    "default": {
+      "description": "The default permission set for the plugin",
+      "anyOf": [
+        {
+          "$ref": "#/definitions/DefaultPermission"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "set": {
+      "description": "A list of permissions sets defined",
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/PermissionSet"
+      }
+    },
+    "permission": {
+      "description": "A list of inlined permissions",
+      "default": [],
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/Permission"
+      }
+    }
+  },
+  "definitions": {
+    "DefaultPermission": {
+      "description": "The default permission set of the plugin.\n\nWorks similarly to a permission with the \"default\" identifier.",
+      "type": "object",
+      "required": [
+        "permissions"
+      ],
+      "properties": {
+        "version": {
+          "description": "The version of the permission.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 1.0
+        },
+        "description": {
+          "description": "Human-readable description of what the permission does. Tauri convention is to use `<h4>` headings in markdown content for Tauri documentation generation purposes.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "permissions": {
+          "description": "All permissions this set contains.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "PermissionSet": {
+      "description": "A set of direct permissions grouped together under a new name.",
+      "type": "object",
+      "required": [
+        "description",
+        "identifier",
+        "permissions"
+      ],
+      "properties": {
+        "identifier": {
+          "description": "A unique identifier for the permission.",
+          "type": "string"
+        },
+        "description": {
+          "description": "Human-readable description of what the permission does.",
+          "type": "string"
+        },
+        "permissions": {
+          "description": "All permissions this set contains.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/PermissionKind"
+          }
+        }
+      }
+    },
+    "Permission": {
+      "description": "Descriptions of explicit privileges of commands.\n\nIt can enable commands to be accessible in the frontend of the application.\n\nIf the scope is defined it can be used to fine grain control the access of individual or multiple commands.",
+      "type": "object",
+      "required": [
+        "identifier"
+      ],
+      "properties": {
+        "version": {
+          "description": "The version of the permission.",
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 1.0
+        },
+        "identifier": {
+          "description": "A unique identifier for the permission.",
+          "type": "string"
+        },
+        "description": {
+          "description": "Human-readable description of what the permission does. Tauri internal convention is to use `<h4>` headings in markdown content for Tauri documentation generation purposes.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "commands": {
+          "description": "Allowed or denied commands when using this permission.",
+          "default": {
+            "allow": [],
+            "deny": []
+          },
+          "allOf": [
+            {
+              "$ref": "#/definitions/Commands"
+            }
+          ]
+        },
+        "scope": {
+          "description": "Allowed or denied scoped when using this permission.",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Scopes"
+            }
+          ]
+        },
+        "platforms": {
+          "description": "Target platforms this permission applies. By default all platforms are affected by this permission.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/definitions/Target"
+          }
+        }
+      }
+    },
+    "Commands": {
+      "description": "Allowed and denied commands inside a permission.\n\nIf two commands clash inside of `allow` and `deny`, it should be denied by default.",
+      "type": "object",
+      "properties": {
+        "allow": {
+          "description": "Allowed command.",
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "deny": {
+          "description": "Denied command, which takes priority.",
+          "default": [],
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "Scopes": {
+      "description": "An argument for fine grained behavior control of Tauri commands.\n\nIt can be of any serde serializable type and is used to allow or prevent certain actions inside a Tauri command. The configured scope is passed to the command and will be enforced by the command implementation.\n\n## Example\n\n```json { \"allow\": [{ \"path\": \"$HOME/**\" }], \"deny\": [{ \"path\": \"$HOME/secret.txt\" }] } ```",
+      "type": "object",
+      "properties": {
+        "allow": {
+          "description": "Data that defines what is allowed by the scope.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/definitions/Value"
+          }
+        },
+        "deny": {
+          "description": "Data that defines what is denied by the scope. This should be prioritized by validation logic.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "$ref": "#/definitions/Value"
+          }
+        }
+      }
+    },
+    "Value": {
+      "description": "All supported ACL values.",
+      "anyOf": [
+        {
+          "description": "Represents a null JSON value.",
+          "type": "null"
+        },
+        {
+          "description": "Represents a [`bool`].",
+          "type": "boolean"
+        },
+        {
+          "description": "Represents a valid ACL [`Number`].",
+          "allOf": [
+            {
+              "$ref": "#/definitions/Number"
+            }
+          ]
+        },
+        {
+          "description": "Represents a [`String`].",
+          "type": "string"
+        },
+        {
+          "description": "Represents a list of other [`Value`]s.",
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/Value"
+          }
+        },
+        {
+          "description": "Represents a map of [`String`] keys to [`Value`]s.",
+          "type": "object",
+          "additionalProperties": {
+            "$ref": "#/definitions/Value"
+          }
+        }
+      ]
+    },
+    "Number": {
+      "description": "A valid ACL number.",
+      "anyOf": [
+        {
+          "description": "Represents an [`i64`].",
+          "type": "integer",
+          "format": "int64"
+        },
+        {
+          "description": "Represents a [`f64`].",
+          "type": "number",
+          "format": "double"
+        }
+      ]
+    },
+    "Target": {
+      "description": "Platform target.",
+      "oneOf": [
+        {
+          "description": "MacOS.",
+          "type": "string",
+          "enum": [
+            "macOS"
+          ]
+        },
+        {
+          "description": "Windows.",
+          "type": "string",
+          "enum": [
+            "windows"
+          ]
+        },
+        {
+          "description": "Linux.",
+          "type": "string",
+          "enum": [
+            "linux"
+          ]
+        },
+        {
+          "description": "Android.",
+          "type": "string",
+          "enum": [
+            "android"
+          ]
+        },
+        {
+          "description": "iOS.",
+          "type": "string",
+          "enum": [
+            "iOS"
+          ]
+        }
+      ]
+    },
+    "PermissionKind": {
+      "type": "string",
+      "oneOf": [
+        {
+          "description": "Enables the app_color_set command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-app-color-set",
+          "markdownDescription": "Enables the app_color_set command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the app_color_set command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-app-color-set",
+          "markdownDescription": "Denies the app_color_set command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the app_colors command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-app-colors",
+          "markdownDescription": "Enables the app_colors command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the app_colors command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-app-colors",
+          "markdownDescription": "Denies the app_colors command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the app_info command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-app-info",
+          "markdownDescription": "Enables the app_info command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the app_info command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-app-info",
+          "markdownDescription": "Denies the app_info command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the app_theme_set command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-app-theme-set",
+          "markdownDescription": "Enables the app_theme_set command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the app_theme_set command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-app-theme-set",
+          "markdownDescription": "Denies the app_theme_set command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the bom_check_default_name command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-bom-check-default-name",
+          "markdownDescription": "Enables the bom_check_default_name command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the bom_check_default_name command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-bom-check-default-name",
+          "markdownDescription": "Denies the bom_check_default_name command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the bom_check_drop_kinds command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-bom-check-drop-kinds",
+          "markdownDescription": "Enables the bom_check_drop_kinds command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the bom_check_drop_kinds command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-bom-check-drop-kinds",
+          "markdownDescription": "Denies the bom_check_drop_kinds command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the bom_check_export command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-bom-check-export",
+          "markdownDescription": "Enables the bom_check_export command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the bom_check_export command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-bom-check-export",
+          "markdownDescription": "Denies the bom_check_export command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the bom_check_meta command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-bom-check-meta",
+          "markdownDescription": "Enables the bom_check_meta command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the bom_check_meta command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-bom-check-meta",
+          "markdownDescription": "Denies the bom_check_meta command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the bom_check_paste command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-bom-check-paste",
+          "markdownDescription": "Enables the bom_check_paste command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the bom_check_paste command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-bom-check-paste",
+          "markdownDescription": "Denies the bom_check_paste command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the bom_check_read_excel command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-bom-check-read-excel",
+          "markdownDescription": "Enables the bom_check_read_excel command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the bom_check_read_excel command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-bom-check-read-excel",
+          "markdownDescription": "Denies the bom_check_read_excel command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the bom_check_rules_folder command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-bom-check-rules-folder",
+          "markdownDescription": "Enables the bom_check_rules_folder command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the bom_check_rules_folder command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-bom-check-rules-folder",
+          "markdownDescription": "Denies the bom_check_rules_folder command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the bom_check_run command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-bom-check-run",
+          "markdownDescription": "Enables the bom_check_run command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the bom_check_run command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-bom-check-run",
+          "markdownDescription": "Denies the bom_check_run command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the bom_check_view command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-bom-check-view",
+          "markdownDescription": "Enables the bom_check_view command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the bom_check_view command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-bom-check-view",
+          "markdownDescription": "Denies the bom_check_view command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the bom_compare_clipboard command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-bom-compare-clipboard",
+          "markdownDescription": "Enables the bom_compare_clipboard command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the bom_compare_clipboard command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-bom-compare-clipboard",
+          "markdownDescription": "Denies the bom_compare_clipboard command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the bom_compare_compare command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-bom-compare-compare",
+          "markdownDescription": "Enables the bom_compare_compare command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the bom_compare_compare command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-bom-compare-compare",
+          "markdownDescription": "Denies the bom_compare_compare command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the bom_compare_export command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-bom-compare-export",
+          "markdownDescription": "Enables the bom_compare_export command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the bom_compare_export command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-bom-compare-export",
+          "markdownDescription": "Denies the bom_compare_export command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the bom_compare_meta command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-bom-compare-meta",
+          "markdownDescription": "Enables the bom_compare_meta command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the bom_compare_meta command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-bom-compare-meta",
+          "markdownDescription": "Denies the bom_compare_meta command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the bom_compare_parse command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-bom-compare-parse",
+          "markdownDescription": "Enables the bom_compare_parse command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the bom_compare_parse command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-bom-compare-parse",
+          "markdownDescription": "Denies the bom_compare_parse command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the bom_compare_view command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-bom-compare-view",
+          "markdownDescription": "Enables the bom_compare_view command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the bom_compare_view command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-bom-compare-view",
+          "markdownDescription": "Denies the bom_compare_view command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the clipboard_write command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-clipboard-write",
+          "markdownDescription": "Enables the clipboard_write command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the clipboard_write command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-clipboard-write",
+          "markdownDescription": "Denies the clipboard_write command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the conf_backups_dir command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-conf-backups-dir",
+          "markdownDescription": "Enables the conf_backups_dir command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the conf_backups_dir command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-conf-backups-dir",
+          "markdownDescription": "Denies the conf_backups_dir command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the conf_changelog command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-conf-changelog",
+          "markdownDescription": "Enables the conf_changelog command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the conf_changelog command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-conf-changelog",
+          "markdownDescription": "Denies the conf_changelog command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the conf_clock_desk_scale_set command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-conf-clock-desk-scale-set",
+          "markdownDescription": "Enables the conf_clock_desk_scale_set command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the conf_clock_desk_scale_set command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-conf-clock-desk-scale-set",
+          "markdownDescription": "Denies the conf_clock_desk_scale_set command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the conf_clock_state command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-conf-clock-state",
+          "markdownDescription": "Enables the conf_clock_state command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the conf_clock_state command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-conf-clock-state",
+          "markdownDescription": "Denies the conf_clock_state command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the conf_clock_style_set command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-conf-clock-style-set",
+          "markdownDescription": "Enables the conf_clock_style_set command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the conf_clock_style_set command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-conf-clock-style-set",
+          "markdownDescription": "Denies the conf_clock_style_set command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the conf_clock_theme_set command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-conf-clock-theme-set",
+          "markdownDescription": "Enables the conf_clock_theme_set command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the conf_clock_theme_set command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-conf-clock-theme-set",
+          "markdownDescription": "Denies the conf_clock_theme_set command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the conf_diag_heartbeat command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-conf-diag-heartbeat",
+          "markdownDescription": "Enables the conf_diag_heartbeat command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the conf_diag_heartbeat command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-conf-diag-heartbeat",
+          "markdownDescription": "Denies the conf_diag_heartbeat command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the conf_diag_report command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-conf-diag-report",
+          "markdownDescription": "Enables the conf_diag_report command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the conf_diag_report command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-conf-diag-report",
+          "markdownDescription": "Denies the conf_diag_report command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the conf_export command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-conf-export",
+          "markdownDescription": "Enables the conf_export command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the conf_export command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-conf-export",
+          "markdownDescription": "Denies the conf_export command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the conf_export_name command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-conf-export-name",
+          "markdownDescription": "Enables the conf_export_name command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the conf_export_name command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-conf-export-name",
+          "markdownDescription": "Denies the conf_export_name command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the conf_import_apply command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-conf-import-apply",
+          "markdownDescription": "Enables the conf_import_apply command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the conf_import_apply command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-conf-import-apply",
+          "markdownDescription": "Denies the conf_import_apply command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the conf_import_open command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-conf-import-open",
+          "markdownDescription": "Enables the conf_import_open command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the conf_import_open command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-conf-import-open",
+          "markdownDescription": "Denies the conf_import_open command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the conf_import_preview command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-conf-import-preview",
+          "markdownDescription": "Enables the conf_import_preview command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the conf_import_preview command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-conf-import-preview",
+          "markdownDescription": "Denies the conf_import_preview command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the conf_is_settings_zip command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-conf-is-settings-zip",
+          "markdownDescription": "Enables the conf_is_settings_zip command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the conf_is_settings_zip command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-conf-is-settings-zip",
+          "markdownDescription": "Denies the conf_is_settings_zip command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the conf_label_set command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-conf-label-set",
+          "markdownDescription": "Enables the conf_label_set command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the conf_label_set command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-conf-label-set",
+          "markdownDescription": "Denies the conf_label_set command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the conf_location_move command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-conf-location-move",
+          "markdownDescription": "Enables the conf_location_move command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the conf_location_move command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-conf-location-move",
+          "markdownDescription": "Denies the conf_location_move command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the conf_location_plan command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-conf-location-plan",
+          "markdownDescription": "Enables the conf_location_plan command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the conf_location_plan command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-conf-location-plan",
+          "markdownDescription": "Denies the conf_location_plan command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the conf_location_state command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-conf-location-state",
+          "markdownDescription": "Enables the conf_location_state command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the conf_location_state command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-conf-location-state",
+          "markdownDescription": "Denies the conf_location_state command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the conf_location_use command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-conf-location-use",
+          "markdownDescription": "Enables the conf_location_use command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the conf_location_use command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-conf-location-use",
+          "markdownDescription": "Denies the conf_location_use command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the conf_migration command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-conf-migration",
+          "markdownDescription": "Enables the conf_migration command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the conf_migration command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-conf-migration",
+          "markdownDescription": "Denies the conf_migration command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the conf_restart command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-conf-restart",
+          "markdownDescription": "Enables the conf_restart command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the conf_restart command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-conf-restart",
+          "markdownDescription": "Denies the conf_restart command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the conf_tools command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-conf-tools",
+          "markdownDescription": "Enables the conf_tools command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the conf_tools command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-conf-tools",
+          "markdownDescription": "Denies the conf_tools command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the conf_window_set command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-conf-window-set",
+          "markdownDescription": "Enables the conf_window_set command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the conf_window_set command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-conf-window-set",
+          "markdownDescription": "Denies the conf_window_set command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the conf_window_state command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-conf-window-state",
+          "markdownDescription": "Enables the conf_window_state command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the conf_window_state command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-conf-window-state",
+          "markdownDescription": "Denies the conf_window_state command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the dialog_folder command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-dialog-folder",
+          "markdownDescription": "Enables the dialog_folder command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the dialog_folder command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-dialog-folder",
+          "markdownDescription": "Denies the dialog_folder command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the dialog_open_file command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-dialog-open-file",
+          "markdownDescription": "Enables the dialog_open_file command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the dialog_open_file command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-dialog-open-file",
+          "markdownDescription": "Denies the dialog_open_file command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the dialog_save_file command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-dialog-save-file",
+          "markdownDescription": "Enables the dialog_save_file command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the dialog_save_file command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-dialog-save-file",
+          "markdownDescription": "Denies the dialog_save_file command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the drawing_index_auto_check command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-drawing-index-auto-check",
+          "markdownDescription": "Enables the drawing_index_auto_check command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the drawing_index_auto_check command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-drawing-index-auto-check",
+          "markdownDescription": "Denies the drawing_index_auto_check command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the drawing_index_cancel command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-drawing-index-cancel",
+          "markdownDescription": "Enables the drawing_index_cancel command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the drawing_index_cancel command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-drawing-index-cancel",
+          "markdownDescription": "Denies the drawing_index_cancel command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the drawing_index_check_reload command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-drawing-index-check-reload",
+          "markdownDescription": "Enables the drawing_index_check_reload command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the drawing_index_check_reload command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-drawing-index-check-reload",
+          "markdownDescription": "Denies the drawing_index_check_reload command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the drawing_index_classify_paths command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-drawing-index-classify-paths",
+          "markdownDescription": "Enables the drawing_index_classify_paths command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the drawing_index_classify_paths command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-drawing-index-classify-paths",
+          "markdownDescription": "Denies the drawing_index_classify_paths command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the drawing_index_copy_files command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-drawing-index-copy-files",
+          "markdownDescription": "Enables the drawing_index_copy_files command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the drawing_index_copy_files command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-drawing-index-copy-files",
+          "markdownDescription": "Denies the drawing_index_copy_files command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the drawing_index_drawer_title command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-drawing-index-drawer-title",
+          "markdownDescription": "Enables the drawing_index_drawer_title command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the drawing_index_drawer_title command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-drawing-index-drawer-title",
+          "markdownDescription": "Denies the drawing_index_drawer_title command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the drawing_index_export command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-drawing-index-export",
+          "markdownDescription": "Enables the drawing_index_export command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the drawing_index_export command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-drawing-index-export",
+          "markdownDescription": "Denies the drawing_index_export command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the drawing_index_flag command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-drawing-index-flag",
+          "markdownDescription": "Enables the drawing_index_flag command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the drawing_index_flag command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-drawing-index-flag",
+          "markdownDescription": "Denies the drawing_index_flag command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the drawing_index_open_plan command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-drawing-index-open-plan",
+          "markdownDescription": "Enables the drawing_index_open_plan command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the drawing_index_open_plan command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-drawing-index-open-plan",
+          "markdownDescription": "Denies the drawing_index_open_plan command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the drawing_index_open_target command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-drawing-index-open-target",
+          "markdownDescription": "Enables the drawing_index_open_target command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the drawing_index_open_target command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-drawing-index-open-target",
+          "markdownDescription": "Denies the drawing_index_open_target command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the drawing_index_paste_terms command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-drawing-index-paste-terms",
+          "markdownDescription": "Enables the drawing_index_paste_terms command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the drawing_index_paste_terms command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-drawing-index-paste-terms",
+          "markdownDescription": "Denies the drawing_index_paste_terms command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the drawing_index_preview command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-drawing-index-preview",
+          "markdownDescription": "Enables the drawing_index_preview command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the drawing_index_preview command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-drawing-index-preview",
+          "markdownDescription": "Denies the drawing_index_preview command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the drawing_index_recent_add command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-drawing-index-recent-add",
+          "markdownDescription": "Enables the drawing_index_recent_add command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the drawing_index_recent_add command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-drawing-index-recent-add",
+          "markdownDescription": "Denies the drawing_index_recent_add command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the drawing_index_roots_add command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-drawing-index-roots-add",
+          "markdownDescription": "Enables the drawing_index_roots_add command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the drawing_index_roots_add command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-drawing-index-roots-add",
+          "markdownDescription": "Denies the drawing_index_roots_add command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the drawing_index_roots_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-drawing-index-roots-save",
+          "markdownDescription": "Enables the drawing_index_roots_save command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the drawing_index_roots_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-drawing-index-roots-save",
+          "markdownDescription": "Denies the drawing_index_roots_save command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the drawing_index_rules_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-drawing-index-rules-save",
+          "markdownDescription": "Enables the drawing_index_rules_save command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the drawing_index_rules_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-drawing-index-rules-save",
+          "markdownDescription": "Denies the drawing_index_rules_save command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the drawing_index_scan command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-drawing-index-scan",
+          "markdownDescription": "Enables the drawing_index_scan command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the drawing_index_scan command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-drawing-index-scan",
+          "markdownDescription": "Denies the drawing_index_scan command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the drawing_index_search command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-drawing-index-search",
+          "markdownDescription": "Enables the drawing_index_search command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the drawing_index_search command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-drawing-index-search",
+          "markdownDescription": "Denies the drawing_index_search command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the drawing_index_search_many command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-drawing-index-search-many",
+          "markdownDescription": "Enables the drawing_index_search_many command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the drawing_index_search_many command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-drawing-index-search-many",
+          "markdownDescription": "Denies the drawing_index_search_many command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the drawing_index_show_folder command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-drawing-index-show-folder",
+          "markdownDescription": "Enables the drawing_index_show_folder command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the drawing_index_show_folder command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-drawing-index-show-folder",
+          "markdownDescription": "Denies the drawing_index_show_folder command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the drawing_index_sort_order command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-drawing-index-sort-order",
+          "markdownDescription": "Enables the drawing_index_sort_order command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the drawing_index_sort_order command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-drawing-index-sort-order",
+          "markdownDescription": "Denies the drawing_index_sort_order command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the drawing_index_state command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-drawing-index-state",
+          "markdownDescription": "Enables the drawing_index_state command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the drawing_index_state command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-drawing-index-state",
+          "markdownDescription": "Denies the drawing_index_state command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the drawing_index_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-drawing-index-status",
+          "markdownDescription": "Enables the drawing_index_status command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the drawing_index_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-drawing-index-status",
+          "markdownDescription": "Denies the drawing_index_status command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the drawing_path_cancel command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-drawing-path-cancel",
+          "markdownDescription": "Enables the drawing_path_cancel command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the drawing_path_cancel command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-drawing-path-cancel",
+          "markdownDescription": "Denies the drawing_path_cancel command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the drawing_path_class_excl command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-drawing-path-class-excl",
+          "markdownDescription": "Enables the drawing_path_class_excl command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the drawing_path_class_excl command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-drawing-path-class-excl",
+          "markdownDescription": "Denies the drawing_path_class_excl command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the drawing_path_classify_paths command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-drawing-path-classify-paths",
+          "markdownDescription": "Enables the drawing_path_classify_paths command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the drawing_path_classify_paths command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-drawing-path-classify-paths",
+          "markdownDescription": "Denies the drawing_path_classify_paths command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the drawing_path_count_files command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-drawing-path-count-files",
+          "markdownDescription": "Enables the drawing_path_count_files command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the drawing_path_count_files command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-drawing-path-count-files",
+          "markdownDescription": "Denies the drawing_path_count_files command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the drawing_path_distribute command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-drawing-path-distribute",
+          "markdownDescription": "Enables the drawing_path_distribute command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the drawing_path_distribute command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-drawing-path-distribute",
+          "markdownDescription": "Denies the drawing_path_distribute command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the drawing_path_exclusion command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-drawing-path-exclusion",
+          "markdownDescription": "Enables the drawing_path_exclusion command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the drawing_path_exclusion command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-drawing-path-exclusion",
+          "markdownDescription": "Denies the drawing_path_exclusion command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the drawing_path_info command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-drawing-path-info",
+          "markdownDescription": "Enables the drawing_path_info command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the drawing_path_info command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-drawing-path-info",
+          "markdownDescription": "Denies the drawing_path_info command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the drawing_path_last_dist command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-drawing-path-last-dist",
+          "markdownDescription": "Enables the drawing_path_last_dist command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the drawing_path_last_dist command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-drawing-path-last-dist",
+          "markdownDescription": "Denies the drawing_path_last_dist command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the drawing_path_norm command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-drawing-path-norm",
+          "markdownDescription": "Enables the drawing_path_norm command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the drawing_path_norm command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-drawing-path-norm",
+          "markdownDescription": "Denies the drawing_path_norm command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the drawing_path_open_all command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-drawing-path-open-all",
+          "markdownDescription": "Enables the drawing_path_open_all command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the drawing_path_open_all command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-drawing-path-open-all",
+          "markdownDescription": "Denies the drawing_path_open_all command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the drawing_path_open_one command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-drawing-path-open-one",
+          "markdownDescription": "Enables the drawing_path_open_one command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the drawing_path_open_one command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-drawing-path-open-one",
+          "markdownDescription": "Denies the drawing_path_open_one command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the drawing_path_process command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-drawing-path-process",
+          "markdownDescription": "Enables the drawing_path_process command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the drawing_path_process command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-drawing-path-process",
+          "markdownDescription": "Denies the drawing_path_process command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the drawing_path_read_classes command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-drawing-path-read-classes",
+          "markdownDescription": "Enables the drawing_path_read_classes command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the drawing_path_read_classes command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-drawing-path-read-classes",
+          "markdownDescription": "Denies the drawing_path_read_classes command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the drawing_path_reopen command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-drawing-path-reopen",
+          "markdownDescription": "Enables the drawing_path_reopen command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the drawing_path_reopen command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-drawing-path-reopen",
+          "markdownDescription": "Denies the drawing_path_reopen command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the drawing_path_subst command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-drawing-path-subst",
+          "markdownDescription": "Enables the drawing_path_subst command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the drawing_path_subst command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-drawing-path-subst",
+          "markdownDescription": "Denies the drawing_path_subst command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the dwg_edit_drop_folder command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-dwg-edit-drop-folder",
+          "markdownDescription": "Enables the dwg_edit_drop_folder command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the dwg_edit_drop_folder command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-dwg-edit-drop-folder",
+          "markdownDescription": "Denies the dwg_edit_drop_folder command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the dwg_edit_meta command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-dwg-edit-meta",
+          "markdownDescription": "Enables the dwg_edit_meta command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the dwg_edit_meta command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-dwg-edit-meta",
+          "markdownDescription": "Denies the dwg_edit_meta command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the dwg_edit_preview command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-dwg-edit-preview",
+          "markdownDescription": "Enables the dwg_edit_preview command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the dwg_edit_preview command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-dwg-edit-preview",
+          "markdownDescription": "Denies the dwg_edit_preview command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the dwg_edit_rules_load command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-dwg-edit-rules-load",
+          "markdownDescription": "Enables the dwg_edit_rules_load command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the dwg_edit_rules_load command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-dwg-edit-rules-load",
+          "markdownDescription": "Denies the dwg_edit_rules_load command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the dwg_edit_rules_paste command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-dwg-edit-rules-paste",
+          "markdownDescription": "Enables the dwg_edit_rules_paste command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the dwg_edit_rules_paste command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-dwg-edit-rules-paste",
+          "markdownDescription": "Denies the dwg_edit_rules_paste command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the dwg_edit_rules_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-dwg-edit-rules-save",
+          "markdownDescription": "Enables the dwg_edit_rules_save command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the dwg_edit_rules_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-dwg-edit-rules-save",
+          "markdownDescription": "Denies the dwg_edit_rules_save command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the dwg_edit_run command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-dwg-edit-run",
+          "markdownDescription": "Enables the dwg_edit_run command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the dwg_edit_run command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-dwg-edit-run",
+          "markdownDescription": "Denies the dwg_edit_run command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the dwg_edit_stop command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-dwg-edit-stop",
+          "markdownDescription": "Enables the dwg_edit_stop command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the dwg_edit_stop command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-dwg-edit-stop",
+          "markdownDescription": "Denies the dwg_edit_stop command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the dwg_edit_view command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-dwg-edit-view",
+          "markdownDescription": "Enables the dwg_edit_view command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the dwg_edit_view command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-dwg-edit-view",
+          "markdownDescription": "Denies the dwg_edit_view command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the feedback_hint_done command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-feedback-hint-done",
+          "markdownDescription": "Enables the feedback_hint_done command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the feedback_hint_done command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-feedback-hint-done",
+          "markdownDescription": "Denies the feedback_hint_done command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the feedback_send command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-feedback-send",
+          "markdownDescription": "Enables the feedback_send command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the feedback_send command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-feedback-send",
+          "markdownDescription": "Denies the feedback_send command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the feedback_startup command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-feedback-startup",
+          "markdownDescription": "Enables the feedback_startup command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the feedback_startup command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-feedback-startup",
+          "markdownDescription": "Denies the feedback_startup command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the feedback_state command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-feedback-state",
+          "markdownDescription": "Enables the feedback_state command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the feedback_state command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-feedback-state",
+          "markdownDescription": "Denies the feedback_state command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the float_actions_take command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-float-actions-take",
+          "markdownDescription": "Enables the float_actions_take command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the float_actions_take command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-float-actions-take",
+          "markdownDescription": "Denies the float_actions_take command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the float_alarm_act command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-float-alarm-act",
+          "markdownDescription": "Enables the float_alarm_act command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the float_alarm_act command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-float-alarm-act",
+          "markdownDescription": "Denies the float_alarm_act command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the float_alarm_fit command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-float-alarm-fit",
+          "markdownDescription": "Enables the float_alarm_fit command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the float_alarm_fit command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-float-alarm-fit",
+          "markdownDescription": "Denies the float_alarm_fit command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the float_all_off command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-float-all-off",
+          "markdownDescription": "Enables the float_all_off command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the float_all_off command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-float-all-off",
+          "markdownDescription": "Denies the float_all_off command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the float_all_on command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-float-all-on",
+          "markdownDescription": "Enables the float_all_on command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the float_all_on command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-float-all-on",
+          "markdownDescription": "Denies the float_all_on command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the float_can_open command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-float-can-open",
+          "markdownDescription": "Enables the float_can_open command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the float_can_open command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-float-can-open",
+          "markdownDescription": "Denies the float_can_open command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the float_clock_fit command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-float-clock-fit",
+          "markdownDescription": "Enables the float_clock_fit command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the float_clock_fit command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-float-clock-fit",
+          "markdownDescription": "Denies the float_clock_fit command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the float_clock_next command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-float-clock-next",
+          "markdownDescription": "Enables the float_clock_next command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the float_clock_next command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-float-clock-next",
+          "markdownDescription": "Denies the float_clock_next command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the float_clock_popup command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-float-clock-popup",
+          "markdownDescription": "Enables the float_clock_popup command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the float_clock_popup command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-float-clock-popup",
+          "markdownDescription": "Denies the float_clock_popup command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the float_clock_scale command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-float-clock-scale",
+          "markdownDescription": "Enables the float_clock_scale command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the float_clock_scale command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-float-clock-scale",
+          "markdownDescription": "Denies the float_clock_scale command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the float_clock_set command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-float-clock-set",
+          "markdownDescription": "Enables the float_clock_set command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the float_clock_set command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-float-clock-set",
+          "markdownDescription": "Denies the float_clock_set command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the float_clock_set_on command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-float-clock-set-on",
+          "markdownDescription": "Enables the float_clock_set_on command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the float_clock_set_on command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-float-clock-set-on",
+          "markdownDescription": "Denies the float_clock_set_on command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the float_clock_tick command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-float-clock-tick",
+          "markdownDescription": "Enables the float_clock_tick command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the float_clock_tick command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-float-clock-tick",
+          "markdownDescription": "Denies the float_clock_tick command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the float_close_ack command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-float-close-ack",
+          "markdownDescription": "Enables the float_close_ack command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the float_close_ack command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-float-close-ack",
+          "markdownDescription": "Denies the float_close_ack command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the float_close_me command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-float-close-me",
+          "markdownDescription": "Enables the float_close_me command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the float_close_me command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-float-close-me",
+          "markdownDescription": "Denies the float_close_me command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the float_flush_all command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-float-flush-all",
+          "markdownDescription": "Enables the float_flush_all command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the float_flush_all command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-float-flush-all",
+          "markdownDescription": "Denies the float_flush_all command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the float_flush_done command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-float-flush-done",
+          "markdownDescription": "Enables the float_flush_done command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the float_flush_done command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-float-flush-done",
+          "markdownDescription": "Denies the float_flush_done command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the float_info command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-float-info",
+          "markdownDescription": "Enables the float_info command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the float_info command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-float-info",
+          "markdownDescription": "Denies the float_info command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the float_meeting_down command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-float-meeting-down",
+          "markdownDescription": "Enables the float_meeting_down command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the float_meeting_down command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-float-meeting-down",
+          "markdownDescription": "Denies the float_meeting_down command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the float_meeting_ontop command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-float-meeting-ontop",
+          "markdownDescription": "Enables the float_meeting_ontop command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the float_meeting_ontop command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-float-meeting-ontop",
+          "markdownDescription": "Denies the float_meeting_ontop command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the float_meeting_open command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-float-meeting-open",
+          "markdownDescription": "Enables the float_meeting_open command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the float_meeting_open command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-float-meeting-open",
+          "markdownDescription": "Denies the float_meeting_open command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the float_meeting_poll command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-float-meeting-poll",
+          "markdownDescription": "Enables the float_meeting_poll command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the float_meeting_poll command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-float-meeting-poll",
+          "markdownDescription": "Denies the float_meeting_poll command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the float_ready command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-float-ready",
+          "markdownDescription": "Enables the float_ready command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the float_ready command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-float-ready",
+          "markdownDescription": "Denies the float_ready command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the float_set_ontop command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-float-set-ontop",
+          "markdownDescription": "Enables the float_set_ontop command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the float_set_ontop command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-float-set-ontop",
+          "markdownDescription": "Denies the float_set_ontop command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the float_show_main command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-float-show-main",
+          "markdownDescription": "Enables the float_show_main command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the float_show_main command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-float-show-main",
+          "markdownDescription": "Denies the float_show_main command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the float_tab_forget command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-float-tab-forget",
+          "markdownDescription": "Enables the float_tab_forget command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the float_tab_forget command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-float-tab-forget",
+          "markdownDescription": "Denies the float_tab_forget command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the float_tab_front command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-float-tab-front",
+          "markdownDescription": "Enables the float_tab_front command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the float_tab_front command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-float-tab-front",
+          "markdownDescription": "Denies the float_tab_front command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the float_tab_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-float-tab-list",
+          "markdownDescription": "Enables the float_tab_list command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the float_tab_list command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-float-tab-list",
+          "markdownDescription": "Denies the float_tab_list command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the float_tab_open command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-float-tab-open",
+          "markdownDescription": "Enables the float_tab_open command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the float_tab_open command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-float-tab-open",
+          "markdownDescription": "Denies the float_tab_open command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the float_task_edit command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-float-task-edit",
+          "markdownDescription": "Enables the float_task_edit command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the float_task_edit command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-float-task-edit",
+          "markdownDescription": "Denies the float_task_edit command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the float_toolbox_choose command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-float-toolbox-choose",
+          "markdownDescription": "Enables the float_toolbox_choose command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the float_toolbox_choose command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-float-toolbox-choose",
+          "markdownDescription": "Denies the float_toolbox_choose command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the float_toolbox_open command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-float-toolbox-open",
+          "markdownDescription": "Enables the float_toolbox_open command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the float_toolbox_open command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-float-toolbox-open",
+          "markdownDescription": "Denies the float_toolbox_open command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the labels_clear_usage command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-labels-clear-usage",
+          "markdownDescription": "Enables the labels_clear_usage command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the labels_clear_usage command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-labels-clear-usage",
+          "markdownDescription": "Denies the labels_clear_usage command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the labels_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-labels-get",
+          "markdownDescription": "Enables the labels_get command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the labels_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-labels-get",
+          "markdownDescription": "Denies the labels_get command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the labels_tags_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-labels-tags-get",
+          "markdownDescription": "Enables the labels_tags_get command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the labels_tags_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-labels-tags-get",
+          "markdownDescription": "Denies the labels_tags_get command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the labels_tags_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-labels-tags-save",
+          "markdownDescription": "Enables the labels_tags_save command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the labels_tags_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-labels-tags-save",
+          "markdownDescription": "Denies the labels_tags_save command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the labels_usage command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-labels-usage",
+          "markdownDescription": "Enables the labels_usage command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the labels_usage command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-labels-usage",
+          "markdownDescription": "Denies the labels_usage command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the preset_apply command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-preset-apply",
+          "markdownDescription": "Enables the preset_apply command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the preset_apply command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-preset-apply",
+          "markdownDescription": "Denies the preset_apply command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the preset_delete command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-preset-delete",
+          "markdownDescription": "Enables the preset_delete command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the preset_delete command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-preset-delete",
+          "markdownDescription": "Denies the preset_delete command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the preset_move command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-preset-move",
+          "markdownDescription": "Enables the preset_move command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the preset_move command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-preset-move",
+          "markdownDescription": "Denies the preset_move command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the preset_overwrite command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-preset-overwrite",
+          "markdownDescription": "Enables the preset_overwrite command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the preset_overwrite command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-preset-overwrite",
+          "markdownDescription": "Denies the preset_overwrite command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the preset_rename command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-preset-rename",
+          "markdownDescription": "Enables the preset_rename command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the preset_rename command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-preset-rename",
+          "markdownDescription": "Denies the preset_rename command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the preset_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-preset-save",
+          "markdownDescription": "Enables the preset_save command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the preset_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-preset-save",
+          "markdownDescription": "Denies the preset_save command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the settings_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-settings-get",
+          "markdownDescription": "Enables the settings_get command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the settings_get command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-settings-get",
+          "markdownDescription": "Denies the settings_get command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the settings_replace command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-settings-replace",
+          "markdownDescription": "Enables the settings_replace command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the settings_replace command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-settings-replace",
+          "markdownDescription": "Denies the settings_replace command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the settings_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-settings-save",
+          "markdownDescription": "Enables the settings_save command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the settings_save command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-settings-save",
+          "markdownDescription": "Denies the settings_save command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the shell_open command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-shell-open",
+          "markdownDescription": "Enables the shell_open command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the shell_open command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-shell-open",
+          "markdownDescription": "Denies the shell_open command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the shortcuts_apply command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-shortcuts-apply",
+          "markdownDescription": "Enables the shortcuts_apply command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the shortcuts_apply command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-shortcuts-apply",
+          "markdownDescription": "Denies the shortcuts_apply command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the shortcuts_can_reveal command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-shortcuts-can-reveal",
+          "markdownDescription": "Enables the shortcuts_can_reveal command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the shortcuts_can_reveal command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-shortcuts-can-reveal",
+          "markdownDescription": "Denies the shortcuts_can_reveal command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the shortcuts_filter command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-shortcuts-filter",
+          "markdownDescription": "Enables the shortcuts_filter command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the shortcuts_filter command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-shortcuts-filter",
+          "markdownDescription": "Denies the shortcuts_filter command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the shortcuts_icon_apply command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-shortcuts-icon-apply",
+          "markdownDescription": "Enables the shortcuts_icon_apply command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the shortcuts_icon_apply command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-shortcuts-icon-apply",
+          "markdownDescription": "Denies the shortcuts_icon_apply command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the shortcuts_icon_data command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-shortcuts-icon-data",
+          "markdownDescription": "Enables the shortcuts_icon_data command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the shortcuts_icon_data command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-shortcuts-icon-data",
+          "markdownDescription": "Denies the shortcuts_icon_data command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the shortcuts_icon_info command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-shortcuts-icon-info",
+          "markdownDescription": "Enables the shortcuts_icon_info command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the shortcuts_icon_info command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-shortcuts-icon-info",
+          "markdownDescription": "Denies the shortcuts_icon_info command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the shortcuts_icon_thumbs command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-shortcuts-icon-thumbs",
+          "markdownDescription": "Enables the shortcuts_icon_thumbs command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the shortcuts_icon_thumbs command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-shortcuts-icon-thumbs",
+          "markdownDescription": "Denies the shortcuts_icon_thumbs command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the shortcuts_launch command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-shortcuts-launch",
+          "markdownDescription": "Enables the shortcuts_launch command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the shortcuts_launch command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-shortcuts-launch",
+          "markdownDescription": "Denies the shortcuts_launch command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the shortcuts_layout command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-shortcuts-layout",
+          "markdownDescription": "Enables the shortcuts_layout command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the shortcuts_layout command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-shortcuts-layout",
+          "markdownDescription": "Denies the shortcuts_layout command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the shortcuts_load command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-shortcuts-load",
+          "markdownDescription": "Enables the shortcuts_load command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the shortcuts_load command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-shortcuts-load",
+          "markdownDescription": "Denies the shortcuts_load command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the shortcuts_path_exists command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-shortcuts-path-exists",
+          "markdownDescription": "Enables the shortcuts_path_exists command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the shortcuts_path_exists command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-shortcuts-path-exists",
+          "markdownDescription": "Denies the shortcuts_path_exists command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the shortcuts_reveal command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-shortcuts-reveal",
+          "markdownDescription": "Enables the shortcuts_reveal command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the shortcuts_reveal command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-shortcuts-reveal",
+          "markdownDescription": "Denies the shortcuts_reveal command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the shortcuts_scan command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-shortcuts-scan",
+          "markdownDescription": "Enables the shortcuts_scan command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the shortcuts_scan command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-shortcuts-scan",
+          "markdownDescription": "Denies the shortcuts_scan command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the shortcuts_stat command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-shortcuts-stat",
+          "markdownDescription": "Enables the shortcuts_stat command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the shortcuts_stat command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-shortcuts-stat",
+          "markdownDescription": "Denies the shortcuts_stat command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the shortcuts_system_libs command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-shortcuts-system-libs",
+          "markdownDescription": "Enables the shortcuts_system_libs command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the shortcuts_system_libs command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-shortcuts-system-libs",
+          "markdownDescription": "Denies the shortcuts_system_libs command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the todo_call command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-todo-call",
+          "markdownDescription": "Enables the todo_call command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the todo_call command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-todo-call",
+          "markdownDescription": "Denies the todo_call command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the todosync_confirm_deletes command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-todosync-confirm-deletes",
+          "markdownDescription": "Enables the todosync_confirm_deletes command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the todosync_confirm_deletes command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-todosync-confirm-deletes",
+          "markdownDescription": "Denies the todosync_confirm_deletes command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the todosync_connect command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-todosync-connect",
+          "markdownDescription": "Enables the todosync_connect command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the todosync_connect command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-todosync-connect",
+          "markdownDescription": "Denies the todosync_connect command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the todosync_disconnect command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-todosync-disconnect",
+          "markdownDescription": "Enables the todosync_disconnect command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the todosync_disconnect command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-todosync-disconnect",
+          "markdownDescription": "Denies the todosync_disconnect command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the todosync_now command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-todosync-now",
+          "markdownDescription": "Enables the todosync_now command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the todosync_now command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-todosync-now",
+          "markdownDescription": "Denies the todosync_now command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the todosync_set_auto command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-todosync-set-auto",
+          "markdownDescription": "Enables the todosync_set_auto command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the todosync_set_auto command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-todosync-set-auto",
+          "markdownDescription": "Denies the todosync_set_auto command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the todosync_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-todosync-status",
+          "markdownDescription": "Enables the todosync_status command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the todosync_status command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-todosync-status",
+          "markdownDescription": "Denies the todosync_status command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the todosync_wake command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-todosync-wake",
+          "markdownDescription": "Enables the todosync_wake command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the todosync_wake command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-todosync-wake",
+          "markdownDescription": "Denies the todosync_wake command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the ui_mem_set command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-ui-mem-set",
+          "markdownDescription": "Enables the ui_mem_set command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the ui_mem_set command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-ui-mem-set",
+          "markdownDescription": "Denies the ui_mem_set command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the ui_set command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-ui-set",
+          "markdownDescription": "Enables the ui_set command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the ui_set command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-ui-set",
+          "markdownDescription": "Denies the ui_set command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the update_cancel command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-update-cancel",
+          "markdownDescription": "Enables the update_cancel command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the update_cancel command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-update-cancel",
+          "markdownDescription": "Denies the update_cancel command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the update_changelog command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-update-changelog",
+          "markdownDescription": "Enables the update_changelog command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the update_changelog command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-update-changelog",
+          "markdownDescription": "Denies the update_changelog command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the update_check command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-update-check",
+          "markdownDescription": "Enables the update_check command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the update_check command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-update-check",
+          "markdownDescription": "Denies the update_check command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the update_drop command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-update-drop",
+          "markdownDescription": "Enables the update_drop command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the update_drop command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-update-drop",
+          "markdownDescription": "Denies the update_drop command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the update_fetch command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-update-fetch",
+          "markdownDescription": "Enables the update_fetch command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the update_fetch command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-update-fetch",
+          "markdownDescription": "Denies the update_fetch command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the update_folder_of command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-update-folder-of",
+          "markdownDescription": "Enables the update_folder_of command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the update_folder_of command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-update-folder-of",
+          "markdownDescription": "Denies the update_folder_of command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the update_folder_set command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-update-folder-set",
+          "markdownDescription": "Enables the update_folder_set command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the update_folder_set command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-update-folder-set",
+          "markdownDescription": "Denies the update_folder_set command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the update_handover command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-update-handover",
+          "markdownDescription": "Enables the update_handover command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the update_handover command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-update-handover",
+          "markdownDescription": "Denies the update_handover command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the update_rollback_ask command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-update-rollback-ask",
+          "markdownDescription": "Enables the update_rollback_ask command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the update_rollback_ask command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-update-rollback-ask",
+          "markdownDescription": "Denies the update_rollback_ask command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the update_rollback_handover command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-update-rollback-handover",
+          "markdownDescription": "Enables the update_rollback_handover command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the update_rollback_handover command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-update-rollback-handover",
+          "markdownDescription": "Denies the update_rollback_handover command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the update_save_fail_text command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-update-save-fail-text",
+          "markdownDescription": "Enables the update_save_fail_text command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the update_save_fail_text command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-update-save-fail-text",
+          "markdownDescription": "Denies the update_save_fail_text command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the update_skip command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-update-skip",
+          "markdownDescription": "Enables the update_skip command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the update_skip command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-update-skip",
+          "markdownDescription": "Denies the update_skip command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the update_stage command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-update-stage",
+          "markdownDescription": "Enables the update_stage command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the update_stage command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-update-stage",
+          "markdownDescription": "Denies the update_stage command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the update_startup command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-update-startup",
+          "markdownDescription": "Enables the update_startup command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the update_startup command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-update-startup",
+          "markdownDescription": "Denies the update_startup command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the update_state command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-update-state",
+          "markdownDescription": "Enables the update_state command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the update_state command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-update-state",
+          "markdownDescription": "Denies the update_state command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the ws_close command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-ws-close",
+          "markdownDescription": "Enables the ws_close command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the ws_close command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-ws-close",
+          "markdownDescription": "Denies the ws_close command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the ws_move command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-ws-move",
+          "markdownDescription": "Enables the ws_move command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the ws_move command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-ws-move",
+          "markdownDescription": "Denies the ws_move command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the ws_open command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-ws-open",
+          "markdownDescription": "Enables the ws_open command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the ws_open command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-ws-open",
+          "markdownDescription": "Denies the ws_open command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the ws_reset_order command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-ws-reset-order",
+          "markdownDescription": "Enables the ws_reset_order command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the ws_reset_order command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-ws-reset-order",
+          "markdownDescription": "Denies the ws_reset_order command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the ws_set_active command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-ws-set-active",
+          "markdownDescription": "Enables the ws_set_active command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the ws_set_active command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-ws-set-active",
+          "markdownDescription": "Denies the ws_set_active command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the ws_set_order command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-ws-set-order",
+          "markdownDescription": "Enables the ws_set_order command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the ws_set_order command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-ws-set-order",
+          "markdownDescription": "Denies the ws_set_order command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the ws_set_ratio command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-ws-set-ratio",
+          "markdownDescription": "Enables the ws_set_ratio command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the ws_set_ratio command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-ws-set-ratio",
+          "markdownDescription": "Denies the ws_set_ratio command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the ws_set_split command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-ws-set-split",
+          "markdownDescription": "Enables the ws_set_split command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the ws_set_split command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-ws-set-split",
+          "markdownDescription": "Denies the ws_set_split command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the ws_update_meta command without any pre-configured scope.",
+          "type": "string",
+          "const": "allow-ws-update-meta",
+          "markdownDescription": "Enables the ws_update_meta command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the ws_update_meta command without any pre-configured scope.",
+          "type": "string",
+          "const": "deny-ws-update-meta",
+          "markdownDescription": "Denies the ws_update_meta command without any pre-configured scope."
+        },
+        {
+          "description": "허브 화면의 작업 공간·도구·설정·할 일 동기화·앱 대표색·공통 명령 전부(실행 파일을 바꾸는 명령·떠 있는 창 명령 제외)\n#### This default permission set includes:\n\n- `allow-app-color-set`\n- `allow-app-colors`\n- `allow-app-info`\n- `allow-app-theme-set`\n- `allow-bom-check-default-name`\n- `allow-bom-check-drop-kinds`\n- `allow-bom-check-export`\n- `allow-bom-check-meta`\n- `allow-bom-check-paste`\n- `allow-bom-check-read-excel`\n- `allow-bom-check-rules-folder`\n- `allow-bom-check-run`\n- `allow-bom-check-view`\n- `allow-bom-compare-clipboard`\n- `allow-bom-compare-compare`\n- `allow-bom-compare-export`\n- `allow-bom-compare-meta`\n- `allow-bom-compare-parse`\n- `allow-bom-compare-view`\n- `allow-clipboard-write`\n- `allow-conf-backups-dir`\n- `allow-conf-changelog`\n- `allow-conf-clock-desk-scale-set`\n- `allow-conf-clock-state`\n- `allow-conf-clock-style-set`\n- `allow-conf-clock-theme-set`\n- `allow-conf-diag-heartbeat`\n- `allow-conf-diag-report`\n- `allow-conf-export`\n- `allow-conf-export-name`\n- `allow-conf-import-apply`\n- `allow-conf-import-open`\n- `allow-conf-import-preview`\n- `allow-conf-is-settings-zip`\n- `allow-conf-label-set`\n- `allow-conf-location-move`\n- `allow-conf-location-plan`\n- `allow-conf-location-state`\n- `allow-conf-location-use`\n- `allow-conf-migration`\n- `allow-conf-tools`\n- `allow-conf-window-set`\n- `allow-conf-window-state`\n- `allow-dialog-folder`\n- `allow-dialog-open-file`\n- `allow-dialog-save-file`\n- `allow-drawing-index-auto-check`\n- `allow-drawing-index-cancel`\n- `allow-drawing-index-check-reload`\n- `allow-drawing-index-classify-paths`\n- `allow-drawing-index-copy-files`\n- `allow-drawing-index-drawer-title`\n- `allow-drawing-index-export`\n- `allow-drawing-index-flag`\n- `allow-drawing-index-open-plan`\n- `allow-drawing-index-open-target`\n- `allow-drawing-index-paste-terms`\n- `allow-drawing-index-preview`\n- `allow-drawing-index-recent-add`\n- `allow-drawing-index-roots-add`\n- `allow-drawing-index-roots-save`\n- `allow-drawing-index-rules-save`\n- `allow-drawing-index-scan`\n- `allow-drawing-index-search`\n- `allow-drawing-index-search-many`\n- `allow-drawing-index-show-folder`\n- `allow-drawing-index-sort-order`\n- `allow-drawing-index-state`\n- `allow-drawing-index-status`\n- `allow-drawing-path-cancel`\n- `allow-drawing-path-class-excl`\n- `allow-drawing-path-classify-paths`\n- `allow-drawing-path-count-files`\n- `allow-drawing-path-distribute`\n- `allow-drawing-path-exclusion`\n- `allow-drawing-path-info`\n- `allow-drawing-path-last-dist`\n- `allow-drawing-path-norm`\n- `allow-drawing-path-open-all`\n- `allow-drawing-path-open-one`\n- `allow-drawing-path-process`\n- `allow-drawing-path-read-classes`\n- `allow-drawing-path-reopen`\n- `allow-drawing-path-subst`\n- `allow-dwg-edit-drop-folder`\n- `allow-dwg-edit-meta`\n- `allow-dwg-edit-preview`\n- `allow-dwg-edit-rules-load`\n- `allow-dwg-edit-rules-paste`\n- `allow-dwg-edit-rules-save`\n- `allow-dwg-edit-run`\n- `allow-dwg-edit-stop`\n- `allow-dwg-edit-view`\n- `allow-feedback-hint-done`\n- `allow-feedback-send`\n- `allow-feedback-startup`\n- `allow-feedback-state`\n- `allow-labels-clear-usage`\n- `allow-labels-get`\n- `allow-labels-tags-get`\n- `allow-labels-tags-save`\n- `allow-labels-usage`\n- `allow-preset-apply`\n- `allow-preset-delete`\n- `allow-preset-move`\n- `allow-preset-overwrite`\n- `allow-preset-rename`\n- `allow-preset-save`\n- `allow-settings-get`\n- `allow-settings-replace`\n- `allow-settings-save`\n- `allow-shell-open`\n- `allow-shortcuts-apply`\n- `allow-shortcuts-can-reveal`\n- `allow-shortcuts-filter`\n- `allow-shortcuts-icon-apply`\n- `allow-shortcuts-icon-data`\n- `allow-shortcuts-icon-info`\n- `allow-shortcuts-icon-thumbs`\n- `allow-shortcuts-launch`\n- `allow-shortcuts-layout`\n- `allow-shortcuts-load`\n- `allow-shortcuts-path-exists`\n- `allow-shortcuts-reveal`\n- `allow-shortcuts-scan`\n- `allow-shortcuts-stat`\n- `allow-shortcuts-system-libs`\n- `allow-todo-call`\n- `allow-todosync-confirm-deletes`\n- `allow-todosync-connect`\n- `allow-todosync-disconnect`\n- `allow-todosync-now`\n- `allow-todosync-set-auto`\n- `allow-todosync-status`\n- `allow-todosync-wake`\n- `allow-ui-mem-set`\n- `allow-ui-set`\n- `allow-ws-close`\n- `allow-ws-move`\n- `allow-ws-open`\n- `allow-ws-reset-order`\n- `allow-ws-set-active`\n- `allow-ws-set-order`\n- `allow-ws-set-ratio`\n- `allow-ws-set-split`\n- `allow-ws-update-meta`",
+          "type": "string",
+          "const": "default",
+          "markdownDescription": "허브 화면의 작업 공간·도구·설정·할 일 동기화·앱 대표색·공통 명령 전부(실행 파일을 바꾸는 명령·떠 있는 창 명령 제외)\n#### This default permission set includes:\n\n- `allow-app-color-set`\n- `allow-app-colors`\n- `allow-app-info`\n- `allow-app-theme-set`\n- `allow-bom-check-default-name`\n- `allow-bom-check-drop-kinds`\n- `allow-bom-check-export`\n- `allow-bom-check-meta`\n- `allow-bom-check-paste`\n- `allow-bom-check-read-excel`\n- `allow-bom-check-rules-folder`\n- `allow-bom-check-run`\n- `allow-bom-check-view`\n- `allow-bom-compare-clipboard`\n- `allow-bom-compare-compare`\n- `allow-bom-compare-export`\n- `allow-bom-compare-meta`\n- `allow-bom-compare-parse`\n- `allow-bom-compare-view`\n- `allow-clipboard-write`\n- `allow-conf-backups-dir`\n- `allow-conf-changelog`\n- `allow-conf-clock-desk-scale-set`\n- `allow-conf-clock-state`\n- `allow-conf-clock-style-set`\n- `allow-conf-clock-theme-set`\n- `allow-conf-diag-heartbeat`\n- `allow-conf-diag-report`\n- `allow-conf-export`\n- `allow-conf-export-name`\n- `allow-conf-import-apply`\n- `allow-conf-import-open`\n- `allow-conf-import-preview`\n- `allow-conf-is-settings-zip`\n- `allow-conf-label-set`\n- `allow-conf-location-move`\n- `allow-conf-location-plan`\n- `allow-conf-location-state`\n- `allow-conf-location-use`\n- `allow-conf-migration`\n- `allow-conf-tools`\n- `allow-conf-window-set`\n- `allow-conf-window-state`\n- `allow-dialog-folder`\n- `allow-dialog-open-file`\n- `allow-dialog-save-file`\n- `allow-drawing-index-auto-check`\n- `allow-drawing-index-cancel`\n- `allow-drawing-index-check-reload`\n- `allow-drawing-index-classify-paths`\n- `allow-drawing-index-copy-files`\n- `allow-drawing-index-drawer-title`\n- `allow-drawing-index-export`\n- `allow-drawing-index-flag`\n- `allow-drawing-index-open-plan`\n- `allow-drawing-index-open-target`\n- `allow-drawing-index-paste-terms`\n- `allow-drawing-index-preview`\n- `allow-drawing-index-recent-add`\n- `allow-drawing-index-roots-add`\n- `allow-drawing-index-roots-save`\n- `allow-drawing-index-rules-save`\n- `allow-drawing-index-scan`\n- `allow-drawing-index-search`\n- `allow-drawing-index-search-many`\n- `allow-drawing-index-show-folder`\n- `allow-drawing-index-sort-order`\n- `allow-drawing-index-state`\n- `allow-drawing-index-status`\n- `allow-drawing-path-cancel`\n- `allow-drawing-path-class-excl`\n- `allow-drawing-path-classify-paths`\n- `allow-drawing-path-count-files`\n- `allow-drawing-path-distribute`\n- `allow-drawing-path-exclusion`\n- `allow-drawing-path-info`\n- `allow-drawing-path-last-dist`\n- `allow-drawing-path-norm`\n- `allow-drawing-path-open-all`\n- `allow-drawing-path-open-one`\n- `allow-drawing-path-process`\n- `allow-drawing-path-read-classes`\n- `allow-drawing-path-reopen`\n- `allow-drawing-path-subst`\n- `allow-dwg-edit-drop-folder`\n- `allow-dwg-edit-meta`\n- `allow-dwg-edit-preview`\n- `allow-dwg-edit-rules-load`\n- `allow-dwg-edit-rules-paste`\n- `allow-dwg-edit-rules-save`\n- `allow-dwg-edit-run`\n- `allow-dwg-edit-stop`\n- `allow-dwg-edit-view`\n- `allow-feedback-hint-done`\n- `allow-feedback-send`\n- `allow-feedback-startup`\n- `allow-feedback-state`\n- `allow-labels-clear-usage`\n- `allow-labels-get`\n- `allow-labels-tags-get`\n- `allow-labels-tags-save`\n- `allow-labels-usage`\n- `allow-preset-apply`\n- `allow-preset-delete`\n- `allow-preset-move`\n- `allow-preset-overwrite`\n- `allow-preset-rename`\n- `allow-preset-save`\n- `allow-settings-get`\n- `allow-settings-replace`\n- `allow-settings-save`\n- `allow-shell-open`\n- `allow-shortcuts-apply`\n- `allow-shortcuts-can-reveal`\n- `allow-shortcuts-filter`\n- `allow-shortcuts-icon-apply`\n- `allow-shortcuts-icon-data`\n- `allow-shortcuts-icon-info`\n- `allow-shortcuts-icon-thumbs`\n- `allow-shortcuts-launch`\n- `allow-shortcuts-layout`\n- `allow-shortcuts-load`\n- `allow-shortcuts-path-exists`\n- `allow-shortcuts-reveal`\n- `allow-shortcuts-scan`\n- `allow-shortcuts-stat`\n- `allow-shortcuts-system-libs`\n- `allow-todo-call`\n- `allow-todosync-confirm-deletes`\n- `allow-todosync-connect`\n- `allow-todosync-disconnect`\n- `allow-todosync-now`\n- `allow-todosync-set-auto`\n- `allow-todosync-status`\n- `allow-todosync-wake`\n- `allow-ui-mem-set`\n- `allow-ui-set`\n- `allow-ws-close`\n- `allow-ws-move`\n- `allow-ws-open`\n- `allow-ws-reset-order`\n- `allow-ws-set-active`\n- `allow-ws-set-order`\n- `allow-ws-set-ratio`\n- `allow-ws-set-split`\n- `allow-ws-update-meta`"
+        },
+        {
+          "description": "실행 파일을 바꾸는 명령 — 업데이트 풀기·교체·되돌리기·확인과 다시 시작. 받던 허브 단독판 창은 걷었다(R0748)\n#### This permission set includes:\n\n- `allow-conf-restart`\n- `allow-update-cancel`\n- `allow-update-changelog`\n- `allow-update-check`\n- `allow-update-drop`\n- `allow-update-fetch`\n- `allow-update-folder-of`\n- `allow-update-folder-set`\n- `allow-update-handover`\n- `allow-update-rollback-ask`\n- `allow-update-rollback-handover`\n- `allow-update-save-fail-text`\n- `allow-update-skip`\n- `allow-update-stage`\n- `allow-update-startup`\n- `allow-update-state`",
+          "type": "string",
+          "const": "owner",
+          "markdownDescription": "실행 파일을 바꾸는 명령 — 업데이트 풀기·교체·되돌리기·확인과 다시 시작. 받던 허브 단독판 창은 걷었다(R0748)\n#### This permission set includes:\n\n- `allow-conf-restart`\n- `allow-update-cancel`\n- `allow-update-changelog`\n- `allow-update-check`\n- `allow-update-drop`\n- `allow-update-fetch`\n- `allow-update-folder-of`\n- `allow-update-folder-set`\n- `allow-update-handover`\n- `allow-update-rollback-ask`\n- `allow-update-rollback-handover`\n- `allow-update-save-fail-text`\n- `allow-update-skip`\n- `allow-update-stage`\n- `allow-update-startup`\n- `allow-update-state`"
+        },
+        {
+          "description": "떠 있는 창 명령 — 알람 울림·바탕화면 시계·회의 창·도구 모음/탭 새 창(R0748). 단독판 창과 떠 있는 창이 받는다\n#### This permission set includes:\n\n- `allow-float-actions-take`\n- `allow-float-alarm-act`\n- `allow-float-alarm-fit`\n- `allow-float-all-off`\n- `allow-float-all-on`\n- `allow-float-can-open`\n- `allow-float-clock-fit`\n- `allow-float-clock-next`\n- `allow-float-clock-popup`\n- `allow-float-clock-scale`\n- `allow-float-clock-set`\n- `allow-float-clock-set-on`\n- `allow-float-clock-tick`\n- `allow-float-close-ack`\n- `allow-float-close-me`\n- `allow-float-flush-all`\n- `allow-float-flush-done`\n- `allow-float-info`\n- `allow-float-meeting-down`\n- `allow-float-meeting-ontop`\n- `allow-float-meeting-open`\n- `allow-float-meeting-poll`\n- `allow-float-ready`\n- `allow-float-set-ontop`\n- `allow-float-show-main`\n- `allow-float-tab-forget`\n- `allow-float-tab-front`\n- `allow-float-tab-list`\n- `allow-float-tab-open`\n- `allow-float-task-edit`\n- `allow-float-toolbox-choose`\n- `allow-float-toolbox-open`",
+          "type": "string",
+          "const": "float",
+          "markdownDescription": "떠 있는 창 명령 — 알람 울림·바탕화면 시계·회의 창·도구 모음/탭 새 창(R0748). 단독판 창과 떠 있는 창이 받는다\n#### This permission set includes:\n\n- `allow-float-actions-take`\n- `allow-float-alarm-act`\n- `allow-float-alarm-fit`\n- `allow-float-all-off`\n- `allow-float-all-on`\n- `allow-float-can-open`\n- `allow-float-clock-fit`\n- `allow-float-clock-next`\n- `allow-float-clock-popup`\n- `allow-float-clock-scale`\n- `allow-float-clock-set`\n- `allow-float-clock-set-on`\n- `allow-float-clock-tick`\n- `allow-float-close-ack`\n- `allow-float-close-me`\n- `allow-float-flush-all`\n- `allow-float-flush-done`\n- `allow-float-info`\n- `allow-float-meeting-down`\n- `allow-float-meeting-ontop`\n- `allow-float-meeting-open`\n- `allow-float-meeting-poll`\n- `allow-float-ready`\n- `allow-float-set-ontop`\n- `allow-float-show-main`\n- `allow-float-tab-forget`\n- `allow-float-tab-front`\n- `allow-float-tab-list`\n- `allow-float-tab-open`\n- `allow-float-task-edit`\n- `allow-float-toolbox-choose`\n- `allow-float-toolbox-open`"
+        }
+      ]
+    }
+  }
+}

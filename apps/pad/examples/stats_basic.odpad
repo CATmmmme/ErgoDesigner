@@ -1,0 +1,67 @@
+{
+  "id": "example-stats-basic",
+  "meta": {
+    "title": "기술 통계",
+    "format_version": {
+      "major": 1,
+      "minor": 7
+    },
+    "units_system": "SI",
+    "page": {
+      "size": "A4",
+      "orientation": "portrait"
+    }
+  },
+  "sections": [
+    {
+      "id": "s1",
+      "kind": "flow",
+      "regions": [
+        {
+          "id": "r1",
+          "type": "text",
+          "calc_on": true,
+          "body": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "표본 평균·표준편차(N−1)와 모집단 표준편차(N). 값은 예시 입력이다."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "r2",
+          "type": "math",
+          "calc_on": true,
+          "source": "d := [12, 15, 11, 14, 13]"
+        },
+        {
+          "id": "r3",
+          "type": "math",
+          "calc_on": true,
+          "source": "m := mean(d)"
+        },
+        {
+          "id": "r4",
+          "type": "math",
+          "calc_on": true,
+          "source": "s := stdev(d)"
+        },
+        {
+          "id": "r5",
+          "type": "math",
+          "calc_on": true,
+          "source": "ps := pstdev(d)"
+        }
+      ],
+      "children": []
+    }
+  ]
+}

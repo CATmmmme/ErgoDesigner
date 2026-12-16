@@ -1,0 +1,55 @@
+{
+  "id": "example-condition-if",
+  "meta": {
+    "title": "조건 분기 if",
+    "format_version": {
+      "major": 1,
+      "minor": 7
+    },
+    "units_system": "SI",
+    "page": {
+      "size": "A4",
+      "orientation": "portrait"
+    }
+  },
+  "sections": [
+    {
+      "id": "s1",
+      "kind": "flow",
+      "regions": [
+        {
+          "id": "r1",
+          "type": "text",
+          "calc_on": true,
+          "body": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "`if(조건, 참일 때, 거짓일 때)` — 고른 쪽만 계산하고 단위는 그대로 유지한다."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "r2",
+          "type": "math",
+          "calc_on": true,
+          "source": "x := 7"
+        },
+        {
+          "id": "r3",
+          "type": "math",
+          "calc_on": true,
+          "source": "y := if(x > 5, 1 m, 2 m)"
+        }
+      ],
+      "children": []
+    }
+  ]
+}

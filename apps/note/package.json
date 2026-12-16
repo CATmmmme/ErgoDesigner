@@ -1,0 +1,15 @@
+{
+  "name": "ergo-note",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "ErgoNote 설치형(Tauri 2) 빌드 도구. 앱 자체는 web/ 정적 파일 그대로.",
+  "scripts": {
+    "tauri": "tauri",
+    "dev": "tauri dev",
+    "build": "tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.12.4"
+  }
+}

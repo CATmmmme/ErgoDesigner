@@ -1,0 +1,16 @@
+/* 설정·업데이트(W9) — 진행 막대·경로 줄. 색은 tokens.css 변수만 */
+.dialog .df { flex-wrap: wrap; }
+.conf-prog { display: flex; flex-direction: column; gap: 8px; min-width: 0; white-space: normal; }
+.conf-bar { height: 10px; border-radius: var(--r-pill); background: var(--field); border: 1px solid var(--field-line); overflow: hidden; }
+/* 채움은 늘 막대 전체 폭이고 transform 으로 밀어 넣는다(R0721 — width·margin-left 애니메이션은 레이아웃을 다시 잰다). 진행률 = --p(0~1, JS 가 정함) */
+.conf-bar > i { display: block; height: 100%; width: 100%; background: var(--fill); border-radius: var(--r-pill); transform: translateX(calc((var(--p, 0) - 1) * 100%)); transition: transform var(--motion-base, 150ms) var(--ease-move, linear); }
+.conf-bar.busy > i { width: 35%; transform: none; transition: none; animation: conf-slide 1.1s ease-in-out infinite alternate; }
+@keyframes conf-slide { from { transform: translateX(0); } to { transform: translateX(185.7%); } }   /* 막대 폭의 65% = 채움 폭(35%)의 185.7% */
+@media (prefers-reduced-motion: reduce) { .conf-bar.busy > i { width: 100%; animation: hub-busy-fade 1.1s ease-in-out infinite alternate; } }
+:root[data-reduce-motion] .conf-bar.busy > i { width: 100%; animation: hub-busy-fade 1.1s ease-in-out infinite alternate; }
+.conf-bar-text { color: var(--text-faint); font-size: calc(12px * var(--k)); min-height: calc(16px * var(--k)); }
+.conf-path { display: flex; align-items: center; gap: 8px; min-width: 0; white-space: normal; }
+.conf-path > .lbl { flex: none; color: var(--text-muted); }
+.conf-path > .input { flex: 1 1 auto; min-width: 0; }
+.conf-msg { color: var(--error-ink); min-height: calc(18px * var(--k)); }
+.dialog label.chk input { accent-color: var(--primary); width: 16px; height: 16px; }

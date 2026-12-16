@@ -1,0 +1,257 @@
+{
+  "id": "library-section-round_tube",
+  "meta": {
+    "title": "단면 성질 블록 — 원관",
+    "format_version": {
+      "major": 1,
+      "minor": 7
+    },
+    "units_system": "SI",
+    "page": {
+      "size": "A4",
+      "orientation": "portrait"
+    }
+  },
+  "sections": [
+    {
+      "id": "s1",
+      "kind": "flow",
+      "regions": [],
+      "children": [
+        {
+          "id": "def",
+          "name": "블록 정의 — 단면 성질 — 원관(둥근 파이프)",
+          "kind": "flow",
+          "regions": [
+            {
+              "id": "r1",
+              "type": "text",
+              "calc_on": true,
+              "body": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "heading",
+                    "attrs": {
+                      "level": 1
+                    },
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "단면 성질 — 원관(둥근 파이프)"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "원관(속 빈 원형 단면)의 단면 성질 블록 정의. 입력은 D(바깥지름)·t(두께), 결과는 A·Ix·Iy(같은 값)·Zx·Zy·ix·iy. 필릿 개념이 없다(모서리 없음). t = D/2 이면 중실 원."
+                      }
+                    ]
+                  },
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "계산 방식 — 안지름 d = D − 2t, A = π(D² − d²)/4, I = π(D⁴ − d⁴)/64, W = I/(D/2), i = √(I/A). 식은 닫힌 형이고 근사가 없다. 선형 탄성 굽힘의 단면 성질만(비틀림 극관성 J = 2I 는 식 한 줄이라 뺐다)."
+                      }
+                    ]
+                  },
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "적용 범위 — 두께가 일정한 원형 단면(조립 오차·타원 변형·용접 이음 없음). 치수가 안 맞으면(t ≥ D/2 초과, 0 이하) 오류 값. 출처: Wikipedia 'List of second moments of area'(CC BY-SA 4.0) https://en.wikipedia.org/wiki/List_of_second_moments_of_area (조회 2026-11-20) 'Hollow circle'(I = π(r₂⁴ − r₁⁴)/4 를 지름으로 쓴 것과 같음), SCI Blue Book 해설 '3. Section properties' https://ihsbb.steel-sci.com/explanatory-notes/properties/ (조회 2026-11-20) — 단면 이차 모멘트는 모서리 반경·필릿을 넣어 계산, i = √(I/A), 탄성 단면계수 W = I/(극단 섬유까지 거리). 규격 표 값은 싣지 않는다. Z 는 탄성 단면계수(AISC 표의 S 에 해당, 소성 단면계수 아님)."
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "id": "r2",
+              "type": "math",
+              "calc_on": true,
+              "source": "D := 60.5 mm",
+              "memo": "입력: 바깥지름 (기본값은 계산 확인용 임의 값 — 규격 호칭과 치수가 같더라도 규격 표 값이 아니라 치수로 계산한 값이다 [AI 제안])"
+            },
+            {
+              "id": "r3",
+              "type": "math",
+              "calc_on": true,
+              "source": "t := 3.2 mm",
+              "memo": "입력: 두께 (기본값은 계산 확인용 임의 값 — 규격 호칭과 치수가 같더라도 규격 표 값이 아니라 치수로 계산한 값이다 [AI 제안])"
+            },
+            {
+              "id": "r4",
+              "type": "math",
+              "calc_on": true,
+              "source": "ok := if(D > 0 mm and t > 0 mm and 2 t <= D + 0.000001 mm, 1, 1 / 0)",
+              "memo": "검사: 치수가 양수이고 서로 들어맞는지(두께가 바깥지름의 반을 넘지 않는지). '이하' 한계(t = D/2 중실 등)는 정확히 그 값도 통과하도록 1 nm(0.000001 mm)의 부동소수 여유를 둔다 [AI 제안]. 어기면 `1 / 0` 으로 0 나누기 오류가 나서 이 줄과 아래 모든 결과가 오류가 된다(식이 아니라 입력 검사) [AI 제안]."
+            },
+            {
+              "id": "r5",
+              "type": "math",
+              "calc_on": true,
+              "source": "Dc := D * ok",
+              "memo": "검사된 입력: D 에 ok(1 또는 오류)를 곱한 값. 아래 식은 이 값만 쓴다."
+            },
+            {
+              "id": "r6",
+              "type": "math",
+              "calc_on": true,
+              "source": "tc := t * ok",
+              "memo": "검사된 입력: t 에 ok(1 또는 오류)를 곱한 값. 아래 식은 이 값만 쓴다."
+            },
+            {
+              "id": "r7",
+              "type": "math",
+              "calc_on": true,
+              "source": "dd := Dc - 2 * tc",
+              "memo": "보조: 안지름."
+            },
+            {
+              "id": "r8",
+              "type": "math",
+              "calc_on": true,
+              "source": "A := π / 4 * (Dc^2 - dd^2)",
+              "memo": "출처: 원환 면적 π(r₂² − r₁²) = π(D² − d²)/4. 기본 정의 ∫dA."
+            },
+            {
+              "id": "r9",
+              "type": "math",
+              "calc_on": true,
+              "source": "Ix := π / 64 * (Dc^4 - dd^4)",
+              "memo": "출처: Wikipedia 'List of second moments of area'(CC BY-SA 4.0) https://en.wikipedia.org/wiki/List_of_second_moments_of_area (조회 2026-11-20) 'Hollow circle' I_x = π(r₂⁴ − r₁⁴)/4 = π(D⁴ − d⁴)/64."
+            },
+            {
+              "id": "r10",
+              "type": "math",
+              "calc_on": true,
+              "source": "Iy := Ix",
+              "memo": "출처: 원은 모든 중심축의 I 가 같다(같은 위 Hollow circle 식, I_x = I_y)."
+            },
+            {
+              "id": "r11",
+              "type": "math",
+              "calc_on": true,
+              "source": "Zx := 2 * Ix / Dc",
+              "memo": "출처: W = I / 극단 섬유까지 거리(D/2). SCI Blue Book 해설 '3. Section properties' https://ihsbb.steel-sci.com/explanatory-notes/properties/ (조회 2026-11-20) — 단면 이차 모멘트는 모서리 반경·필릿을 넣어 계산, i = √(I/A), 탄성 단면계수 W = I/(극단 섬유까지 거리). Z 는 탄성 단면계수(AISC 표의 S 에 해당, 소성 단면계수 아님)."
+            },
+            {
+              "id": "r12",
+              "type": "math",
+              "calc_on": true,
+              "source": "Zy := 2 * Iy / Dc",
+              "memo": "출처: 같은 정의. SCI Blue Book 해설 '3. Section properties' https://ihsbb.steel-sci.com/explanatory-notes/properties/ (조회 2026-11-20) — 단면 이차 모멘트는 모서리 반경·필릿을 넣어 계산, i = √(I/A), 탄성 단면계수 W = I/(극단 섬유까지 거리). Z 는 탄성 단면계수(AISC 표의 S 에 해당, 소성 단면계수 아님)."
+            },
+            {
+              "id": "r13",
+              "type": "math",
+              "calc_on": true,
+              "source": "ix := sqrt(Ix / A)",
+              "memo": "출처: i = √(I/A). SCI Blue Book 해설 '3. Section properties' https://ihsbb.steel-sci.com/explanatory-notes/properties/ (조회 2026-11-20) — 단면 이차 모멘트는 모서리 반경·필릿을 넣어 계산, i = √(I/A), 탄성 단면계수 W = I/(극단 섬유까지 거리)"
+            },
+            {
+              "id": "r14",
+              "type": "math",
+              "calc_on": true,
+              "source": "iy := sqrt(Iy / A)",
+              "memo": "출처: 같은 정의. SCI Blue Book 해설 '3. Section properties' https://ihsbb.steel-sci.com/explanatory-notes/properties/ (조회 2026-11-20) — 단면 이차 모멘트는 모서리 반경·필릿을 넣어 계산, i = √(I/A), 탄성 단면계수 W = I/(극단 섬유까지 거리)"
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "ex",
+          "name": "예제",
+          "kind": "flow",
+          "regions": [
+            {
+              "id": "r15",
+              "type": "text",
+              "calc_on": true,
+              "body": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "예제 구역 — 정의 구역의 블록에 치수를 넣은 인스턴스. 예제 치수는 계산 확인용 임의 값이다 — 규격 호칭과 치수가 같더라도 규격 표 값은 싣지 않았고 성질은 모두 치수로 계산한 값이다. 시험(crates/pad-core/tests/library_shapes.rs)이 독립 수치 적분(단면을 얇게 썬 합산)과 견준다. 값은 `인스턴스.A`·`.Ix` 같이 읽는다."
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "id": "r16",
+              "type": "text",
+              "calc_on": true,
+              "body": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "예제 1: 바깥지름 60.5 mm, 두께 3.2 mm(계산 확인용 임의 치수)."
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "id": "r17",
+              "type": "block",
+              "calc_on": true,
+              "def": "def",
+              "inputs": {
+                "D": "60.5 mm",
+                "t": "3.2 mm"
+              }
+            },
+            {
+              "id": "r18",
+              "type": "text",
+              "calc_on": true,
+              "body": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "예제 2: 바깥지름 100 mm, 두께 50 mm(= 중실 원). I = πD⁴/64."
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "id": "r19",
+              "type": "block",
+              "calc_on": true,
+              "def": "def",
+              "inputs": {
+                "D": "100 mm",
+                "t": "50 mm"
+              }
+            }
+          ],
+          "children": []
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "print",
+  "description": "숨은 인쇄 창(print-*): 그리기를 마쳤다는 신호(doc_print_ready) 하나만. 창 조작·다른 명령 권한은 없다.",
+  "windows": [
+    "print-*"
+  ],
+  "permissions": [
+    "pad:allow-doc-print-ready"
+  ]
+}

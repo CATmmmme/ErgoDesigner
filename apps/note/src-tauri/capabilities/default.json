@@ -1,0 +1,32 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "주 창(웹뷰 main): note 플러그인 명령(볼트·.html 보기·앱 대표색·동기화 서버 허용·고지문)과 폴더 고르기 대화와, 그 대화로 고른 볼트 폴더 안 읽기(큰 파일 동기화용 조각 읽기 open·seek·read 포함)·쓰기·옮기기·지우기·목록·바뀜 알림만. 정해 둔 파일 범위 없음(고른 폴더만 실행 중 범위에 더해짐). 창 틀은 웹 쪽 제목 줄로 그려 창 끌기·최소화·최대화·닫기와 트레이용 숨기기·보이기·앞으로만 더함. 바깥 주소 접속 권한 없음(동기화 서버 주소는 allow_sync_server 가 그 주소 하나만 더함).",
+  "webviews": ["main"],
+  "permissions": [
+    "core:default",
+    "note:default",
+    "core:window:allow-start-dragging",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-close",
+    "core:window:allow-hide",
+    "core:window:allow-show",
+    "core:window:allow-unminimize",
+    "core:window:allow-set-focus",
+    "dialog:allow-open",
+    "fs:allow-read-dir",
+    "fs:allow-read-file",
+    "fs:allow-open",
+    "fs:allow-seek",
+    "fs:allow-read",
+    "fs:allow-write-file",
+    "fs:allow-mkdir",
+    "fs:allow-remove",
+    "fs:allow-rename",
+    "fs:allow-stat",
+    "fs:allow-exists",
+    "fs:allow-watch",
+    "fs:allow-unwatch"
+  ]
+}

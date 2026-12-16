@@ -1,0 +1,10 @@
+품번	TEST-ASM-200
+품명	가짜 규격 시험
+규격	가짜 A
+
+No	P/N	Rev	Part Name	Description	소요량	단위
+1	SPC-001	00	볼트	M4x10	2	EA
+2	SPC-002	00	가링	P10	4	EA
+3	SPC-003	00	와셔		4	EA
+4	SPC-004	00	너트	M4	4	EA
+비고	가짜 A

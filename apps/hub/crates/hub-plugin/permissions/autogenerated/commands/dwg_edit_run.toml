@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-dwg-edit-run"
+description = "Enables the dwg_edit_run command without any pre-configured scope."
+commands.allow = ["dwg_edit_run"]
+
+[[permission]]
+identifier = "deny-dwg-edit-run"
+description = "Denies the dwg_edit_run command without any pre-configured scope."
+commands.deny = ["dwg_edit_run"]

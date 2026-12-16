@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-xlsx-to-table"
+description = "Enables the xlsx_to_table command without any pre-configured scope."
+commands.allow = ["xlsx_to_table"]
+
+[[permission]]
+identifier = "deny-xlsx-to-table"
+description = "Denies the xlsx_to_table command without any pre-configured scope."
+commands.deny = ["xlsx_to_table"]

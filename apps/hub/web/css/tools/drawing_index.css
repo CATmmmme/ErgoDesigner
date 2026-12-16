@@ -1,0 +1,60 @@
+/* 도면 검색 — 도면 복사와 같은 부품(`drawing_path.css` 의 `.dp-*`)을 쓰고, 여기는 검색 화면에만 있는 `.di-*` 를 둔다. 뿌리는 `.t-drawing-path.di-root`.
+   색은 tokens.css·theme.css 의 변수, 글자·높이는 var(--k)(글자 크기 배율). 인라인 style 속성은 쓰지 않는다(CSP) — 계산되는 값은 CSSOM 으로 변수(--c·--tint·--dw)에만. */
+.t-drawing-path .di-main > * { flex: none; }
+.t-drawing-path .di-main > .di-body { flex: 1 1 auto; }
+
+.t-drawing-path .di-top { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.t-drawing-path .di-query { flex: 1 1 auto; min-width: 0; }
+.t-drawing-path .di-path { flex: 0 1 240px; width: 240px; min-width: 80px; }
+.t-drawing-path .di-opts { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; min-width: 0; }
+.t-drawing-path .di-count { flex: 1 1 160px; min-width: 0; color: var(--text-muted); font-size: var(--fs-small); }
+
+/* 대상 폴더 칩 */
+.t-drawing-path .di-chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
+.t-drawing-path .di-chips:empty { display: none; }
+.t-drawing-path .di-chip { display: inline-flex; align-items: center; gap: 6px; height: var(--h-sm); padding: 0 12px; border: 1px solid var(--edge); border-radius: var(--r-pill); background: transparent; color: var(--text-faint); font-size: var(--fs-small); max-width: 100%; }
+.t-drawing-path .di-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t-drawing-path .di-chip:hover { background: var(--hover); }
+.t-drawing-path .di-chip.on { background: var(--checked); color: var(--text); border-color: var(--primary); }   /* 고른 칩은 옅은 채움 + 테두리 — 채움(--fill-b)은 실행 단추 하나만(채운 단추 수, 칩 여럿이 모두 켜져 한 묶음에 채움 셋이던 것) */
+.t-drawing-path .di-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--c, var(--text-faint)); }
+
+/* 결과 표 + 상세 창 */
+.t-drawing-path .di-body { display: flex; gap: 0; min-height: 160px; min-width: 0; align-items: stretch; }
+.t-drawing-path .di-body > .dp-table { flex: 1 1 0; height: auto; min-width: 0; }
+.t-drawing-path .di-body.narrow.open > .dp-table { display: none; }
+.t-drawing-path .di-table .dp-tr.tinted { box-shadow: inset 3px 0 0 var(--tint); }
+.t-drawing-path .di-table .dp-tr.flash { background: color-mix(in srgb, var(--primary) 22%, transparent); }
+.t-drawing-path .di-table .dp-tr.st-완료 .dp-td:first-child { color: var(--ok-ink); font-weight: 600; }
+.t-drawing-path .di-table .dp-td:nth-child(n+3) { font-family: var(--font-mono); font-size: var(--fs-small); }
+.t-drawing-path .di-vgrip { flex: none; width: 10px; cursor: col-resize; position: relative; touch-action: none; }
+.t-drawing-path .di-vgrip::after { content: ""; position: absolute; top: 20%; bottom: 20%; left: 4px; width: 2px; border-radius: 2px; background: var(--hair); }
+.t-drawing-path .di-vgrip:hover::after { background: color-mix(in srgb, var(--primary) 60%, transparent); }
+.t-drawing-path .di-drawer { flex: none; width: var(--dw, 100%); min-width: 0; overflow-y: auto; border: 1px solid var(--edge); border-radius: var(--r-tile); background: var(--inner); padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; }
+.t-drawing-path .di-body:not(.narrow) .di-drawer { width: var(--dw, 340px); }
+.t-drawing-path .di-dhead { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; }
+.t-drawing-path .di-dtitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.t-drawing-path .di-drawer hr { border: 0; border-top: 1px solid var(--hair); margin: 2px 0; width: 100%; }
+.t-drawing-path .di-dline { word-break: break-all; user-select: text; -webkit-user-select: text; line-height: 1.5; }
+.t-drawing-path .di-dline.mono { font-family: var(--font-mono); font-size: var(--fs-small); }
+.t-drawing-path .di-preview { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.t-drawing-path .di-pimg { display: block; max-width: 100%; height: auto; border-radius: 8px; background: #fff; }
+.t-drawing-path .di-pimg.small { max-height: 200px; width: auto; }
+.t-drawing-path .di-pname { color: var(--text-muted); font-size: var(--fs-small); word-break: break-all; }
+
+/* 아래 줄 */
+.t-drawing-path .di-foot { gap: 6px; }
+.t-drawing-path .di-index { white-space: pre-line; font-family: var(--font-mono); font-size: var(--fs-small); line-height: 1.5; user-select: text; -webkit-user-select: text; word-break: break-all; max-height: calc(84px * var(--k)); overflow-y: auto; }
+.t-drawing-path .di-index.muted { color: var(--text-muted); }
+.t-drawing-path .di-index.warn { color: var(--warn-ink); }
+.t-drawing-path .di-index.error { color: var(--error-ink); }
+.t-drawing-path .di-index.ok { color: var(--ok-ink); }
+.t-drawing-path .di-progress { white-space: pre-wrap; font-family: var(--font-mono); font-size: var(--fs-small); line-height: 1.5; word-break: break-all; color: var(--text-muted); max-height: calc(90px * var(--k)); overflow-y: auto; user-select: text; -webkit-user-select: text; }
+
+/* 대상 폴더 창 · 규칙 창 */
+.dp-modal.di-rootsdlg .dp-table.di-roots-table { height: 150px; }
+.dp-modal.di-rootsdlg .dp-listed .dp-table { height: 150px; }
+.dp-modal.di-rootsdlg .dp-pathrow { display: flex; gap: 8px; align-items: center; }
+.dp-modal.di-rootsdlg .dp-pathrow .input { flex: 1; min-width: 0; }
+.dp-modal .dp-tr.st-경고 { color: var(--warn-ink); }
+.dp-modal .dp-tr.st-오류 { color: var(--error-ink); }
+.dp-modal.di-rulesdlg .dp-flow { align-items: center; }

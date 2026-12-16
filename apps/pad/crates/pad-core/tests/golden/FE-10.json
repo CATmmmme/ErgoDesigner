@@ -1,0 +1,27 @@
+{
+  "id": "FE-10",
+  "title": "Ansys VM191 두 원통 Hertz 접촉(평면변형) — 반폭 1.20 mm",
+  "document": "FE-10.odpad",
+  "source": {
+    "solver_file": "OdysseySolver/benchmarks/cases/fe.json",
+    "solver_commit": "338c3b4",
+    "lines": "257-283",
+    "literature": [
+      "Ansys Inc., Mechanical APDL Verification Manual VM191 — Hertz contact between two cylinders, Ansys VM 2023 — 입력·목표값(b = 1.20 mm, d = −0.4181 mm) — v251 공개 도움말 [https://ansyshelp.ansys.com/public/Views/Secured/corp/v251/en/ans_vm/Hlp_V_VM191.html]",
+      "N. Chandrasekaran, W.E. Haisler, R.E. Goforth, A finite element solution method for contact problems with friction, Finite Elements in Analysis and Design 3, 39–56 1987 — VM191 원 출처 [10.1016/0168-874x(87)90032-1]"
+    ]
+  },
+  "pad_tol": {
+    "rel": 0.004166666666666667,
+    "source": "정답 1.20 mm 는 Ansys VM191 문헌 인쇄값(소수 둘째 자리) — 마지막 인쇄 자리(0.01 mm)의 반 단위 0.005 mm 를 정답 1.20 으로 나눈 상대값 (docs/rules/verify.md 허용오차는 정답의 인쇄 자릿수에 맞춘다). 솔버 tol_rel 은 출력에만 쓴다."
+  },
+  "reference": {
+    "b": {
+      "value": 1.2,
+      "unit": "mm",
+      "tol_rel": 0.05,
+      "tol_source": "±5%(기본) — 검산 √(4FR*/πE*) = 1.1997"
+    }
+  },
+  "notes": "솔버 사례 status=pending: 솔버 기능 없음 — orca_solver.fe.roller_model 은 롤러–평면 블록만(두 원통 모델 없음). 반무한체 쪽은 CT-02 로 같은 식을 채점. / 솔버 notes: 조사 보고의 접근량 d = −0.4181 mm 는 원문 정의(기준점) 미확인이라 넣지 않음."
+}

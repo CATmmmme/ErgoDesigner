@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-float-tab-list"
+description = "Enables the float_tab_list command without any pre-configured scope."
+commands.allow = ["float_tab_list"]
+
+[[permission]]
+identifier = "deny-float-tab-list"
+description = "Denies the float_tab_list command without any pre-configured scope."
+commands.deny = ["float_tab_list"]

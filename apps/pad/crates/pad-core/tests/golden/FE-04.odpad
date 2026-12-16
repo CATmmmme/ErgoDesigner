@@ -1,0 +1,93 @@
+{
+  "id": "golden-fe-04",
+  "meta": {
+    "title": "골든 FE-04 — Lamé 두꺼운 원통 내압(평면변형) — 안쪽 원주 응력·반경 변위",
+    "format_version": {
+      "major": 1,
+      "minor": 7
+    },
+    "units_system": "SI"
+  },
+  "sections": [
+    {
+      "id": "main",
+      "name": "Lamé 두꺼운 원통 내압(평면변형) — 안쪽 원주 응력·반경 변위",
+      "kind": "flow",
+      "regions": [
+        {
+          "id": "src",
+          "type": "text",
+          "calc_on": false,
+          "body": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "FE-04 Lamé 두꺼운 원통 내압(평면변형). 식 출처: Timoshenko & Goodier, Theory of Elasticity 3rd ed. (McGraw-Hill 1970) 두꺼운 원통 Lamé 해 — 쪽 미확인(표준식, 솔버 closed_form.py lame_cylinder). 바깥 압력 0: C1 = p a²/(b²−a²), C2 = p a² b²/(b²−a²), σθ(a) = C1 + C2/a², 평면변형 u = (1+ν)/E·[(1−2ν)C1·r + C2/r]."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "r_in",
+          "type": "math",
+          "calc_on": true,
+          "source": "r_in := 10 mm"
+        },
+        {
+          "id": "r_out",
+          "type": "math",
+          "calc_on": true,
+          "source": "r_out := 20 mm"
+        },
+        {
+          "id": "p_in",
+          "type": "math",
+          "calc_on": true,
+          "source": "p_in := 100 MPa"
+        },
+        {
+          "id": "E",
+          "type": "math",
+          "calc_on": true,
+          "source": "E := 210000 MPa"
+        },
+        {
+          "id": "nu",
+          "type": "math",
+          "calc_on": true,
+          "source": "nu := 0.3"
+        },
+        {
+          "id": "C1",
+          "type": "math",
+          "calc_on": true,
+          "source": "C1 := p_in*r_in^2/(r_out^2 - r_in^2)"
+        },
+        {
+          "id": "C2",
+          "type": "math",
+          "calc_on": true,
+          "source": "C2 := p_in*r_in^2*r_out^2/(r_out^2 - r_in^2)"
+        },
+        {
+          "id": "sigma_theta_inner",
+          "type": "math",
+          "calc_on": true,
+          "source": "sigma_theta_inner := C1 + C2/r_in^2"
+        },
+        {
+          "id": "u_inner",
+          "type": "math",
+          "calc_on": true,
+          "source": "u_inner := (1 + nu)/E*((1 - 2*nu)*C1*r_in + C2/r_in)"
+        }
+      ]
+    }
+  ]
+}

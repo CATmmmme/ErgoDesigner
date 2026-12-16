@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-conf-clock-desk-scale-set"
+description = "Enables the conf_clock_desk_scale_set command without any pre-configured scope."
+commands.allow = ["conf_clock_desk_scale_set"]
+
+[[permission]]
+identifier = "deny-conf-clock-desk-scale-set"
+description = "Denies the conf_clock_desk_scale_set command without any pre-configured scope."
+commands.deny = ["conf_clock_desk_scale_set"]

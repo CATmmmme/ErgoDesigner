@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-feedback-startup"
+description = "Enables the feedback_startup command without any pre-configured scope."
+commands.allow = ["feedback_startup"]
+
+[[permission]]
+identifier = "deny-feedback-startup"
+description = "Denies the feedback_startup command without any pre-configured scope."
+commands.deny = ["feedback_startup"]

@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-ws-move"
+description = "Enables the ws_move command without any pre-configured scope."
+commands.allow = ["ws_move"]
+
+[[permission]]
+identifier = "deny-ws-move"
+description = "Denies the ws_move command without any pre-configured scope."
+commands.deny = ["ws_move"]

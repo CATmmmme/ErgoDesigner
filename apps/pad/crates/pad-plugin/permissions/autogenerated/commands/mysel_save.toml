@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-mysel-save"
+description = "Enables the mysel_save command without any pre-configured scope."
+commands.allow = ["mysel_save"]
+
+[[permission]]
+identifier = "deny-mysel-save"
+description = "Denies the mysel_save command without any pre-configured scope."
+commands.deny = ["mysel_save"]

@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-library-dir-open"
+description = "Enables the library_dir_open command without any pre-configured scope."
+commands.allow = ["library_dir_open"]
+
+[[permission]]
+identifier = "deny-library-dir-open"
+description = "Denies the library_dir_open command without any pre-configured scope."
+commands.deny = ["library_dir_open"]

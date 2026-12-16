@@ -1,0 +1,37 @@
+{
+  "format": "odyssey-selector-project",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "saved_at": "2026-11-10T12:00:00+09:00",
+  "graph": {
+    "nodes": [
+      {
+        "id": "n1",
+        "kind": "number",
+        "params": {
+          "value": 9007199254740993,
+          "neg": -0,
+          "flt": 3.0,
+          "exp": 1e5,
+          "plain": 1.5
+        }
+      }
+    ],
+    "links": []
+  },
+  "scores": {
+    "10": 1.50,
+    "2": 2,
+    "b": 3
+  },
+  "view": {
+    "nodes": {
+      "n1": {
+        "pos": [
+          40.0,
+          40
+        ]
+      }
+    }
+  }
+}

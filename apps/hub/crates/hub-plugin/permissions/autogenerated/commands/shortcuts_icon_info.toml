@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-shortcuts-icon-info"
+description = "Enables the shortcuts_icon_info command without any pre-configured scope."
+commands.allow = ["shortcuts_icon_info"]
+
+[[permission]]
+identifier = "deny-shortcuts-icon-info"
+description = "Denies the shortcuts_icon_info command without any pre-configured scope."
+commands.deny = ["shortcuts_icon_info"]

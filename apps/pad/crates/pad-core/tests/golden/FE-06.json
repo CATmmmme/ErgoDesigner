@@ -1,0 +1,27 @@
+{
+  "id": "FE-06",
+  "title": "정사각 박판 4변 고정 균일 압력 — 중앙 처짐(α = 0.00126532)",
+  "document": "FE-06.odpad",
+  "source": {
+    "solver_file": "OdysseySolver/benchmarks/cases/fe.json",
+    "solver_commit": "338c3b4",
+    "lines": "151-178",
+    "literature": [
+      "S.P. Timoshenko, S. Woinowsky-Krieger, Theory of Plates and Shells, 2nd ed., McGraw-Hill 1959 — Table 35 (b/a=1 α=0.00126) — 쪽 미확인 [https://arxiv.org/abs/1001.3016]",
+      "M. Batista, Uniformly Loaded Rectangular Thin Plates with Symmetrical Boundary Conditions, arXiv:1001.3016 2010 — CCCC b/a=1 α = 0.00126532 [https://arxiv.org/abs/1001.3016]"
+    ]
+  },
+  "pad_tol": {
+    "rel": 1e-09,
+    "source": "정답이 솔버 benchmarks/closed_form.py 가 배정밀도(f64)로 계산한 값이다 — 연산 순서 차이만 허용하는 상대 1e-9 (docs/rules/verify.md 허용오차는 정답의 인쇄 자릿수에 맞춘다). 솔버 사례의 tol_rel 은 FE 해석용이라 판정에 쓰지 않고 출력에만 쓴다."
+  },
+  "reference": {
+    "w_center": {
+      "value": 0.6579664,
+      "unit": "mm",
+      "tol_rel": 0.05,
+      "tol_source": "±5%(기본)"
+    }
+  },
+  "notes": "솔버 notes: 고정 = 가장자리 절점 1~6 자유도 0(CalculiX 셸 회전 자유도)."
+}

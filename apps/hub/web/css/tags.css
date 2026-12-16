@@ -1,0 +1,32 @@
+/* 태그 관리(web/js/tags.js) — 색 라벨 이름 붙이기 창. 색·크기는 tokens.css·theme.css 변수만. 안쪽 클래스는 모두 `.tg-` 로 시작해 다른 화면과 겹치지 않는다. */
+.tg-dialog { width: min(640px, 100%); max-height: calc(100vh - 32px); }   /* 칸이 많아 창보다 길어지면 본문만 스크롤(.scrim 안쪽 여백 16px×2) */
+.tg-dialog .tg-body { overflow-y: auto; min-height: 0; padding: 2px; }
+.tg-page { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.tg-help { margin: 0; color: var(--text-muted); line-height: 1.55; font-size: var(--fs-small); }
+.tg-scope { display: flex; align-items: center; gap: 8px; color: var(--text-muted); }
+.tg-scope-sel { appearance: auto; padding: 0 10px; cursor: pointer; }
+.tg-scope-sel option { background: var(--card); color: var(--text); }
+
+.tg-box { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.tg-h { margin: 6px 0 0; font-size: var(--fs-ui); font-weight: 700; }
+.tg-none { color: var(--text-faint); padding: 2px 4px; }
+.tg-row { display: grid; grid-template-columns: 12px 5.4em minmax(0, 1fr) minmax(0, 1.5fr) auto; align-items: center; gap: 6px 8px; min-width: 0; }
+.tg-dot { width: 12px; height: 12px; border-radius: 50%; display: block; }
+.tg-cname { color: var(--text-muted); white-space: nowrap; }
+.tg-in { width: 100%; min-width: 0; }
+.tg-act { display: inline-flex; gap: 4px; align-items: center; }
+.tg-freehead { margin-top: 6px; color: var(--text-muted); }
+.tg-free { display: flex; flex-wrap: wrap; gap: 6px; }
+.tg-chip { background: var(--inner); color: var(--chip-ink, var(--hue)); }   /* 색 이름 단추 — 글자색이 그 색(--hue, tags.js 가 준다). DrawBOM 색이면 본문색(--chip-ink) */
+:root[data-theme="light"] .tg-chip { color: var(--text); }
+.tg-chip span::first-letter { color: var(--hue); }   /* 밝은 판 — 이름 글자는 본문색, 색 견본 ● 만 그 색(노랑 이름이 밝은 판에서 1.66:1) */
+
+.tg-new { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid var(--hair); }
+.tg-new-t { color: var(--text-muted); }
+.tg-color { width: 44px; height: var(--h-btn); padding: 2px; border: 1px solid var(--field-line); border-radius: var(--r-pill); background: var(--field); cursor: pointer; }
+.tg-new-name { flex: 1 1 110px; min-width: 80px; }
+.tg-msg { margin: 0; min-height: 1.4em; color: var(--text-muted); }
+.tg-msg.warn { color: var(--warn-ink); }
+.tg-confirm { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-radius: var(--r-pane); background: var(--warn-bg); }
+.tg-warn { margin: 0; color: var(--warn-ink); line-height: 1.55; }
+.tg-confirm-b { display: flex; flex-wrap: wrap; gap: 8px; }

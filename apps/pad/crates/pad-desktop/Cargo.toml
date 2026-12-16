@@ -1,0 +1,28 @@
+[package]
+name = "pad-desktop"
+version = "0.1.0"
+description = "ErgoPad 설치형(단독판) — 패드 화면을 창에 띄우고 트레이·단일 실행만 맡는다. 나머지는 ergo-pad-plugin(R0714)"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[[bin]]
+name = "ergo-pad"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "=2.7.4", features = [] }
+
+[dependencies]
+pad-app = { path = "../pad-app" }
+ergo-pad-plugin = { path = "../pad-plugin", features = ["tray"] }
+ergo-common = { path = "../../../../orca-ui/crates/ergo-common" } # 단독판 시작 맨 앞에서 ErgoDesigner 가 켜져 있으면 그쪽 패드 탭으로 넘긴다(designer::defer_to_running, R0714) — orca-ui 공용 crate
+tauri = { version = "=2.12.5", features = ["tray-icon"] }
+tauri-plugin-single-instance = "=2.5.5"
+# 플러그인이 올리지만, 앱 빌드(tauri-build)는 직접 의존한 crate 의 권한 이름만 찾는다.
+tauri-plugin-dialog = "=2.8.3"
+serde_json = "1.0.154"
+
+# 묶음 트레이 본보기(suite_tray_client.rs: Gdi·DataExchange·LibraryLoader·WindowsAndMessaging). 판은 Cargo.lock 의 0.61.2 와 같다. Windows 에서만.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_LibraryLoader", "Win32_UI_WindowsAndMessaging"] }

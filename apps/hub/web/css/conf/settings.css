@@ -1,0 +1,54 @@
+/* 설정 창(W9) — 왼쪽 쪽 목록 + 오른쪽 항목. 색은 tokens.css 변수만, 모서리·높이는 theme.css 값 */
+.dialog.set-win { width: min(940px, 100%); height: min(calc(660px * var(--k)), calc(100vh - 32px)); max-height: calc(100vh - 32px); }
+.dialog.set-win > .db { flex: 1 1 auto; flex-direction: row; overflow: hidden; gap: 14px; white-space: normal; padding: 0; }
+.set-nav { flex: none; width: calc(158px * var(--k)); display: flex; flex-direction: column; gap: 2px; overflow-y: auto; border-right: 1px solid var(--hair); padding: 4px 10px 4px 4px; }   /* 4px = 초점 고리(바깥 3px)가 overflow 에 안 잘릴 여유 */
+.set-nav-i { text-align: left; padding: 7px 12px; border: 0; border-radius: var(--r-pill); background: transparent; color: var(--text-muted); cursor: pointer; }
+.set-nav-i:hover { background: var(--hover); }
+.set-nav-i { position: relative; }
+.set-nav-i[aria-current="page"] { background: var(--checked); color: var(--text); font-weight: 600; }
+.set-nav-i[aria-current="page"]::before { content: ""; position: absolute; left: 6px; top: 22%; bottom: 22%; width: 3px; border-radius: var(--r-pill); background: var(--fill); }
+.set-pane { flex: 1 1 auto; min-width: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; padding: 2px 6px 2px 2px; }
+.set-pane > * { flex: none; }
+.set-h { color: var(--text); font-weight: 600; margin-top: 6px; }
+.set-note { color: var(--text-muted); }
+.set-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.set-line > .input.sync-in { flex: 1 1 calc(200px * var(--k)); max-width: 100%; }   /* [할 일 동기화] 쪽 입력칸 — 폰(360px)에서도 줄바꿈되며 폭 안에 든다 */
+.set-lbl { flex: none; color: var(--text-muted); min-width: calc(88px * var(--k)); }
+.set-sub { padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
+.set-what { color: var(--text-faint); }
+.set-status { white-space: pre-wrap; }
+.set-status[data-level="ok"] { color: var(--ok-ink); }
+.set-status[data-level="warn"] { color: var(--warn-ink); }
+.set-status[data-level="error"] { color: var(--error-ink); }
+.set-warn { color: var(--warn-ink); white-space: pre-wrap; }
+.set-box { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border: 1px solid var(--hair); border-radius: var(--r-ctl, 12px); min-width: 0; }
+.set-pre { width: 100%; min-height: calc(150px * var(--k)); resize: vertical; padding: 8px 10px; border-radius: var(--r-ctl, 12px); background: var(--field); border: 1px solid var(--field-line); font-family: var(--font-mono); font-size: calc(12px * var(--k)); line-height: 1.5; white-space: pre; overflow: auto; }
+.set-lines { display: flex; flex-wrap: wrap; gap: 6px 16px; }
+.input.sel { padding: 0 10px; min-width: 0; }
+input.set-num { width: calc(76px * var(--k)); text-align: right; }
+input.set-color { width: 48px; height: var(--h-btn); padding: 2px; border: 1px solid var(--field-line); border-radius: var(--r-pill); background: transparent; cursor: pointer; }
+.set-sw { flex: none; width: calc(24px * var(--k)); height: calc(24px * var(--k)); padding: 0; border: 1px solid var(--field-line); border-radius: var(--r-pill); cursor: pointer; }   /* 대표색 견본(R0660) */
+.set-sw[aria-pressed="true"] { outline: 2px solid var(--text); outline-offset: 2px; }
+input.set-range { min-width: 0; width: calc(160px * var(--k)); accent-color: var(--primary); }
+.set-radios { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.set-radios label { display: flex; align-items: center; gap: 6px; color: var(--text-muted); }
+.set-radios input { accent-color: var(--primary); }
+.dialog.set-pv { width: min(640px, 100%); }
+.dialog.set-pv .db { white-space: normal; }
+
+/* 화면 구성 관리 창 */
+.dialog.pm-win { width: min(620px, 100%); max-height: calc(100vh - 32px); }
+.dialog.pm-win .db { white-space: normal; min-height: 0; overflow-y: auto; }
+.pm-list { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.pm-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; border-radius: var(--r-ctl, 12px); padding: 2px; }
+.pm-grip { flex: 1 1 calc(180px * var(--k)); min-width: 0; max-width: calc(260px * var(--k)); justify-content: flex-start; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: grab; touch-action: none; }
+.pm-step { flex: none; min-width: var(--h-btn); padding: 0; }
+.pm-row.pm-drag { opacity: 0.5; }
+.pm-row.pm-before { box-shadow: 0 -2px 0 var(--primary); }
+.pm-row.pm-after { box-shadow: 0 2px 0 var(--primary); }
+
+/* 개선 요청 쓰기 */
+.dialog.fb-win { width: min(560px, 100%); max-height: calc(100vh - 32px); }
+.dialog.fb-win .db { white-space: normal; min-height: 0; overflow-y: auto; }
+.fb-body { border-radius: var(--r-ctl, 12px); width: 100%; min-height: calc(160px * var(--k)); padding: 8px 10px; resize: vertical; line-height: 1.5; font-family: inherit; }
+.fb-hint { position: fixed; z-index: 65;   /* 메뉴(70)·대화 상자(80) 아래 — 메뉴가 열리면 말풍선이 항목을 가리지 않음 */ max-width: calc(100vw - 8px); padding: 6px 12px; border-radius: var(--r-ctl, 12px); border: 1px solid var(--hair); background: var(--menu); color: var(--text); cursor: pointer; text-align: left; }

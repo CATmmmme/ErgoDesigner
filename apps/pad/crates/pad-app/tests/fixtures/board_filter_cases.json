@@ -1,0 +1,182 @@
+{
+  "about": "보드 카드 거르기(view.rows·cols·pin) 공용 사례 표 — 보드 설계서 2.4·11절. JS(web/board/filters.js, tests/board_filters.test.js)와 4단계 Rust 내보내기('본 줄' 표)가 같은 표를 읽어 같은 답을 내야 한다. 수 칸 글은 JS String(number) 규칙(ECMAScript Number::toString)을 따른다(결함 찾기 1회차 5). star_cases = 쓴 줄 스냅숏이 표의 어느 줄을 가리키는가(화면 selectorview.js evidenceOf·locateRow 와 Rust export::marked_rows): 스냅숏 하나당 줄 하나, row 자리 먼저, 칸 글은 수는 JS String·참거짓은 빈 글(결함 찾기 1회차 4), expect[n] = 표 n 에서 쓴 줄로 찾은 줄 번호. 표 값은 지어낸 것(카탈로그 값 아님). expect[n] = 표 n 의 {rows: 보일 줄 번호, hidden: 숨긴 줄 수, cols: 보일 열 번호, pin}. used 는 표 번호 → 쓴 줄 번호(늘 보임).",
+  "cases": [
+    {
+      "name": "거르기 없음 = 전부, 배열이 아닌 줄은 줄로 치지 않음",
+      "tables": [{ "columns": ["구분", "a"], "rows": [["가", 1], ["나", 2], "깨진 줄"] }],
+      "view": {},
+      "used": {},
+      "expect": [{ "rows": [0, 1], "hidden": 0, "cols": [0, 1], "pin": "none" }]
+    },
+    {
+      "name": "줄 칩: 열 번호·이름이 맞으면 그 열 값으로, 값은 글로 견줌",
+      "tables": [{ "columns": ["구분", "a", "b"], "rows": [["가", 1, 2], ["나", 3, 4], ["가", 5, 6]] }],
+      "view": { "rows": [{ "table": 0, "col": "b", "at": 2, "keep": ["6", "2"] }] },
+      "used": {},
+      "expect": [{ "rows": [0, 2], "hidden": 1, "cols": [0, 1, 2], "pin": "none" }]
+    },
+    {
+      "name": "줄 칩 열 이름 갈음: 번호 자리 이름이 다르면 같은 이름 첫 열",
+      "tables": [{ "columns": ["새 열", "구분", "a"], "rows": [[0, "가", 1], [0, "나", 2]] }],
+      "view": { "rows": [{ "table": 0, "col": "구분", "at": 0, "keep": ["나"] }] },
+      "used": {},
+      "expect": [{ "rows": [1], "hidden": 1, "cols": [0, 1, 2], "pin": "none" }]
+    },
+    {
+      "name": "낡은 값: 줄 칩 열이 지금 표에 없으면 거르지 않음(항목이 바뀐 편람)",
+      "tables": [{ "columns": ["Dia.", "x"], "rows": [["10", 1], ["12", 2]] }],
+      "view": { "rows": [{ "table": 0, "col": "Size", "at": 0, "keep": ["M6"] }] },
+      "used": {},
+      "expect": [{ "rows": [0, 1], "hidden": 0, "cols": [0, 1], "pin": "none" }]
+    },
+    {
+      "name": "낡은 값: 켠 값이 지금 열에 하나도 없으면 거르지 않음, 일부만 있으면 있는 것만",
+      "tables": [
+        { "columns": ["구분", "a"], "rows": [["가", 1], ["나", 2]] },
+        { "columns": ["구분", "a"], "rows": [["가", 1], ["나", 2], ["다", 3]] }
+      ],
+      "view": { "rows": [{ "table": 0, "col": "구분", "at": 0, "keep": ["없는 값"] }, { "table": 1, "col": "구분", "at": 0, "keep": ["없는 값", "다"] }] },
+      "used": {},
+      "expect": [
+        { "rows": [0, 1], "hidden": 0, "cols": [0, 1], "pin": "none" },
+        { "rows": [2], "hidden": 2, "cols": [0, 1], "pin": "none" }
+      ]
+    },
+    {
+      "name": "낡은 값: 없는 표 번호의 항목은 무시",
+      "tables": [{ "columns": ["구분"], "rows": [["가"], ["나"]] }],
+      "view": { "rows": [{ "table": 5, "col": "구분", "at": 0, "keep": ["가"] }], "cols": [{ "table": 5, "keep": ["구분"], "at": [0] }], "pin": { "table": 5, "row": 0, "cells": ["가"] } },
+      "used": {},
+      "expect": [{ "rows": [0, 1], "hidden": 0, "cols": [0], "pin": "none" }]
+    },
+    {
+      "name": "쓴 줄은 줄 칩과 상관없이 보이고 숨긴 수에서 빠짐",
+      "tables": [{ "columns": ["구분", "a"], "rows": [["가", 1], ["나", 2], ["다", 3], ["나", 4]] }],
+      "view": { "rows": [{ "table": 0, "col": "구분", "at": 0, "keep": ["나"] }] },
+      "used": { "0": [2] },
+      "expect": [{ "rows": [1, 2, 3], "hidden": 1, "cols": [0, 1], "pin": "none" }]
+    },
+    {
+      "name": "열: 같은 이름 열은 번호로 가름",
+      "tables": [{ "columns": ["d", "x", "x", "y"], "rows": [[1, 2, 3, 4]] }],
+      "view": { "cols": [{ "table": 0, "keep": ["d", "x"], "at": [0, 2] }] },
+      "used": {},
+      "expect": [{ "rows": [0], "hidden": 0, "cols": [0, 2], "pin": "none" }]
+    },
+    {
+      "name": "열 이름 갈음: 번호 자리 이름이 다르면 같은 이름(아직 안 쓴) 첫 열, 없는 이름은 버림",
+      "tables": [{ "columns": ["새", "d", "x", "x"], "rows": [[0, 1, 2, 3]] }],
+      "view": { "cols": [{ "table": 0, "keep": ["d", "x", "x", "없음"], "at": [0, 1, 2, 3] }] },
+      "used": {},
+      "expect": [{ "rows": [0], "hidden": 0, "cols": [1, 2, 3], "pin": "none" }]
+    },
+    {
+      "name": "낡은 값: 보일 열이 하나도 안 남으면 전부",
+      "tables": [{ "columns": ["p", "q"], "rows": [[1, 2]] }],
+      "view": { "cols": [{ "table": 0, "keep": ["없음"], "at": [0] }] },
+      "used": {},
+      "expect": [{ "rows": [0], "hidden": 0, "cols": [0, 1], "pin": "none" }]
+    },
+    {
+      "name": "한 구간: 칸 글로 찾음(줄 번호가 바뀌어도), 다른 표는 쓴 줄만",
+      "tables": [
+        { "columns": ["구분", "a"], "rows": [["새 줄", 0], ["가", 1], ["나", 2]] },
+        { "columns": ["k"], "rows": [["p"], ["q"], ["r"]] }
+      ],
+      "view": { "pin": { "table": 0, "row": 0, "cells": ["가", "1"] } },
+      "used": { "1": [2] },
+      "expect": [
+        { "rows": [1], "hidden": 2, "cols": [0, 1], "pin": "here" },
+        { "rows": [2], "hidden": 2, "cols": [0], "pin": "other" }
+      ]
+    },
+    {
+      "name": "한 구간 낡음: 고정한 줄을 못 찾으면 그 표는 전부, 다른 표도 가리지 않음",
+      "tables": [
+        { "columns": ["구분", "a"], "rows": [["가", 9], ["나", 2]] },
+        { "columns": ["k"], "rows": [["p"], ["q"]] }
+      ],
+      "view": { "pin": { "table": 0, "row": 0, "cells": ["가", "1"] } },
+      "used": {},
+      "expect": [
+        { "rows": [0, 1], "hidden": 0, "cols": [0, 1], "pin": "lost" },
+        { "rows": [0, 1], "hidden": 0, "cols": [0], "pin": "none" }
+      ]
+    },
+    {
+      "name": "한 구간이 줄 칩보다 앞섬",
+      "tables": [{ "columns": ["구분", "a"], "rows": [["가", 1], ["나", 2], ["가", 3]] }],
+      "view": { "rows": [{ "table": 0, "col": "구분", "at": 0, "keep": ["나"] }], "pin": { "table": 0, "row": 2, "cells": ["가", "3"] } },
+      "used": {},
+      "expect": [{ "rows": [2], "hidden": 2, "cols": [0, 1], "pin": "here" }]
+    },
+    {
+      "name": "수 칸 글: JS String 과 같다(1e-7·1e+21·-0 은 0·2.50 은 2.5·3.0 은 3·큰 정수)",
+      "tables": [{ "columns": ["v"], "rows": [[0.000001], [1e-7], [1.5e-6], [123456789012345680000], [1e21], [-0.0], [2.50], [3.0], [1e300], [1234.5678], [12345678901234567890123]] }],
+      "view": { "rows": [{ "table": 0, "col": "v", "at": 0, "keep": ["1e-7", "0.0000015", "123456789012345680000", "1e+21", "0", "2.5", "3", "1e+300", "1234.5678", "1.2345678901234568e+22"] }] },
+      "used": {},
+      "expect": [{ "rows": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], "hidden": 1, "cols": [0], "pin": "none" }]
+    }
+  ],
+  "star_cases": [
+    {
+      "name": "수 칸도 별표 줄을 찾는다(3.0 은 \"3\", 2.50 은 \"2.5\")",
+      "tables": [{ "title": "표", "columns": ["두께", "허용"], "rows": [[3.0, 2.50], [4.0, 0.5]] }],
+      "used": [{ "table": "표", "table_index": 0, "row": 0, "columns": ["두께", "허용"], "cells": ["3", "2.5"] }],
+      "expect": [[0]]
+    },
+    {
+      "name": "참거짓 칸은 빈 글(selectorview txt)",
+      "tables": [{ "title": "표", "columns": ["이름", "있음"], "rows": [["가", true], ["나", false]] }],
+      "used": [{ "table": "표", "table_index": 0, "row": 1, "columns": ["이름", "있음"], "cells": ["나", ""] }],
+      "expect": [[1]]
+    },
+    {
+      "name": "칸이 같은 줄이 둘이어도 스냅숏 하나는 줄 하나 — row 자리가 맞으면 그 줄",
+      "tables": [{ "title": "표", "columns": ["종류", "값"], "rows": [["가", "1"], ["나", "2"], ["가", "1"]] }],
+      "used": [{ "table": "표", "table_index": 0, "row": 2, "columns": ["종류", "값"], "cells": ["가", "1"] }],
+      "expect": [[2]]
+    },
+    {
+      "name": "row 자리가 달라졌으면 칸이 같은 첫 줄",
+      "tables": [{ "title": "표", "columns": ["종류", "값"], "rows": [["가", "1"], ["나", "2"], ["가", "1"]] }],
+      "used": [{ "table": "표", "table_index": 0, "row": 1, "columns": ["종류", "값"], "cells": ["가", "1"] }],
+      "expect": [[0]]
+    },
+    {
+      "name": "값이 바뀐 줄은 못 찾는다(없는 것으로)",
+      "tables": [{ "title": "표", "columns": ["종류", "값"], "rows": [["가", "1"]] }],
+      "used": [{ "table": "표", "table_index": 0, "row": 0, "columns": ["종류", "값"], "cells": ["가", "9"] }],
+      "expect": [[]]
+    },
+    {
+      "name": "제목이 같은 표가 둘이면 순번이 맞는 쪽, 다른 표의 줄은 건드리지 않는다",
+      "tables": [{ "title": "표", "columns": ["a"], "rows": [["1"], ["2"]] }, { "title": "표", "columns": ["a"], "rows": [["1"], ["2"]] }],
+      "used": [{ "table": "표", "table_index": 1, "row": 1, "columns": ["a"], "cells": ["2"] }],
+      "expect": [[], [1]]
+    }
+  ],
+  "num_show_cases": {
+    "about": "판 문서 판정 표 계산 열 칸 글(결함 찾기 2회차 5) — 화면 selectorview.js calcCell(numShow = Intl.NumberFormat en-US: 1000 이상은 정수·그 밑은 소수 셋까지, 천 단위 쉼표, 맨 숫자 글도 같게)과 Rust export::screen_calc_cell 이 같은 답을 내야 한다. 기대 글은 node 의 Intl 로 만들었다. [AI 제안] 고른 사례",
+    "cases": [
+      { "cell": 14597.285, "text": "14,597" },
+      { "cell": 1500, "text": "1,500" },
+      { "cell": 999.9996, "text": "1,000" },
+      { "cell": 0.12345, "text": "0.123" },
+      { "cell": 0.0625, "text": "0.063" },
+      { "cell": 0.0005, "text": "0.001" },
+      { "cell": -2500.5, "text": "-2,501" },
+      { "cell": -0.0004, "text": "-0" },
+      { "cell": 12, "text": "12" },
+      { "cell": 1234567.891, "text": "1,234,568" },
+      { "cell": 1e21, "text": "1,000,000,000,000,000,000,000" },
+      { "cell": "12.50", "text": "12.5" },
+      { "cell": "1500.00", "text": "1,500" },
+      { "cell": "-3.14159", "text": "-3.142" },
+      { "cell": "0", "text": "0" },
+      { "cell": "abc", "text": "abc" },
+      { "cell": "", "text": "–" },
+      { "cell": null, "text": "–" }
+    ]
+  }
+}

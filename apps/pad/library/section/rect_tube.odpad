@@ -1,0 +1,375 @@
+{
+  "id": "library-section-rect_tube",
+  "meta": {
+    "title": "단면 성질 블록 — 각관",
+    "format_version": {
+      "major": 1,
+      "minor": 7
+    },
+    "units_system": "SI",
+    "page": {
+      "size": "A4",
+      "orientation": "portrait"
+    }
+  },
+  "sections": [
+    {
+      "id": "s1",
+      "kind": "flow",
+      "regions": [],
+      "children": [
+        {
+          "id": "def",
+          "name": "블록 정의 — 단면 성질 — 각관(사각 파이프, 모서리 반경 포함)",
+          "kind": "flow",
+          "regions": [
+            {
+              "id": "r1",
+              "type": "text",
+              "calc_on": true,
+              "body": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "heading",
+                    "attrs": {
+                      "level": 1
+                    },
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "단면 성질 — 각관(사각 파이프, 모서리 반경 포함)"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "각관(사각 중공 단면)의 단면 성질 블록 정의. 입력은 H(바깥 높이)·B(바깥 폭)·t(두께)·ro(바깥 모서리 반경)·ri(안쪽 모서리 반경), 결과는 A·Ix·Iy·Zx·Zy·ix·iy. 정사각관은 H = B."
+                      }
+                    ]
+                  },
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "계산 방식 — 바깥 둥근 모서리 직사각형에서 안쪽 둥근 모서리 직사각형을 뺀다. 둥근 직사각형은 B×H 직사각형에서 모서리 네 곳의 필릿(spandrel)을 뺀 것이다. 모서리 반경은 계산에 넣었다(ro = ri = 0 이면 날카로운 직사각 중공). 용접 이음·냉간 성형 두께 변화는 없다."
+                      }
+                    ]
+                  },
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "적용 범위 — 두께가 일정하고 두 축에 대칭인 단면. 모서리 반경은 보통 ri = ro − t 로 두지만(식으로 묶지 않고 입력 둘로 받는다) 제조 규격마다 다르다. 치수가 안 맞으면(2t ≥ H·B, 반경이 변을 넘으면, 안쪽 구멍 모서리가 바깥 모서리 밖으로 나가는 ro ≥ ri + (2 + √2) t 이면) 오류 값. 출처: Wikipedia 'List of second moments of area'(CC BY-SA 4.0) https://en.wikipedia.org/wiki/List_of_second_moments_of_area (조회 2026-11-20) 'Rectangular hollow section' (I = (b h³ − b₁ h₁³)/12), 평행축 정리 I = I_c + A d²: Wikipedia 'Second moment of area'(CC BY-SA 4.0) https://en.wikipedia.org/wiki/Second_moment_of_area (조회 2026-11-20), SCI Blue Book 해설 '3. Section properties' https://ihsbb.steel-sci.com/explanatory-notes/properties/ (조회 2026-11-20) — 단면 이차 모멘트는 모서리 반경·필릿을 넣어 계산, i = √(I/A), 탄성 단면계수 W = I/(극단 섬유까지 거리). 규격 표 값은 싣지 않는다. Z 는 탄성 단면계수(AISC 표의 S 에 해당, 소성 단면계수 아님)."
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "id": "r2",
+              "type": "math",
+              "calc_on": true,
+              "source": "H := 100 mm",
+              "memo": "입력: 바깥 높이 (기본값은 계산 확인용 임의 값 — 규격 호칭과 치수가 같더라도 규격 표 값이 아니라 치수로 계산한 값이다 [AI 제안])"
+            },
+            {
+              "id": "r3",
+              "type": "math",
+              "calc_on": true,
+              "source": "B := 60 mm",
+              "memo": "입력: 바깥 폭 (기본값은 계산 확인용 임의 값 — 규격 호칭과 치수가 같더라도 규격 표 값이 아니라 치수로 계산한 값이다 [AI 제안])"
+            },
+            {
+              "id": "r4",
+              "type": "math",
+              "calc_on": true,
+              "source": "t := 4 mm",
+              "memo": "입력: 두께 (기본값은 계산 확인용 임의 값 — 규격 호칭과 치수가 같더라도 규격 표 값이 아니라 치수로 계산한 값이다 [AI 제안])"
+            },
+            {
+              "id": "r5",
+              "type": "math",
+              "calc_on": true,
+              "source": "ro := 6 mm",
+              "memo": "입력: 바깥 모서리 반경. 0 이면 직각 (기본값은 계산 확인용 임의 값 — 규격 호칭과 치수가 같더라도 규격 표 값이 아니라 치수로 계산한 값이다 [AI 제안])"
+            },
+            {
+              "id": "r6",
+              "type": "math",
+              "calc_on": true,
+              "source": "ri := 2 mm",
+              "memo": "입력: 안쪽 모서리 반경. 0 이면 직각 (기본값은 계산 확인용 임의 값 — 규격 호칭과 치수가 같더라도 규격 표 값이 아니라 치수로 계산한 값이다 [AI 제안])"
+            },
+            {
+              "id": "r7",
+              "type": "math",
+              "calc_on": true,
+              "source": "ok := if(t > 0 mm and ro >= 0 mm and ri >= 0 mm and 2 t < H and 2 t < B and 2 ro <= H + 0.000001 mm and 2 ro <= B + 0.000001 mm and 2 ri <= H - 2 t + 0.000001 mm and 2 ri <= B - 2 t + 0.000001 mm and ro < ri + (2 + sqrt(2)) * t, 1, 1 / 0)",
+              "memo": "검사: 치수가 양수이고 서로 들어맞는지(두께가 높이·폭을 넘지 않는지, 필릿이 변에 들어가는지). '이하' 한계(필릿이 변에 꽉 차는 경우 등)는 정확히 그 값도 통과하도록 1 nm(0.000001 mm)의 부동소수 여유를 둔다 [AI 제안]. 어기면 `1 / 0` 으로 0 나누기 오류가 나서 이 줄과 아래 모든 결과가 오류가 된다(식이 아니라 입력 검사) [AI 제안]. 또 안쪽 구멍 모서리가 바깥 모서리 안에 있도록 ro < ri + (2 + √2) t 를 요구한다: 두 모서리 원호의 중심이 대각선으로 ro − t − ri 떨어져 있어, 안쪽 원호의 대각선 끝점이 바깥 원호 안에 있을 조건 √2 (ro − t − ri) + ri < ro 를 풀면 나온다(손유도 [AI 제안]). 한계에서 모서리 대각선 방향 벽 두께가 0 이 되고, 한계를 넘으면 구멍이 바깥으로 나가 없는 면적을 빼므로 값이 실제보다 작게 나오며 크게 넘으면 음수 면적까지 나온다(그래서 엄격한 부등호)."
+            },
+            {
+              "id": "r8",
+              "type": "math",
+              "calc_on": true,
+              "source": "Hc := H * ok",
+              "memo": "검사된 입력: H 에 ok(1 또는 오류)를 곱한 값. 아래 식은 이 값만 쓴다."
+            },
+            {
+              "id": "r9",
+              "type": "math",
+              "calc_on": true,
+              "source": "Bc := B * ok",
+              "memo": "검사된 입력: B 에 ok(1 또는 오류)를 곱한 값. 아래 식은 이 값만 쓴다."
+            },
+            {
+              "id": "r10",
+              "type": "math",
+              "calc_on": true,
+              "source": "tc := t * ok",
+              "memo": "검사된 입력: t 에 ok(1 또는 오류)를 곱한 값. 아래 식은 이 값만 쓴다."
+            },
+            {
+              "id": "r11",
+              "type": "math",
+              "calc_on": true,
+              "source": "roc := ro * ok",
+              "memo": "검사된 입력: ro 에 ok(1 또는 오류)를 곱한 값. 아래 식은 이 값만 쓴다."
+            },
+            {
+              "id": "r12",
+              "type": "math",
+              "calc_on": true,
+              "source": "ric := ri * ok",
+              "memo": "검사된 입력: ri 에 ok(1 또는 오류)를 곱한 값. 아래 식은 이 값만 쓴다."
+            },
+            {
+              "id": "r13",
+              "type": "math",
+              "calc_on": true,
+              "source": "hi := Hc - 2 * tc",
+              "memo": "보조: 안쪽 높이."
+            },
+            {
+              "id": "r14",
+              "type": "math",
+              "calc_on": true,
+              "source": "bi := Bc - 2 * tc",
+              "memo": "보조: 안쪽 폭."
+            },
+            {
+              "id": "r15",
+              "type": "math",
+              "calc_on": true,
+              "source": "k := (10 - 3 * π) / (3 * (4 - π))",
+              "memo": "보조: 필릿 도심이 두 변에서 떨어진 거리 = k r, k ≈ 0.2234. 정사각형·사분원의 변 모멘트 균형에서 손유도 [AI 제안] (사분원 도심 4r/(3π) 는 Wikipedia 'List of second moments of area'(CC BY-SA 4.0) https://en.wikipedia.org/wiki/List_of_second_moments_of_area (조회 2026-11-20) 'Quarter circle')."
+            },
+            {
+              "id": "r16",
+              "type": "math",
+              "calc_on": true,
+              "source": "Aqo := π / 4 * roc^2",
+              "memo": "보조: 사분원 면적. 모서리 필릿(정사각형 한 모서리와 사분원 사이의 면적 spandrel) 면적·도심·도심 관성은 손유도 [AI 제안]: 한 변 r 인 정사각형에서 중심이 맞은 모서리에 있는 사분원을 뺀 것이고, 사분원 값은 Wikipedia 'List of second moments of area'(CC BY-SA 4.0) https://en.wikipedia.org/wiki/List_of_second_moments_of_area (조회 2026-11-20) 'Quarter circle'(변 기준 πr⁴/16, 도심 기준 (π/16−4/(9π))r⁴) 이다. 독립 수치 적분과 견준 시험이 library_shapes.rs 에 있다"
+            },
+            {
+              "id": "r17",
+              "type": "math",
+              "calc_on": true,
+              "source": "Iso := roc^4 / 3 - ((π / 16 - 4 / (9 * π)) * roc^4 + Aqo * (roc - 4 * roc / (3 * π))^2)",
+              "memo": "보조: 필릿(spandrel)의 모서리 변에 대한 관성 = 정사각형 r⁴/3 에서 사분원(도심 기준 + 평행축)을 뺀 값. 모서리 필릿(정사각형 한 모서리와 사분원 사이의 면적 spandrel) 면적·도심·도심 관성은 손유도 [AI 제안]: 한 변 r 인 정사각형에서 중심이 맞은 모서리에 있는 사분원을 뺀 것이고, 사분원 값은 Wikipedia 'List of second moments of area'(CC BY-SA 4.0) https://en.wikipedia.org/wiki/List_of_second_moments_of_area (조회 2026-11-20) 'Quarter circle'(변 기준 πr⁴/16, 도심 기준 (π/16−4/(9π))r⁴) 이다. 독립 수치 적분과 견준 시험이 library_shapes.rs 에 있다"
+            },
+            {
+              "id": "r18",
+              "type": "math",
+              "calc_on": true,
+              "source": "Aso := roc^2 - Aqo",
+              "memo": "보조: 필릿 면적 = (1−π/4) r². 모서리 필릿(정사각형 한 모서리와 사분원 사이의 면적 spandrel) 면적·도심·도심 관성은 손유도 [AI 제안]: 한 변 r 인 정사각형에서 중심이 맞은 모서리에 있는 사분원을 뺀 것이고, 사분원 값은 Wikipedia 'List of second moments of area'(CC BY-SA 4.0) https://en.wikipedia.org/wiki/List_of_second_moments_of_area (조회 2026-11-20) 'Quarter circle'(변 기준 πr⁴/16, 도심 기준 (π/16−4/(9π))r⁴) 이다. 독립 수치 적분과 견준 시험이 library_shapes.rs 에 있다"
+            },
+            {
+              "id": "r19",
+              "type": "math",
+              "calc_on": true,
+              "source": "Ico := Iso - Aso * (k * roc)^2",
+              "memo": "보조: 필릿 자기 도심축에 대한 관성(두 축 같음, 대각 대칭). 모서리 필릿(정사각형 한 모서리와 사분원 사이의 면적 spandrel) 면적·도심·도심 관성은 손유도 [AI 제안]: 한 변 r 인 정사각형에서 중심이 맞은 모서리에 있는 사분원을 뺀 것이고, 사분원 값은 Wikipedia 'List of second moments of area'(CC BY-SA 4.0) https://en.wikipedia.org/wiki/List_of_second_moments_of_area (조회 2026-11-20) 'Quarter circle'(변 기준 πr⁴/16, 도심 기준 (π/16−4/(9π))r⁴) 이다. 독립 수치 적분과 견준 시험이 library_shapes.rs 에 있다"
+            },
+            {
+              "id": "r20",
+              "type": "math",
+              "calc_on": true,
+              "source": "Aqi := π / 4 * ric^2",
+              "memo": "보조: 사분원 면적. 모서리 필릿(정사각형 한 모서리와 사분원 사이의 면적 spandrel) 면적·도심·도심 관성은 손유도 [AI 제안]: 한 변 r 인 정사각형에서 중심이 맞은 모서리에 있는 사분원을 뺀 것이고, 사분원 값은 Wikipedia 'List of second moments of area'(CC BY-SA 4.0) https://en.wikipedia.org/wiki/List_of_second_moments_of_area (조회 2026-11-20) 'Quarter circle'(변 기준 πr⁴/16, 도심 기준 (π/16−4/(9π))r⁴) 이다. 독립 수치 적분과 견준 시험이 library_shapes.rs 에 있다"
+            },
+            {
+              "id": "r21",
+              "type": "math",
+              "calc_on": true,
+              "source": "Isi := ric^4 / 3 - ((π / 16 - 4 / (9 * π)) * ric^4 + Aqi * (ric - 4 * ric / (3 * π))^2)",
+              "memo": "보조: 필릿(spandrel)의 모서리 변에 대한 관성 = 정사각형 r⁴/3 에서 사분원(도심 기준 + 평행축)을 뺀 값. 모서리 필릿(정사각형 한 모서리와 사분원 사이의 면적 spandrel) 면적·도심·도심 관성은 손유도 [AI 제안]: 한 변 r 인 정사각형에서 중심이 맞은 모서리에 있는 사분원을 뺀 것이고, 사분원 값은 Wikipedia 'List of second moments of area'(CC BY-SA 4.0) https://en.wikipedia.org/wiki/List_of_second_moments_of_area (조회 2026-11-20) 'Quarter circle'(변 기준 πr⁴/16, 도심 기준 (π/16−4/(9π))r⁴) 이다. 독립 수치 적분과 견준 시험이 library_shapes.rs 에 있다"
+            },
+            {
+              "id": "r22",
+              "type": "math",
+              "calc_on": true,
+              "source": "Asi := ric^2 - Aqi",
+              "memo": "보조: 필릿 면적 = (1−π/4) r². 모서리 필릿(정사각형 한 모서리와 사분원 사이의 면적 spandrel) 면적·도심·도심 관성은 손유도 [AI 제안]: 한 변 r 인 정사각형에서 중심이 맞은 모서리에 있는 사분원을 뺀 것이고, 사분원 값은 Wikipedia 'List of second moments of area'(CC BY-SA 4.0) https://en.wikipedia.org/wiki/List_of_second_moments_of_area (조회 2026-11-20) 'Quarter circle'(변 기준 πr⁴/16, 도심 기준 (π/16−4/(9π))r⁴) 이다. 독립 수치 적분과 견준 시험이 library_shapes.rs 에 있다"
+            },
+            {
+              "id": "r23",
+              "type": "math",
+              "calc_on": true,
+              "source": "Ici := Isi - Asi * (k * ric)^2",
+              "memo": "보조: 필릿 자기 도심축에 대한 관성(두 축 같음, 대각 대칭). 모서리 필릿(정사각형 한 모서리와 사분원 사이의 면적 spandrel) 면적·도심·도심 관성은 손유도 [AI 제안]: 한 변 r 인 정사각형에서 중심이 맞은 모서리에 있는 사분원을 뺀 것이고, 사분원 값은 Wikipedia 'List of second moments of area'(CC BY-SA 4.0) https://en.wikipedia.org/wiki/List_of_second_moments_of_area (조회 2026-11-20) 'Quarter circle'(변 기준 πr⁴/16, 도심 기준 (π/16−4/(9π))r⁴) 이다. 독립 수치 적분과 견준 시험이 library_shapes.rs 에 있다"
+            },
+            {
+              "id": "r24",
+              "type": "math",
+              "calc_on": true,
+              "source": "A := (Bc * Hc - 4 * Aso) - (bi * hi - 4 * Asi)",
+              "memo": "출처: 바깥 둥근 직사각형 면적(B H − 4 As) 에서 안쪽 것을 뺀다. 기본 정의 ∫dA."
+            },
+            {
+              "id": "r25",
+              "type": "math",
+              "calc_on": true,
+              "source": "Ix := (Bc * Hc^3 / 12 - 4 * (Ico + Aso * (Hc / 2 - k * roc)^2)) - (bi * hi^3 / 12 - 4 * (Ici + Asi * (hi / 2 - k * ric)^2))",
+              "memo": "출처: 속 빈 직사각형 I = (b h³ − b₁ h₁³)/12(Wikipedia 'List of second moments of area'(CC BY-SA 4.0) https://en.wikipedia.org/wiki/List_of_second_moments_of_area (조회 2026-11-20) 'Rectangular hollow section') 에서 모서리 필릿 네 곳의 평행축 정리 보정(평행축 정리 I = I_c + A d²: Wikipedia 'Second moment of area'(CC BY-SA 4.0) https://en.wikipedia.org/wiki/Second_moment_of_area (조회 2026-11-20)): 모서리 필릿 도심 높이 = H/2 − k r."
+            },
+            {
+              "id": "r26",
+              "type": "math",
+              "calc_on": true,
+              "source": "Iy := (Hc * Bc^3 / 12 - 4 * (Ico + Aso * (Bc / 2 - k * roc)^2)) - (hi * bi^3 / 12 - 4 * (Ici + Asi * (bi / 2 - k * ric)^2))",
+              "memo": "출처: 같은 식, 폭 방향."
+            },
+            {
+              "id": "r27",
+              "type": "math",
+              "calc_on": true,
+              "source": "Zx := 2 * Ix / Hc",
+              "memo": "출처: W = I / 극단 섬유까지 거리(H/2). SCI Blue Book 해설 '3. Section properties' https://ihsbb.steel-sci.com/explanatory-notes/properties/ (조회 2026-11-20) — 단면 이차 모멘트는 모서리 반경·필릿을 넣어 계산, i = √(I/A), 탄성 단면계수 W = I/(극단 섬유까지 거리). Z 는 탄성 단면계수(AISC 표의 S 에 해당, 소성 단면계수 아님)."
+            },
+            {
+              "id": "r28",
+              "type": "math",
+              "calc_on": true,
+              "source": "Zy := 2 * Iy / Bc",
+              "memo": "출처: 같은 정의, 거리 B/2. SCI Blue Book 해설 '3. Section properties' https://ihsbb.steel-sci.com/explanatory-notes/properties/ (조회 2026-11-20) — 단면 이차 모멘트는 모서리 반경·필릿을 넣어 계산, i = √(I/A), 탄성 단면계수 W = I/(극단 섬유까지 거리). Z 는 탄성 단면계수(AISC 표의 S 에 해당, 소성 단면계수 아님)."
+            },
+            {
+              "id": "r29",
+              "type": "math",
+              "calc_on": true,
+              "source": "ix := sqrt(Ix / A)",
+              "memo": "출처: i = √(I/A). SCI Blue Book 해설 '3. Section properties' https://ihsbb.steel-sci.com/explanatory-notes/properties/ (조회 2026-11-20) — 단면 이차 모멘트는 모서리 반경·필릿을 넣어 계산, i = √(I/A), 탄성 단면계수 W = I/(극단 섬유까지 거리)"
+            },
+            {
+              "id": "r30",
+              "type": "math",
+              "calc_on": true,
+              "source": "iy := sqrt(Iy / A)",
+              "memo": "출처: 같은 정의. SCI Blue Book 해설 '3. Section properties' https://ihsbb.steel-sci.com/explanatory-notes/properties/ (조회 2026-11-20) — 단면 이차 모멘트는 모서리 반경·필릿을 넣어 계산, i = √(I/A), 탄성 단면계수 W = I/(극단 섬유까지 거리)"
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "ex",
+          "name": "예제",
+          "kind": "flow",
+          "regions": [
+            {
+              "id": "r31",
+              "type": "text",
+              "calc_on": true,
+              "body": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "예제 구역 — 정의 구역의 블록에 치수를 넣은 인스턴스. 예제 치수는 계산 확인용 임의 값이다 — 규격 호칭과 치수가 같더라도 규격 표 값은 싣지 않았고 성질은 모두 치수로 계산한 값이다. 시험(crates/pad-core/tests/library_shapes.rs)이 독립 수치 적분(단면을 얇게 썬 합산)과 견준다. 값은 `인스턴스.A`·`.Ix` 같이 읽는다."
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "id": "r32",
+              "type": "text",
+              "calc_on": true,
+              "body": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "예제 1: 100 × 60, t 4, ro 6, ri 2 mm(둥근 모서리, 임의 치수)."
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "id": "r33",
+              "type": "block",
+              "calc_on": true,
+              "def": "def",
+              "inputs": {
+                "H": "100 mm",
+                "B": "60 mm",
+                "t": "4 mm",
+                "ro": "6 mm",
+                "ri": "2 mm"
+              }
+            },
+            {
+              "id": "r34",
+              "type": "text",
+              "calc_on": true,
+              "body": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "예제 2: 같은 치수, 날카로운 모서리(ro = ri = 0) — 속 빈 직사각형 식 그대로."
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "id": "r35",
+              "type": "block",
+              "calc_on": true,
+              "def": "def",
+              "inputs": {
+                "H": "100 mm",
+                "B": "60 mm",
+                "t": "4 mm",
+                "ro": "0 mm",
+                "ri": "0 mm"
+              }
+            }
+          ],
+          "children": []
+        }
+      ]
+    }
+  ]
+}

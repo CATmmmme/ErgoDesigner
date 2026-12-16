@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-conf-window-state"
+description = "Enables the conf_window_state command without any pre-configured scope."
+commands.allow = ["conf_window_state"]
+
+[[permission]]
+identifier = "deny-conf-window-state"
+description = "Denies the conf_window_state command without any pre-configured scope."
+commands.deny = ["conf_window_state"]

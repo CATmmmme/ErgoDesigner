@@ -1,0 +1,41 @@
+1	statement	F := m*a
+2	statement	F =
+3	statement	F := m*a =
+4	statement	g ≡ 9.81 m/s^2
+5	statement	F = kN
+6	statement	F to kN =
+7	statement	x_max := 5 mm
+8	statement	v[2] =
+9	statement	M[1, 2] := 3
+10	fragment	a/(b + c)
+11	fragment	a/b + c
+12	fragment	x^2 + 1
+13	fragment	x^(2 + 1)
+14	fragment	sqrt(2)*L
+15	statement	ω := 2*π*f
+16	statement	i := 0..5
+17	statement	f(x) := x^2 + 1
+18	statement	힘 := 질량*가속도
+19	statement	응력_허용 := 160 MPa
+20	statement	길이[2] =
+21	statement	2 m^2 =
+22	statement	(2 m)^2 =
+23	statement	4i =
+24	statement	4*i =
+25	statement	2 x =
+26	statement	2 m =
+27	statement	H_{2}SO_{4} =
+28	statement	x_1 =
+29	statement	r := 0.5..1.5
+30	statement	transpose(M) =
+31	statement	M^T =
+32	statement	a == b =
+33	statement	F = 1/s
+34	statement	4 m^0.5 =
+35	statement	unit N_per_mm2 := N/mm^2
+36	statement	[1] =
+37	statement	not (a < b) and c =
+38	statement	s := "a{b}"
+39	statement	1.5e3 =
+40	statement	2 × 3 =
+41	statement	1/2 m =

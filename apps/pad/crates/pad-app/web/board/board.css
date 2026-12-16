@@ -1,0 +1,287 @@
+/* 프로젝트 보드 화면(board.js·library.js·cards.js — 1단계 판, 2단계 칩·접힘·선). 색은 토큰만(tokens.css·theme-light.css 가 어둡게·밝게를 바꾼다) — 시안 docs/시안/팩보드-시안.html 의 자리·크기를 따른다. */
+/* 판 화면은 #regions 안에 그린다(영역 행의 위임 이벤트가 #regions 에 걸려 있다). 문서 화면의 #regions 규칙(여백·세로 스크롤)을 판일 때만 덮는다. */
+#regions.bd-on {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(0, 1fr); /* 판 머리 · 내보내기 상자(열렸을 때만 높이가 있다) · 판 */
+  padding: 0;
+  overflow: clip; /* 판은 스크롤하지 않고 옮겨 본다 — 찾기·scrollIntoView 가 판을 밀지 못하게 clip */
+  position: relative;
+}
+.bd-top {
+  grid-column: 1 / -1;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px;
+  padding: 6px 10px; min-width: 0;
+  background: var(--card); border-bottom: 1px solid var(--border-strong);
+}
+.bd-adds, .bd-zooms { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-width: 0; }
+.bd-btn {
+  font: inherit; font-size: 13px; padding: 4px 10px; border-radius: 7px; white-space: nowrap; cursor: pointer;
+  background: var(--input); color: var(--text); border: 1px solid var(--border-strong);
+}
+.bd-btn:hover { background: var(--hover); }
+.bd-btn.k { color: var(--primary-ink); }
+.bd-btn.p { color: var(--ok-ink); }
+.bd-btn.s { color: var(--warn-ink); }
+.bd-zbtn { min-width: 30px; padding-inline: 6px; }
+.bd-zoom { min-width: 54px; font-variant-numeric: tabular-nums; }
+.bd-status { margin-inline-start: auto; font-size: 12px; color: var(--text-faint); white-space: nowrap; }
+.bd-libbtn { display: none; }
+:is(.bd-btn, .bd-item, .bd-kind, .bd-del, .bd-src, .bd-linkbtn, .bd-allbtn, .bd-chip, .hb-star, .hb-pin):focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+
+/* 왼쪽 라이브러리 */
+.bd-lib {
+  grid-row: 3; grid-column: 1;
+  display: flex; flex-direction: column; gap: 8px; min-height: 0; min-width: 0; padding: 10px;
+  background: var(--rail); border-right: 1px solid var(--border-strong); overflow: hidden;
+}
+.bd-search {
+  box-sizing: border-box; width: 100%; font: inherit; font-size: 13px; padding: 6px 9px; border-radius: 7px;
+  background: var(--input); color: var(--text); border: 1px solid var(--border-strong);
+}
+.bd-search::placeholder { color: var(--text-faint); }
+.bd-kinds { display: flex; flex-wrap: wrap; gap: 4px; }
+.bd-kind {
+  font: inherit; font-size: 12px; padding: 2px 8px; border-radius: 6px; cursor: pointer;
+  background: transparent; color: var(--text-muted); border: 1px solid var(--border-strong);
+}
+.bd-kind[aria-pressed="true"] { background: var(--primary-bg); color: var(--text); border-color: var(--primary); }
+.bd-list { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 1px; }
+.bd-grp { margin: 10px 0 4px; font-size: 11.5px; color: var(--text-faint); }
+.bd-grp:first-child { margin-top: 0; }
+.bd-item {
+  display: flex; align-items: center; gap: 6px; width: 100%; min-width: 0; box-sizing: border-box;
+  font: inherit; font-size: 13px; text-align: start; padding: 4px 8px; border: 0; border-radius: 6px;
+  background: transparent; color: var(--text-muted); cursor: grab; touch-action: none;
+}
+.bd-item:hover { background: var(--hover); color: var(--text); }
+.bd-iname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bd-igroup { flex: none; max-width: 40%; font-size: 11px; color: var(--text-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bd-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--text-faint); }
+.bd-dot.k { background: var(--primary); }
+.bd-dot.p { background: var(--ok); }
+.bd-dot.s { background: var(--warn); }
+.bd-none { margin: 8px; font-size: 12px; color: var(--text-faint); }
+
+/* 판 */
+.bd-view {
+  grid-row: 3; grid-column: 2;
+  position: relative; overflow: clip; outline: none; touch-action: none; cursor: grab;
+  background-color: var(--bg);
+  background-image: radial-gradient(circle, var(--border-strong) 1px, transparent 1.2px);
+}
+.bd-view.bd-panning { cursor: grabbing; }
+.bd-view:focus-visible { box-shadow: inset 0 0 0 2px var(--primary); }
+.bd-world { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.bd-empty { position: absolute; inset: 40% 16px auto; margin: 0; text-align: center; color: var(--text-faint); pointer-events: none; }
+.bd-group { position: absolute; box-sizing: border-box; border: 1px dashed var(--border-strong); border-radius: 12px; background: var(--hover); }
+.bd-glabel { position: absolute; left: 10px; top: 6px; font-size: 12px; color: var(--text-faint); white-space: nowrap; }
+
+/* 카드 — 옮기기·크기는 left/top/width/height 로 바로(전이 없음: 끌어 놓은 카드가 날아오지 않게) */
+.bd-card {
+  position: absolute; box-sizing: border-box; display: flex; flex-direction: column;
+  background: var(--card); color: var(--text); border: 1px solid var(--border-strong); border-radius: 10px;
+  box-shadow: 0 4px 14px var(--line); overflow: hidden; transition: none; cursor: default;
+}
+.bd-card.bd-sel { outline: 2px solid var(--primary); outline-offset: 1px; }
+.bd-card.bd-dragging { z-index: 2; box-shadow: 0 10px 28px var(--line); }
+.bd-card.bd-loosecard { border-style: dashed; }
+.bd-head {
+  flex: none; display: flex; align-items: center; gap: 7px; min-width: 0;
+  padding: 6px 6px 6px 10px; border-bottom: 1px solid var(--line); cursor: grab; user-select: none; touch-action: none;
+}
+.bd-head:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.bd-loosecard .bd-head { cursor: default; }
+.bd-tag { flex: none; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 5px; white-space: nowrap; color: var(--text-muted); background: var(--hover); }
+.bd-tag.k { color: var(--primary-ink); background: var(--primary-bg); }
+.bd-tag.p { color: var(--ok-ink); background: var(--ok-bg); }
+.bd-tag.s { color: var(--warn-ink); background: var(--warn-bg); }
+.bd-tag.c { color: var(--text); background: var(--checked); }
+.bd-title { flex: 1; min-width: 0; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bd-del {
+  flex: none; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 6px; cursor: pointer;
+  font: inherit; font-size: 12px; line-height: 24px; background: transparent; color: var(--text-faint);
+}
+.bd-del:hover { background: var(--error-bg); color: var(--error-ink); }
+.bd-body { flex: 1; min-height: 0; overflow: auto; container-type: inline-size; overscroll-behavior: contain; }
+.bd-nobody .bd-body::after { content: "빈 카드"; display: block; padding: 12px; font-size: 12px; color: var(--text-faint); }
+.bd-grip {
+  position: absolute; right: 0; bottom: 0; width: 14px; height: 14px; cursor: nwse-resize; touch-action: none;
+  background: linear-gradient(135deg, transparent 55%, var(--border-strong) 55%);
+}
+/* 카드 안의 영역 행: 문서 쪽 폭(--page-w)·가운데 정렬을 풀고 카드 폭을 따른다. 좁은 카드는 결과 칸을 아래로 */
+.bd-body > .region { max-width: none; margin: 0; }
+@container (max-width: 380px) {
+  .bd-body > .region:not(.sel) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "tools" "band" "body" "steps" "out"; }
+}
+
+/* 판 빈 곳 두 번 누르기·머리 줄 '＋' 의 찾기 상자, 끌기 그림자 */
+.bd-pop {
+  position: fixed; z-index: 50; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; max-height: 320px; padding: 8px;
+  background: var(--menu); border: 1px solid var(--border-strong); border-radius: 10px; box-shadow: 0 8px 24px var(--line);
+}
+.bd-pop .bd-list { max-height: 260px; }
+.bd-ghost {
+  position: fixed; left: 0; top: 0; z-index: 60; pointer-events: none; padding: 4px 8px; font-size: 13px; white-space: nowrap;
+  background: var(--menu); color: var(--text); border: 1px solid var(--primary); border-radius: 6px;
+}
+
+/* ---- 2단계: 발치·근거 접힘·칩·부품 표·선(시안 '▸ 근거 · n줄 숨김'·칩·선) ---- */
+.bd-foot {
+  flex: none; display: flex; align-items: center; gap: 6px; min-width: 0;
+  padding: 4px 18px 4px 8px; border-top: 1px solid var(--line); font-size: 11.5px; color: var(--text-faint);
+}
+.bd-src, .bd-linkbtn, .bd-allbtn {
+  flex: none; font: inherit; padding: 2px 6px; border: 0; border-radius: 5px; background: transparent; color: var(--text-faint); cursor: pointer; white-space: nowrap;
+}
+.bd-src:hover, .bd-linkbtn:hover, .bd-allbtn:hover { background: var(--hover); color: var(--text); }
+.bd-info { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bd-src:not([hidden]) + .bd-info:not(:empty)::before { content: "· "; }
+.bd-linkbtn { color: var(--warn-ink); }
+.bd-allbtn { color: var(--primary-ink); } /* 발치 '전체 보기' — 거르기(줄·열 칩·한 구간)를 모두 푼다 */
+/* 접힌 카드 = 결론만(근거는 펼치면, 내보내기에는 늘 전부 — 설계서 6절). 영역 그리기는 그대로 두고 보이기만 가린다. */
+.bd-folded .bd-body > .region > .tools,
+.bd-folded[data-kind="handbook"] .bd-body > .region :is(.sel-top, .sel-3d, .sel-fail, .sel-bar, .sel-side, .hb-nav-col, .sel-notes, .hb-head, .hb-used:not(:has(.hb-stale-line)), .hb-used-group:not(:has(.hb-stale-line)), .hb-used-grid tr:not(.sel-head, .hb-stale), .hb-reason, .hb-reason-field, .hb-refs, .hb-refs-unchecked, .hb-more-box, .hb-fig, .hb-figs, .hb-markhint, .hb-calc, .wb-ev),
+.bd-folded[data-kind="handbook"] .bd-body > .region .hb-card:has(.hb-table) > :is(.hb-summary, .hb-facts),
+.bd-folded[data-kind="selector"] .bd-body > .region :is(.sel-3d, .sel-bar, .sel-side, .sel-more, .sel-compat, .hb-reason, .hb-reason-field, .wb-unseen),
+.bd-folded[data-kind="parts"] .bd-body > .region { display: none !important; }
+.bd-folded[data-kind="handbook"] .bd-body > .region .hb-two { display: block; }
+/* 접혀도 남기는 것(결함 찾기 1회차 2·8): 편람은 '확인 필요'(팩의 지금 값과 다른 쓴 줄)와 그 줄 — 맞는 쓴 줄은 표의 ★ 줄로 보인다 —, 선정기는 '쓴 값' 전부.
+   접힌 카드도 크기 손잡이가 있다 — 새 카드(편람·부품·선정기)는 접힌 채 놓인다 [사용자 2026-12-15]. */
+/* 칩 줄(편람 표마다·부품 카드 위) */
+.bd-chips { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 6px; }
+.bd-chipline { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
+.bd-chiplbl { flex: none; font-size: 11.5px; color: var(--text-faint); margin-inline-end: 2px; }
+.bd-chip {
+  font: inherit; font-size: 11.5px; line-height: 1.5; padding: 0 8px; border-radius: 999px; cursor: pointer; white-space: nowrap; max-width: 100%; overflow: hidden; text-overflow: ellipsis;
+  background: transparent; color: var(--text-faint); border: 1px solid var(--border-strong);
+}
+.bd-chip:hover { color: var(--text); background: var(--hover); }
+.bd-chip.on { background: var(--primary-bg); color: var(--text); border-color: transparent; }
+.bd-chip.zero { opacity: .45; cursor: not-allowed; }
+.bd-chiptog { color: var(--text-muted); }
+/* 표 줄 단추: 별표(쓴 줄)·고정(표 한 구간) */
+.hb-tools { white-space: nowrap; }
+.hb-star, .hb-pin {
+  font: inherit; font-size: 13px; line-height: 1; width: 20px; height: 20px; padding: 0; border: 0; border-radius: 4px; cursor: pointer;
+  background: transparent; color: var(--text-faint);
+}
+.hb-pin { font-size: 11px; opacity: .45; }
+tr:hover .hb-pin, .hb-pin:focus-visible, .hb-pin.on { opacity: 1; }
+.hb-star:hover, .hb-pin:hover { background: var(--hover); color: var(--text); }
+.hb-star.on { color: var(--warn); }
+.hb-pin.on { color: var(--primary); }
+/* 부품 카드 후보 표 */
+.bd-parts { padding: 6px 8px 4px; }
+.bd-pscroll { overflow-x: auto; }
+.bd-ptable { border-collapse: collapse; width: 100%; font-size: 12px; font-variant-numeric: tabular-nums; }
+.bd-ptable th { position: sticky; top: 0; z-index: 1; background: var(--card); color: var(--text-faint); font-weight: 600; text-align: start; white-space: nowrap; padding: 3px 6px; border-bottom: 1px solid var(--border-strong); }
+.bd-ptable td { padding: 2px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.bd-ptable .bd-num { text-align: end; }
+.bd-ptable .bd-pt-tools { width: 1%; padding-inline: 2px; }
+.bd-ptable .bd-model { font-weight: 600; }
+.bd-ptable tr.hb-marked > td { background: var(--primary-bg); }
+.bd-ptable tr.bd-picked > td { background: var(--warn-bg); }
+.bd-ptable tr.bd-picked > td:first-child { box-shadow: inset 3px 0 0 var(--warn); }
+.bd-pfoot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; justify-content: space-between; margin-top: 6px; }
+.bd-dim { font-size: 12px; color: var(--text-faint); }
+/* 선(판 좌표, 카드 아래) — 굵기는 배율과 상관없이 같다 */
+.bd-wires { position: absolute; left: 0; top: 0; width: 1px; height: 1px; overflow: visible; pointer-events: none; }
+.bd-wire path { fill: none; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.bd-wire.value path { stroke: var(--ok); }
+.bd-wire.value circle { fill: var(--ok); }
+.bd-wire.pick path { stroke: var(--warn); stroke-dasharray: 6 4; }
+.bd-wire.pick circle { fill: var(--warn); }
+.bd-wire text { font-size: 11px; fill: var(--text-faint); paint-order: stroke; stroke: var(--bg); stroke-width: 3px; }
+.bd-legend {
+  position: absolute; left: 10px; bottom: 10px; z-index: 3; display: flex; flex-wrap: wrap; gap: 3px 12px; max-width: calc(100% - 20px);
+  padding: 5px 9px; border-radius: 8px; background: var(--card); border: 1px solid var(--border-strong); font-size: 11.5px; color: var(--text-faint); pointer-events: none;
+}
+.bd-legend[hidden] { display: none; }
+.bd-lg { display: flex; align-items: center; gap: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bd-lg i { flex: none; width: 22px; height: 0; border-top: 2px solid var(--ok); }
+.bd-lg.pick i { border-top: 2px dashed var(--warn); }
+
+/* 좁은 창: 라이브러리는 단추로 겹쳐 띄운다 */
+@media (max-width: 760px) {
+  #regions.bd-on { grid-template-columns: minmax(0, 1fr); }
+  .bd-libbtn { display: inline-block; }
+  .bd-lib { display: none; }
+  #regions.bd-libopen .bd-lib { display: flex; z-index: 5; width: min(280px, 85%); justify-self: start; box-shadow: 0 8px 24px var(--line); }
+  .bd-view { grid-column: 1; }
+  .bd-status { margin-inline-start: 0; }
+}
+
+/* ---- 3단계: 계산 카드·값 칩·표 카드(보드 설계서 7.1 3단계 줄) ---- */
+.bd-btn.c { color: var(--text); }
+.bd-btn.t { color: var(--ok-ink); }
+.bd-btn.h { color: var(--primary-ink); }
+.bd-tag.t { color: var(--ok-ink); background: var(--ok-bg); }
+.bd-tag.h { color: var(--primary-ink); background: var(--primary-bg); }
+.bd-dot.c { background: var(--checked); box-shadow: inset 0 0 0 1px var(--border-strong); }
+.bd-dot.t { background: var(--ok); }
+.bd-dot.h { background: var(--primary); }
+/* 줄 밑 띠: 줄 번호 · 값 칩(끌 수 있는 손잡이) · 오류 안내 */
+.bd-vals {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 3px 6px; min-width: 0;
+  padding: 0 10px 6px; font-size: 11.5px; color: var(--text-faint);
+}
+.bd-ln { flex: none; min-width: 14px; font-variant-numeric: tabular-nums; color: var(--text-faint); }
+.bd-handle {
+  flex: none; max-width: 100%; font: inherit; font-size: 11.5px; line-height: 1.5; padding: 0 8px 0 6px; border-radius: 999px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: grab; touch-action: none; user-select: none;
+  background: var(--ok-bg); color: var(--ok-ink); border: 1px solid transparent;
+}
+.bd-handle::before { content: "⠿"; margin-inline-end: 4px; opacity: .7; }
+.bd-handle:hover { border-color: var(--ok); }
+.bd-handle:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.bd-more { color: var(--text-faint); }
+.bd-note { flex: 1 1 100%; min-width: 0; overflow-wrap: anywhere; line-height: 1.45; }
+.bd-note.syntax, .bd-note.cycle, .bd-note.duplicate, .bd-note.ambiguous { color: var(--error-ink); background: var(--error-bg); border-radius: 6px; padding: 2px 8px; }
+.bd-note.cycle, .bd-note.duplicate { color: var(--warn-ink); background: var(--warn-bg); }
+/* 값 칩을 끌어 놓을 자리 */
+.bd-drop { outline: 2px dashed var(--primary); outline-offset: -2px; }
+.bd-body > .region.bd-drop { background: var(--primary-bg); }
+/* 대입값 접힘(view.fold.steps) */
+.bd-nosteps .bd-body .steps-line { display: none !important; }
+.bd-addline { margin-inline-start: auto; flex: none; font: inherit; padding: 2px 8px; border: 0; border-radius: 5px; background: transparent; color: var(--primary-ink); cursor: pointer; white-space: nowrap; }
+.bd-addline:hover { background: var(--hover); }
+.bd-addline:focus-visible, .bd-stepsbtn:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.bd-stepsbtn { flex: none; font: inherit; padding: 2px 6px; border: 0; border-radius: 5px; background: transparent; color: var(--text-faint); cursor: pointer; white-space: nowrap; }
+.bd-stepsbtn:hover { background: var(--hover); color: var(--text); }
+.bd-addline[hidden], .bd-stepsbtn[hidden] { display: none; }
+/* 표 카드 칩 줄은 표 위에 */
+.bd-tblchips { margin: 4px 8px 2px; }
+
+/* 결함 찾기 1회차(3단계): 불완전한 선정 결과의 칩은 흐리게(끌기는 됨) · '+n' 은 누르는 단추 */
+/* 흐린 칩: opacity 로 글까지 흐리지 않고(대비 2.1~2.9:1 이었다 — 보드 3단계 결함 찾기 2회차 5) 글색을 경고색 70% + 보조 글색 30% 로 섞어 채도만 낮춘다. 점선 테두리가 같이 알린다. 대비는 board_r3 가 두 테마에서 4.5:1 이상인지 잰다 */
+.bd-handle.incomplete { background: var(--warn-bg); color: color-mix(in srgb, var(--warn-ink) 70%, var(--text-muted)); border: 1px dashed var(--warn); }
+.bd-note.incomplete { color: var(--warn-ink); background: var(--warn-bg); border-radius: 6px; padding: 2px 8px; }
+button.bd-more { flex: none; font: inherit; font-size: 11.5px; line-height: 1.5; padding: 0 8px; border-radius: 999px; background: transparent; border: 1px solid var(--border-strong, var(--text-faint)); cursor: pointer; }
+button.bd-more:hover { color: var(--text); }
+button.bd-more:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+
+/* ---- 4단계: 내보내기(근거 포함) — 읽는 순서 번호와 형식 상자(보드 설계서 6절) ---- */
+.bd-expbtn[hidden], .bd-ord[hidden], .bd-exppanel[hidden] { display: none; }
+.bd-expbtn.on { background: var(--primary-bg); border-color: var(--primary); }
+.bd-ord {
+  flex: none; min-width: 22px; height: 22px; padding: 0 6px; box-sizing: border-box; border-radius: 11px;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1;
+  color: var(--primary-ink); background: var(--primary-bg); border: 1px solid var(--primary);
+}
+.bd-exppanel {
+  grid-row: 2; grid-column: 1 / -1; z-index: 2; box-sizing: border-box; min-width: 0;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 6px 10px;
+  background: var(--card); color: var(--text); border-bottom: 1px solid var(--border-strong);
+}
+.bd-exph { font-size: 13px; }
+.bd-expnote { margin: 0; flex: 1 1 260px; min-width: 0; font-size: 12px; line-height: 1.5; color: var(--text-muted); }
+.bd-fmts { display: flex; flex-wrap: wrap; gap: 6px; flex: 0 1 auto; }
+.bd-fmt, .bd-fmtclose {
+  font: inherit; font-size: 13px; padding: 6px 10px; border-radius: 7px; cursor: pointer; text-align: center;
+  background: var(--input); color: var(--text); border: 1px solid var(--border-strong);
+}
+.bd-fmt:hover, .bd-fmtclose:hover { background: var(--hover); }
+.bd-fmtclose { margin-inline-start: auto; color: var(--text-muted); }
+:is(.bd-fmt, .bd-fmtclose):focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }

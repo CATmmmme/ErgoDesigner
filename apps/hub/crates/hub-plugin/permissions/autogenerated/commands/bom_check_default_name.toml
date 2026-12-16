@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-bom-check-default-name"
+description = "Enables the bom_check_default_name command without any pre-configured scope."
+commands.allow = ["bom_check_default_name"]
+
+[[permission]]
+identifier = "deny-bom-check-default-name"
+description = "Denies the bom_check_default_name command without any pre-configured scope."
+commands.deny = ["bom_check_default_name"]

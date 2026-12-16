@@ -1,0 +1,5 @@
+/* 자리 페이지 — 딥 테마의 둥근 판 한 장(노트 칸과 같은 판·가는 가장자리). 값은 ../theme.css 이름만. */
+body { padding: var(--loop-gap); box-sizing: border-box; }
+main { height: 100%; box-sizing: border-box; padding: 24px; border: 1px solid var(--plate-edge); border-radius: var(--loop-r); background: var(--plate); overflow: auto; }
+h1 { margin: 0 0 8px; font-size: 22px; font-weight: 300; }
+p { margin: 0; color: var(--text-muted); }

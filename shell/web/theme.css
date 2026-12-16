@@ -1,0 +1,41 @@
+/* ErgoDesigner 껍데기 화면(막대·설정)의 딥 테마 — 어둡게(기본)·밝게 두 판. 노트 `web/css/{tokens,deep,light}.css`(= orca-ui tokens.json `deep` 과 docs/loop-theme.md)와 같은 값에서 껍데기 화면이 쓰는 이름만 옮겼다.
+   고르는 자리는 문서 뿌리의 data-theme(없거나 dark = 어둡게, light = 밝게) — 껍데기 `tabs::set_theme` 이 막대·설정에 한꺼번에 붙인다.
+   테마(`launcher.theme`)와 대표색(`launcher` 줄)은 색 파일에서 읽어 껍데기(`src/colors.rs`)가 문서 뿌리의 data-theme·인라인 변수(--acc-hi·--acc-mid·--acc-lo·--acc-ink-light)로 입힌다 —
+   아래 값은 그 변수가 없을 때(껍데기 밖에서 열었을 때)의 런처 기본색이다. 앱 화면(노트·패드·허브)은 자기 줄을 따른다. */
+:root {
+  color-scheme: dark;
+  --bg: #0c0d11;                                   /* win-bg, 창 바탕 */
+  --plate-a: #23262f; --plate-b: #0d0e12;          /* 판 두 끝, 왼쪽 위 → 오른쪽 아래 */
+  --card: #181a20;                                 /* plate-mid */
+  --plate: linear-gradient(to bottom right, var(--plate-a), var(--plate-b));
+  --plate-edge: rgba(128, 128, 128, 0.25);
+  --line: #1c1c1c;
+  --text: #f4f5f6; --text-muted: #cdd1d5; --text-faint: #a8a8a8;
+  --hover: rgba(255, 255, 255, 0.06);
+  --tab-sel: rgba(255, 255, 255, 0.07);
+  --acc-hi: #e0e3e8; --acc-mid: #a7b0bd; --acc-lo: #69717e;   /* 앱 대표색 기본값 = 런처 기본색(`launcher` 줄이 없을 때) */
+  --acc-ink: var(--acc-mid);                       /* 어둡게에서 글자·선에 얹는 포인트 */
+  --primary: var(--acc-mid);
+  --on-primary: #0d0e12;
+  --fill: linear-gradient(to bottom, var(--acc-hi) 0%, var(--acc-mid) 55%, var(--acc-lo) 100%);
+  --wc-close-bg: #c42b1c; --wc-close-fg: #ffffff;  /* 창 닫기 단추 올림 — Windows 기본 빨강(두 판 같음) */
+  --r: 6px; --r-card: 8px; --r-pill: 999px; --loop-r: 8px; --loop-gap: 8px;
+  --menu: #2c2c2c; --border-strong: #3d3d3d;      /* 공용 알림(ui/toast.css)이 읽는 이름 — orca-ui tokens.json deep·light 의 값(R0721) */
+  --ok: #5fb37a; --warn: #d6a14a; --error: #e0726c;
+  --font: "Segoe UI Variable Text", "Segoe UI", "Malgun Gothic", sans-serif;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #d8dbe1;
+  --plate-a: #ffffff; --plate-b: #edeff3;
+  --card: #f6f7f9;
+  --plate-edge: rgba(60, 66, 78, 0.22);
+  --line: rgba(60, 66, 78, 0.18);
+  --text: #1e2124; --text-muted: #464c53; --text-faint: #596068;
+  --hover: rgba(0, 0, 0, 0.05);
+  --tab-sel: rgba(0, 0, 0, 0.08);
+  --menu: #ffffff; --border-strong: #d1d1d1;
+  --ok: #2f7d4f; --warn: #9a6a12; --error: #c4433a;
+  --acc-ink: var(--acc-ink-light, var(--acc-mid)); /* 밝은 판 위 포인트 글자·선(대표색을 짙게 — app_colors::ink_on_light, 껍데기가 --acc-ink-light 로 줌) */
+}
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 14px/1.4 var(--font); overflow: hidden; }

@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-calc-set-auto"
+description = "Enables the calc_set_auto command without any pre-configured scope."
+commands.allow = ["calc_set_auto"]
+
+[[permission]]
+identifier = "deny-calc-set-auto"
+description = "Denies the calc_set_auto command without any pre-configured scope."
+commands.deny = ["calc_set_auto"]

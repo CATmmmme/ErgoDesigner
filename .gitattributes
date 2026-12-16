@@ -1,0 +1,20 @@
+# 글 파일은 어느 OS 에서 받아도 LF(생성 사본의 sha256·줄 단위 시험이 윈도에서도 맞게)
+* text=auto eol=lf
+# 윈도 명령 파일은 CRLF 여야 cmd 가 바르게 읽는다
+*.cmd text eol=crlf
+*.bat text eol=crlf
+# 이진 파일은 그대로
+*.png binary
+*.ico binary
+*.wasm binary
+*.xlsx binary
+*.xls binary
+*.odpack binary
+*.ttf binary
+*.woff2 binary
+*.pfb binary
+*.bcmap binary
+*.bin binary
+*.jar binary
+*.dll binary
+*.key binary

@@ -1,0 +1,21 @@
+{
+  "identifier": "tab-pad",
+  "description": "패드 탭 웹뷰(tab-pad)만: pad 플러그인 명령(plugin:pad| — 문서·편집·저장·인쇄·팩·내 선정기·앱 대표색 75개) · 이벤트 듣기·보내기(외부 참조 바뀜 xref-changed·열기 대기열 doc-pending). 파일 대화상자는 웹뷰가 아니라 Rust 명령(dialog_*)이 열어 고른 경로만 인정하므로 dialog·fs 권한은 없다. 창·웹뷰 권한과 껍데기 명령은 보고(page_report)와 앱 사이 링크 셋(ergo_open·ergo_link_of, R0726 · 빈 화면 카드의 최근 계산서 ergo_pad_recent, R0746)과 설정을 볼트에 두는 둘(ergo_settings_import·ergo_settings_set, R0743 — 패드 영역만)뿐이다. 패드 단독판 capabilities/default.json 에서 이 탭에 필요한 것만 웹뷰 단위로 옮긴 것.",
+  "webviews": [
+    "tab-pad"
+  ],
+  "permissions": [
+    "allow-page-report",
+    "allow-ergo-open",
+    "allow-ergo-link-of",
+    "allow-ergo-sense-doc",
+    "allow-ergo-task-new",
+    "allow-ergo-settings-import",
+    "allow-ergo-settings-set",
+    "allow-ergo-pad-recent",
+    "pad:default",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "core:event:allow-emit"
+  ]
+}

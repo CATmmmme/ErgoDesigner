@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-image-load"
+description = "Enables the image_load command without any pre-configured scope."
+commands.allow = ["image_load"]
+
+[[permission]]
+identifier = "deny-image-load"
+description = "Denies the image_load command without any pre-configured scope."
+commands.deny = ["image_load"]

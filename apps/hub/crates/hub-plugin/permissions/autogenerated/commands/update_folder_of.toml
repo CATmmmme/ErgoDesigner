@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-update-folder-of"
+description = "Enables the update_folder_of command without any pre-configured scope."
+commands.allow = ["update_folder_of"]
+
+[[permission]]
+identifier = "deny-update-folder-of"
+description = "Denies the update_folder_of command without any pre-configured scope."
+commands.deny = ["update_folder_of"]

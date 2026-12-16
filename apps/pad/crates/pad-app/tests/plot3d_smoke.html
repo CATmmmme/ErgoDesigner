@@ -1,0 +1,42 @@
+<!doctype html><meta charset="utf-8"><title>plot3d smoke</title>
+<link rel="stylesheet" href="/web/tokens.css">
+<body style="margin:0;background:var(--bg);color:var(--text)">
+<div id="host" style="width:320px;height:240px"></div>
+<script type="module">
+// 곡면·산점을 밝게·어둡게로 그려 캔버스 픽셀이 비어 있지 않은지, 곡면 가운데 픽셀에 색이 있는지, 치운 뒤 문맥이 풀렸는지 본다. 결과는 POST /result.
+import { create } from "/web/plot3d/view.js";
+const lin = (n, a, b) => Array.from({ length: n }, (_, i) => a + ((b - a) * i) / (n - 1));
+const x = lin(21, -2, 2), y = lin(21, -2, 2);
+const specs = {
+  surface: { kind: "surface", grid: { x, y, z: y.map((yy) => x.map((xx) => Math.sin(xx) * Math.cos(yy))) } },
+  scatter: { kind: "scatter3d", series: [{ x: lin(30, 0, 1), y: lin(30, 0, 1), z: lin(30, 0, 1), color: "#d55e00" }] },
+};
+async function stats(canvas) {
+  const img = new Image(); img.src = canvas.toDataURL(); await img.decode();
+  const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+  const g = c.getContext("2d"); g.drawImage(img, 0, 0);
+  const d = g.getImageData(0, 0, c.width, c.height).data;
+  let ink = 0, center = 0;
+  for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 40) ink++;
+  const o = 4 * (Math.floor(c.height / 2) * c.width + Math.floor(c.width / 2));
+  center = d[o + 3];
+  return { w: c.width, h: c.height, inkFrac: ink / (c.width * c.height), centerAlpha: center };
+}
+const results = [];
+try {
+  for (const theme of ["dark"]) {
+    document.documentElement.dataset.theme = theme;
+    for (const [name, spec] of Object.entries(specs)) {
+      const host = document.getElementById("host");
+      const v = create(host, spec);
+      const r = { theme, name, ...(await stats(v.canvas)) };
+      v.update(spec); // 다시 그리기도 치우기 전에 한 번
+      v.dispose();
+      r.removed = host.children.length === 0;
+      r.lost = v.canvas.getContext("webgl2")?.isContextLost?.() ?? null;
+      results.push(r);
+    }
+  }
+} catch (e) { results.push({ msg: String(e && e.stack || e) }); }
+await fetch("/result", { method: "POST", body: JSON.stringify({ ua: navigator.userAgent, results }) });
+</script>

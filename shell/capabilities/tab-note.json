@@ -1,0 +1,38 @@
+{
+  "identifier": "tab-note",
+  "description": "노트 탭 웹뷰(tab-note)만: note 플러그인 명령(plugin:note|…) · 폴더 고르기 대화와 고른 볼트 폴더 안 읽기·쓰기(plugin-fs, 허용 범위는 대화로 고른 폴더만 실행 중에 더해짐) · 파일 핸들·감시 닫기(core:resources) · 동기화 서버 http 권한은 note 플러그인이 사용자가 넣은 주소 하나를 이 웹뷰에만 더함. 창·웹뷰·이벤트 권한과 껍데기 명령은 보고(page_report)와 앱 사이 링크 셋(ergo_open·ergo_link_of, R0726 · 트리에서 .odpad 를 패드 탭으로 여는 ergo_open_pad_file, R0746)·한 볼트 알림 둘(vault_report·vault_current, R0739)·설정을 볼트에 두는 둘(ergo_settings_import·ergo_settings_set, R0743 — 노트 영역만)·노트 영역 동기화 접속 정보 `sync_link`(R0739 4c — 노트 탭만)뿐이다. 노트 저장소 capabilities/default.json 의 창 단위 권한을 웹뷰 단위로 옮긴 것. 밝게·어둡게 공유(2026-12-04)로 색 파일이 바뀌면 껍데기가 `eval` 로 노트 화면의 `__setAppColors` 를 부른다(이벤트 듣기 권한 없이 — `__setLook` 과 같은 꼴).",
+  "webviews": [
+    "tab-note"
+  ],
+  "permissions": [
+    "allow-page-report",
+    "allow-ergo-open",
+    "allow-ergo-link-of",
+    "allow-ergo-sense-doc",
+    "allow-ergo-sense-notes",
+    "allow-ergo-task-new",
+    "allow-ergo-open-pad-file",
+    "allow-ergo-peek",
+    "allow-vault-report",
+    "allow-vault-current",
+    "allow-ergo-settings-import",
+    "allow-ergo-settings-set",
+    "allow-sync-link",
+    "note:default",
+    "core:resources:default",
+    "dialog:allow-open",
+    "fs:allow-read-dir",
+    "fs:allow-read-file",
+    "fs:allow-open",
+    "fs:allow-seek",
+    "fs:allow-read",
+    "fs:allow-write-file",
+    "fs:allow-mkdir",
+    "fs:allow-remove",
+    "fs:allow-rename",
+    "fs:allow-stat",
+    "fs:allow-exists",
+    "fs:allow-watch",
+    "fs:allow-unwatch"
+  ]
+}

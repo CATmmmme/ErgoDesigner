@@ -1,0 +1,74 @@
+/* Loop 모양(R0620, 사용자 2026-11-20 "loop+노트패드색이 마음에 드네") — 기준 orca-ui/docs/loop-theme.md, 본보기 OdysseyNote 가지 loop-look 73a7ec0 web/css/loop.css.
+   색은 tokens.css(어두운 판 하나) 그대로 두고 모양만 바꾼다: 떠 있는 둥근 칸·알약 단추·가는 큰 제목·불투명한 뜨는 창·둥근 창. 색 값은 deep.css(딥, 사용자 2026-11-22 R0645 '딥만 남기고 배경 번짐도 빼줘').
+   배경 번짐·칸 불투명·테마 고르기는 R0645 로 없어졌다. 뒤 흐림(backdrop-filter)은 어디에도 쓰지 않는다. */
+:root {
+  --r: 10px;
+  --r-md: 14px;
+  --r-lg: 18px;
+  --loop-pill: 999px;
+  --loop-r: 24px;   /* 칸 모서리 */
+  --loop-gap: 8px;  /* 칸 사이·창 가장자리 */
+  --line-w: 1px;
+  --loop-edge: color-mix(in srgb, var(--text) 10%, transparent); /* 칸 가장자리 가는 선 */
+}
+
+/* ---------- 틀: 칸을 띄우고 둥글게(인쇄는 건드리지 않는다) ---------- */
+@media screen {
+  .app { padding: var(--loop-gap) var(--loop-gap) var(--loop-gap) calc(var(--ribbon-w) + var(--loop-gap) * 2); }
+  /* 위 줄·영역·상태 줄을 한 칸으로 보고 바깥 선 하나를 얹는다(안쪽 쪽 덮개·iframe 이 있어도 선이 가려지지 않게 위에 놓는다) */
+  .app::before { content: ""; position: absolute; z-index: 2; pointer-events: none; inset: var(--loop-gap) var(--loop-gap) var(--loop-gap) calc(var(--ribbon-w) + var(--loop-gap) * 2); border: var(--line-w) solid var(--loop-edge); border-radius: var(--loop-r); }
+  .ribbon { inset-block: var(--loop-gap); inset-inline-start: var(--loop-gap); border-radius: var(--loop-r); box-shadow: none; }
+  .ribbon::after { content: ""; position: absolute; inset: 0; pointer-events: none; border: var(--line-w) solid var(--loop-edge); border-radius: inherit; }
+  .ribbon-btn { border-radius: var(--r-md); }
+  .topbar { border-radius: var(--loop-r) var(--loop-r) 0 0; padding-left: 12px; }
+  /* 영역 바탕(deep.css 의 판 채움, 밝게의 프로젝트·내 선정기 화면 바탕)은 네모라 아래 두 모서리가 바깥 선 `.app::before` 의 둥근 귀 밖으로 튀어나온다(탭 안·단독판 같음, 사용자 2026-12-05 '내부 모서리 보임') — 위 줄과 같은 R 로 둥글게 한다 */
+  #regions, #mysel-view { border-radius: 0 0 var(--loop-r) var(--loop-r); } /* 내 선정기 화면도 같은 자리를 채운다(밝게의 네모 그라데이션 바탕, theme-light.css) */
+  #ask { padding-block-start: calc(var(--section-tap) + var(--loop-gap)); padding-inline-start: calc(var(--ribbon-w) + var(--loop-gap) * 2); }
+  /* 설치형 창 단추는 위 줄 칸 안쪽으로 들이고 닫기 단추 귀를 칸에 맞춘다 */
+  .wincontrols { top: var(--loop-gap); right: var(--loop-gap); } /* 높이는 titlebar.css 의 --section-tap(44px, 패드 최소 누름) 그대로 — 위 줄 칸 높이와 같다 */
+  .wc-btn.wc-close { border-top-right-radius: var(--loop-r); }
+}
+@media screen and (min-height: 229px) { .ribbon { overflow: hidden; } }
+/* 좁은 창: 위 줄이 띠 위까지 온 폭을 쓰고 띠는 그 아래에서 시작한다(app.css 와 같은 규칙). 바깥 선은 전체를 한 칸으로 감싼다 */
+@media screen and (max-width: 479px) {
+  .app::before { inset-inline-start: var(--loop-gap); }
+  .topbar { margin-inline-start: calc((var(--ribbon-w) + var(--loop-gap)) * -1); }
+  #regions, #mysel-view { border-radius: 0 0 var(--loop-r) 0; } /* 왼쪽 아래 귀는 띠가 맡는다 */
+  .ribbon { inset-block-start: calc(var(--loop-gap) + var(--section-tap)); border-radius: 0 0 0 var(--loop-r); }
+}
+/* 폭 480 이하: 영역 좌우 여백을 반으로(칸 여백 24px 가 늘어 계산 도구 표가 360px 에서 가로로 밀림) */
+@media screen and (max-width: 480px) { #regions { padding-inline: 8px; } }
+
+/* 설치형: 창 자체를 둥글게(사용자 2026-11-20). 창은 투명이고 body 를 둥글게 잘라 그린다 — 떠 있는 층(메뉴·덮개·배경)까지 같이 잘린다.
+   바깥 R = 칸 R + 사이(같은 중심). 최대화하면 네모. 그림자가 없어 가장자리에 가는 선 하나를 얹는다. */
+@media screen {
+  :root[data-frame="tauri"] body { background: transparent; clip-path: inset(0 round calc(var(--loop-r) + var(--loop-gap))); }
+  :root[data-frame="tauri"] .app { background: var(--bg); }
+  :root[data-frame="tauri"] body::after { content: ""; position: fixed; inset: 0; z-index: 90; pointer-events: none; border: var(--line-w) solid var(--loop-edge); border-radius: calc(var(--loop-r) + var(--loop-gap)); }
+  :root[data-frame="tauri"][data-maximized] body { clip-path: none; }
+  :root[data-frame="tauri"][data-maximized] body::after { content: none; }
+}
+
+/* ---------- 알약 단추·탭 ---------- */
+.btn, .chip, .gchip, .tab, .x, .tools button, .ref, .find-line button, .find-line > input, #ask-buttons button, .sel-cond, .sel3d-toggle, .sel-graph-toggle, .sel-part-toggle,
+.section-action, .sel-find, .gname, input.sel-in, select.sel-in, #find-bar input[type="search"], .bg-settings select { border-radius: var(--loop-pill); }
+.btn { padding: 0 16px; }
+#ask-buttons button { padding-inline: 20px; }
+.src, math-field, .body .ProseMirror, textarea { border-radius: var(--r-md); }
+.tabs, .tabrow { align-items: center; }
+.tab.on { box-shadow: inset 0 0 0 var(--line-w) var(--loop-edge); }
+
+/* ---------- 가는 큰 제목 ---------- */
+.body .ProseMirror :is(h1, h2, h3), .hb-title { font-weight: 300; letter-spacing: -0.01em; }
+
+/* ---------- 뜨는 창: 불투명한 판 바탕 + 테두리·그늘(deep.css). 뒤 흐림·비침 없음 ---------- */
+.menu, #ask .box, .numpad {
+  background: linear-gradient(to bottom right, var(--plate-a), var(--plate-b));
+}
+.menu { border-radius: var(--r-lg); min-width: min(208px, calc(100vw - var(--ribbon-w) - 3 * var(--loop-gap))); } /* 띠가 안쪽으로 8px 들어와 260px 폭에서 메뉴가 띠를 덮지 않게 */
+.mi { border-radius: var(--r-md); }
+#ask .box { border-radius: var(--loop-r); }
+.numpad { border-radius: var(--loop-r) var(--loop-r) 0 0; }
+
+/* 설정 창 */
+.bg-settings { grid-template-columns: minmax(0, 1fr); } /* 좁은 질문 상자에서 줄 안 칸이 상자를 밀어내지 않게 */

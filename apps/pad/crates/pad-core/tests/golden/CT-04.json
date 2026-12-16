@@ -1,0 +1,33 @@
+{
+  "id": "CT-04",
+  "title": "강체 원형 평판 압자(Boussinesq) — 접근량·중심 압력",
+  "document": "CT-04.odpad",
+  "source": {
+    "solver_file": "OdysseySolver/benchmarks/cases/contact.json",
+    "solver_commit": "338c3b4",
+    "lines": "261-337",
+    "literature": [
+      "K.L. Johnson, Contact Mechanics, Cambridge University Press 1985 — 3장 강체 평판 원형 압자 p = W/(2πa√(a²−r²)), δ = W/(2aE*) — 절 번호 미확인 [10.1017/CBO9781139171731]",
+      "I.N. Sneddon, The relation between load and penetration in the axisymmetric Boussinesq problem for a punch of arbitrary profile, Int. J. Eng. Sci. 3(1) 47–57 1965 — 평판 압자 P = 2aE*δ [10.1016/0020-7225(65)90019-4]"
+    ]
+  },
+  "pad_tol": {
+    "rel": 1e-09,
+    "source": "정답이 솔버 benchmarks/closed_form.py 가 배정밀도(f64)로 계산한 값이다 — 연산 순서 차이만 허용하는 상대 1e-9 (docs/rules/verify.md 허용오차는 정답의 인쇄 자릿수에 맞춘다). 솔버 사례의 tol_rel 은 FE 해석용이라 판정에 쓰지 않고 출력에만 쓴다."
+  },
+  "reference": {
+    "delta": {
+      "value": 0.004410558252427185,
+      "unit": "mm",
+      "tol_rel": 0.05,
+      "tol_source": "±5%(기본)"
+    },
+    "p_center": {
+      "value": 159.15494309189535,
+      "unit": "MPa",
+      "tol_rel": 0.05,
+      "tol_source": "±5%(기본)"
+    }
+  },
+  "notes": "솔버 notes: 반무한체 합성 E* 로 두 면 모두 탄성인 평판 압자 = 접촉면 강체 변위 같음(간극 0). 원은 계단 격자 — 등가 반경은 info."
+}

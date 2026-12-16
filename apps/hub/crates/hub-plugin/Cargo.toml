@@ -1,0 +1,25 @@
+[package]
+name = "ergo-hub-plugin"
+version.workspace = true # 앱 판(`CARGO_PKG_VERSION`)은 업데이트 비교·화면 표시에 쓰이므로 작업공간 판 하나(2.0.0)를 그대로 따른다
+description = "ErgoHub 백엔드 플러그인(plugin:hub) — 작업 공간·도구 일곱·설정·할 일 동기화·앱 대표색 명령. ErgoDesigner 허브 탭(데스크톱·폰)이 싣는다(R0714, 허브 단독판은 R0748 로 걷음)"
+edition.workspace = true
+publish = false
+# 권한 파일을 앱 빌드(tauri-build)가 찾으려면 links 가 필요하다. 이름은 tauri-plugin-<플러그인 이름>.
+links = "tauri-plugin-hub"
+
+[lib]
+name = "ergo_hub_plugin"
+path = "src/lib.rs"
+
+[build-dependencies]
+tauri-plugin = { version = "=2.7.2", features = ["build"] }
+
+[dependencies]
+drawbom-core = { path = "../core" }
+ergo-common = { path = "../../../../orca-ui/crates/ergo-common" } # 앱 대표색 약속(app_colors) 한 벌 — orca-ui 공용 crate(R0714·R0738)
+# 판은 ErgoNote·ErgoPad 와 같다. 기능(custom-protocol 등)은 앱이 정한다.
+tauri = { version = "=2.12.5" }
+tauri-plugin-dialog = "=2.8.3" # 파일·폴더 고르기 — 공통 명령 dialog_*
+tauri-plugin-clipboard-manager = "=2.5.0" # 클립보드 읽기·쓰기 — 공통 명령 clipboard_write, 도구의 붙여넣기
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order", "arbitrary_precision"] } # core 와 같은 기능 — 설계도 5절 숫자 보존

@@ -1,0 +1,26 @@
+/* 찾기 탭(R0726 연동 3단계) — 값은 ../theme.css 이름만, 틀·단추·입력칸은 desk.css 를 쓴다. 인라인 style 은 CSP 가 막는다 — 모양은 모두 클래스. 폰 폭(360px)에서도 한 칸으로 흐른다. */
+#app { grid-template-columns: minmax(0, 1fr); }
+.head { flex-wrap: nowrap; }
+.head input[type="search"] { flex: 1 1 auto; width: auto; min-width: 0; font-size: 15px; padding: 7px 12px; }
+.head button { flex: 0 0 auto; white-space: nowrap; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0 6px; }
+.chips button.chip { background: transparent; cursor: pointer; padding: 0 10px; line-height: 22px; }
+.chips button.chip[aria-pressed="true"] { color: var(--text); border-color: var(--acc-ink); background: var(--tab-sel); }
+.chips .chip.timeout, .chips .chip.error { color: var(--warn); border-color: var(--warn); }
+.chips .chip.unset, .chips .chip.busy { color: var(--text-faint); }
+.chips .chip.partial { color: var(--warn); }
+#status { margin: 0 0 8px; min-height: 18px; }
+.grp { margin: 0 0 14px; }
+.grp h2 { display: flex; align-items: baseline; gap: 8px; margin: 10px 0 6px; color: var(--text-muted); }
+.grp h2 .n { color: var(--text-faint); font-weight: 400; font-size: 12px; }
+.grp .why { margin: 0 0 6px; padding: 6px 10px; border-left: 3px solid var(--plate-edge); color: var(--text-faint); font-size: 12px; overflow-wrap: anywhere; }
+.grp .why.timeout, .grp .why.error, .grp .why.partial { border-left-color: var(--warn); color: var(--text-muted); }
+.item .when { margin-left: auto; color: var(--text-faint); font-size: 11px; white-space: nowrap; }
+.item .s:empty { display: none; }
+.item .via { padding: 0 6px; border: 1px solid var(--plate-edge); border-radius: 999px; font-size: 11px; line-height: 16px; color: var(--text-faint); white-space: nowrap; }
+.item .via.sense { color: var(--acc-ink); border-color: var(--acc-ink); }
+@media (prefers-reduced-motion: no-preference) { .grp { animation: grp-in 120ms ease-out; } }
+@keyframes grp-in { from { opacity: 0; transform: translateY(4px); } }
+
+/* 고르기 모드 안내(R0746 나6) */
+.pickline { margin: 8px 0 0; padding: 8px 12px; border: 1px solid var(--plate-edge); border-radius: var(--r-card); background: var(--card); color: var(--text); }

@@ -1,0 +1,39 @@
+[package]
+name = "ergo-pad-plugin"
+version = "0.1.0"
+description = "ErgoPad 백엔드 플러그인(plugin:pad) — 문서·편집·저장·인쇄·팩·내 선정기·앱 대표색 명령. 패드 단독판과 ErgoDesigner 패드 탭이 같이 싣는다(R0714)"
+edition = "2024"
+publish = false
+license = "MIT"
+# 권한 파일을 앱 빌드(tauri-build)가 찾으려면 links 가 필요하다. 이름은 tauri-plugin-<플러그인 이름>.
+links = "tauri-plugin-pad"
+
+[lib]
+name = "ergo_pad_plugin"
+path = "src/lib.rs"
+
+[build-dependencies]
+tauri-plugin = { version = "=2.7.2", features = ["build"] }
+
+[features]
+# 트레이 아이콘 색 바꾸기(brand::tray_icon·refresh_tray) — 트레이가 있는 단독판만 켠다. 껍데기는 트레이가 없고 tauri 의 tray-icon 기능(리눅스 appindicator)을 끌어오지 않는다.
+tray = ["tauri/tray-icon"]
+
+[dependencies]
+pad-app = { path = "../pad-app" }
+pad-sel = { path = "../pad-sel", features = ["wasmtime"] }
+serde_json = "1.0.154"
+sha2 = "0.10.9" # 교재 응답마다 서명된 files 행과 sha256 대조(book_serve)
+pad-file = { path = "../pad-file" } # 교재 진도 파일 원자 저장(book_state) · 찾기(search)가 `.odpad` 를 읽는다
+pad-core = { path = "../pad-core" } # 찾기(search)가 문서 모델(영역·구역)을 훑는다 — pad-file 이 이미 끌어오는 crate
+tauri = { version = "=2.12.5" }
+tauri-plugin-dialog = "=2.8.3"
+ergo-common = { path = "../../../../orca-ui/crates/ergo-common" } # 앱 대표색 약속(app_colors) 한 벌 — orca-ui 공용 crate(R0714·R0738)
+
+# PDF 내보내기(design-plan 8.5): WebView2 PrintToPdf. 판은 wry 가 이미 잠근 것과 같다(Cargo.lock). Windows 에서만.
+[target.'cfg(windows)'.dependencies]
+webview2-com = "=0.39.1"
+windows-core = "=0.62.2"
+
+[dev-dependencies]
+tempfile = "3" # 찾기(search) 시험의 임시 폴더

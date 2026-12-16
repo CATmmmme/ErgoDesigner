@@ -1,0 +1,99 @@
+{
+  "id": "golden-ct-01",
+  "meta": {
+    "title": "골든 CT-01 — Hertz 점접촉(구–평면) — p0·a·δ",
+    "format_version": {
+      "major": 1,
+      "minor": 7
+    },
+    "units_system": "SI"
+  },
+  "sections": [
+    {
+      "id": "main",
+      "name": "Hertz 점접촉(구–평면) — p0·a·δ",
+      "kind": "flow",
+      "regions": [
+        {
+          "id": "src",
+          "type": "text",
+          "calc_on": false,
+          "body": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "CT-01 구–평면 Hertz 점접촉. 식 출처: Johnson, K.L. (1985) Contact Mechanics, Cambridge Univ. Press §4.2 — a³ = 3WR/(4E*), p0 = 3W/(2πa²), δ = a²/R. E* 정의 1/E* = (1−ν1²)/E1 + (1−ν2²)/E2 (같은 책 4장, 식 번호 미확인 — 솔버 closed_form.py estar). 입력은 솔버 사례의 가상값·교과서 일반값(contact.json CT-01 inputs)."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "R",
+          "type": "math",
+          "calc_on": true,
+          "source": "R := 5 mm"
+        },
+        {
+          "id": "W_load",
+          "type": "math",
+          "calc_on": true,
+          "source": "W_load := 200 N"
+        },
+        {
+          "id": "E1",
+          "type": "math",
+          "calc_on": true,
+          "source": "E1 := 208000 MPa"
+        },
+        {
+          "id": "nu1",
+          "type": "math",
+          "calc_on": true,
+          "source": "nu1 := 0.3"
+        },
+        {
+          "id": "E2",
+          "type": "math",
+          "calc_on": true,
+          "source": "E2 := 206000 MPa"
+        },
+        {
+          "id": "nu2",
+          "type": "math",
+          "calc_on": true,
+          "source": "nu2 := 0.29"
+        },
+        {
+          "id": "E_star",
+          "type": "math",
+          "calc_on": true,
+          "source": "E_star := 1/((1 - nu1^2)/E1 + (1 - nu2^2)/E2)"
+        },
+        {
+          "id": "a",
+          "type": "math",
+          "calc_on": true,
+          "source": "a := root(3*W_load*R/(4*E_star), 3)"
+        },
+        {
+          "id": "p0",
+          "type": "math",
+          "calc_on": true,
+          "source": "p0 := 3*W_load/(2*π*a^2)"
+        },
+        {
+          "id": "delta",
+          "type": "math",
+          "calc_on": true,
+          "source": "delta := a^2/R"
+        }
+      ]
+    }
+  ]
+}

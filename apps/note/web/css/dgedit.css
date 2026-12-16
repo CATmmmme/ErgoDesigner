@@ -1,0 +1,98 @@
+/* 도식 고치기 창(diagram-edit.js, 사용자 2026-10-24 GUI) — 값은 theme.css 변수만(hex·px 없음) */
+
+/* 위젯의 '도식 고치기' 단추: 원문 단추(✎) 왼쪽 */
+.cm-lp-diagram > .cm-lp-dgedit { right: calc(var(--s2) + var(--s10)); }
+
+.dge-overlay { align-items: center; padding-top: 0; }
+.dge, .dge-picker {
+  display: flex; flex-direction: column; background: var(--bg-raised); color: var(--text);
+  border-radius: var(--r-lg); box-shadow: var(--shadow); overflow: hidden; font-size: var(--fs-ui);
+}
+.dge { width: calc(100vw - var(--s12)); height: calc(100vh - var(--s12)); }
+.dge:focus { outline: none; }
+.dge-picker { width: min(calc(var(--dialog-w) * 1.6), calc(100vw - var(--s8))); max-height: calc(100vh - var(--s12)); }
+
+.dge-head { display: flex; align-items: center; gap: var(--s4); padding: var(--s4) var(--s6); border-bottom: var(--line-w) solid var(--line); }
+.dge-h { font-weight: var(--w-title); white-space: nowrap; }
+.dge-head .dge-title { flex: 1; min-width: 0; }
+.dge-head .dge-close { margin-left: auto; }
+.dge-foot { display: flex; gap: var(--s6); justify-content: space-between; padding: var(--s3) var(--s6); border-top: var(--line-w) solid var(--line); color: var(--text-3); font-size: var(--fs-small); }
+.dge-notes { color: var(--warn-text, var(--text-2)); }
+
+.dge-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--s2);
+  min-height: calc(var(--btn-h) - var(--s2)); padding: 0 var(--s4); border: var(--line-w) solid var(--line-strong); border-radius: var(--r);
+  background: var(--bg-raised); color: var(--text); font: inherit; cursor: pointer; white-space: nowrap;
+}
+.dge-btn:hover { background: var(--hover); }
+.dge-btn[disabled] { opacity: 0.4; cursor: default; }
+.dge-btn.is-on { background: var(--accent-soft); border-color: var(--acc-ink); color: var(--acc-ink); }
+.dge-in, .dge-sel {
+  min-height: calc(var(--btn-h) - var(--s2)); min-width: 0; padding: 0 var(--s3); border: var(--line-w) solid var(--line-strong); border-radius: var(--r);
+  background: var(--bg-input); color: var(--text); font: inherit; width: 100%;
+}
+.dge-in:focus, .dge-sel:focus { outline: none; border-color: var(--acc-ink); }
+.dge-head .dge-sel { width: auto; }
+.dge-chk { display: inline-flex; align-items: center; gap: var(--s2); white-space: nowrap; cursor: pointer; }
+
+.dge-main { flex: 1; min-height: 0; display: flex; }
+.dge-stage { flex: 1; min-width: 0; overflow: auto; background: var(--dg-paper); padding: var(--s8); }
+.dge-canvas { position: relative; display: flex; justify-content: center; min-height: 100%; }
+.dge-canvas > svg { display: block; max-width: 100%; height: auto; align-self: flex-start; user-select: none; }
+.dge-canvas [data-nid] { cursor: pointer; }
+.dge-canvas circle[data-nid] { cursor: grab; }
+.dge-canvas .is-sel > :first-child, .dge-canvas circle.is-sel { stroke: var(--acc-ink); stroke-width: 3; }
+.dge-canvas path.is-sel { stroke: var(--acc-ink); }
+.dge-canvas .dge-hit { fill: none; stroke: transparent; stroke-width: 14; cursor: pointer; }
+.dge-canvas .dge-temp { stroke: var(--acc-ink); stroke-width: 2; stroke-dasharray: 4 3; pointer-events: none; }
+.dge-empty { margin: auto; color: var(--text-3); }
+
+.dge-add, .dge-port, .dge-nodebar, .dge-edgebar, .dge-rename { position: absolute; z-index: 2; }
+.dge-add { min-height: 0; width: calc(var(--s8) - var(--s1)); height: calc(var(--s8) - var(--s1)); padding: 0; border-radius: 50%; background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: var(--w-title); }
+.dge-add:hover { background: var(--accent); filter: brightness(1.1); }
+.dge-port { width: var(--dge-port); height: var(--dge-port); border-radius: 50%; background: var(--bg-raised); border: var(--line-w) solid var(--acc-ink); cursor: crosshair; touch-action: none; }
+.dge-port:hover { background: var(--acc-ink); }
+.dge-nodebar, .dge-edgebar { display: flex; gap: var(--s2); align-items: center; padding: var(--s2); background: var(--bg-raised); border-radius: var(--r); box-shadow: var(--shadow); white-space: nowrap; }
+.dge-nodebar .dge-in, .dge-edgebar .dge-in { width: calc(var(--menu-w) * 0.7); }
+.dge-edgebar .dge-sel { width: auto; }
+.dge-rename { min-height: calc(var(--btn-h) - var(--s2)); padding: 0 var(--s3); border: var(--line-w) solid var(--acc-ink); border-radius: var(--r); background: var(--bg-input); color: var(--text); font: inherit; }
+
+.dge-panel { width: var(--dge-panel-w); flex: none; overflow: auto; padding: var(--s5) var(--s6); border-left: var(--line-w) solid var(--line); display: flex; flex-direction: column; gap: var(--s5); }
+.dge-field { display: flex; flex-direction: column; gap: var(--s2); }
+.dge-field-l { font-size: var(--fs-small); color: var(--text-2); font-weight: var(--w-name); }
+.dge-sec { display: flex; flex-direction: column; gap: var(--s3); }
+.dge-sec-h { margin: 0; font-size: var(--fs-ui); font-weight: var(--w-title); }
+.dge-row { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
+.dge-row .dge-sel { width: auto; }
+.dge-grid2 { display: none; }
+
+.dge-table { display: flex; flex-direction: column; gap: var(--s1); }
+.dge-tr { display: flex; align-items: center; gap: var(--s2); padding: var(--s1); border-radius: var(--r); }
+.dge-th { color: var(--text-3); font-size: var(--fs-small); }
+.dge-tr.is-sel, .dge-tr.is-cur { background: var(--accent-soft); }
+.dge-tr.is-drag { opacity: 0.5; }
+.dge-tr.is-drop { box-shadow: inset 0 calc(var(--s1) * -1) 0 var(--acc-ink); }
+.dge-indent { padding-left: calc(var(--s1) + var(--s6) * var(--dge-depth, 0)); }
+.dge-td { min-width: 0; display: flex; align-items: center; }
+.dge-w-s { flex: 0 0 auto; width: calc(var(--s12) + var(--s5)); }
+.dge-w-m { flex: 1 1 0; }
+.dge-w-l { flex: 1.6 1 0; }
+.dge-td .dge-chk > span { display: none; }
+.dge-th .dge-w-s { width: calc(var(--s12) + var(--s5)); }
+.dge-grip { flex: none; width: var(--s5); color: var(--text-3); cursor: grab; user-select: none; touch-action: none; text-align: center; }
+.dge-grip-sp, .dge-del-sp { flex: none; width: var(--s5); }
+.dge-del-sp { width: calc(var(--btn-h) - var(--s2)); }
+.dge-del { flex: none; width: calc(var(--btn-h) - var(--s2)); padding: 0; border-color: transparent; color: var(--text-3); }
+.dge-del:hover { color: var(--err); background: var(--err-soft); }
+.dge-addrow { align-self: flex-start; border-style: dashed; color: var(--text-2); }
+.dge-tree .dge-c-name { flex: 1.6 1 0; }
+.dge-tree .dge-c-sub { flex: 1 1 0; }
+.dge-tree .dge-chk > span { display: none; }
+.dge-er-fields { display: contents; }
+
+.dge-kinds { display: grid; grid-template-columns: repeat(auto-fill, minmax(calc(var(--dge-thumb-h) * 1.5), 1fr)); gap: var(--s4); padding: var(--s6); overflow: auto; }
+.dge-kind-card { flex-direction: column; align-items: stretch; gap: var(--s3); padding: var(--s3); min-height: 0; border-color: var(--line); white-space: normal; }
+.dge-kind-card:hover, .dge-kind-card:focus-visible { border-color: var(--acc-ink); outline: none; background: var(--accent-soft); }
+.dge-thumb { height: var(--dge-thumb-h); display: flex; align-items: center; justify-content: center; overflow: hidden; background: var(--dg-paper); border-radius: var(--r); pointer-events: none; }
+.dge-thumb > svg { max-width: 100%; max-height: 100%; width: auto; height: auto; }
+.dge-kind-name { font-weight: var(--w-name); text-align: center; }

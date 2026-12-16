@@ -1,0 +1,39 @@
+{
+  "id": "CT-01",
+  "title": "Hertz 점접촉(구–평면) — p0·a·δ",
+  "document": "CT-01.odpad",
+  "source": {
+    "solver_file": "OdysseySolver/benchmarks/cases/contact.json",
+    "solver_commit": "338c3b4",
+    "lines": "4-86",
+    "literature": [
+      "K.L. Johnson, Contact Mechanics, Cambridge University Press 1985 — §4.2 축대칭 Hertz: a³ = 3WR/(4E*), p0 = 3W/(2πa²), δ = a²/R [10.1017/CBO9781139171731]",
+      "H. Hertz, Über die Berührung fester elastischer Körper, J. reine angew. Math. 92, 156–171 1882 — 원 논문(독일어) [10.1515/crll.1882.92.156]"
+    ]
+  },
+  "pad_tol": {
+    "rel": 1e-09,
+    "source": "정답이 솔버 benchmarks/closed_form.py 가 배정밀도(f64)로 계산한 값이다 — 연산 순서 차이만 허용하는 상대 1e-9 (docs/rules/verify.md 허용오차는 정답의 인쇄 자릿수에 맞춘다). 솔버 사례의 tol_rel 은 FE 해석용이라 판정에 쓰지 않고 출력에만 쓴다."
+  },
+  "reference": {
+    "p0": {
+      "value": 2709.6602125506106,
+      "unit": "MPa",
+      "tol_rel": 0.05,
+      "tol_source": "±5%(기본) — 같은 계산 실측 +0.014%(test_analytic)"
+    },
+    "a": {
+      "value": 0.18772766304905436,
+      "unit": "mm",
+      "tol_rel": 0.05,
+      "tol_source": "±5%(기본) — 접촉 면적 등가 반경"
+    },
+    "delta": {
+      "value": 0.007048335094771858,
+      "unit": "mm",
+      "tol_rel": 0.05,
+      "tol_source": "±5%(기본)"
+    }
+  },
+  "notes": "솔버 notes: 이미 tests/test_analytic.py 에 있는 검사를 묶음에 등록."
+}

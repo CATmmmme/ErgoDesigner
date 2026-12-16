@@ -1,0 +1,85 @@
+/* 바로가기 화면 모양(W2) — 이 도구 안쪽 클래스는 `.t-shortcuts` 아래에만 쓴다(다른 도구·틀과 겹치지 않게). 색·크기는 tokens.css·theme.css 변수만.
+   모달·말풍선·끌기 표시처럼 본문 밖(document.body)에 붙는 요소는 같은 요소에 `t-shortcuts` 를 함께 달아 `.t-shortcuts.sc-…` 로 쓴다. */
+.t-shortcuts.sc-root { flex: 1 1 auto; min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
+
+/* 도구 줄 */
+.t-shortcuts .sc-menu { flex: none; display: flex; flex-direction: column; gap: 8px; }
+.t-shortcuts .sc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-width: 0; }
+.t-shortcuts .sc-grp { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.t-shortcuts .sc-fld { display: inline-flex; align-items: center; gap: 6px; }
+.t-shortcuts .sc-title { margin: 0; font-size: calc(17px * var(--k)); font-weight: 600; white-space: nowrap; }
+.t-shortcuts .sc-count { white-space: nowrap; }
+.t-shortcuts .sc-search { width: 210px; min-width: 120px; flex: 0 1 210px; }
+.t-shortcuts .sc-sel { appearance: auto; padding: 0 10px; cursor: pointer; max-width: 180px; }
+.t-shortcuts .sc-sel option { background: var(--card); color: var(--text); }
+.t-shortcuts .sc-scale-t { min-width: 3.2em; text-align: center; font-variant-numeric: tabular-nums; }
+.t-shortcuts .sc-editbar { padding: 6px 0 2px; border-top: 1px solid var(--hair); }
+.t-shortcuts .sc-foldbar { align-items: center; }
+
+/* 본문 */
+.t-shortcuts .sc-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding-bottom: 8px; }
+.t-shortcuts .sc-cat { padding-top: 6px; margin-bottom: 10px; }
+.t-shortcuts .sc-cat-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: var(--h-sm); }
+.t-shortcuts .sc-cat-name { font-weight: 700; cursor: grab; user-select: none; -webkit-user-select: none; }
+.t-shortcuts .sc-cat-tools { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: 8px; }
+.t-shortcuts .sc-sep { border: 0; border-top: 1px solid var(--hair); margin: 4px 0 8px; }
+.t-shortcuts .sc-grid { display: grid; justify-content: start; }
+.t-shortcuts .sc-empty { padding: 6px 2px 12px; }
+
+/* 타일 */
+.t-shortcuts .sc-tile { position: relative; display: flex; align-items: center; box-sizing: border-box; overflow: hidden; border-radius: var(--r-tile); background: var(--inner); border: 1px solid var(--edge); color: var(--text); text-align: left; cursor: pointer; user-select: none; -webkit-user-select: none; }
+.t-shortcuts .sc-tile:hover { border-color: color-mix(in srgb, var(--primary) 45%, transparent); }
+.t-shortcuts .sc-tile.sel { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+.t-shortcuts .sc-tile.dim { opacity: 0.6; }
+.t-shortcuts .sc-lbar { position: absolute; left: 0; top: 0; bottom: 0; width: 5px; }
+.t-shortcuts .sc-ico { display: inline-flex; align-items: center; justify-content: center; flex: none; line-height: 1; font-weight: 700; color: var(--text-muted); overflow: hidden; }
+.t-shortcuts .sc-ico img { display: block; object-fit: contain; pointer-events: none; }
+.t-shortcuts .sc-ico.txt { color: var(--primary-ink); }
+.t-shortcuts .sc-txt { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; overflow: hidden; }
+.t-shortcuts .sc-name { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.t-shortcuts .sc-name.off { color: var(--text-faint); }
+.t-shortcuts .sc-sub { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.t-shortcuts .sc-path { color: var(--text-faint); font-size: calc(var(--sc-fs) * 0.9); white-space: nowrap; overflow: hidden; min-width: 0; pointer-events: none; }
+:root[data-theme="light"] .t-shortcuts .sc-path { color: var(--text-muted); }   /* 색 띠 입힌 칸이 창 바탕(--bg) 위에 놓이는 떠 있는 탭에서 text-faint 가 4.5:1 아래(실측 3.95~4.26) */
+.t-shortcuts .sc-chip { flex: none; padding: 0 7px; border-radius: var(--r-pill); line-height: 1.5; white-space: nowrap; }
+.t-shortcuts .sc-tile.sm.icons { justify-content: center; }
+.t-shortcuts .sc-tile.sm.icon_names { flex-direction: column; justify-content: center; gap: 4px; padding: 0 3px; }
+.t-shortcuts .sc-tile.sm.icon_names .sc-name { font-weight: 400; max-width: 100%; text-align: center; }
+.t-shortcuts .sc-tile.sm.list .sc-name { font-weight: 400; flex: 0 1 auto; }
+.t-shortcuts .sc-tile.sc-add { border-style: dashed; background: transparent; justify-content: center; color: var(--text-muted); }
+
+/* 본문 밖에 붙는 것 — 말풍선·펼친 이름·끌리는 모양·놓을 자리 표시 */
+.t-shortcuts.sc-tip { position: fixed; z-index: 95; max-width: 520px; padding: 8px 12px; border-radius: 12px; background: var(--card); border: 1px solid var(--edge); box-shadow: var(--float-sh); pointer-events: none; font-size: var(--fs-small); line-height: 1.5; overflow-wrap: anywhere; user-select: text; }
+.t-shortcuts.sc-tip .b { font-weight: 700; }
+.t-shortcuts.sc-tip .w { color: var(--warn-ink); }
+.t-shortcuts.sc-expand { position: fixed; z-index: 94; box-sizing: border-box; display: flex; align-items: center; gap: 8px; padding: 0 10px 0 8px; border-radius: var(--r-tile); background: var(--card); border: 1px solid var(--primary); box-shadow: var(--float-sh); pointer-events: none; overflow: hidden; }
+.t-shortcuts.sc-expand .sc-ico { color: var(--text-muted); }
+.t-shortcuts.sc-ghost { position: fixed; z-index: 96; display: flex; align-items: baseline; gap: 8px; padding: 6px 14px; border-radius: 12px; background: var(--card); border: 1px solid var(--primary); box-shadow: var(--float-sh); pointer-events: none; white-space: nowrap; }
+.t-shortcuts.sc-ghost small { color: var(--text-faint); }
+.t-shortcuts.sc-dropmark { position: fixed; z-index: 95; pointer-events: none; background: var(--primary); border-radius: 2px; }
+.t-shortcuts.sc-dropmark.cat { background: var(--primary-bg); border: 2px solid var(--primary); border-radius: var(--r-tile); }
+
+/* 편집 창·아이콘 창(모달 — 틀의 .scrim·.dialog 모양에 얹는다) */
+.t-shortcuts .sc-form { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 12px; align-items: center; white-space: normal; }
+.t-shortcuts .sc-lab { color: var(--text-muted); }
+.t-shortcuts .sc-ctl { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
+.t-shortcuts .sc-ctl > .input { flex: 1 1 140px; }
+.t-shortcuts .sc-ctl > .sc-sel { flex: 0 1 auto; }
+.t-shortcuts .sc-form .input { width: 100%; }
+.t-shortcuts .sc-ctl > input[type="text"][maxlength="2"] { flex: 0 0 70px; width: 70px; }
+.t-shortcuts .sc-note { height: auto; min-height: 4.2em; padding: 8px 14px; border-radius: 16px; resize: vertical; line-height: 1.5; }
+.t-shortcuts .sc-icon-sum { overflow-wrap: anywhere; }
+.t-shortcuts .sc-msg { min-height: 1.4em; color: var(--text-faint); white-space: pre-wrap; line-height: 1.5; }
+.t-shortcuts .sc-msg:empty { display: none; }
+.t-shortcuts .sc-msg.ok { color: var(--ok-ink); }
+.t-shortcuts .sc-msg.warn { color: var(--warn-ink); }
+.t-shortcuts .sc-msg.error { color: var(--error-ink); }
+.t-shortcuts .sc-box { display: flex; flex-direction: column; gap: 8px; }
+.t-shortcuts .sc-box.sc-ctl { flex-direction: row; }
+.t-shortcuts .sc-libs { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.t-shortcuts .sc-grid-ic { display: grid; grid-template-columns: repeat(auto-fill, 40px); gap: 4px; max-height: 220px; min-height: 64px; overflow: auto; padding: 6px; border: 1px solid var(--field-line); border-radius: 14px; }
+.t-shortcuts .sc-cell { width: 38px; height: 38px; padding: 0; border: 0; border-radius: 10px; background: var(--btn); display: grid; place-items: center; font-size: 11px; color: var(--text-muted); }
+.t-shortcuts .sc-cell:hover { background: var(--checked); }
+.t-shortcuts .sc-cell.on { outline: 2px solid var(--primary); }
+.t-shortcuts .sc-preview { display: flex; align-items: center; gap: 10px; min-height: 40px; }
+.t-shortcuts .sc-db { white-space: normal; }

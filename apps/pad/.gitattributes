@@ -1,0 +1,2 @@
+crates/pad-app/web/vendor/three/** -text
+crates/pad-app/web/vendor/lit/** -text

@@ -1,0 +1,121 @@
+/* 딥 테마 — 모양 한 벌, 판은 어둡게(기본)·밝게 둘(사용자 2026-11-22 R0642·R0644·R0645 "딥만 남기고 배경 번짐도 빼줘 그걸로 최종이야", 2026-11-23 R0662 "테마도 지금은 어둡게로 두고 밝게 테마를 추가해줘 구분해줘 이제", 기준 orca-ui/docs/loop-theme.md).
+   아이콘 판(불투명 그라데이션) + 입체 포인트. 번짐·칸 불투명·끄기 스위치는 없다. 값 표: 어둡게는 아래 첫 블록, 밝게는 css/light.css 의 `:root[data-theme="light"]` 한 블록(원본 orca-ui tokens.json `deep.light`). 부품 규칙은 한 벌이다.
+   고르는 자리는 문서 뿌리의 data-theme(없거나 dark = 어둡게) — js/ui/appcolor.js 의 setTheme 한 곳이 붙인다.
+   뒤 흐림(backdrop-filter)은 쓰지 않는다. 값의 `[AI 제안]` 은 기준 문서 표. 화면(screen)에만 — 인쇄(PDF)·HTML 내보내기에는 들어가지 않는다. */
+
+/* ---------- 값 표: 어둡게 ---------- */
+:root {
+  --bg: #0c0d11;                                   /* win-bg, 창 바탕(한 가지 색) */
+  --plate-a: #23262f; --plate-b: #0d0e12;          /* 판 두 끝, 왼쪽 위 → 오른쪽 아래(to bottom right = t=(u+v)/2) */
+  --rail: #181a20; --card: #181a20;                /* 판 가운데 색 P(0.5) — 판 밖에서 칸 색을 쓰는 곳(입력칸·카드 바탕) */
+  --acc-mid: #2f86ff;                              /* 앱 대표색 — 사용자가 바꾸면 js/ui/appcolor.js 가 :root 에 --acc-hi·mid·lo·--ghost-img 를 덮는다(R0660). 기본 모양은 이 값 */
+  --primary: var(--acc-mid);
+  --primary-bg: color-mix(in srgb, var(--acc-mid) 18%, transparent);
+  --on-primary: #0d0e12;                           /* 포인트 바탕 위 글자 */
+  --fill: linear-gradient(to bottom, var(--acc-hi) 0%, var(--acc-mid) 55%, var(--acc-lo) 100%);
+  --fill-b: linear-gradient(to bottom, var(--acc-hi) 0%, var(--acc-mid) 100%);
+  --thumb: linear-gradient(to bottom, #fff, #cfd3da);
+  --float-edge: rgba(128, 128, 128, 0.3);
+  --float-sh: 0 8px 24px rgba(0, 0, 0, 0.55);
+  --plate-edge: rgba(128, 128, 128, 0.25);
+  --acc-hi: #59baff; --acc-lo: #3660eb;            /* 약한 값: 두 끝을 가운데로 35% 당김 */
+  --fill-sh: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 1px 2px rgba(0, 0, 0, 0.5);
+  --btn-sh: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 1px 3px rgba(0, 0, 0, 0.5);
+  --text-faint: #a8a8a8;
+  --placeholder: #888888;                          /* 편집기 빈 줄 안내 글 — CodeMirror 기본 #888 그대로 */
+  /* 밝게에서 달라지는 부품 색(어둡게 값은 아래 규칙에 박혀 있던 그대로) */
+  --tab-sel: rgba(255, 255, 255, 0.07);            /* 고른 탭 바탕 */
+  --track-off: rgba(205, 209, 213, 0.22);          /* 스위치·미닫이 끔 트랙 */
+  --dot-off: #cdd1d5;                              /* 스위치 끔 점 */
+  --thumb-sh: 0 1px 2px rgba(0, 0, 0, 0.5);        /* 켬 점·미닫이 알 그늘 */
+}
+
+@media screen {
+  :root {
+    --loop-edge: var(--plate-edge);
+    /* 판 한 장 = 판 두 끝 불투명 그라데이션. 그라데이션은 그 칸 사각형 안에서 계산된다 */
+    --plate: linear-gradient(to bottom right, var(--plate-a), var(--plate-b));
+    --plate-bg: var(--plate);
+    /* 판 위 카드: 칸 위에 옅은 색만 얹는다 — 진하기는 설정 '카드 바탕'(--bgimg-card, 0~60%, 기본 15%). 0 이면 바탕 없이 테두리만 */
+    --bgimg-raised: color-mix(in srgb, var(--bg-card) var(--bgimg-card), transparent);
+    --bgimg-input: var(--input);
+    --bg-input: var(--input);
+    --bgimg-inset: var(--bg-side);
+
+  /* ---------- 판: 맨 바깥 칸만 판, 안쪽은 투명(겹쳐 진해지지 않게) ---------- */
+  & :is(.ribbon, .side, .right-wrap, .main) { background: var(--plate-bg); }
+  & .status { background: var(--plate-b); }
+  & .pane-head { background: transparent; }
+  & :is(.tabbar, .view-host, .start) { background: transparent; }
+  & :is(.pane-leaf, .cv, .odb-table, .odb-month) { background: transparent; }
+  & .tab[aria-selected="true"] { background: var(--tab-sel); }
+  & .editor-wrap .cm-editor .cm-placeholder { color: var(--placeholder); }
+  & :is(.home-card, .odb-card, .odb-list-item, .odb-peek, .cv-node) { background: var(--bgimg-raised); }
+  & .chip { background: var(--bgimg-input); }
+  /* 펼친 선택 목록은 떠 있는 층이므로 글이 읽히게 원래 입력 바탕을 쓴다 */
+  & select option { background: var(--input); color: var(--text); }
+  & .editor-wrap .cm-editor .cm-panels { background: var(--bgimg-inset); }
+  /* 표지 색 없는 카드 윗띠는 투명, 내용과는 선 하나로 가른다(사용자 2026-11-09 '회색도 못나 보여') */
+  & :is(.home-card-top, .nb-pc-top) { background: transparent; border-bottom: var(--line-w) solid var(--line); }
+  & :is(.home-card-top, .nb-pc-top).cover-color { background: var(--cover-c); }
+  & .page-cover.cover-color { background: var(--cover-c); }
+
+  /* 떠 있는 창: 불투명 판색 + 테두리 + 그늘 — 뒤 내용이 비치지 않는다. 창과 조상에 transform 을 늘 두지 않는다(들어옴·나감 움직임 동안만, R0721) */
+  & :is(.dialog, .menu, .otoast, .otoast-panel, .nb-pop, .props-suggest, .graph-panel, .odb-pop, .odb-peek.odb-peek-center, .nb-formatbar, .cv-toolbar,
+    .dge, .dge-picker, .dge-nodebar, .dge-edgebar, .editor-wrap .cm-editor .cm-tooltip) {
+    background: var(--plate-bg), var(--bg);
+    box-shadow: 0 0 0 1px var(--float-edge), var(--float-sh);
+    -webkit-backdrop-filter: none; backdrop-filter: none;
+  }
+  & .fv-highlight-tools { background: var(--plate-bg), var(--bg); }
+
+  /* 큰 아이콘 도형(노트 아이콘 뼈대 96, 고리 중심 (48,46) r27 굵기 14 + 띠 90×15 -13°) — 편집 칸 한 장(.main)에만, 배경 한 겹이라 글자 아래(사용자 2026-11-22 R0644).
+     한 변 0.26·창 폭, 오른쪽 끝·아래 끝에서 각각 0.04·0.05·창 폭 밖으로(vw = 창 폭), 판 모서리 안에서 잘림. 전체 불투명도 .24 는 svg 안에, 색은 딥의 약한 값 [AI 제안]. 대표색을 바꾸면 --ghost-img 가 이 그림을 대신한다(없으면 아래 기본 그림). */
+  & .main {
+    background-image: var(--ghost-img, url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96' opacity='.24'><defs><linearGradient id='g' x1='.1' y1='0' x2='.9' y2='1'><stop offset='0' stop-color='%2359baff'/><stop offset='.5' stop-color='%232f86ff'/><stop offset='1' stop-color='%233660eb'/></linearGradient></defs><circle cx='48' cy='46' r='27' fill='none' stroke='url(%23g)' stroke-width='14'/><rect x='3' y='47.5' width='90' height='15' rx='7.5' fill='%232f86ff' transform='rotate(-13 48 55)'/></svg>")), var(--plate);
+    background-size: 26vw 26vw, auto;
+    background-position: right -4vw bottom -5vw, 0 0;
+    background-repeat: no-repeat;
+  }
+  }
+}
+
+/* 좁은 폭: 겹쳐 띄우는 칸도 떠 있는 창이다 — 아래 글이 비치지 않는다 */
+@media screen and (max-width: 760px) {
+  :root :is(.side, .right-wrap) { background: var(--plate-bg), var(--bg); }
+}
+
+/* ---------- 입체 포인트: 쓰는 곳은 채움 · 안 쓰는 곳(글자·가는 선·테두리·도면)은 그대로 ---------- */
+@media screen {
+  :root {
+  /* 주 단추·고른 칩: 세로 두 점 채움, 글자 #0d0e12 */
+  & :is(.btn.primary, .odb-primary, .nb-embed-save) { background: var(--fill-b); background-origin: border-box; border-color: transparent; color: var(--on-primary); box-shadow: var(--btn-sh); padding-inline: var(--s6); }
+  & :is(.btn.primary, .odb-primary):hover { filter: brightness(1.12); }
+  & :is(.btn.primary, .odb-primary):active { filter: brightness(0.84); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35); }
+  & :is(.btn.primary, .odb-primary):disabled { opacity: 0.4; box-shadow: none; }
+  & .chip[aria-pressed="true"] { background: var(--fill-b); color: var(--on-primary); box-shadow: var(--btn-sh); }
+  & .progress > i { background: var(--fill); }
+  /* 탭 밑줄(고른 탭) — 높이 3 × u */
+  & .tab[aria-selected="true"]::after { content: ""; position: absolute; left: var(--s5); right: var(--s5); bottom: 0; height: 3px; border-radius: var(--r-pill); background: var(--fill); }
+  /* 선택 줄 왼쪽 막대 — 폭 3 × u, 높이 줄의 56% */
+  & .tree-item.active { position: relative; }
+  & .tree-item.active::before { content: ""; position: absolute; left: 0; top: 22%; bottom: 22%; width: 3px; border-radius: var(--r-pill); background: var(--fill); }
+  /* 스위치: 켬 = 채움 + 흰 알, 끔 = 지금과 같은 회색 */
+  & input.switch { width: calc(var(--s8) + var(--s6)); height: var(--s8); background: var(--track-off); }
+  & input.switch::after { width: calc(var(--s8) - var(--s1) * 2); height: calc(var(--s8) - var(--s1) * 2); background: var(--dot-off); }
+  & input.switch:checked { background: var(--fill); box-shadow: var(--fill-sh); }
+  & input.switch:checked::after { background: var(--thumb); box-shadow: var(--thumb-sh); transform: translateX(var(--s6)); }
+  /* 미닫이: 트랙 6 × u · 알 16 × u, 채운 부분 = 채움(--rng 는 설정 창 js 가 건다) */
+  & input.bg-range { appearance: none; -webkit-appearance: none; height: 16px; background: transparent; }
+  & input.bg-range::-webkit-slider-runnable-track { height: 6px; border-radius: var(--r-pill); background: var(--fill) 0 0 / var(--rng, 50%) 100% no-repeat, var(--track-off); }
+  & input.bg-range::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -5px; border: 0; border-radius: 50%; background: var(--thumb); box-shadow: var(--thumb-sh); }
+  & input.bg-range:disabled::-webkit-slider-thumb { box-shadow: none; }
+  }
+}
+
+/* 설정 창 막대 — 이름 · 미닫이 · 숫자 칸 · 단위(1 단위로 고침). 좁은 폭(360px)에서도 미닫이가 줄어들 뿐 넘치지 않는다 */
+.bg-knob { display: grid; grid-template-columns: calc(var(--s12) * 1.5) minmax(0, 1fr) calc(var(--s12) * 1.5) var(--s6); align-items: center; gap: var(--s4); min-height: var(--row-h); }
+.bg-knob .bg-name { color: var(--text-2); }
+.bg-knob .bg-unit { color: var(--text-3); }
+.bg-range { width: 100%; min-width: 0; accent-color: var(--accent); }
+.bg-num { min-width: 0; width: 100%; height: var(--btn-h); padding: 0 var(--s4); text-align: right; font-variant-numeric: tabular-nums; }

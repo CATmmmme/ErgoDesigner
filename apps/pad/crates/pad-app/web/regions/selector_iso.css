@@ -1,0 +1,96 @@
+/* 선정기 등각 도식(selector_iso.js) — 기구 도식 .mf 틀 위에 색 종류·옅은 부품·유령·치수선 글자를 더한다. */
+.mf.si { margin: 0; max-width: none; }
+.si .mf-corner[data-corner="title"] { max-width: calc(100% - 64px); overflow: hidden; text-overflow: ellipsis; }
+.si .mf-corner[data-corner="hint"] { max-width: 58%; overflow: hidden; text-overflow: ellipsis; }
+.si-svg { touch-action: pan-y; cursor: grab; user-select: none; -webkit-user-select: none; }
+.si-svg:active { cursor: grabbing; }
+.si-svg:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.si-views { flex-wrap: wrap; }
+.si-views .mf-play { min-width: 0; height: 28px; padding: 0 12px; }
+.si-views .mf-play[aria-pressed="true"] { background: var(--primary-bg); color: var(--acc-ink, var(--primary-ink)); border-color: var(--primary); }
+.si-part[data-color="current"] > .mf-solid > .mf-fill, .si-part[data-color="current"] .mf-solid > .mf-fill { fill: color-mix(in srgb, var(--current) 30%, var(--mf-body)); }
+.si-part[data-color="current"] .mf-top { fill: color-mix(in srgb, var(--current) 42%, var(--mf-top)); }
+.si-part[data-color="current"] .mf-shade { fill: color-mix(in srgb, var(--current) 30%, var(--mf-shade-1)); }
+.si-part[data-color="current"] .mf-line[data-edge] { stroke: var(--current); }
+.si-part[data-color="ok"] .mf-solid > .mf-fill { fill: color-mix(in srgb, var(--ok) 28%, var(--mf-body)); }
+.si-part[data-color="ok"] .mf-top { fill: color-mix(in srgb, var(--ok) 40%, var(--mf-top)); }
+.si-part[data-color="ok"] .mf-shade { fill: color-mix(in srgb, var(--ok) 28%, var(--mf-shade-1)); }
+.si-part[data-color="ok"] .mf-line[data-edge] { stroke: var(--ok); }
+.si-part[data-soft] .mf-line[data-edge] { stroke-opacity: .6; }
+.si-part[data-ghost] { opacity: .2; }
+.si-arrow-fill { fill: var(--primary); stroke: var(--primary-ink); stroke-width: .8px; stroke-linejoin: round; }
+.si-arrow[data-color="current"] .si-arrow-fill { fill: var(--current); stroke: var(--current); }
+.si-arrow[data-color="ok"] .si-arrow-fill { fill: var(--ok); stroke: var(--ok); }
+.si-arrow[data-color="text-muted"] .si-arrow-fill, .si-arrow[data-color="text"] .si-arrow-fill { fill: var(--mf-mid); stroke: var(--mf-mid); }
+.si-wire[data-color="primary"] .mf-line { stroke: var(--mf-lit); }
+.si-wire[data-color="current"] .mf-line { stroke: var(--current); }
+.si-wire[data-color="ok"] .mf-line { stroke: var(--ok); }
+.si-tag rect { fill: var(--card); fill-opacity: .88; stroke: var(--border-strong); stroke-width: .8px; }
+.si-tag text { fill: var(--text); font: 11px/1 var(--font); }
+.si-tag.si-unknown rect { stroke: var(--warn-ink); stroke-dasharray: 3 2; }
+.si-tag.si-unknown text { fill: var(--warn-ink); }
+.si-c-current text { fill: var(--current); }
+.si-c-ok text { fill: var(--ok-ink); }
+.si-c-primary text { fill: var(--primary-ink); }
+.si-dim .mf-line { stroke-width: .9px; }
+/* 좁은 폭: 번호 점 + 카드 아래 목록, 안내 글 */
+.si-num rect { fill: var(--card); fill-opacity: .92; stroke: var(--border-strong); stroke-width: .8px; }
+.si-num text { fill: var(--text); font: 600 10px/1 var(--font); }
+.si-num.si-c-current text { fill: var(--current); }
+.si-num.si-c-ok text { fill: var(--ok-ink); }
+.si-num.si-unknown rect { stroke: var(--warn-ink); stroke-dasharray: 3 2; }
+.si-notes { margin: 4px 2px 0; font-size: 11.5px; line-height: 1.35; color: var(--text-muted); }
+.si-legend { list-style: none; margin: 6px 2px 0; padding: 0; display: grid; gap: 3px; font-size: 12px; line-height: 1.35; }
+.si-leg b { display: inline-block; min-width: 1.5em; margin-right: .3em; text-align: center; border: 1px solid var(--border-strong); border-radius: 3px; font-size: 10.5px; }
+.si-leg.si-c-current { color: var(--current); }
+.si-leg.si-unknown { color: var(--warn-ink); }
+@media print { .si-views { display: none; } }
+
+/* 인쇄용 그림: 화면 밖에서 따로 그려 PNG 로만 쓴다 */
+.si-print { position: absolute; left: -99999px; top: 0; width: 640px; visibility: hidden; pointer-events: none; }
+
+/* 알아본 선 묶음: 코일(굵은 관)·못 알아본 덩어리·평면 도식 */
+.si-coil-edge { fill: none; stroke: var(--mf-mid); stroke-linecap: butt; stroke-linejoin: round; }
+.si-coil-cap { fill: var(--mf-mid); stroke: none; }
+.si-coil-body { fill: none; stroke: var(--mf-body); stroke-linecap: round; stroke-linejoin: round; }
+.si-coil-hi { fill: none; stroke: var(--mf-top); stroke-linecap: round; stroke-linejoin: round; }
+.si-coil[data-color="primary"] .si-coil-body { stroke: var(--mf-lit-body); }
+.si-coil[data-color="primary"] .si-coil-hi { stroke: var(--mf-lit-top); }
+.si-coil[data-color="primary"] .si-coil-edge { stroke: var(--mf-lit); }
+.si-coil[data-color="primary"] .si-coil-cap { fill: var(--mf-lit); }
+.si-meshfill { fill: var(--mf-body); fill-opacity: .55; stroke: none; }
+.si-mesh .mf-line { stroke-width: .7px; }
+.si-sheet { fill: var(--mf-top); fill-opacity: .28; stroke: var(--mf-faint); stroke-width: 1px; }
+.si-grid { fill: none; stroke: var(--mf-faint); stroke-width: .5px; stroke-opacity: .6; }
+.si-flat-line { fill: none; stroke: var(--mf-mid); stroke-width: 1.6px; stroke-linecap: round; stroke-linejoin: round; }
+.si-flat-line[data-dashed] { stroke-dasharray: 5 4; stroke-width: 1.2px; }
+.si-flat-area { fill: var(--mf-mid); fill-opacity: .14; stroke: none; }
+.si-flat[data-color="primary"] .si-flat-line { stroke: var(--primary); }
+.si-flat[data-color="primary"] .si-flat-area { fill: var(--primary); fill-opacity: .16; }
+.si-flat[data-color="current"] .si-flat-line { stroke: var(--current); }
+.si-flat[data-color="current"] .si-flat-area { fill: var(--current); fill-opacity: .16; }
+.si-flat[data-color="ok"] .si-flat-line { stroke: var(--ok); }
+.si-flat[data-color="ok"] .si-flat-area { fill: var(--ok); fill-opacity: .16; }
+.si-flat[data-color="text-faint"] .si-flat-line { stroke: var(--mf-lo); stroke-width: 1px; }
+.si-flat[data-color="text"] .si-flat-line { stroke: var(--text); }
+.si-svg[data-flat="1"] { cursor: default; }
+/* 고리 입체의 곡면: 열두 단계 연속 음영(띠 경계선 없음) — 이웃 면 사이 틈은 같은 색 가는 선으로 덮는다 */
+.si-facet[data-lv="0"] { --si-f: color-mix(in srgb, var(--mf-shade-0) 100%, var(--mf-shade-3)); }
+.si-facet[data-lv="1"] { --si-f: color-mix(in srgb, var(--mf-shade-0) 91%, var(--mf-shade-3)); }
+.si-facet[data-lv="2"] { --si-f: color-mix(in srgb, var(--mf-shade-0) 82%, var(--mf-shade-3)); }
+.si-facet[data-lv="3"] { --si-f: color-mix(in srgb, var(--mf-shade-0) 73%, var(--mf-shade-3)); }
+.si-facet[data-lv="4"] { --si-f: color-mix(in srgb, var(--mf-shade-0) 64%, var(--mf-shade-3)); }
+.si-facet[data-lv="5"] { --si-f: color-mix(in srgb, var(--mf-shade-0) 55%, var(--mf-shade-3)); }
+.si-facet[data-lv="6"] { --si-f: color-mix(in srgb, var(--mf-shade-0) 45%, var(--mf-shade-3)); }
+.si-facet[data-lv="7"] { --si-f: color-mix(in srgb, var(--mf-shade-0) 36%, var(--mf-shade-3)); }
+.si-facet[data-lv="8"] { --si-f: color-mix(in srgb, var(--mf-shade-0) 27%, var(--mf-shade-3)); }
+.si-facet[data-lv="9"] { --si-f: color-mix(in srgb, var(--mf-shade-0) 18%, var(--mf-shade-3)); }
+.si-facet[data-lv="10"] { --si-f: color-mix(in srgb, var(--mf-shade-0) 9%, var(--mf-shade-3)); }
+.si-facet[data-lv="11"] { --si-f: color-mix(in srgb, var(--mf-shade-0) 0%, var(--mf-shade-3)); }
+.si-facet { fill: var(--si-f); stroke: var(--si-f); stroke-width: .6px; stroke-linejoin: round; }
+.si-part[data-color="current"] .si-facet { fill: color-mix(in srgb, var(--current) 30%, var(--si-f)); stroke: color-mix(in srgb, var(--current) 30%, var(--si-f)); }
+.si-part[data-color="ok"] .si-facet { fill: color-mix(in srgb, var(--ok) 28%, var(--si-f)); stroke: color-mix(in srgb, var(--ok) 28%, var(--si-f)); }
+/* 인쇄 그림 아래 목록(화면의 카드 아래 목록과 같은 내용) — 글자 크기 12px 는 selector_iso.js 의 LEG_PX 와 같은 값 */
+.si-printleg { fill: var(--text); font: 12px/1 var(--font); }
+.si-printleg.si-c-current { fill: var(--current); }
+.si-printleg.si-unknown { fill: var(--warn-ink); }

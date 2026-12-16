@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-bom-check-read-excel"
+description = "Enables the bom_check_read_excel command without any pre-configured scope."
+commands.allow = ["bom_check_read_excel"]
+
+[[permission]]
+identifier = "deny-bom-check-read-excel"
+description = "Denies the bom_check_read_excel command without any pre-configured scope."
+commands.deny = ["bom_check_read_excel"]

@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-float-actions-take"
+description = "Enables the float_actions_take command without any pre-configured scope."
+commands.allow = ["float_actions_take"]
+
+[[permission]]
+identifier = "deny-float-actions-take"
+description = "Denies the float_actions_take command without any pre-configured scope."
+commands.deny = ["float_actions_take"]

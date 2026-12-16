@@ -1,0 +1,55 @@
+#	종류	입력(키)	MathLive LaTeX	기대 선형 문법	시제품 변환	판정	재파싱	비고
+1	문장	F : m * a ⏎	F\mathrel{\coloneq}m\cdot a	F := m*a	F := m*a	통과		
+2	문장	F = ⏎	F=	F =	F =	통과		
+3	문장	F : m * a = ⏎	F\mathrel{\coloneq}m\cdot a=	F := m*a =	F := m*a =	통과		
+4	문장	g C-S-~ 9 . 8 1 m / s ^ 2 ⏎	g\equiv\frac{9.81m}{s^2}	g ≡ 9.81 m/s^2	g ≡ 9.81 m/s^2	통과		
+5	문장	F = k N ⏎	F=kN	F = kN	F = kN	통과		
+6	문장	F ␣ t o ␣ k N = ⏎	F\:to\:kN=	F to kN =	F to kN =	통과		
+6c	문장	t o r q u e = ⏎	torque=	torque =	torque =	통과		
+7	문장	x C-- m a x → : 5 m m ⏎	x_{max}\mathrel{\coloneq}5mm	x_max := 5 mm	x_max := 5 mm	통과		
+8	문장	v [ 2 ] = ⏎	v\left\lbrack2\right\rbrack=	v[2] =	v[2] =	통과		
+9	문장	M [ 1 , 2 ] : 3 ⏎	M\left\lbrack1,2\right\rbrack\mathrel{\coloneq}3	M[1, 2] := 3	M[1, 2] := 3	통과		
+10	조각	a / b + c	\frac{a}{b+c}	a/(b + c)	a/(b + c)	통과		
+11	조각	a / b → + c	\frac{a}{b}+c	a/b + c	a/b + c	통과		
+12	조각	x ^ 2 → + 1	x^2+1	x^2 + 1	x^2 + 1	통과		
+13	조각	x ^ 2 + 1	x^{2+1}	x^(2 + 1)	x^(2 + 1)	통과		
+14	조각	s q r t 2 → * L	\sqrt2\cdot L	sqrt(2)*L	sqrt(2)*L	통과		
+15	문장	o m e g a : 2 * p i * f ⏎	\omega\mathrel{\coloneq}2\cdot\pi\cdot f	ω := 2*π*f	ω := 2*π*f	통과		
+16	문장	i : 0 . . 5 ⏎	i\mathrel{\coloneq}0..5	i := 0..5	i := 0..5	통과		
+17	문장	f ( x ) : x ^ 2 → + 1 ⏎	f\left(x\right)\mathrel{\coloneq}x^2+1	f(x) := x^2 + 1	f(x) := x^2 + 1	통과		
+18	문장	ㅎ ㅣ ㅁ : ㅈ ㅣ ㄹ ㄹ ㅑ ㅇ * ㄱ ㅏ ㅅ ㅗ ㄱ ㄷ ㅗ ⏎	힘\mathrel{\coloneq}질량\cdot가속도	힘 := 질량*가속도	힘 := 질량*가속도	통과		
+19	문장	ㅇ ㅡ ㅇ ㄹ ㅕ ㄱ C-- ㅎ ㅓ ㅇ ㅛ ㅇ → : 1 6 0 M P a ⏎	응력_{허용}\mathrel{\coloneq}160MPa	응력_허용 := 160 MPa	응력_허용 := 160 MPa	통과		
+20	문장	ㄱ ㅣ ㄹ ㅇ ㅣ [ 2 ] = ⏎	길이\left\lbrack2\right\rbrack=	길이[2] =	길이[2] =	통과		
+21	문장	2 m ^ 2 → = ⏎	2m^2=	2 m^2 =	2 m^2 =	통과		
+22	문장	( 2 m ) ^ 2 → = ⏎	\left(2m\right)^2=	(2 m)^2 =	(2 m)^2 =	통과		
+23	문장	4 i = ⏎	4i=	4i =	4i =	통과		
+24	문장	4 * i = ⏎	4\cdot i=	4*i =	4*i =	통과		
+25	문장	2 x = ⏎	2x=	2 x =	2 x =	통과		
+26	문장	2 m = ⏎	2m=	2 m =	2 m =	통과		
+27	문장	H C-- 2 → S O C-- 4 → = ⏎	H_2SO_4=	H_{2}SO_{4} =	H_{2}SO_4 =	통과		
+28	문장	x C-- 1 → = ⏎	x_1=	x_1 =	x_1 =	통과		
+29	문장	r : . 5 . . 1 . 5 ⏎	r\mathrel{\coloneq}.5..1.5	r := 0.5..1.5	r := 0.5..1.5	통과		
+30	문장	M C-S-T = ⏎	\ptr{M}=	transpose(M) =	transpose(M) =	통과		
+31	문장	M ^ T → = ⏎	M^{T}=	M^T =	M^T =	통과		
+32	문장	a C-= b = ⏎	a\pbeq b=	a == b =	a == b =	통과		
+33	문장	F = 1 / s ⏎	F=\frac{1}{s}	F = 1/s	F = 1/s	통과		
+34	문장	4 m ^ 0 . 5 → = ⏎	4m^{0.5}=	4 m^0.5 =	4 m^0.5 =	통과		
+35	문장	u n i t N C-- p e r _ m m 2 → : N / m m ^ 2 ⏎	\operatorname{\mathrm{unit}}N_{per\_mm2}\mathrel{\coloneq}\frac{N}{mm^2}	unit N_per_mm2 := N/mm^2	unit N_per_mm2 := N/mm^2	통과		
+36	문장	[ 1 ] = ⏎	\begin{pmatrix}1\end{pmatrix}=	[1] =	[1] =	통과		
+37	문장	n o t ␣ ( a < b ) ␣ a n d ␣ c = ⏎	not\:\left(a<b\right)\:and\:c=	not (a < b) and c =	not (a < b) and c =	통과		
+38	문장	s : " a { b } " ⏎	s\mathrel{\coloneq}\text{a\textbraceleft b\textbraceright}	s := "a{b}"	s := "a{b}"	통과		
+39	문장	1 . 5 e 3 = ⏎	\pnum{1.5e3}=	1.5e3 =	1.5e3 =	통과		
+40	문장	2 × 3 = ⏎	2\times3=	2 × 3 =	2 × 3 =	통과		
+41	문장	1 / 2 → m = ⏎	\frac12m=	1/2 m =	1/2 m =	통과		
+42	문장	t : 0 , 0 . 1 . . 1 ⏎	t\mathrel{\coloneq}0,0.1..1	t := 0, 0.1..1	t := 0, 0.1..1	통과		
+43	문장	x [ i ] : i ^ 2 ⏎	x\left\lbrack i\right\rbrack\mathrel{\coloneq}i^2	x[i] := i^2	x[i] := i^2	통과		
+44	문장	s i g m a : F / A ⏎	\sigma\mathrel{\coloneq}\frac{F}{A}	σ := F/A	σ := F/A	통과		
+45	문장	A : p i * d ^ 2 → / 4 ⏎	A\mathrel{\coloneq}\pi\cdot\frac{d^2}{4}	A := π*(d^2/4)	A := π*(d^2/4)	통과		
+46	문장	o m e g a C-- n → : s q r t k / m ⏎	\omega_{n}\mathrel{\coloneq}\sqrt{\frac{k}{m}}	ω_n := sqrt(k/m)	ω_n := sqrt(k/m)	통과		
+47	문장	y : s i n ( x ) + c o s ( x ) ⏎	y\mathrel{\coloneq}\sin\left(x\right)+\cos\left(x\right)	y := sin(x) + cos(x)	y := sin(x) + cos(x)	통과		
+48	문장	E : 2 0 0 G P a ⏎	E\mathrel{\coloneq}200GPa	E := 200 GPa	E := 200 GPa	통과		
+49	문장	x : - 3 ⏎	x\mathrel{\coloneq}-3	x := -3	x := -3	통과		
+50	문장	m : r h o * V = ⏎	m\mathrel{\coloneq}\rho\cdot V=	m := ρ*V =	m := ρ*V =	통과		
+6b	문장	F A-T k N = ⏎	F\pto kN=	F to kN =	F to kN =	통과		
+20r	문장	ㄱ ㅣ ㄹ ㅇ ㅣ [ 2 ] = ⏎	길이2=	길이[2] =	길이2 =	실패		
+18r	문장	ㅎ ㅣ ㅁ : ㅈ ㅣ ㄹ ㄹ ㅑ ㅇ * ㄱ ㅏ ㅅ ㅗ ㄱ ㄷ ㅗ ⏎	힘질량가속도	힘 := 질량*가속도	힘질량가속도	실패		

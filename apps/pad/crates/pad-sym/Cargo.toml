@@ -1,0 +1,18 @@
+[package]
+name = "pad-sym"
+version = "0.1.0"
+description = "패드 기호 계산 보조(py-sympy) 클라이언트: AST→s-식(차원 검사·SI 정규화), 결과 재파싱, 시간 초과 재시작, LRU"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[dependencies]
+pad-parse = { path = "../pad-parse" }
+pad-units = { path = "../pad-units" }
+# 이미 작업공간에 잠긴 것만 쓴다(새 외부 crate 없음): JSON 봉투, 캐시 키 sha256.
+serde_json = "1.0.154"
+sha2 = "0.10.9"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"

@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-todo-call"
+description = "Enables the todo_call command without any pre-configured scope."
+commands.allow = ["todo_call"]
+
+[[permission]]
+identifier = "deny-todo-call"
+description = "Denies the todo_call command without any pre-configured scope."
+commands.deny = ["todo_call"]

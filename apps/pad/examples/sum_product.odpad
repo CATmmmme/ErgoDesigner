@@ -1,0 +1,55 @@
+{
+  "id": "example-sum-product",
+  "meta": {
+    "title": "합과 곱 — 바인더",
+    "format_version": {
+      "major": 1,
+      "minor": 7
+    },
+    "units_system": "SI",
+    "page": {
+      "size": "A4",
+      "orientation": "portrait"
+    }
+  },
+  "sections": [
+    {
+      "id": "s1",
+      "kind": "flow",
+      "regions": [
+        {
+          "id": "r1",
+          "type": "text",
+          "calc_on": true,
+          "body": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "`sum(식, 변수, 시작, 끝)` 은 변수를 그 식 안에서만 쓴다."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "r2",
+          "type": "math",
+          "calc_on": true,
+          "source": "s := sum(i^2, i, 1, 10)"
+        },
+        {
+          "id": "r3",
+          "type": "math",
+          "calc_on": true,
+          "source": "p := product(k, k, 1, 5)"
+        }
+      ],
+      "children": []
+    }
+  ]
+}

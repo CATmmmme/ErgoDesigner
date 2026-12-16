@@ -1,0 +1,35 @@
+{
+  "regions": [
+    {
+      "section": "s",
+      "id": "f1",
+      "kind": "frozen",
+      "source": "",
+      "show_steps": false,
+      "hide_keywords": false,
+      "latex": null,
+      "defines": [
+        "x"
+      ],
+      "reads": [],
+      "tags": [],
+      "memo": "",
+      "canvas": null,
+      "spec": {
+        "kind": "math",
+        "sha256": "d395b6cb1c3b6a896eb3512bf38a624bd64d6141cb5fae88ee9cf711beef7177",
+        "result": {
+          "text": "12 (SI 단위)"
+        },
+        "values": {
+          "x": "12 m"
+        }
+      }
+    }
+  ],
+  "results": {
+    "f1": {
+      "text": "12 (SI 단위)"
+    }
+  }
+}

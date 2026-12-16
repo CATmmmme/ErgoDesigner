@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-dwg-edit-drop-folder"
+description = "Enables the dwg_edit_drop_folder command without any pre-configured scope."
+commands.allow = ["dwg_edit_drop_folder"]
+
+[[permission]]
+identifier = "deny-dwg-edit-drop-folder"
+description = "Denies the dwg_edit_drop_folder command without any pre-configured scope."
+commands.deny = ["dwg_edit_drop_folder"]

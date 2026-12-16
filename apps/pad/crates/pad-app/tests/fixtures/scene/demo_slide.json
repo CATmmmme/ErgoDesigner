@@ -1,0 +1,273 @@
+{
+ "format": "mdscene/1",
+ "units": "mm",
+ "up": "z",
+ "title": "시험용 미끄럼대",
+ "source": {
+  "from": "지어낸 시험 장면",
+  "approx": [
+   "모든 치수는 시험용으로 지어낸 값"
+  ]
+ },
+ "keys": {
+  "W": {
+   "label": "W",
+   "unit": "kgf",
+   "value": 0.5,
+   "min": 0.0,
+   "max": 5.0,
+   "step": 0.05
+  },
+  "u": {
+   "label": "앞뒤 위치 u",
+   "unit": "mm",
+   "value": 30.0,
+   "min": -80.0,
+   "max": 80.0,
+   "step": 1.0
+  },
+  "h": {
+   "label": "높이 h",
+   "unit": "mm",
+   "value": 40.0,
+   "min": 0.0,
+   "max": 100.0,
+   "step": 1.0
+  }
+ },
+ "derived": [
+  {
+   "id": "Lu",
+   "of": "u",
+   "label": "Lu",
+   "unit": "mm",
+   "step": 1.0,
+   "min": 0.0,
+   "max": 80.0,
+   "abs": true,
+   "side": {
+    "pos": "바깥",
+    "neg": "안쪽",
+    "pos_code": "outer",
+    "neg_code": "inner"
+   },
+   "calc_key": "Lu_mm",
+   "side_key": "Lu_side"
+  }
+ ],
+ "points": [
+  {
+   "id": "top",
+   "at": [
+    0.0,
+    0.0,
+    30.0
+   ],
+   "mark": "text-muted"
+  },
+  {
+   "id": "cg",
+   "from": "top",
+   "mark": "current",
+   "by": [
+    {
+     "key": "u",
+     "dir": [
+      1,
+      0,
+      0
+     ]
+    },
+    {
+     "key": "h",
+     "dir": [
+      0,
+      0,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "id": "u_foot",
+   "from": "top",
+   "by": [
+    {
+     "key": "h",
+     "dir": [
+      0,
+      0,
+      1
+     ]
+    }
+   ]
+  },
+  {
+   "id": "w_tail",
+   "from": "cg",
+   "at": [
+    0.0,
+    0.0,
+    30.0
+   ]
+  },
+  {
+   "id": "w_tip",
+   "from": "cg",
+   "at": [
+    0.0,
+    0.0,
+    6.0
+   ]
+  }
+ ],
+ "shapes": [
+  {
+   "id": "base",
+   "kind": "box",
+   "center": [
+    0.0,
+    0.0,
+    8.0
+   ],
+   "size": [
+    120.0,
+    50.0,
+    16.0
+   ],
+   "color": "text-muted",
+   "tone": "soft"
+  },
+  {
+   "id": "table",
+   "kind": "box",
+   "center": [
+    0.0,
+    0.0,
+    23.0
+   ],
+   "size": [
+    80.0,
+    50.0,
+    14.0
+   ],
+   "color": "primary",
+   "tone": "soft"
+  },
+  {
+   "id": "stop",
+   "kind": "cylinder",
+   "p0": [
+    -75.0,
+    0.0,
+    8.0
+   ],
+   "p1": [
+    -60.0,
+    0.0,
+    8.0
+   ],
+   "radius": 5.0,
+   "color": "ok",
+   "tone": "soft"
+  },
+  {
+   "id": "load_box",
+   "kind": "box",
+   "center": "cg",
+   "size": [
+    10.0,
+    10.0,
+    10.0
+   ],
+   "color": "current"
+  },
+  {
+   "id": "arrow_W",
+   "kind": "arrow",
+   "from": "w_tail",
+   "to": "w_tip",
+   "shaft_radius": 1.5,
+   "head_length": 6.0,
+   "head_radius": 3.0,
+   "color": "current"
+  }
+ ],
+ "dims": [
+  {
+   "id": "dim_Lu",
+   "a": "u_foot",
+   "b": "cg",
+   "tick": [
+    0,
+    0,
+    1
+   ],
+   "tick_length": 6.0,
+   "text": "Lu {value} {unit} {side}",
+   "derived": "Lu",
+   "text_unknown": "Lu 미확정"
+  }
+ ],
+ "bodies": [
+  {
+   "id": "load_mass",
+   "shapes": [
+    "load_box"
+   ],
+   "at": "cg",
+   "label": "하중 자리 고치기",
+   "drag": {
+    "plane": [
+     "u",
+     "h"
+    ]
+   }
+  }
+ ],
+ "labels": [
+  {
+   "id": "label_W",
+   "anchor": "w_tail",
+   "text": "W {value} {unit}",
+   "key": "W",
+   "color": "current"
+  },
+  {
+   "id": "label_top",
+   "anchor": "top",
+   "text": "기준",
+   "color": "text-muted"
+  }
+ ],
+ "camera": {
+  "target": [
+   0.0,
+   0.0,
+   40.0
+  ],
+  "radius": 150.0,
+  "views": {
+   "iso": [
+    0.75,
+    -1.0,
+    0.7
+   ],
+   "front": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "side": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "top": [
+    0.0,
+    -0.001,
+    1.0
+   ]
+  }
+ }
+}

@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-vault-sync-file"
+description = "Enables the vault_sync_file command without any pre-configured scope."
+commands.allow = ["vault_sync_file"]
+
+[[permission]]
+identifier = "deny-vault-sync-file"
+description = "Denies the vault_sync_file command without any pre-configured scope."
+commands.deny = ["vault_sync_file"]

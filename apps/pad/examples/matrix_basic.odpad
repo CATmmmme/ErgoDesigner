@@ -1,0 +1,67 @@
+{
+  "id": "example-matrix-basic",
+  "meta": {
+    "title": "벡터·행렬 기본",
+    "format_version": {
+      "major": 1,
+      "minor": 7
+    },
+    "units_system": "SI",
+    "page": {
+      "size": "A4",
+      "orientation": "portrait"
+    }
+  },
+  "sections": [
+    {
+      "id": "s1",
+      "kind": "flow",
+      "regions": [
+        {
+          "id": "r1",
+          "type": "text",
+          "calc_on": true,
+          "body": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "행렬은 `[a, b; c, d]`(`,` 열, `;` 행), 열벡터는 `[1; 2]` 로 쓴다."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "r2",
+          "type": "math",
+          "calc_on": true,
+          "source": "A := [2, 1; 1, 3]"
+        },
+        {
+          "id": "r3",
+          "type": "math",
+          "calc_on": true,
+          "source": "b := [1; 2]"
+        },
+        {
+          "id": "r4",
+          "type": "math",
+          "calc_on": true,
+          "source": "Ab := A * b"
+        },
+        {
+          "id": "r5",
+          "type": "math",
+          "calc_on": true,
+          "source": "d := det(A)"
+        }
+      ],
+      "children": []
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-float-clock-popup"
+description = "Enables the float_clock_popup command without any pre-configured scope."
+commands.allow = ["float_clock_popup"]
+
+[[permission]]
+identifier = "deny-float-clock-popup"
+description = "Denies the float_clock_popup command without any pre-configured scope."
+commands.deny = ["float_clock_popup"]

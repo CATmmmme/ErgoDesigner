@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-conf-is-settings-zip"
+description = "Enables the conf_is_settings_zip command without any pre-configured scope."
+commands.allow = ["conf_is_settings_zip"]
+
+[[permission]]
+identifier = "deny-conf-is-settings-zip"
+description = "Denies the conf_is_settings_zip command without any pre-configured scope."
+commands.deny = ["conf_is_settings_zip"]

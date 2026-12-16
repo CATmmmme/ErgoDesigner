@@ -1,0 +1,31 @@
+[workspace]
+resolver = "3"
+members = ["crates/pad-parse", "crates/pad-units", "crates/pad-core", "crates/pad-file", "crates/pad-sel", "crates/pad-sym", "crates/pad-num", "crates/pad-app", "crates/pad-plugin", "crates/pad-desktop"]
+
+# 설치본(release): 크기·속도를 위해 한 덩이로 최적화하고 기호를 뗀다. panic 방식은 그대로 unwind —
+# pad-core/src/recompute.rs 의 catch_unwind(식 평가 패닉 → evaluation_panic 오류 값)가 abort 면 앱이 죽는다. opt-level 도 그대로(계산 엔진 속도).
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true
+
+# 디버그·시험 빌드 크기(R0650, 사용자 2026-11-22): 시험 실행 파일마다 의존성(wasmtime·tauri) 디버그 정보가
+# 통째로 붙어 대상 폴더가 하루 276 GB·일주일 130 GB 가 됐다. 우리 크레이트는 줄 번호만(역추적에 파일:줄은 남는다), 의존성은 디버그 정보 없음.
+[profile.dev]
+debug = "line-tables-only"
+[profile.dev.package."*"]
+debug = false
+
+# 묶음 파일 대조(pad-sel verify_files)가 75 MB 를 해시한다 — 디버그 빌드에서도 느리지 않게 sha2 만 최적화한다.
+[profile.dev.package.sha2]
+opt-level = 3
+
+# wasmi(해석 실행기)는 디버그 빌드에서 수십 배 느려 진짜 NSK 팩 시험(후보 계산 한 번이 수 초)이 분 단위가 된다 — 실행기 크레이트만 최적화한다.
+[profile.dev.package.wasmi]
+opt-level = 3
+[profile.dev.package.wasmi_core]
+opt-level = 3
+[profile.dev.package.wasmi_ir]
+opt-level = 3
+[profile.dev.package.wasmi_collections]
+opt-level = 3

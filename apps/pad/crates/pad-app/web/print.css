@@ -1,0 +1,154 @@
+/* 인쇄 화면(숨은 창): 편집 화면과 같은 색·글꼴 톤(참고처 Fluent 2). 쪽 크기·여백은 Rust 의 PrintToPdf 설정이 정한다.
+   머리글/바닥글·쪽 번호·쪽 나눔·목차는 toc.js·print.js(W4-3). 영역은 쪽 사이에서 가능하면 쪼개지 않는다. */
+/* 문서 스타일(styles.js)의 색 이름 — 종이 값(밝은 쪽)만: 종이는 어두운 판을 따르지 않는다. print.html 은 tokens.css 를 불러오지 않는다(예전에는 표·시트 CSS 의 @import 로 늦게 받았다 — 어두운 화면의 뿌리 값을 덮는 결함이라 걷었다, R0660·R0662). 그래서 tokens.css 가 정의하는 이름은 하나도 빠짐없이 여기서 종이 값으로 정한다(시험 print_regions.test.js; 밝은 값은 R0620 이전 tokens.css 와 같다). 선택자 :root[data-paper] 는 인쇄 결과를 그대로 두려고 바꾸지 않았다. print.html 의 data-paper 는 종이 화면 표시이기도 해서 기구 그림 CSS 의 어두운 판 규칙(:root:not([data-paper]))을 막는다. */
+:root[data-paper] { color-scheme: light; --input: #fff; --line: #e0e0e0; --primary-bg: rgba(37,110,244,.1); --rail: #f3f3f3; --menu: #fff; --hover: rgba(0,0,0,.04); --checked: rgba(37,110,244,.1); --on-primary: #fff; --ok-bg: rgba(47,125,79,.1); --warn-bg: rgba(203,145,47,.14); --error-bg: rgba(196,67,58,.1); --current: #b9771b; --scrim: rgba(0, 0, 0, 0.47); --font: "Segoe UI Variable Text","Segoe UI","Malgun Gothic",sans-serif; --text: #1e2124; --text-muted: #464c53; --primary-ink: #245fca; --ok-ink: #2c6b46; --warn-ink: #815b16; --error-ink: #a33c36; --border-strong: #8a8886; --card: #fff; --text-faint: #8a8886; --primary: #245fca; --bg: #fff; --accent: #245fca; --warn: #815b16; --ok: #2c6b46; --error: #a33c36; --font-mono: Consolas, "Cascadia Mono", "D2Coding", "Malgun Gothic", monospace; }
+body { font: 14px "Segoe UI", sans-serif; margin: 0; color: #000; background: #fff; }
+.pregion { display: grid; grid-template-columns: minmax(0, 1fr) minmax(8em, 24%); gap: 8px; align-items: start; padding: 4px 0; break-inside: avoid; }
+.pregion.text { display: block; break-inside: auto; }
+.mathview { font-size: 18px; padding: 2px 0; min-height: 1.6em; }
+.src { font: 14px Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; padding: 2px 0; }
+.result { font-family: Consolas, monospace; padding: 2px 0; overflow-wrap: anywhere; }
+.result.error { color: #b00020; }
+.keep { color: #666; padding: 2px 0; }
+.text-body { font-size: 15px; }
+.text-body > :first-child { margin-top: 0; }
+.text-body > :last-child { margin-bottom: 0; }
+.math-inline { display: inline-block; vertical-align: middle; }
+/* 셀렉터 영역(편집 화면과 같은 칩·표 톤): 한 영역이 쪽에 들어가면 쪼개지 않고, 길면 표 줄 단위로 나눈다. */
+.pregion.selector { display: block; break-inside: auto; }
+/* 판(보드) 파일의 선정기 영역·거른 표 카드: 내보내기와 같은 항목을 그대로(print.js drawBoardItems) */
+.pregion.boardx { display: block; break-inside: auto; }
+.pregion.boardx p { margin: 2px 0; }
+.pregion.boardx h1, .pregion.boardx h2, .pregion.boardx h3, .pregion.boardx h4, .pregion.boardx h5, .pregion.boardx h6 { margin: 8px 0 2px; break-after: avoid; }
+.pregion.boardx ul, .pregion.boardx ol { margin: 2px 0; padding-left: 1.4em; }
+.sel-band { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; padding: 2px 6px; border-left: 4px solid #8a8886; }
+.sel3d-print { display: block; max-width: 100%; max-height: 90mm; margin: 4px 6px; object-fit: contain; break-inside: avoid; }
+.sel-title { font-weight: 600; }
+.sel-headline { flex-basis: 100%; }
+.chip { display: inline-block; padding: 0 8px; border-radius: 10px; font-size: 12px; line-height: 20px; border: 1px solid #999; }
+.sel-inputs-list { margin: 4px 0; padding-left: 1.2em; font: 12px Consolas, monospace; }
+.sel-table, .hb-grid { border-collapse: collapse; width: 100%; font-size: 12px; }
+.sel-table tr, .hb-grid tr { break-inside: avoid; }
+.sel-table th, .hb-grid th { text-align: left; border-bottom: 1px solid #000; padding: 2px 4px; }
+.sel-table td, .hb-grid td { border-bottom: 1px solid #ccc; padding: 2px 4px; vertical-align: top; }
+.sel-value, .sel-allowed { font-family: Consolas, monospace; }
+.sel-band.unsure .sel-headline, .sel-table.unsure .sel-value { opacity: 0.45; }
+.ref { font-size: 10px; border: 1px solid #999; padding: 0 3px; margin-right: 3px; white-space: nowrap; }
+.sel-notes { margin: 4px 0 0; padding-left: 1.2em; font-size: 11px; }
+/* 호환 형번 절(R0741): 전부 펼쳐 찍는다. 해석[AI 제안] 글(.sel-compat-ai)도 같이 찍힌다 — 사용자가 확인하기 전 값이라는 표시가 증빙에 남는다. */
+.sel-compat { margin-top: 6px; font-size: 12px; }
+.sel-compat summary { font-weight: 600; }
+.sel-compat-item { border-top: 1px solid #ccc; padding: 4px 0; break-inside: avoid; }
+.sel-compat-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.sel-compat-alias, .sel-compat-basis { font-size: 11px; }
+.sel-compat-dims, .sel-compat-headline, .sel-compat-err { margin: 2px 0; }
+.sel-compat-others { margin: 2px 0; padding-left: 1.2em; font-size: 11px; }
+.sel-compat-calc summary { font-size: 11px; }
+.sel-compat-item-notes, .sel-compat-calc-notes { margin: 2px 0 0; padding-left: 1.2em; font-size: 11px; }
+/* 후보 목록(R0741 결함 찾기 8): 인쇄는 화면과 달리 전부 찍는다 — 높이 제한 없이 줄을 촘촘히. 가정한 칸 줄(.sel-cand-assumed)도 같이 찍힌다. */
+.sel-cand { margin-top: 8px; font-size: 11px; }
+.sel-cand-title { margin: 0 0 2px; font-weight: 600; font-size: 12px; }
+.sel-cand-head, .sel-cand-assumed { margin: 0 0 3px; white-space: pre-line; }
+.sel-cand-list { margin: 0; padding: 0; list-style: none; }
+.sel-cand-row { display: flex; flex-wrap: wrap; gap: 0 8px; padding: 1px 0; border-top: 1px solid #ddd; break-inside: avoid; }
+.sel-cand-model { min-width: 9em; }
+.sel-cand-why { color: #555; }
+/* 쪽 상자(toc.js 가 영역 높이를 재어 나눈 쪽): 머리 띠·본문·바닥 띠. 높이는 --page-body-h(쪽 높이 - 위아래 여백 - 1 mm 여유)이고, 쪽보다 큰 영역만 min-height 를 넘어 늘어난다. */
+.ppage { display: flex; flex-direction: column; min-height: var(--page-body-h, 267mm); break-after: page; }
+.ppage:last-child { break-after: auto; }
+.pbody { flex: 1; position: relative; }
+/* 자유 배치 구역(화면 자리 mm 그대로): 쪽 본문(.pbody) 또는 연속 보기의 .pcanvas 위에 절대 위치. 영역 안 쪽 나눔은 하지 않는다. */
+.pcanvas { position: relative; }
+.pcanvas-item { margin: 0; box-sizing: border-box; break-inside: avoid; }
+.phf { display: flex; justify-content: space-between; align-items: center; height: 8mm; box-sizing: border-box; font-size: 11px; color: #444; }
+.phf-head { border-bottom: 1px solid #999; }
+.phf-foot { border-top: 1px solid #999; }
+.phf-center { flex: 1; text-align: center; }
+.phf-left { flex: 0 1 auto; }
+.phf-right { margin-left: auto; }
+/* 자동 목차: 쪽 번호 칸 폭을 고정해 번호를 채워도 줄 높이가 안 변한다. */
+.toc-title { font-size: 18px; font-weight: 600; padding: 4px 0; }
+.toc-row { display: flex; gap: 8px; padding: 1px 0; font-size: 14px; }
+.toc-text { flex: 1; overflow-wrap: anywhere; }
+.toc-num { flex: 0 0 3em; text-align: right; font-variant-numeric: tabular-nums; }
+.toc-row.l2 { padding-left: 1.2em; }
+.toc-row.l3 { padding-left: 2.4em; }
+.toc-row.l4, .toc-row.l5, .toc-row.l6 { padding-left: 3.6em; }
+/* 연속 보기: 쪽 상자 없이 한 흐름(머리글·바닥글·쪽 나눔 없음). */
+.continuous .pregion { break-inside: auto; }
+/* P2·P3 영역 종류(regions/*.js 의 print 조각): 한 열 상자, 표는 가는 선. */
+.pregion.control, .pregion.verify, .pregion.drawing, .pregion.program, .pregion.solve, .pregion.mechanism, .pregion.block, .pregion.analysis, .pregion.include, .pregion.frozen, .pregion.image { display: block; }
+.pregion.image img { display: block; max-width: 100%; max-height: 120mm; object-fit: contain; }
+.pregion.drawing svg, .pregion.mechanism svg { display: block; max-width: 100%; height: auto; max-height: 80mm; }
+.pregion.program .result, .pregion.solve .result, .pregion.verify .result { border-left: 2px solid #999; padding-left: 0.75em; margin-top: 2px; }
+.pregion.verify dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 4px 0; font-size: 13px; }
+.pregion.verify dt { color: #464c53; }
+.pregion.verify dd { margin: 0; font-family: Consolas, monospace; }
+.pregion table { border-collapse: collapse; font-size: 12px; margin: 4px 0; }
+.pregion th, .pregion td { border-bottom: 1px solid #ccc; padding: 2px 8px 2px 4px; text-align: left; vertical-align: top; }
+.pregion.mechanism p, .pregion.block p { margin: 2px 0; }
+.mechanism-sources, .block-result dl { font-size: 11px; margin: 4px 0; }
+.block-result dd { margin: 0 0 2px 1em; font-family: Consolas, monospace; }
+/* 프로그램·솔브 조판의 가로 스크롤 상자(인라인 white-space: pre; overflow-x: auto)는 종이에서 오른쪽이 잘리므로 줄바꿈으로. */
+.program-typeset, .solve-typeset { white-space: pre-wrap !important; overflow: visible !important; overflow-wrap: anywhere; }
+
+/* 편람 카드 보기(selectorview.js drawCard): 인쇄는 표를 줄바꿈하고 카드 조각이 쪽에서 끊기지 않게 한다. */
+.hb-card { display: grid; gap: 4px; font-size: 12px; }
+.hb-card.unsure { opacity: 0.45; }
+.hb-title { margin: 0; font-size: 14px; }
+.hb-offcond { font-weight: 600; }
+.hb-summary, .hb-body, .hb-note { margin: 2px 0; }
+.hb-sub { margin: 4px 0 2px; font-size: 12px; }
+.hb-ul, .hb-ol { margin: 0; padding-left: 1.2em; }
+.hb-lists, .hb-facts { display: block; margin: 0; }
+.hb-fact { display: flex; gap: 8px; border-bottom: 1px solid #ccc; break-inside: avoid; }
+.hb-fact dt { min-width: 10em; margin: 0; }
+.hb-fact dd { margin: 0; }
+.hb-table, .hb-conflict, .hb-fig { break-inside: avoid; }
+.hb-table-head { display: flex; gap: 6px; align-items: center; margin: 4px 0; }
+.hb-grid td, .hb-grid th { overflow-wrap: anywhere; }
+.hb-conflict { border-left: 3px solid #999; padding-left: 6px; margin: 4px 0; }
+.hb-fig { max-width: 120mm; }
+.hb-figs { display: flex; flex-wrap: wrap; gap: 4mm; break-inside: avoid; }
+.hb-fig-cap { font-size: 0.85em; font-weight: 600; }
+/* 판 파일의 그림(drawBoardItems): 화면 그림 상자처럼 폭은 상자(120mm)·높이는 90mm 안으로 비율을 지켜 줄인다 — 치수 그림이 쪽 너비로 커지지 않게(결함 찾기 2회차 6) */
+.pregion.boardx .hb-fig.mf { margin: 4px 0; max-width: 120mm; } /* .mf(mechanism_figure.css, 나중에 불러옴)의 40em 보다 이기게 한 쪽 더 구체적으로 */
+.pregion.boardx .hb-fig svg { display: block; width: auto; height: auto; max-width: 100%; max-height: 90mm; }
+/* 화면 전용 조작(큰 표 펼치기·옆으로 밀기 안내·카드 목록 단추)은 종이에 없다. 접힌 줄은 이 파일이 접지 않으므로 표는 전부 찍힌다. */
+.hb-fold, .hb-hint, .hb-nav-toggle { display: none; }
+/* 쓴 값·선정 이유(R0685 3차): 증빙이라 카드 머리 아래에 찍는다. 쓴 줄이 있는 표는 전체 대신 줄 수 한 줄(.hb-subset). */
+.hb-gate, .hb-markhint, .hb-sr { display: none; }
+.hb-used { margin: 4px 0; break-inside: avoid; }
+.hb-used-title { font-weight: 600; }
+.hb-stale-line { margin: 2px 0; }
+.hb-reason, .hb-subset { margin: 2px 0; }
+.hb-note-warn { font-weight: 600; }
+.hb-sym { margin: 2px 0; }
+.hb-j { font-weight: 600; white-space: nowrap; }
+.hb-why-t, .hb-calc-line, .hb-calc-none { margin: 2px 0; }
+.hb-calc-v { text-align: right; }
+.hb-sym-h, .hb-ai { font-weight: 600; }
+.hb-reason { font-weight: 600; }
+.hb-fact .chip, .hb-ol .chip { margin-left: 6px; }
+
+/* 미리 보기 폭 맞춤(print.js fitPreview)은 화면에서만 — 종이 출력은 원래 크기. */
+@media print { body { zoom: 1 !important; } }
+/* 작업대 증빙 표(R0716 ②-C): 기본값 입력은 두 줄로 나란히 찍어 쪽을 덜 쓴다. 옛 판정 표의 항목 이름 칸은 한 글자씩 쪼개지지 않게 최소 폭을 둔다. */
+.wb-ptitle { font-weight: 600; margin: 6px 0 2px; }
+.wb-pcols { display: flex; gap: 16px; align-items: flex-start; }
+.wb-pcols table { flex: 1; min-width: 0; }
+.sel-table th:first-child, .sel-table td:first-child, .hb-grid th:first-child, .hb-grid td:first-child { min-width: 9em; overflow-wrap: normal; }
+/* 출처 칩이 쪽 폭을 넘어 표가 종이 밖으로 나가지 않게 칩 안에서도 줄바꿈한다. */
+.sel-refs .ref { display: inline-block; box-sizing: border-box; max-width: 100%; margin-bottom: 2px; white-space: normal; overflow-wrap: anywhere; vertical-align: top; }
+
+/* 교재 인용(regions/cite.js print): 머리·활용·값 표·글·식·그림·출처 전부 */
+.pregion.cite { display: block; break-inside: auto; }
+.pregion.cite .cite-print-t { margin: 0 0 2px; font-size: 1em; }
+.pregion.cite .cite-item-t { margin: 6px 0 2px; font-size: 1em; }
+.pregion.cite .cite-text { margin: 2px 0; white-space: pre-wrap; }
+.pregion.cite .cite-note { color: #555; font-size: .9em; }
+.pregion.cite .cite-fig { display: block; max-width: 100%; max-height: 80mm; }
+.pregion.cite .cite-vtable { border-collapse: collapse; margin: 4px 0; }
+.pregion.cite .cite-vtable th, .pregion.cite .cite-vtable td { border: 1px solid #999; padding: 1px 8px; text-align: left; }
+.pregion.cite .cite-unchecked { margin-inline-start: 6px; padding: 0 4px; border: 1px solid #999; font-size: .85em; }
+.pregion.cite .cite-eq-text { font-family: monospace; }

@@ -1,0 +1,42 @@
+/* 내 선정기 탭(W7-12 L5b) — 참고처 Fluent 2. 색·글꼴은 tokens.css 의 것만. 좁은 창에서는 목록이 위, 정의가 아래. */
+#mysel-view { display: none; flex: 1; min-height: 0; overflow-y: auto; }
+body[data-view="mysel"] #mysel-view { display: block; }
+body[data-view="mysel"] #regions { display: none; }
+.msel { max-width: 1200px; margin: 0 auto; padding: 16px 24px 24px; }
+.msel-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.msel-title { margin: 0 auto 0 0; font-size: 18px; font-weight: 600; }
+.msel-err { color: var(--error-ink); }
+.msel-warn { color: var(--warn-ink); }
+.msel-body { display: grid; grid-template-columns: minmax(14em, 22em) minmax(0, 1fr); gap: 16px 24px; align-items: start; }
+@media (max-width: 720px) { .msel-body { grid-template-columns: minmax(0, 1fr); } }
+.msel-sub { margin: 16px 0 6px; font-size: 14px; font-weight: 600; }
+.msel-items, .msel-errors, .msel-lines, .msel-err-list { margin: 0; padding: 0; list-style: none; }
+.msel-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 8px; width: 100%; min-height: 44px; padding: 4px 10px; text-align: left; white-space: normal; border: 1px solid var(--line); border-radius: 4px; margin-bottom: 4px; background: var(--card); }
+.msel-item:hover { background: var(--hover); }
+.msel-item.on { background: var(--primary-bg); color: var(--acc-ink); border-color: var(--primary); }
+.msel-name { font-weight: 600; overflow-wrap: break-word; min-width: 0; }
+.msel-id, .msel-pdf, .msel-note, .msel-unit { color: var(--text-muted); font-family: var(--font-mono); font-size: 12px; overflow-wrap: break-word; min-width: 0; }
+.msel-pdf { grid-column: 1 / -1; font-family: var(--font); }
+.msel-empty { color: var(--text-muted); margin: 8px 0; }
+.msel-errors li, .msel-err-list li { overflow-wrap: break-word; padding: 2px 0; }
+.msel-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.msel-def { margin: 0; font-size: 16px; font-weight: 600; overflow-wrap: break-word; min-width: 0; }
+.msel-acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.msel-form { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.msel-field { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.msel-label { min-width: 10em; }
+.msel-ctl { height: 32px; padding: 0 8px; min-width: 8em; max-width: 100%; }
+.msel-counts { margin: 4px 0; font-weight: 600; }
+.msel-table-wrap { overflow-x: auto; max-width: 100%; }
+.msel-table { border-collapse: collapse; }
+.msel-table th { text-align: left; font-weight: 600; border-bottom: 1px solid var(--border-strong); padding: 2px 8px; white-space: nowrap; }
+.msel-table td { border-bottom: 1px solid var(--line); padding: 2px 8px; vertical-align: top; white-space: nowrap; }
+.msel-table td .chip { margin-right: 4px; }
+.msel-num { text-align: right; font-family: var(--font-mono); }
+.chip.s-pending { background: var(--warn-bg); color: var(--warn-ink); }
+.msel-edit-msg { margin: 8px 0; }
+.msel-grid .msel-ctl { min-width: 6em; }
+.msel-grid td, .msel-grid th { vertical-align: middle; }
+.msel-rowacts { white-space: nowrap; }
+.msel-rowacts .btn { min-width: 44px; min-height: 32px; margin-right: 4px; }
+tr.msel-bad td, tr.msel-bad th { background: var(--error-bg); }

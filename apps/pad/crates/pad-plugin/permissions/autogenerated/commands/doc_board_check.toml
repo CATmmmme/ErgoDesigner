@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-doc-board-check"
+description = "Enables the doc_board_check command without any pre-configured scope."
+commands.allow = ["doc_board_check"]
+
+[[permission]]
+identifier = "deny-doc-board-check"
+description = "Denies the doc_board_check command without any pre-configured scope."
+commands.deny = ["doc_board_check"]

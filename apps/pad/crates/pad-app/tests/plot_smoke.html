@@ -1,0 +1,44 @@
+<!doctype html><meta charset="utf-8"><title>plot smoke</title>
+<script type="module">
+// 백엔드마다 Worker 를 띄워 그리고 픽셀 몇 점을 확인한다. 결과는 POST /result.
+const X = (a) => Float64Array.from(a.flat());
+const margin = { l: 0, r: 0, t: 0, b: 0 };
+const base = { width: 100, height: 100, margin, x: { min: 0, max: 10 }, y: { min: 0, max: 10 } };
+const specs = {
+  diag: { ...base, series: [{ xy: X([[0, 0], [10, 10]]), color: "#0000ff" }] },
+  gap: { ...base, series: [{ xy: X([[0, 5], [4, 5], [NaN, NaN], [6, 5], [10, 5]]), color: "#0000ff" }] },
+  polar: { kind: "polar", width: 100, height: 100, margin, rmax: 1, series: [{ theta: Float64Array.from({ length: 73 }, (_, i) => (i * Math.PI) / 36), r: new Float64Array(73).fill(0.5), color: "#0000ff" }] },
+  contour: { kind: "contour", width: 100, height: 100, margin, levels: [1], grid: (() => { const x = Float64Array.from({ length: 41 }, (_, i) => -2 + i * 0.1); return { x, y: x, z: Array.from(x, (b) => Array.from(x, (a) => a * a + b * b)) }; })() },
+  dots: { ...base, series: [{ kind: "scatter", size: 6, xy: X([[5, 5]]), color: "#0000ff" }] },
+};
+// (x,y) 둘레 ±2 px 안에 파란 잉크가 있는가
+const ink = (d, x, y) => { for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const o = 4 * ((y + j) * 100 + x + i); if (d[o + 3] > 128 && d[o + 2] > 150 && d[o] < 100) return true; } return false; };
+const expect = {
+  diag: (d) => ink(d, 25, 75) && ink(d, 75, 25) && !ink(d, 75, 75),
+  gap: (d) => ink(d, 20, 50) && ink(d, 80, 50) && !ink(d, 50, 50),
+  polar: (d) => ink(d, 75, 50) && ink(d, 50, 25) && ink(d, 25, 50) && !ink(d, 50, 50),
+  contour: (d) => ink(d, 75, 50) && ink(d, 50, 25) && ink(d, 25, 50) && !ink(d, 50, 50),
+  dots: (d) => ink(d, 50, 50) && !ink(d, 20, 20),
+};
+async function run(force) {
+  const w = new Worker("/plot/worker.js", { type: "module" });
+  const res = { force, checks: {} };
+  for (const [name, spec] of Object.entries(specs)) {
+    const got = await new Promise((resolve) => {
+      const t = setTimeout(() => resolve({ error: "timeout" }), 20000);
+      w.onmessage = ({ data }) => { clearTimeout(t); resolve(data); };
+      w.postMessage({ type: "render", id: name, seq: 1, spec, force });
+    });
+    if (got.error) { res.checks[name] = got.error; continue; }
+    const c = new OffscreenCanvas(100, 100).getContext("2d");
+    c.drawImage(got.bitmap, 0, 0);
+    res.backend = got.backend;
+    res.checks[name] = expect[name](c.getImageData(0, 0, 100, 100).data);
+  }
+  w.terminate();
+  return res;
+}
+const out = [];
+for (const f of ["webgpu", "webgl2", "canvas2d"]) out.push(await run(f));
+await fetch("/result", { method: "POST", body: JSON.stringify({ ua: navigator.userAgent, results: out }) });
+</script>

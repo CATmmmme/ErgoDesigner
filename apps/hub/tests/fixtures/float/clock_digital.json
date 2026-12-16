@@ -1,0 +1,119 @@
+{
+  "state": {
+    "on": false,
+    "x": 40,
+    "y": 40,
+    "mode": "digital",
+    "size": "normal",
+    "opacity": 1.0,
+    "keep": false,
+    "menu_hidden": false,
+    "scale": 1.0,
+    "ontop": true,
+    "locked": false
+  },
+  "style": {
+    "seconds": true,
+    "date": true,
+    "weekday": true,
+    "hour24": false,
+    "ampm": true,
+    "font": "title",
+    "bold": false,
+    "ticks": "12",
+    "hands": "normal",
+    "rounding": 8,
+    "bg_alpha": 1.0,
+    "show_next": false
+  },
+  "time": "오후 2:05:09",
+  "date": "2026년 9월 29일 화요일",
+  "a_date": "2026-09-29",
+  "a_day": "화요일",
+  "time_px": 34.0,
+  "diam": 58,
+  "r": 27.0,
+  "hands": {
+    "hour": [
+      41.46210758831839,
+      22.533356785999622
+    ],
+    "minute": [
+      39.81517876834506,
+      10.929153085460047
+    ],
+    "second": [
+      47.78537460938628,
+      15.351626441768774
+    ]
+  },
+  "hand_w": {
+    "hour": 2.6363636363636362,
+    "minute": 1.7058823529411764,
+    "second": 1.0,
+    "hub": 2.0714285714285716
+  },
+  "ticks": [
+    [
+      0,
+      12,
+      true
+    ],
+    [
+      1,
+      12,
+      false
+    ],
+    [
+      2,
+      12,
+      false
+    ],
+    [
+      3,
+      12,
+      true
+    ],
+    [
+      4,
+      12,
+      false
+    ],
+    [
+      5,
+      12,
+      false
+    ],
+    [
+      6,
+      12,
+      true
+    ],
+    [
+      7,
+      12,
+      false
+    ],
+    [
+      8,
+      12,
+      false
+    ],
+    [
+      9,
+      12,
+      true
+    ],
+    [
+      10,
+      12,
+      false
+    ],
+    [
+      11,
+      12,
+      false
+    ]
+  ],
+  "scale_label": "100%"
+}

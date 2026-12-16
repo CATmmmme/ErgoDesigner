@@ -1,0 +1,32 @@
+# ErgoDesigner 작업공간 — 껍데기(shell). 요청함 crate(ergo-inbox)는 R0739 로 걷었다. 노트·패드·허브 플러그인은 apps/ 안 crate 를 경로로 쓴다(R0738 — 옛 앱 저장소 넷을 apps/ 로 합침).
+# apps/ 와 orca-ui/ 는 통째로 exclude: 앱마다 자기 작업공간(패드·허브 = apps/<앱>/Cargo.toml, 노트 src-tauri·core·server = 독립 패키지)과 Cargo.lock·profile 을 그대로 지닌다.
+# 그래야 앱 단독 빌드(apps/pad·hub·note 에서 cargo)가 합치기 전과 같은 산출을 내고, 이 작업공간 락(Cargo.lock)은 경로 의존으로 끌어오는 crate 만 고정한다.
+# (exclude 가 없으면 그 밑 경로 의존 crate 가 이 작업공간 멤버로 자동 편입돼 "multiple workspace roots" 로 깨진다.)
+[workspace]
+members = ["shell"]
+exclude = ["apps", "orca-ui"]
+resolver = "2"
+
+# 개발 중 빠른 빌드: cargo build --profile fast (시험 숫자는 release 로 잰다)
+[profile.dev]
+opt-level = 1
+
+# 노트·허브의 panic = "abort" 와 달리 unwind — 탭 하나의 패닉이 껍데기 전체를 끄지 않게(구조 검토 1회차, R0714)
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "unwind"
+strip = true
+
+[profile.fast]
+inherits = "release"
+codegen-units = 16
+lto = false
+incremental = true
+
+[patch.crates-io]
+# wry 0.57.3 사본 — 자식 웹뷰를 보이기 전에 자리부터 건다(윈도 처음 여는 탭의 오른쪽 띠, R0721). vendor/wry/ODYSSEY-PATCH.md
+wry = { path = "vendor/wry" }
+# tauri-plugin-fs 2.7.1 사본 — 폰의 fs 명령이 URL 꼴 경로(`file://`)를 scope 검사 없이 여는 것을 막는다(R0748 폰 결함 찾기 1회차). vendor/tauri-plugin-fs/ODYSSEY-PATCH.md
+tauri-plugin-fs = { path = "vendor/tauri-plugin-fs" }

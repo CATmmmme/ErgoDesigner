@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-bom-check-paste"
+description = "Enables the bom_check_paste command without any pre-configured scope."
+commands.allow = ["bom_check_paste"]
+
+[[permission]]
+identifier = "deny-bom-check-paste"
+description = "Denies the bom_check_paste command without any pre-configured scope."
+commands.deny = ["bom_check_paste"]

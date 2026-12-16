@@ -1,0 +1,62 @@
+<!doctype html><meta charset="utf-8"><title>plot px3 smoke</title>
+<link rel="stylesheet" href="/web/tokens.css">
+<body style="margin:0;background:var(--bg);color:var(--text)">
+<div id="out"></div>
+<script src="/web/kinds.js"></script>
+<script src="/web/regions/plot.js"></script>
+<script type="module">
+// 그래프 영역 화면(regions/plot.js def.draw)이 새 종류 넷을 실제 브라우저에서 그리는지: 캔버스 픽셀 비어 있지 않음, 3D 는 영역을 떼면 캔버스·문맥이 치워짐. 결과는 POST /result.
+const lin = (n, a, b) => Array.from({ length: n }, (_, i) => a + ((b - a) * i) / (n - 1));
+function frame(kind, series, units = {}) { // Rust plot.rs encode 와 같은 모양
+  const head = new TextEncoder().encode(JSON.stringify({ kind, units: { x: "", y: "", y2: "", ...units }, axes: null, legend: null, markers: null, series: series.map((s) => ({ name: null, axis: "y", style: null, ...s.head })) }));
+  const body = Math.ceil((8 + head.length) / 8) * 8, nums = series.flatMap((s) => s.body), out = new Uint8Array(body + nums.length * 8), v = new DataView(out.buffer);
+  out.set([80, 76, 84, 49]); v.setUint32(4, head.length, true); out.set(head, 8);
+  nums.forEach((n, i) => v.setFloat64(body + i * 8, n, true));
+  return out;
+}
+const x = lin(21, -2, 2), y = lin(21, -2, 2), z = y.flatMap((yy) => x.map((xx) => Math.sin(xx) * Math.cos(yy)));
+const grid = { head: { nx: 21, ny: 21 }, body: [...x, ...y, ...z] };
+const th = lin(73, 0, 2 * Math.PI);
+const cases = {
+  polar: frame("polar", [{ head: { n: 73 }, body: th.flatMap((t) => [t, 1 + 0.5 * Math.cos(3 * t)]) }], { x: "rad" }),
+  contour: frame("contour", [grid], { z: "" }),
+  surface: frame("surface", [grid], { z: "" }),
+  scatter3d: frame("scatter3d", [{ head: { n3: 30 }, body: lin(30, 0, 1).flatMap((t) => [t, t * t, t]) }], { z: "" }),
+};
+async function ink(canvas) {
+  const img = new Image(); img.src = canvas.__snap ?? canvas.toDataURL(); await img.decode();
+  const c = document.createElement("canvas"); c.width = img.width; c.height = img.height;
+  const g = c.getContext("2d"); g.drawImage(img, 0, 0);
+  const d = g.getImageData(0, 0, c.width, c.height).data;
+  let n = 0;
+  for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 40) n++;
+  return { w: c.width, h: c.height, inkFrac: n / (c.width * c.height) };
+}
+// WebGL 버퍼는 그린 일손이 끝나면 비워지므로, 그리기 호출 직후의 그림을 캔버스에 붙여 둔다(3D 확인용).
+for (const fn of ["drawElements", "drawArrays"]) { const o = WebGL2RenderingContext.prototype[fn]; WebGL2RenderingContext.prototype[fn] = function (...a) { const r = o.apply(this, a); this.canvas.__snap = this.canvas.toDataURL(); return r; }; }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const def = window.padKinds.get("plot"), results = [];
+try {
+  for (const theme of ["dark"]) {
+    document.documentElement.dataset.theme = theme;
+    for (const [name, bytes] of Object.entries(cases)) {
+      const body = document.createElement("div");
+      document.body.append(body);
+      const row = { body, view: { id: `r-${name}`, spec: { kind: name, traces: [] } }, bin: async () => bytes.buffer.slice(0), edit: async () => true };
+      def.draw(row);
+      const stage = body.firstChild, three = name === "surface" || name === "scatter3d";
+      const canvasOf = () => (three ? stage.lastChild.querySelector("canvas") : stage.querySelector("canvas"));
+      let r = { theme, name, inkFrac: 0 };
+      for (let k = 0; k < 100 && !(r.inkFrac > 0); k++) { await sleep(100); const c = canvasOf(); if (c && c.width) r = { theme, name, ...(await ink(c)) }; }
+      r.status = body.children[2].textContent;
+      if (three) {
+        body.remove(); // 영역이 떼어지면 3D 그림을 치우는가(DOM 지켜보기)
+        await sleep(300);
+        r.removed = stage.lastChild.querySelector("canvas") === null;
+      }
+      results.push(r); body.remove();
+    }
+  }
+} catch (e) { results.push({ msg: String(e && e.stack || e) }); }
+await fetch("/result", { method: "POST", body: JSON.stringify({ ua: navigator.userAgent, results }) });
+</script>

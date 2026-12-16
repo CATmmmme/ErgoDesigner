@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-float-clock-set"
+description = "Enables the float_clock_set command without any pre-configured scope."
+commands.allow = ["float_clock_set"]
+
+[[permission]]
+identifier = "deny-float-clock-set"
+description = "Denies the float_clock_set command without any pre-configured scope."
+commands.deny = ["float_clock_set"]

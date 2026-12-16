@@ -1,0 +1,40 @@
+/* 설정 창('배경 설정'·스타일 관리자·문서 설정·영역 결과 서식)이 같이 쓰는 줄·미닫이·숫자 칸 모양. 배경 번짐·칸 불투명은 R0645 로 없어졌고 카드 바탕 한 줄만 남았다(background.js).
+   치수·색은 기존 패드 토큰만 쓴다. 인쇄에는 넣지 않는다. */
+.bg-settings { display: grid; gap: var(--section-space); inline-size: var(--section-panel); max-inline-size: 100%; }
+.bg-knob { display: grid; grid-template-columns: minmax(3.5em, 1fr) minmax(0, 2.5fr) minmax(0, 4.5em) auto; align-items: center; gap: var(--section-space); min-block-size: var(--section-tap); }
+.bg-knob select, .bg-knob input[type="text"] { grid-column: span 2; min-block-size: var(--section-tap); min-inline-size: 0; }
+.dopt-slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--section-space); }
+.dopt-slots input { min-block-size: var(--section-tap); min-inline-size: 0; }
+.bg-name, .bg-unit, .bg-note { color: var(--text-muted); }
+.bg-name { overflow-wrap: anywhere; }
+.bg-range { inline-size: 100%; min-inline-size: 0; accent-color: var(--primary); }
+.bg-num { inline-size: 100%; min-inline-size: 0; min-block-size: var(--section-tap); box-sizing: border-box; text-align: end; font-variant-numeric: tabular-nums; }
+.bg-unit { inline-size: 1em; }
+/* 좁은 창: 이름이 윗줄을 차지하고 미닫이·숫자 칸·단위가 아랫줄에 놓인다(미닫이가 점으로, 숫자 칸이 글자 없이 줄어드는 것을 막는다) */
+@media (max-width: 480px) {
+  .bg-knob { grid-template-columns: minmax(2.5em, 1fr) 3.6em auto; gap: 0 calc(var(--section-space) / 2); }
+  .bg-knob > .bg-name { grid-column: 1 / -1; }
+  .bg-knob { min-block-size: calc(var(--section-tap) * 1.5); }
+  .bg-num { padding-inline: calc(var(--section-space) / 2); }
+  .bg-num::-webkit-inner-spin-button { display: none; } /* 화살표 키는 그대로 1 단위 */
+}
+.bg-settings .btn { min-block-size: var(--section-tap); justify-self: start; }
+.bg-note { overflow-wrap: anywhere; }
+/* 대표색 한 줄(appcolor.js): 이름·기본값 단추가 윗줄, 견본 여덟 + 직접 고르기가 아랫줄(좁으면 줄바꿈). 견본 색은 JS 가 칠한다(색 글자 자체가 값이라 CSS 에 둘 수 없다). */
+.ac-line { grid-template-columns: minmax(3.5em, 1fr) auto; }
+.ac-line > .ac-swatches { grid-column: 1 / -1; grid-row: 2; }
+.ac-swatches { display: flex; flex-wrap: wrap; align-items: center; gap: calc(var(--section-space) / 2); }
+.ac-sw, .ac-pick { --ac-size: calc(var(--section-tap) * .8); inline-size: var(--ac-size); block-size: var(--ac-size); padding: 0; border-radius: 50%; border: var(--section-line) solid var(--float-edge); cursor: pointer; }
+.ac-pick { background: none; overflow: hidden; }
+.ac-pick::-webkit-color-swatch-wrapper { padding: 0; }
+.ac-pick::-webkit-color-swatch { border: 0; border-radius: 50%; }
+.ac-sw[aria-pressed="true"] { outline: calc(var(--section-line) * 2) solid var(--text); outline-offset: var(--section-line); }
+.ac-reset[disabled] { opacity: .5; }
+/* 테마 한 줄(R0662): 이름과 두 칩이 한 줄 — 칩 모양은 .mg-chip(눌림 포함) 그대로 */
+.ac-theme > .ac-swatches { grid-column: 2; grid-row: 1; }
+/* 팩 결과 설명 보이기 한 줄(packexplain.js, R0749): 이름이 윗줄, 체크 상자 + 설명 글이 아랫줄 — 좁은 창(360px)에서도 같은 모양 */
+.pack-explain { margin-block-start: var(--section-space); padding-block-start: var(--section-space); border-block-start: var(--section-line) solid var(--line); } /* 다른 줄(카드 바탕·대표색)과 갈라 한 묶음으로 보인다 */
+.pe-line { grid-template-columns: auto minmax(0, 1fr); gap: calc(var(--section-space) / 2) var(--section-space); }
+.pe-line > .bg-name { grid-column: 1 / -1; }
+.pe-check { inline-size: var(--section-tap); block-size: var(--section-tap); margin: 0; accent-color: var(--primary); }
+.pe-text { min-inline-size: 0; overflow-wrap: anywhere; }

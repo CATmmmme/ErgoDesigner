@@ -1,0 +1,20 @@
+/* P2-T2. 크기 토큰이 없는 현재 패드에서는 브라우저 기본 크기를 쓰고, 호스트 토큰이 있으면 따른다. */
+.table-editor { color: var(--text); background: var(--input); font-family: var(--font); min-width: 0; overflow-wrap: anywhere; }
+.pad-table { width: 100%; table-layout: fixed; border-collapse: collapse; font: inherit; }
+.pad-table th, .pad-table td { border: thin solid var(--border-strong); vertical-align: top; white-space: pre-wrap; overflow-wrap: anywhere; min-height: var(--tap-min); }
+.pad-table th { background: var(--card); color: var(--text-muted); text-align: start; }
+.pad-table td { font-family: var(--font-mono); }
+.pad-table :focus { outline: medium solid var(--primary); outline-offset: calc(-1 * var(--space-1)); }
+.table-input { box-sizing: border-box; width: 100%; min-height: var(--tap-min); resize: vertical; font: inherit; color: var(--text); background: var(--input); border: thin solid var(--primary); }
+.table-input[hidden] { display: none; }
+.table-error, .pad-table th.table-error { color: var(--error); background: var(--error-bg); text-decoration: underline wavy; }
+.table-note { color: var(--text-muted); }
+.pregion.table { display: block; break-inside: auto; }
+.pregion.table thead { display: table-header-group; }
+.pregion.table tr { break-inside: avoid; }
+.pregion.table .pad-table { color: var(--text); background: var(--bg); font-family: var(--font); }
+@media print {
+  .pregion.table { overflow: visible; }
+  .pregion.table thead { display: table-header-group; }
+  .pregion.table tr { break-inside: avoid; }
+}

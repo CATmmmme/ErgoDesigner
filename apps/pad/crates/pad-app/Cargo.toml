@@ -1,0 +1,34 @@
+[package]
+name = "pad-app"
+version = "0.1.0"
+description = "ErgoPad 엔진 — 문서 상태·명령 본체·화면(web/). Tauri 를 쓰지 않는다(연결은 pad-plugin, 단독판은 pad-desktop)"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[lib]
+name = "pad_app"
+path = "src/lib.rs"
+
+[features]
+# 옛 파이썬 셀렉터 엔진 클라이언트(정답지 대조·새 골든 사례 전용, M8 계획 ⑨). 기본은 꺼짐 — 출시 빌드에는 들어가지 않는다. 셀렉터 계산은 기본으로 팩의 wasm(wasmtime)이 한다.
+py-oracle = ["pad-sel/py-oracle"]
+
+# 판 잠금은 ErgoNote 와 같다(design-plan 1.2). 파일 읽기·쓰기는 fs 플러그인 대신 Rust 명령이 pad-file 로 한다.
+[dependencies]
+pad-core = { path = "../pad-core" }
+pad-file = { path = "../pad-file" }
+pad-parse = { path = "../pad-parse" }
+pad-sel = { path = "../pad-sel", features = ["wasmtime"] }
+pad-sym = { path = "../pad-sym" }
+pad-units = { path = "../pad-units" }
+# 계산 전용 풀(64 MiB 스택·코어 수−1). 판은 pad-core 와 같다.
+rayon = "1.12.0"
+serde_json = "1.0.154"
+# 내 선정기(mysel.rs): .mdpack(zip)·첨부 PDF 지문. 판·기능은 pad-file(zip)·pad-sel(sha2)과 같다.
+sha2 = "0.10.9"
+zip = { version = "=9.2.2", default-features = false, features = ["deflate"] }
+
+# 계산서 임시 파일을 연 핸들로 쥐고 지우기(held.rs). 판은 Cargo.lock 의 0.61.2 와 같다. Windows 에서만.
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Storage_FileSystem"] }

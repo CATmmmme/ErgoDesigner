@@ -1,0 +1,3 @@
+No	P/N	Rev	Part Name	소요량
+1	AAA-001	00	브래킷	2
+경고시험

@@ -1,0 +1,31 @@
+[package]
+name = "pad-num"
+version = "0.1.0"
+description = "ErgoPad 수치 해석 계층 (선형대수·근·ODE·적분·최적화·통계·보간·특수 함수 등)"
+edition = "2024"
+publish = false
+license = "MIT"
+
+# 판은 계획서 5절(2026-11-09)과 crates.io API 재확인값. nalgebra 는 crates.io 최신이 0.35.0 이지만
+# levenberg-marquardt 0.15·ode_solvers 0.6.2·argmin-math 0.5.1 이 모두 ^0.34 라서 0.34.2 에 맞춘다(0.35 를 쓰면 두 판이 따로 들어가 행렬형이 안 맞는다).
+[dependencies]
+faer = "0.24.4"
+nalgebra = "0.34.2"
+levenberg-marquardt = "0.15.0"
+argmin = "0.11.0"
+argmin-math = "0.5.1"
+ode_solvers = "0.6.2"
+# 기본 기능만(mumps·umfpack·open_blas·intel_mkl 없음).
+russell_ode = "5.0.0"
+roots = "0.0.8"
+statrs = "0.19.1"
+rustfft = "6.4.1"
+puruspe = "0.4.4"
+clarabel = "0.11.1"
+# crates.io 라이선스 칸은 'non-standard'; 실제는 MIT + NLopt 고지 의무(docs/licenses.md, THIRD_PARTY_NOTICES.txt).
+slsqp = "1.0.2"
+cobyla = "1.0.4"
+
+# 구속 풀이기 비교 시험 전용(W5-4, Q-X03 ① 5사례). MIT, crates.io 0.2.18 yanked 아님(2026-11-10 확인). 제품 빌드에는 안 들어간다.
+[dev-dependencies]
+kcl-ezpz = "0.2.18"

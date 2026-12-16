@@ -1,0 +1,72 @@
+/* 화면(index.html)과 인쇄(print.html)가 같이 싣는다 — 색은 싣는 쪽의 토큰(var(--card) 등)에서 만든다. */
+/* 기구 도식(W3-7·R2, mechanism_figure.js) — anatomy 스킬(MIT)의 네 단계 음영 틀을 패드 토큰에서 만든다. 밝은 판은 검정, 어두운 판은 글자색을 섞어 부품이 불투명한 덩어리로 보이게 한다. */
+.mf { --mf-paper: var(--card); --mf-body: color-mix(in srgb, #000 9%, var(--card)); --mf-top: var(--bg);
+  --mf-lit: var(--primary-ink); --mf-lit-body: color-mix(in srgb, var(--primary) 16%, var(--card)); --mf-lit-top: color-mix(in srgb, var(--primary) 26%, var(--bg)); --mf-lit-shade: color-mix(in srgb, var(--primary) 14%, var(--card));
+  --mf-shade-0: color-mix(in srgb, #000 22%, var(--card)); --mf-shade-1: color-mix(in srgb, #000 15%, var(--card)); --mf-shade-2: color-mix(in srgb, #000 9%, var(--card)); --mf-shade-3: color-mix(in srgb, #000 4%, var(--card));
+  --mf-hi: var(--text); --mf-mid: color-mix(in srgb, var(--text) 55%, var(--card)); --mf-lo: color-mix(in srgb, var(--text) 32%, var(--card)); --mf-faint: color-mix(in srgb, var(--text) 16%, var(--card));
+  --mf-floor: var(--bg); --mf-halo: .28; margin: 8px 0; max-width: 40em; }
+/* 어두운 판이 기본이고 인쇄 화면(print.html, data-paper)과 밝게(data-theme="light", theme-light.css 가 윗면·바닥만 판 값으로)는 위 종이 식을 쓴다 */
+:root:not([data-paper]):not([data-theme="light"]) .mf { --mf-body: color-mix(in srgb, var(--text) 12%, var(--card)); --mf-top: color-mix(in srgb, var(--text) 30%, var(--card));
+  --mf-lit-body: color-mix(in srgb, var(--primary) 26%, var(--card)); --mf-lit-top: color-mix(in srgb, var(--primary) 52%, var(--card)); --mf-lit-shade: color-mix(in srgb, var(--primary) 34%, var(--card));
+  --mf-shade-0: color-mix(in srgb, var(--text) 7%, var(--card)); --mf-shade-1: color-mix(in srgb, var(--text) 13%, var(--card)); --mf-shade-2: color-mix(in srgb, var(--text) 19%, var(--card)); --mf-shade-3: color-mix(in srgb, var(--text) 25%, var(--card));
+  --mf-mid: color-mix(in srgb, var(--text) 62%, var(--card)); --mf-lo: color-mix(in srgb, var(--text) 40%, var(--card)); --mf-faint: color-mix(in srgb, var(--text) 24%, var(--card)); --mf-floor: color-mix(in srgb, var(--text) 6%, var(--card)); --mf-halo: .55; }
+.mf-plate { position: relative; padding: 34px 4px 40px; background: var(--mf-paper); border: 1px solid var(--border-strong); border-radius: 6px; }
+.mf-corners { position: absolute; inset: 11px 12px; pointer-events: none; font: 10.5px/1 var(--font-mono); letter-spacing: .04em; }
+.mf-corner { position: absolute; white-space: nowrap; color: var(--text-faint); }
+.mf-corner[data-corner="fig"] { top: 0; left: 0; }
+.mf-corner[data-corner="title"] { top: 0; right: 0; color: var(--text-muted); }
+.mf-corner[data-corner="hint"] { bottom: 0; left: 0; }
+.mf-corner[data-corner="readout"] { bottom: 0; right: 0; color: var(--text); font-variant-numeric: tabular-nums; }
+.mf-svg { display: block; width: 100%; height: auto; overflow: visible; }
+.mf-svg path, .mf-svg circle { vector-effect: non-scaling-stroke; }
+.mf-fill { fill: var(--mf-body); stroke: none; }
+.mf-solid[data-lit] > .mf-fill { fill: var(--mf-lit-body); }
+.mf-shade, .mf-top, .mf-cavity { stroke: none; }
+.mf-shade[data-shade="0"] { fill: var(--mf-shade-0); }
+.mf-shade[data-shade="1"] { fill: var(--mf-shade-1); }
+.mf-shade[data-shade="2"] { fill: var(--mf-shade-2); }
+.mf-shade[data-shade="3"] { fill: var(--mf-shade-3); }
+.mf-top { fill: var(--mf-top); }
+.mf-cavity { fill: var(--mf-shade-0); }
+.mf-solid[data-lit] > .mf-top { fill: var(--mf-lit-top); }
+.mf-solid[data-lit] > .mf-shade { fill: var(--mf-lit-shade); }
+.mf-halo { fill: #000; stroke: none; filter: blur(9px); opacity: var(--mf-halo); transform: translateY(3px); }
+.mf-line { fill: none; stroke: var(--mf-lo); stroke-width: .8px; stroke-linecap: round; stroke-linejoin: round; }
+.mf-line[data-tone="hi"] { stroke: var(--mf-hi); }
+.mf-line[data-tone="mid"] { stroke: var(--mf-mid); }
+.mf-line[data-tone="faint"] { stroke: var(--mf-faint); }
+.mf-line[data-tone="lit"] { stroke: var(--mf-lit); stroke-width: 1.1px; }
+.mf-line[data-dashed] { stroke-dasharray: 3 3; }
+.mf-solid[data-lit] > .mf-line[data-edge] { stroke: var(--mf-lit); }
+.mf-dots circle { fill: var(--text); stroke: none; opacity: .32; }
+.mf-dots[data-tone="hi"] circle { opacity: .85; }
+.mf-dots[data-tone="mid"] circle { opacity: .45; }
+.mf-ctl { display: flex; gap: 10px; align-items: center; margin-top: 8px; }
+.mf-play { min-width: 5.8em; height: 30px; padding: 0 12px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--input); color: var(--text); font-size: 13px; }
+.mf-play:hover:not(:disabled) { background: var(--hover); }
+.mf-play:focus-visible, .mf-range:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.mf-range { flex: 1; min-width: 0; height: 22px; background: none; appearance: none; -webkit-appearance: none; }
+.mf-range::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: var(--border-strong); }
+.mf-range::-moz-range-track { height: 4px; border-radius: 2px; background: var(--border-strong); }
+.mf-range::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; margin-top: -6px; border-radius: 50%; background: var(--primary); border: 2px solid var(--card); box-shadow: 0 0 0 1px var(--primary); }
+.mf-range::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: var(--primary); border: 2px solid var(--card); box-shadow: 0 0 0 1px var(--primary); }
+@media print { .mf-ctl { display: none; } .mf-halo { display: none; } }
+@media (max-width: 560px) { .mf-plate { padding-bottom: 58px; } .mf-corner[data-corner="hint"] { bottom: 18px; } }
+.mf-solid[data-floor] > .mf-top { fill: var(--mf-floor); }
+/* 이 달린 바퀴(data-teeth): 윗면·옆면이 바탕 판과 같은 색이 되어 면이 비어 보이지 않게, 밝은 테마는 윗면을 한 단계 어둡게·가장 밝은 옆면을 한 단계 내리고 어두운 테마는 가장 어두운 옆면을 한 단계 올린다. */
+.mf-solid[data-teeth] > .mf-top { fill: color-mix(in srgb, #000 7%, var(--mf-top)); }
+.mf-solid[data-teeth] > .mf-shade[data-shade="3"] { fill: var(--mf-shade-2); }
+.mf-solid[data-teeth][data-lit] > .mf-top { fill: var(--mf-lit-top); }
+.mf-solid[data-teeth][data-lit] > .mf-shade { fill: color-mix(in srgb, var(--primary) 26%, var(--mf-shade-1)); }
+:root:not([data-paper]) .mf-solid[data-teeth]:not([data-lit]) > .mf-top { fill: var(--mf-top); }
+  :root:not([data-paper]) .mf-solid[data-teeth]:not([data-lit]) > .mf-shade[data-shade="3"] { fill: var(--mf-shade-3); }
+  :root:not([data-paper]) .mf-solid[data-teeth]:not([data-lit]) > .mf-shade[data-shade="0"] { fill: var(--mf-shade-1); }
+/* 편람 카드 그림(selectorview.js sanitizeSvg 가 허용하는 hb- 클래스): 색은 .mf 아래 --mf-* 변수에서 — 테마에 따라 바뀐다. */
+/* 엔진 그림은 글 크기·선 굵기·점선을 속성으로 준다(font-size·stroke-width·stroke-dasharray) — 여기서는 색만 정한다. 글에 붙은 hb-dim 은 보조 글(채움 색), 선·모양에 붙은 hb-dim 은 치수선(선 색). */
+.hb-label { fill: var(--mf-hi); stroke: none; font-family: var(--font); }
+.hb-dim { fill: none; stroke: var(--mf-mid); }
+text.hb-dim { fill: var(--mf-mid); stroke: none; font-family: var(--font); }
+.hb-lead { fill: none; stroke: var(--mf-lo); }
+.hb-axis { fill: none; stroke: var(--mf-lo); }
+.hb-mark { fill: var(--mf-lit); stroke: none; }
+.hb-mark2 { fill: var(--mf-lit-body); stroke: var(--mf-lit); stroke-width: .8px; }

@@ -1,0 +1,483 @@
+/* 편집 화면 틀(참고처 Fluent 2). 색·글꼴은 tokens.css(scripts/gen_tokens.py 가 orca-ui/tokens.json 에서 만든다) 의 var(--…) 만 쓴다.
+   시안: 크롬식 — 맨 위 문서 탭 줄, 그 아래 한 줄 명령 막대, 영역은 가는 선으로만 나눈다. 그림자·그라디언트·큰 둥근 카드 없음. */
+
+/* 탭 모음 색 이름별 값(어두운 판만, R0620): 청록 #5fbfc4·갈색 #d09a62(글 #131416) [사용자 2026-11-08].
+   나머지 넷(자홍·올리브·석판·황토)은 같은 방식으로 더했다 [사용자 2026-11-08 — 승인한 방식으로 더함]: 밝은 색 + #131416 글, 대비 7.14~9.24. 밝은 판 값(#17797f·#8a5a2b …)은 밝은 테마와 함께 뺐다. */
+:root {
+  /* 출처: ErgoNote .ribbon·.ribbon-top, Fluent 2 PC 탐색 띠.
+     약 40px 요청에 패드의 최소 누름 폭 44px(--section-tap)을 적용. 색은 노트처럼 --rail. */
+  --ribbon-w: var(--section-tap); --ribbon-bg: var(--rail);
+  /* 노트와 같은 순서: 질문 덮개 < 창 단추 < 메뉴. */
+  --layer-dialog: 10; --layer-window-controls: 11; --layer-menu: 12;
+  --g-teal: #5fbfc4; --g-brown: #d09a62; --g-rose: #d98aa6; --g-olive: #a7c25f; --g-slate: #9db2c4; --g-ochre: #d4b24a;
+  --gt: #131416;
+  color-scheme: dark; /* 체크박스·검색칸 지우기·스크롤 막대 같은 기본 입력도 어두운 판 — 밝게는 theme-light.css 가 light 로 바꾼다 */
+}
+
+* { box-sizing: border-box; }
+/* 찾기 띠·탐색은 기존 섹션 치수 토큰과 테마 색을 공유한다. */
+#find-bar { padding: var(--section-space); background: var(--rail); border-block-end: var(--section-line) solid var(--line); flex: none; max-block-size: calc(100% - var(--section-tap) * 2); overflow: auto; }
+.find-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--section-space); min-inline-size: 0; }
+.find-line > input { flex: 1 1 var(--section-tap); min-inline-size: 0; inline-size: 0; }
+.find-line button, .find-line > input, .find-options label { min-block-size: var(--section-tap); }
+.find-line button { min-inline-size: var(--section-tap); padding-inline: var(--section-space); }
+.find-line button:hover { background: var(--hover); }
+.find-options label { display: inline-flex; align-items: center; gap: var(--section-space); }
+#find-preview { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-inline-size: 100%; color: var(--text-muted); }
+.region.find-current { outline: var(--section-line) solid var(--primary); background: var(--primary-bg); }
+/* 뜻 찾기(R0747): 글자 일치(실선)와 구별되게 점선 테두리로 그 영역 전체를 */
+.region.find-sense-current { box-shadow: inset 3px 0 0 var(--primary); } /* 뜻 일치는 칠 없이 왼쪽 가장자리 줄 하나만(R0747 결함 11) */
+.find-badge { flex: none; padding-inline: var(--section-space); border-radius: 999px; background: var(--primary-bg); color: var(--primary); font-size: .85em; }
+#find-sense-snip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-inline-size: 0; flex: 1 1 8em; color: var(--text-muted); }
+/* 찾은 글 강조(R0745, findmark.js): 모든 일치 --find-mark, 지금 일치 --find-mark-now. 값은 노트의 --mark·--mark-now 와 같다(어둡게 호박색·밝게 형광펜 노랑). */
+:root { --find-mark: rgba(214, 161, 74, 0.28); --find-mark-now: rgba(214, 161, 74, 0.58); }
+:root[data-theme="light"] { --find-mark: rgba(255, 212, 0, 0.32); --find-mark-now: rgba(255, 212, 0, 0.62); }
+::highlight(ergo-find) { background-color: var(--find-mark); color: inherit; }
+::highlight(ergo-find-now) { background-color: var(--find-mark-now); color: inherit; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { margin: 0; font: 400 14px/1.25 var(--font); color: var(--text); background: var(--bg); overflow-x: hidden; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { background: none; border: 0; cursor: pointer; white-space: nowrap; }
+button:disabled { cursor: default; opacity: 0.4; }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+input, select, textarea { background: var(--input); border: 1px solid var(--border-strong); border-radius: 4px; }
+/* 배경 그림을 켜면 select 바탕이 반투명이라 웹뷰가 펼친 목록을 밝은 기본 바탕에 그린다 — 목록 줄은 불투명 토큰으로. */
+select option, select optgroup { background-color: var(--menu); color: var(--text); }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--primary); }
+.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.25; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.app { position: relative; display: flex; flex-direction: column; height: 100vh; min-width: 0; padding-inline-start: var(--ribbon-w); }
+
+/* 전체 높이 띠: 맨 위 빈 칸은 탭 줄과 같은 높이이며 빈 곳은 창 끌기 자리다. */
+.ribbon { position: absolute; inset-block: 0; inset-inline-start: 0; inline-size: var(--ribbon-w); display: flex; flex-direction: column; align-items: stretch; background: var(--ribbon-bg); box-shadow: inset calc(var(--section-line) * -1) 0 0 var(--line); padding-block-end: var(--section-space); }
+.ribbon-top { block-size: var(--section-tap); flex: none; }
+/* 더 보기 한 칸을 확보하고, 넘치는 위쪽 명령은 frame.js 가 메뉴로 옮긴다. */
+.ribbon-scroll { flex: 1 1 0; min-block-size: var(--section-tap); display: flex; flex-direction: column; overflow: hidden; }
+.ribbon-bottom { flex: none; display: flex; flex-direction: column; border-block-start: var(--section-line) solid var(--line); }
+.ribbon-sep { flex: none; block-size: var(--section-line); margin: var(--section-space) calc(var(--section-space) * 1.5); background: var(--line); }
+.ribbon-btn { position: relative; display: flex; align-items: center; justify-content: center; flex: none; min-block-size: var(--section-tap); padding: 0; color: var(--text-muted); }
+.ribbon-btn:hover:not(:disabled) { background: var(--hover); color: var(--text); }
+.ribbon-btn[data-active="true"], .ribbon-btn[aria-expanded="true"] { background: var(--checked); color: var(--acc-ink); }
+.ribbon-btn[data-active="true"]::before, .ribbon-btn[aria-expanded="true"]::before { content: ""; position: absolute; inset-inline-start: 0; inset-block: var(--section-space); inline-size: calc(var(--section-line) * 2); background: var(--primary); }
+/* 설치형 최소 폭 480(tauri.conf.json) 아래(확대·웹)에서는 제목 줄이 띠 위까지 온 폭을 쓰고 띠는 그 아래에서 시작한다. */
+@media (max-width: 479px) {
+  .topbar { margin-inline-start: calc(var(--ribbon-w) * -1); }
+  .ribbon { inset-block-start: var(--section-tap); }
+  .ribbon-top { display: none; }
+}
+/* 위 44 + 더 보기 44 + 아래 3×44 + 선·여백 9 = 229도 안 들어가면 띠 전체를 굴린다. */
+@media (max-height: 228px) {
+  .ribbon { overflow-y: auto; scrollbar-width: none; }
+  .ribbon-scroll { flex: none; block-size: var(--section-tap); }
+}
+@media print { .ribbon { display: none !important; } .app { padding-inline-start: 0; } }
+
+/* 단추 */
+.btn { height: 32px; padding: 0 10px; display: inline-flex; align-items: center; gap: 6px; border-radius: 4px; flex: none; white-space: nowrap; }
+.btn:hover:not(:disabled) { background: var(--hover); }
+
+/* 맨 위 한 줄(높이 44, 사용자 2026-11-08): 탭 줄(문서 탭·모음 이름표)이 창 단추 앞까지 폭을 다 쓴다. 명령은 왼쪽 띠에 있다(사용자 2026-11-10). */
+.topbar { display: flex; align-items: flex-end; gap: 8px; height: 44px; padding: 0 8px; background: var(--rail); min-width: 0; flex: none; }
+
+/* 탭 줄: 문서마다 탭, 같은 색 이름표 뒤에 이어진 탭들이 한 모음. 넘치면 탭 안에서만 가로로 민다(크롬식), ＋ 는 늘 보인다 */
+.tabrow { display: flex; align-items: flex-end; gap: 2px; height: 44px; flex: 1 1 0; min-width: 0; }
+.tabs { display: flex; align-items: flex-end; gap: 2px; min-width: 0; flex: 0 1 auto; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
+.tab { position: relative; display: flex; align-items: center; height: 34px; padding: 0 4px 0 0; border-radius: 8px 8px 0 0; color: var(--text-muted); flex: 0 1 160px; min-width: 32px; border-bottom: 2px solid transparent; }
+.tab:hover { background: var(--hover); }
+.tab.on { background: var(--bg); color: var(--text); flex: 0 0 auto; min-width: 0; max-width: 260px; }
+.tab.in { border-bottom-color: var(--g); }
+.tb { display: flex; align-items: center; gap: 6px; height: 100%; padding: 0 2px 0 10px; min-width: 0; flex: 1 1 auto; color: inherit; }
+.tt { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--current); flex: none; }
+.x { width: 20px; height: 20px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; flex: none; color: var(--text-muted); }
+.x:hover { background: var(--hover); }
+.gchip { height: 22px; min-width: 16px; padding: 0 8px; margin-bottom: 6px; border-radius: 4px; background: var(--g); color: var(--gt); font-weight: 600; display: inline-flex; align-items: center; gap: 4px; flex: none; }
+.drop-before::before, .drop-after::after { content: ""; position: absolute; top: 4px; bottom: 4px; width: 2px; background: var(--primary); }
+.drop-before::before { left: 0; }
+.drop-after::after { right: 0; }
+
+/* 메뉴(영역 넣기·오른쪽 클릭) */
+.menu { position: fixed; z-index: var(--layer-menu); min-width: 208px; max-width: calc(100vw - 16px); max-height: calc(100vh - 16px); overflow-y: auto; background: var(--menu); border: 1px solid var(--border-strong); border-radius: 8px; padding: 4px; }
+.mi { display: flex; align-items: center; gap: 8px; width: 100%; height: 32px; padding: 0 8px; border-radius: 4px; text-align: left; }
+.mi:hover:not(:disabled), .mi.hl { background: var(--hover); }
+.mi .kb { margin-left: auto; padding-left: 16px; color: var(--text-faint); }
+.mi.pick select { flex: 1; min-width: 0; height: 28px; }
+#ribbon-more-pop { min-width: 0; }
+#ribbon-more-pop .mi { height: auto; min-height: 32px; white-space: normal; overflow-wrap: anywhere; }
+.mline { height: 1px; background: var(--line); margin: 4px 0; }
+.gname { display: block; width: calc(100% - 8px); height: 32px; margin: 2px 4px 6px; padding: 0 8px; }
+.swatches { display: flex; gap: 6px; padding: 0 8px 4px; }
+.sw { width: 24px; height: 24px; border-radius: 50%; background: var(--g); border: 2px solid transparent; }
+.sw[aria-pressed="true"] { border-color: var(--text); }
+
+/* 본문: 영역을 흐름 순서로 한 줄씩. 영역 줄 조작은 머리줄 오른쪽에 작게, 올려놓거나 포커스할 때 보인다(키보드로도 닿는다) */
+#regions { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; padding: 16px 24px 24px; --page-w: 960px; }
+/* 용지 방향에 따른 편집 폭 [사용자 2026-11-08]: 세로는 960px, 가로는 A4 인쇄 본문 폭 비율만큼 — 본문 폭 mm = 용지 폭 − 여백 15×2 (세로 210−30=180, 가로 297−30=267) → 960×267/180 = 1424px.
+   max-width 라 좁은 창에서는 지금처럼 창 폭에 맞춰 줄어든다(넘침 0). */
+#regions[data-orient="landscape"] { --page-w: calc(960px * 267 / 180); }
+.region { display: grid; grid-template-columns: minmax(0, 1fr) minmax(8em, 24%); grid-template-areas: "tools tools" "band band" "body steps" "body out"; gap: 0 12px; align-items: start; max-width: var(--page-w); margin: 0 auto; padding: 0 12px 12px; border-top: 1px solid var(--line); }
+.region:first-child { border-top-color: transparent; }
+.region:focus-within { outline: 1px solid var(--primary); outline-offset: -1px; border-radius: 4px; border-top-color: transparent; }
+.region:focus-within + .region { border-top-color: transparent; }
+.tools { grid-area: tools; display: flex; justify-content: flex-end; gap: 2px; min-height: 28px; padding-top: 4px; opacity: 0; }
+.region:hover .tools, .region:focus-within .tools { opacity: 1; }
+.tools button { height: 24px; min-width: 24px; padding: 0 4px; border-radius: 4px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; color: var(--text-muted); }
+.tools button:hover { background: var(--hover); }
+.tools button > * { pointer-events: none; } /* 단추 안 아이콘이 아니라 단추가 눌린 요소가 되게 */
+.body { grid-area: body; min-width: 0; }
+.band { grid-area: band; min-width: 0; } /* 영역 머리띠 자리: 종류(kinds.js band)가 요소를 줄 때만 생긴다 */
+.fileio { color: var(--text-muted); overflow-wrap: anywhere; }
+.region > .result { grid-area: out; }
+.region > .steps-line { grid-area: steps; font: 13px var(--font-mono); color: var(--text-muted); padding-top: 2px; overflow-wrap: anywhere; }
+.tools button[aria-pressed="true"] { background: var(--hover); color: var(--text); }
+.src { font: 14px var(--font-mono); resize: none; width: 100%; padding: 4px 6px; }
+.static { color: var(--text-muted); padding: 2px 0; }
+.result { font-family: var(--font-mono); padding: 2px 0; overflow-wrap: anywhere; }
+.result.error { color: var(--error-ink); }
+.result.stale { opacity: 0.55; }
+.mathview { padding: 2px 0; min-height: 1.6em; cursor: text; overflow-x: auto; font-size: 18px; }
+.mathview.empty { color: var(--text-faint); font-size: 14px; }
+.note { color: var(--error-ink); white-space: pre-line; }
+math-field { display: block; font-size: 18px; width: 100%; background: var(--input); color: var(--text); border: 1px solid var(--border-strong); border-radius: 4px; }
+math-field.bad { border: 0; border-bottom: 2px solid var(--error); }
+/* 글 영역(ProseMirror): 수식칸과 같은 테두리, 제목·목록은 브라우저 기본 모양을 쓴다 */
+.body .ProseMirror { width: 100%; min-height: 1.6em; padding: 2px 6px; border: 1px solid var(--border-strong); border-radius: 4px; background: var(--input); font-size: 15px; outline: none; }
+.body .ProseMirror:focus { border-color: var(--primary); }
+.body .ProseMirror > :first-child { margin-top: 0; }
+.body .ProseMirror > :last-child { margin-bottom: 0; }
+/* 인라인 수식 노드(texteditor.js): 쉬는 때는 글 사이 조판, 열리면 글줄 안에 작은 수식칸 */
+.math-inline { display: inline-block; vertical-align: middle; cursor: pointer; }
+.math-inline.empty { color: var(--text-faint); font-size: 14px; }
+.math-inline.ProseMirror-selectednode { outline: 2px solid var(--primary); }
+.math-inline math-field { display: inline-block; width: auto; min-width: 4em; font-size: 15px; }
+
+/* 셀렉터 영역: 머리띠·입력 핀·항목 표·주의 목록. 판정 색은 엔진 verdict_color 토큰(ok·warn·error)을 의미색에 대응시킨다. */
+.region.sel { grid-template-columns: minmax(0, 1fr); grid-template-areas: "tools" "body"; }
+.region.sel:is(.pending, .failed) :is(.sel-top, .sel-ev, .sel-res) { opacity: 0.45; }
+.sel-fail { color: var(--error-ink); padding: 2px 0; }
+/* validity 가 complete 가 아니면(묵은 값·지원 안 함·미완료) 판정 색을 쓰지 않고 값을 흐리게 [사용자 2026-11-08] */
+.sel-band.unsure .sel-headline, .sel-table.unsure .sel-value { opacity: 0.45; }
+.sel-table.unsure .chip { background: var(--hover); color: var(--text-muted); }
+.sel-band { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; padding: 4px 0; }
+.sel-title { font-weight: 600; }
+.sel-headline { flex-basis: 100%; }
+.chip { display: inline-block; padding: 0 8px; border-radius: 4px; line-height: 22px; background: var(--hover); color: var(--text-muted); }
+.chip.c-ok, .chip.s-pass { background: var(--ok-bg); color: var(--ok-ink); }
+.chip.c-warn, .chip.v-partial, .chip.v-unsupported, .chip.v-stale, .chip.v-checking { background: var(--warn-bg); color: var(--warn-ink); }
+.chip.c-error, .chip.s-fail { background: var(--error-bg); color: var(--error-ink); }
+/* 3D 도식(regions/selector3d.js): 머리띠 아래 '도식' 단추, 펼치면 보기 전용 장면 그릇. 패드 토큰만 쓴다(밝게·어둡게 같은 이름). */
+.sel-3d:empty { display: none; }
+.sel3d-toggle { border: 0; font: inherit; line-height: 22px; cursor: pointer; margin: 2px 0; }
+.sel3d-toggle:hover { background: var(--checked); color: var(--text); }
+.sel3d-toggle[aria-expanded="true"] { background: var(--primary-bg); color: var(--acc-ink); }
+.sel3d-panel { max-width: 40em; margin: 4px 0; color: var(--text); }
+.sel3d-panel[hidden] { display: none; }
+.sel3d-note { margin: 0; padding: 6px 8px; color: var(--text-muted); }
+/* 후보 사용률 그래프(app.js paintGraph): 단추는 3D 도식 단추와 같은 줄(도식 먼저), 펼친 그릇은 단추 줄 아래(도식 그릇, 그 아래 그래프 그릇). 두 상자는 display:contents 로 단추·그릇을 같은 격자에 내놓는다. */
+.sel-3d { display: grid; grid-template-columns: repeat(2, max-content) 1fr; gap: 0 6px; justify-items: start; }
+.sel-3d .sel3d, .sel-graph-box { display: contents; }
+.sel-3d .sel3d-toggle { grid-row: 1; order: 1; }
+.sel-graph-toggle, .sel-part-toggle { grid-row: 1; order: 2; border: 0; font: inherit; line-height: 22px; cursor: pointer; margin: 2px 0; }
+.sel-3d .sel3d-panel { grid-row: 2; grid-column: 1 / -1; width: 100%; }
+.sel-graph-panel, .sel-part-panel { grid-row: 3; grid-column: 1 / -1; max-width: 40em; width: 100%; margin: 4px 0; color: var(--text); }
+.sel-graph-toggle:hover:not(:disabled), .sel-part-toggle:hover:not(:disabled) { background: var(--checked); color: var(--text); }
+.sel-graph-toggle[aria-expanded="true"], .sel-part-toggle[aria-expanded="true"] { background: var(--primary-bg); color: var(--acc-ink); }
+.sel-graph-toggle:disabled, .sel-part-toggle:disabled { cursor: default; opacity: 0.5; }
+.sel-graph-note { margin: 0; padding: 6px 8px; color: var(--text-muted); }
+.sel-graph-note[role="alert"] { color: var(--error-ink); }
+.sel-graph { display: grid; gap: 4px; max-height: 24em; overflow: auto; } /* 후보가 수천 개인 도구(스프링)도 그릇 안에서 넘긴다 */
+.sel-graph-row { display: grid; grid-template-columns: minmax(6em, 14em) minmax(0, 1fr) 9em; gap: 8px; align-items: center; }
+.sel-graph-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sel-graph-track { height: 10px; background: var(--line); border-radius: 5px; overflow: hidden; }
+.sel-graph-bar { display: block; height: 100%; background: var(--ok); }
+.sel-graph-bar.over { background: var(--error); }
+.sel-graph-y { font-family: var(--font-mono); text-align: right; }
+.sel-graph-y.none { color: var(--text-muted); font-family: inherit; font-size: 0.9em; text-align: left; }
+/* 두 칸 배치(R-sel-layout, 시안 A): 한 칸으로 쌓는 것이 기본이고, 영역 폭(창 폭이 아니다 — 크기를 조절한 영역도 따른다)이 넓을 때만 두 칸. 컨테이너 쿼리를 모르는 웹뷰는 한 칸 그대로다. */
+.sel-wrap { container-type: inline-size; }
+.sel-main { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px 16px; }
+.sel-main > * { min-width: 0; }
+.sel-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 4px 0; }
+.sel-find { flex: 1 1 12em; min-width: 0; max-width: 24em; height: 28px; padding: 0 8px; }
+.sel-cond { border: 0; font: inherit; line-height: 22px; min-block-size: 28px; cursor: pointer; }
+.sel-cond:hover { background: var(--checked); color: var(--text); }
+.sel-cond[aria-expanded="true"] { background: var(--primary-bg); color: var(--acc-ink); }
+.sel-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; align-content: start; padding: 6px 0; }
+.sel-wrap.is-card .sel-form { grid-template-columns: repeat(auto-fill, minmax(min(18em, 100%), 1fr)); gap: 4px 12px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+@container (min-width: 560px) {
+  .sel-wrap:not(.is-card):not(.is-wb) .sel-main { grid-template-columns: minmax(16em, 24em) minmax(0, 1fr); align-items: start; }
+}
+/* 구매품북 계산 칸(R0737 1b): 카드 위 '하중·상황' 묶음 — 조건 칸과 같은 칸 모양·색(기존 토큰만). */
+.sel-calc { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(18em, 100%), 1fr)); gap: 4px 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.sel-calc[hidden] { display: none !important; }
+.sel-calc-h { grid-column: 1 / -1; font-weight: 600; color: var(--text); }
+.sel-field { display: grid; grid-template-columns: 8em minmax(0, 1fr) auto; gap: 4px; align-items: center; }
+.sel-label { overflow-wrap: anywhere; line-height: 1.25; } /* 이름은 줄바꿈해 끝까지 보인다(IKO "단계 1 질량 A …" 칸들이 같은 글자로 보이던 것) */
+/* 좁은 영역(폭 약 420px 이하): 선택칸이 있는 줄은 이름을 위에, 선택칸을 아래 폭 전체에 놓아 값이 `테이…` 처럼 잘리지 않게 한다. 넓은 폭의 한 줄 모양은 그대로. */
+@container (max-width: 420px) {
+  .sel-field:has(select.sel-in) { grid-template-columns: minmax(0, 1fr) auto; row-gap: 2px; }
+  .sel-field:has(select.sel-in) .sel-label { grid-column: 1 / -1; }
+}
+.sel-unit { color: var(--text-muted); }
+.sel-in { font: 14px var(--font-mono); min-width: 0; height: 28px; padding: 0 6px; }
+.sel-in.bad { border-color: var(--error); }
+.numpad { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; max-width: 28em; margin: 0 auto; box-sizing: border-box; padding: 8px 12px; background: var(--menu); color: var(--text); border: 1px solid var(--border-strong); border-bottom: 0; border-radius: 8px 8px 0 0; }
+.numpad-disp { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 12px; margin-bottom: 8px; background: var(--input); border-radius: 4px; }
+.numpad-label { color: var(--text-muted); }
+.numpad-value { font: 600 20px var(--font-mono); }
+.numpad-keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.numpad-key { min-height: 44px; border: 1px solid var(--border-strong); border-radius: 4px; background: var(--card); color: var(--text); font: 600 16px var(--font); }
+.numpad-key.fn { color: var(--text-muted); }
+.numpad-key.ok { grid-column: span 2; border-color: var(--primary); font-weight: 700; }
+.numpad-key:active { background: var(--primary-bg); }
+.sel-table, .hb-grid { border-collapse: collapse; width: 100%; }
+.sel-table th, .hb-grid th { text-align: left; font-weight: 600; border-bottom: 1px solid var(--border-strong); padding: 2px 6px; }
+.sel-table td, .hb-grid td { border-bottom: 1px solid var(--line); padding: 2px 6px; vertical-align: top; }
+.sel-value, .sel-allowed { font-family: var(--font-mono); white-space: nowrap; }
+.sel-value.sel-tex { font-family: inherit; white-space: normal; }
+/* 항목 표(설계북 카드 등 '자세히' 밖): 긴 글 값·허용 칸은 칸 안에서 줄을 바꾸고(한글 한 덩어리·띄어쓰기 없는 긴 영문/숫자 포함), 이름 칸은 글자 7개 폭 아래로 짜부라지지 않는다. */
+.sel-table .sel-value { white-space: normal; overflow-wrap: anywhere; }
+.sel-table .sel-allowed { white-space: normal; overflow-wrap: break-word; } /* 짧은 숫자 허용값은 그대로 두고(낱말 안에서 끊지 않음) 공백에서만 줄을 바꾼다 */
+.sel-table th { white-space: nowrap; }
+.sel-table .sel-name { min-width: 7em; overflow-wrap: anywhere; }
+/* 출처가 둘 이상이면 항목마다 줄을 나눈다(접은 칸 안이든 아니든 같은 쌓기 — 칩이 옆에 붙어 이어 읽히지 않게). */
+.sel-refs { display: flex; flex-direction: column; align-items: flex-start; gap: 2px 4px; }
+.ref { color: var(--acc-ink); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; white-space: nowrap; }
+.sel-notes { margin: 4px 0 0; padding-left: 1.2em; color: var(--text-muted); overflow-wrap: anywhere; } /* 해석 메모 안 긴 경로·식별자가 좁은 폭에서 굴림 칸을 밀지 않게(smoke 52k 폭 360 출처 모두 펼침) */
+.sel-notes .n-warn, .sel-notes .n-pending { color: var(--warn-ink); }
+
+/* 성능 표시·질문 창(알림은 공용 토스트 — toast.css) */
+#pdf[aria-busy="true"] { opacity: .6; transition: opacity var(--motion-base) var(--ease-in); }
+#perf { margin: 0 12px 8px; color: var(--text-muted); cursor: pointer; }
+/* 질문 상자는 띠 오른쪽에 놓인다(덮개는 모달이라 띠까지 덮되 상자는 띠를 가리지 않는다). */
+#ask { position: fixed; inset: 0; z-index: var(--layer-dialog); display: flex; align-items: center; justify-content: center; padding-block-start: var(--section-tap); padding-inline-start: var(--ribbon-w); background: var(--scrim); }
+#ask .box { background: var(--menu); border: 1px solid var(--border-strong); border-radius: 8px; padding: 16px 20px; min-width: 0; max-width: min(32em, calc(100% - 32px)); max-height: calc(100% - 32px); overflow-y: auto; }
+#ask-text { white-space: pre-line; overflow-wrap: anywhere; }
+/* 질문 글·내용 틀은 초점을 상자 안에 잡아 둘 뿐 탭 자리가 아니다 — 고리가 라벨·입력 칸 가장자리를 덮지 않게 한다. */
+#ask .box > [tabindex="-1"]:focus-visible { outline: none; }
+#ask-buttons { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+#ask-buttons.stacked { flex-direction: column; align-items: stretch; }
+#ask-buttons button { min-height: 32px; min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; padding: 6px 16px; border: 1px solid var(--border-strong); border-radius: 4px; }
+#ask-buttons button:hover { background: var(--hover); }
+#ask-buttons button.primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+@media (max-width: 480px) {
+  #ask-buttons { flex-direction: column; align-items: stretch; }
+}
+
+/* 좁은 창: 현재 탭만 이름, 나머지는 아이콘 [사용자 2026-11-08 시안 값 860] */
+@media (max-width: 860px) {
+  .tab:not(.on) { flex: 0 0 32px; padding: 0; justify-content: center; }
+  .tab:not(.on) .tb { padding: 0; justify-content: center; flex: 1 1 auto; }
+  .tab:not(.on) .tt, .tab:not(.on) .x, .tab:not(.on) .dot { display: none; }
+  #regions { padding: 16px; }
+}
+
+/* 섹션 치수 토큰(찾기 띠·판이 쓴다). 섹션 탐색·구역 편집 화면은 5단계에서 걷었다. */
+:root { --section-tap: 2.75rem; --section-space: .5rem; --section-panel: 24rem; --section-line: .0625rem; --section-mm: 1mm; }
+select.sel-in { font-family: inherit; width: 100%; text-overflow: ellipsis; }
+
+/* 편람 카드 보기(재료북·가공북·구매품북, selectorview.js drawCard): 카드·칩·표 틀은 위 셀렉터 영역과 같은 토큰을 쓴다. 넓은 표는 .hb-scroll 안에서 가로로 민다. */
+.hb-card { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 4px 0; max-width: 56em; }
+.hb-card { overflow-wrap: anywhere; }
+.hb-card.unsure { opacity: 0.45; }
+.hb-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; }
+.hb-title { margin: 0; font-size: 1.15em; }
+.hb-attrs { flex-basis: 100%; color: var(--text-muted); }
+.hb-offcond { flex-basis: 100%; color: var(--warn-ink); font-weight: 600; }
+.hb-fig.mf { margin: 0; max-width: 36em; overflow-x: auto; }
+/* 그림은 영역 폭보다 넓으면 viewBox 비율을 지키며 줄어든다(mechanism_figure.css 의 width 100%·height auto). viewBox 가 없어 못 줄이는 그림(.hb-svg-fixed)만 400px 밑으로 줄이지 않고 그림 칸 안에서 옆으로 민다. */
+.hb-fig .hb-svg { max-width: 100%; }
+.hb-fig .hb-svg.hb-svg-fixed { max-width: none; min-width: 400px; }
+/* 3D 그림 + 2D 치수 그림(R0737 1a): 넓으면 나란히, 좁으면(폰 360px) 한 줄에 하나씩 아래로. 그림 이름은 작고 흐리게. 선·글자 색은 그림 안 hb-* 클래스가 mechanism_figure.css 토큰으로 정한다(밝게·어둡게 공통). */
+.hb-figs { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: flex-start; }
+.hb-figs > .hb-fig.mf { flex: 1 1 16em; min-width: 0; }
+.hb-fig-cap { color: var(--text-muted); font-size: 0.85em; margin-bottom: 2px; }
+.hb-summary { margin: 0; font-weight: 600; }
+.hb-body { margin: 0; }
+.hb-lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(14em, 1fr)); gap: 4px 16px; }
+.hb-sub { margin: 4px 0 2px; font-size: 1em; color: var(--text-muted); }
+.hb-ul, .hb-ol { margin: 0; padding-left: 1.2em; }
+.hb-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(16em, 1fr)); gap: 4px 16px; margin: 0; }
+.hb-fact { border-bottom: 1px solid var(--line); padding: 2px 0; }
+.hb-fact dt { color: var(--text-muted); }
+.hb-fact dd { margin: 0; font-family: var(--font-mono); overflow-wrap: anywhere; }
+.hb-table-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin: 4px 0; }
+.hb-table-title { font-weight: 600; }
+/* 큰 표는 칸 안에서 굴린다(세로 상한 — 영역이 표 높이만큼 늘어나지 않게). 머리 줄은 굴러도 붙어 있고, 옆으로 더 있으면 그 쪽 가장자리를 흐리게(JS 가 data-edge 를 켠다: l 왼쪽·r 오른쪽·lr 둘 다). 인쇄 화면은 이 파일을 안 불러 전부 펼쳐 찍힌다. */
+.hb-scroll { overflow: auto; max-width: 100%; max-height: min(30em, 70vh); }
+.hb-scroll[data-edge="r"] { mask-image: linear-gradient(to right, #000 calc(100% - 2.5em), transparent); }
+.hb-scroll[data-edge="l"] { mask-image: linear-gradient(to left, #000 calc(100% - 2.5em), transparent); }
+.hb-scroll[data-edge="lr"] { mask-image: linear-gradient(to right, transparent, #000 2.5em, #000 calc(100% - 2.5em), transparent); }
+.hb-scroll .hb-grid { width: max-content; min-width: 100%; }
+.hb-grid th { position: sticky; top: 0; background: var(--menu); }
+.hb-table:not(.open) .hb-more { display: none; }
+.hb-hint { margin: 2px 0 0; color: var(--text-muted); font-size: 0.9em; }
+/* 표 아래 '기호' 줄(R0737): 글이 길면 줄을 바꿔 끝까지 읽히게 하고, [AI 제안] 은 경고 색 굵은 글씨로 눈에 띄게(색은 기존 토큰). */
+.hb-sym { margin: 4px 0 0; color: var(--text-muted); font-size: 0.9em; overflow-wrap: anywhere; }
+.hb-sym-h { font-weight: 600; color: var(--text); }
+.hb-ai { color: var(--warn-ink); font-weight: 600; white-space: nowrap; }
+/* 줄 판정(R0737 1b): 색 + 글자·기호(✓ ✗ –)를 같이. 색은 기존 상태 토큰. 세 갈래·근거는 글자를 누르면 펼쳐진다. */
+.hb-j { display: inline-block; white-space: nowrap; font-weight: 600; }
+.hb-j-ok { color: var(--ok-ink); }
+.hb-j-ng { color: var(--error-ink); }
+.hb-j-na { color: var(--text-muted); }
+.hb-judge { min-inline-size: 7em; }
+.hb-why-sum { cursor: pointer; list-style: none; }
+.hb-why-t { margin: 2px 0 0; color: var(--text-muted); font-size: 0.9em; overflow-wrap: anywhere; }
+.hb-calc-v { text-align: right; white-space: nowrap; }
+.hb-calc { margin: 4px 0; }
+.hb-calc-line, .hb-calc-none { margin: 2px 0; overflow-wrap: anywhere; }
+.hb-calc-none { color: var(--text-muted); }
+.hb-calc-basis-sum { cursor: pointer; color: var(--text-muted); }
+.hb-fold, .hb-gate, .hb-rest-btn { margin-top: 4px; min-block-size: var(--section-tap); padding: 0 12px; cursor: pointer; }
+/* 쓴 줄 증빙(R0685 3차): 화면은 간추림 — 쓴 줄이 있는 표는 한 줄(.hb-gate)로 접히고, 쓴 줄은 카드 머리 아래 '쓴 값'에 따로 모인다. 색은 기존 토큰만. */
+.hb-gate, .hb-rest-btn { display: block; max-inline-size: 100%; white-space: normal; text-align: left; border: 1px solid var(--line); border-radius: 4px; color: var(--text-muted); }
+.hb-table.gated > :is(.hb-scroll, .hb-hint, .hb-sym, .hb-fold) { display: none; }
+/* 쓴 줄이 있는 카드의 '고른 것만 보기': 접힌 동안 그림·요약·수치·'자세히'·표를 숨기되, 쓴 줄 있는 표의 경고 note 는 남긴다. 펼친 상자는 자리를 만들지 않는다. */
+.hb-rest { display: contents; }
+.hb-rest.collapsed > :not([data-keepnote]) { display: none; }
+.hb-rest.collapsed > [data-keepnote] > :not(.hb-note-warn) { display: none; }
+.hb-scroll.hb-one .hb-grid { width: 100%; min-width: 0; }
+.hb-one .hb-grid td { max-width: none; }
+.hb-scroll.hb-one, .hb-used .hb-scroll.hb-one { max-height: none; overflow: visible; }
+.hb-note.hb-note-warn { color: var(--warn-ink); font-weight: 600; }
+/* 앞 표와 같은 note 는 한 줄 표시로 줄인다(글은 .hb-note 와 같은 토큰, 경고 색은 위 규칙이 그대로). */
+.hb-note.hb-note-same { font-weight: 400; font-size: 0.9em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hb-pickable { cursor: pointer; }
+.hb-pick { inline-size: 1%; white-space: nowrap; text-align: center; }
+.hb-mark { inline-size: 1.25em; block-size: 1.25em; margin: 0; cursor: pointer; }
+.hb-marked > td { background: var(--primary-bg); }
+.hb-marked > td:first-child { box-shadow: inset 3px 0 0 var(--primary); }
+.hb-markhint { margin: 0; color: var(--text-muted); font-size: 0.9em; }
+.hb-used { display: grid; gap: 4px; min-width: 0; padding: 2px 0 2px 8px; border-left: 3px solid var(--primary); }
+.hb-used > .hb-sub { margin: 0; }
+.hb-used-group { display: grid; gap: 2px; min-width: 0; }
+.hb-used-title { font-weight: 600; overflow-wrap: anywhere; }
+.hb-used .hb-scroll { max-height: min(16em, 40vh); }
+.hb-used .hb-x { min-block-size: 32px; padding: 0 8px; color: var(--text-muted); }
+.hb-used .hb-grid td { vertical-align: middle; }
+.hb-stale > td { color: var(--warn-ink); }
+.hb-stale-line { color: var(--warn-ink); overflow-wrap: anywhere; }
+.hb-reason-field { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.hb-reason-l { flex: none; color: var(--text-muted); }
+.hb-reason-in { flex: 1 1 0; min-width: 0; min-block-size: 32px; padding: 0 8px; }
+.hb-sr { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.hb-nav-toggle { display: flex; align-items: center; gap: 6px; inline-size: 100%; min-block-size: var(--section-tap); padding: 4px 8px; border: 1px solid var(--line); border-radius: 4px; background: none; color: inherit; font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.hb-nav-toggle::before { content: "▸"; color: var(--text-muted); }
+.hb-nav-col.open > .hb-nav-toggle::before { content: "▾"; }
+.hb-nav-col:not(.open) > .hb-nav { display: none; }
+.hb-more-body { display: grid; gap: 8px; padding: 2px 0 4px; }
+.hb-conflict-chip { cursor: pointer; border: 0; font: inherit; line-height: 22px; }
+.hb-grid td { max-width: 24em; overflow-wrap: anywhere; }
+.hb-note { margin: 2px 0 0; color: var(--text-muted); }
+.chip.v-user { background: var(--checked); color: var(--acc-ink); }
+.hb-conflict { border-left: 3px solid var(--warn-ink); padding: 2px 8px; margin: 4px 0; }
+.hb-conflict-where { font-weight: 600; }
+.hb-conflict-user, .hb-conflict-source { font-family: var(--font-mono); }
+.hb-fact .chip, .hb-ol .chip { margin-left: 6px; }
+
+/* 편람 카드 두 칸(R-sel-layout): 왼쪽 목록(묶음별 details) 오른쪽 카드. 좁으면 목록이 위, 목록은 화면 절반까지만 굴러간다. 목록은 늘 접힌 채 '다른 카드 고르기' 단추로 연다(방금 넣은 영역·찾는 글이 있을 때만 펼침). 펼치면 넓은 폭(영역 640px 이상)에서는 목록|카드 두 칸 — 목록 칸이 카드 높이에 맞춰 늘어나되 56em 까지만, 넘치면 목록 칸만 굴러간다 — 좁으면 목록이 카드 위에 쌓인다. */
+.hb-two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px 16px; }
+.hb-main { min-width: 0; }
+.hb-nav { border: 1px solid var(--line); border-radius: 4px; overflow-y: auto; overflow-x: hidden; max-height: 50vh; }
+.hb-nav-note, .hb-nav-empty { margin: 0; padding: 6px 8px; color: var(--text-muted); }
+.hb-grp-sum, .sel-more-sum, .sel-compat-sum, .sel-compat-calc-sum, .sel-fig-sum, .hb-more-box-sum, .hb-refs-sum { display: flex; align-items: center; gap: 6px; cursor: pointer; list-style: none; min-block-size: var(--section-tap); }
+.hb-grp-sum::-webkit-details-marker, .sel-more-sum::-webkit-details-marker, .sel-compat-sum::-webkit-details-marker, .sel-compat-calc-sum::-webkit-details-marker, .sel-fig-sum::-webkit-details-marker, .hb-more-box-sum::-webkit-details-marker, .hb-refs-sum::-webkit-details-marker { display: none; }
+.hb-grp-sum::before, .sel-more-sum::before, .sel-compat-sum::before, .sel-compat-calc-sum::before, .sel-fig-sum::before, .hb-more-box-sum::before, .hb-refs-sum::before { content: "▸"; color: var(--text-muted); }
+.hb-grp[open] > .hb-grp-sum::before, .sel-more[open] > .sel-more-sum::before, .sel-compat-more[open] > .sel-compat-sum::before, .sel-compat-calc[open] > .sel-compat-calc-sum::before, .sel-fig[open] > .sel-fig-sum::before, .hb-more-box[open] > .hb-more-box-sum::before, .hb-refs[open] > .hb-refs-sum::before { content: "▾"; }
+.hb-grp-sum { padding: 4px 8px; font-weight: 600; border-bottom: 1px solid var(--line); }
+.hb-grp-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.hb-grp-n { color: var(--text-muted); font-weight: 400; }
+.hb-pick-item { white-space: normal; display: grid; grid-template-columns: minmax(0, 1fr); width: 100%; text-align: left; padding: 4px 8px 4px 24px; min-block-size: var(--section-tap); border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.hb-pick-item:hover { background: var(--hover); }
+.hb-pick-item.on { background: var(--checked); color: var(--acc-ink); box-shadow: inset 3px 0 0 var(--primary); }
+.hb-pick-title { font-weight: 600; overflow-wrap: anywhere; }
+.hb-pick-sum2 { overflow-wrap: anywhere; color: var(--text-muted); font-size: 0.9em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+@container (min-width: 640px) {
+  .hb-two.open { grid-template-columns: minmax(11em, 16em) minmax(0, 1fr); }
+  .hb-two.open > .hb-nav-col { display: flex; flex-direction: column; min-height: 18em; max-height: 56em; }
+  .hb-two.open > .hb-nav-col > .hb-nav { flex: 1 1 auto; min-height: 0; max-height: none; }
+}
+}
+
+/* 계산 선정 도구 결과(R-sel-layout): 결론(엔진 big_number·항목 판정 개수) 다음에 항목 표·주의는 접어 둔다. */
+.sel-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(9em, 1fr)); gap: 8px; margin: 4px 0 8px; }
+.sel-kpis.unsure { opacity: 0.45; }
+.sel-kpi { display: grid; gap: 2px; align-content: start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--card); }
+.sel-kpi-l, .sel-kpi-s { color: var(--text-muted); }
+.sel-kpi-v { font-size: 1.25em; font-weight: 600; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.sel-kpi.k-ok .sel-kpi-v { color: var(--ok-ink); }
+.sel-kpi.k-warn .sel-kpi-v { color: var(--warn-ink); }
+.sel-kpi.k-error .sel-kpi-v { color: var(--error-ink); }
+.sel-kpi-bar { height: 6px; margin-top: 4px; background: var(--line); border-radius: 3px; overflow: hidden; }
+.sel-kpi-bar > i { display: block; height: 100%; background: var(--ok); }
+.sel-kpi-bar > i.over { background: var(--error); }
+.sel-more { border-top: 1px solid var(--line); }
+.sel-more-sum, .sel-compat-sum, .sel-compat-calc-sum, .sel-fig-sum, .hb-more-box-sum, .hb-refs-sum { color: var(--text-muted); }
+/* 계산 도구 구조 그림(R-toolfigs): 입력 칸 아래 접힘 칸. 그림은 칸 폭에 맞춰 줄어들고(가로로 굴리지 않는다) 색은 `.mf` 토큰(mechanism_figure.css)이 건다. 인쇄에는 안 들어간다(drawResult 밖). */
+.sel-side { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; }
+.sel-fig { border-top: 1px solid var(--line); }
+.sel-fig-body { max-width: 100%; }
+.sel-fig-img.mf { margin: 4px 0; max-width: none; }
+.sel-fig-cap { margin: 0 0 6px; color: var(--text-muted); font-size: 0.9em; overflow-wrap: anywhere; }
+.sel-more-body { max-width: 100%; }
+/* 항목 표는 오른쪽 칸(영역 폭 800 에서 약 350px)에서도 폰 폭에서도 같은 쌓기: 윗줄 항목·상태 칩, 가운데 줄 값·허용, 아래 줄 출처 칩. 어떤 글도 칸 안에서 줄을 바꾸고 옆 칸을 덮거나 가로로 굴리지 않는다.
+   머리줄은 보조 기기용으로만 남고(눈에는 안 보임), 허용 칸 앞에는 '허용' 글자가 붙는다. 빈 칸(허용·출처 없음)은 칸을 그대로 두고 높이만 0 이다. */
+.sel-status .chip { white-space: nowrap; }
+.sel-more-body .sel-table, .sel-more-body .sel-table tbody { display: block; }
+.sel-more-body .sel-table tr { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(45%); grid-template-areas: "name status" "value allowed" "refs refs"; column-gap: 8px; align-items: start; border-bottom: 1px solid var(--line); padding: 3px 0; }
+.sel-more-body .sel-table th, .sel-more-body .sel-table td { border-bottom: 0; padding: 0 4px; min-width: 0; }
+.sel-more-body .sel-head { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; padding: 0; border: 0; }
+.sel-more-body .sel-name { grid-area: name; overflow-wrap: anywhere; }
+.sel-more-body .sel-status { grid-area: status; justify-self: end; }
+.sel-more-body .sel-value { grid-area: value; white-space: normal; overflow-wrap: anywhere; }
+.sel-more-body .sel-allowed { grid-area: allowed; white-space: normal; overflow-wrap: anywhere; color: var(--text-muted); text-align: right; }
+.sel-more-body .sel-allowed:not(:empty)::before { content: "허용 "; }
+.sel-more-body .sel-refs { grid-area: refs; }
+.sel-more-body .sel-refs .ref { white-space: normal; overflow-wrap: anywhere; }
+/* 출처 칩은 접어 두고 '출처 N' 단추를 눌러야 보인다(R-sel-refs-fold). 펼치면 칩이 한 줄에 하나씩 쌓이고(block), 칸보다 긴 칩만 안에서 줄이 바뀐다.
+   단추는 글자 폭만큼만 눌린다(width: fit-content). */
+.sel-ref-fold { max-width: 100%; }
+.sel-ref-fold .ref { display: block; width: fit-content; max-width: 100%; margin: 1px 0; }
+.sel-ref-sum { width: fit-content; max-width: 100%; color: var(--text-muted); cursor: pointer; font-size: 0.85em; }
+.sel-more-body .sel-notes { margin-top: 8px; }
+/* 호환 형번 절(R0741): 접힌 한 줄 요약 + 형번마다 한 묶음. 해석[AI 제안] 글은 접힌 줄 밖에 늘 보인다(.sel-compat-ai) — 색은 글자 토큰(--text)이라 어둡게·밝게 모두 같은 토큰을 따른다. */
+.sel-compat { border-top: 1px solid var(--line); margin-top: 4px; }
+.sel-compat-none { margin: 4px 0; color: var(--text-muted); overflow-wrap: anywhere; }
+.sel-compat-body { padding: 0 0 4px; }
+.sel-compat-basis { margin: 2px 0 6px; color: var(--text-muted); font-size: 0.9em; overflow-wrap: anywhere; }
+.sel-compat-item { border-top: 1px solid var(--line); padding: 6px 0; min-width: 0; }
+.sel-compat-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.sel-compat-model { overflow-wrap: anywhere; }
+.sel-compat-alias { color: var(--text-muted); font-size: 0.9em; overflow-wrap: anywhere; }
+.sel-compat-dims, .sel-compat-headline, .sel-compat-err { margin: 2px 0; overflow-wrap: anywhere; }
+.sel-compat-err { color: var(--warn-ink); }
+.sel-compat-others { margin: 2px 0; padding: 0; list-style: none; color: var(--text-muted); font-size: 0.9em; }
+.sel-compat-others li { overflow-wrap: anywhere; }
+.sel-compat-mark { color: var(--text); }
+.sel-compat-others .o-diff .sel-compat-mark { color: var(--warn-ink); }
+.sel-compat-calc { margin-top: 2px; }
+.sel-compat-item-notes, .sel-compat-calc-notes { margin: 2px 0 0; padding-left: 1.2em; font-size: 0.9em; }
+.sel-compat-item-notes .n-caution { color: var(--warn-ink); }
+.sel-compat-calc-sum { color: var(--text-muted); font-size: 0.9em; }
+.sel-compat-ai { color: var(--text); margin-top: 2px; }
+.sel-compat-ai .n-ai { overflow-wrap: anywhere; }
+/* 후보 목록(R0741): 단추는 후보 그래프 단추 옆(셋째 칸), 줄은 판정 칩·여유·모자란 조건. 후보가 수백 개여도 그릇 안에서 넘긴다. */
+.sel-part-toggle { order: 3; }
+.sel-part-panel { grid-row: 4; }
+.sel-cand-head { margin: 0 0 4px; color: var(--text-muted); white-space: pre-line; overflow-wrap: anywhere; }
+.sel-cand-list { margin: 0; padding: 0; list-style: none; max-height: 24em; overflow: auto; }
+.sel-cand-row { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; padding: 3px 0; border-top: 1px solid var(--line); }
+.sel-cand-assumed { margin: 0 0 4px; color: var(--text-muted); overflow-wrap: anywhere; }
+.sel-cand-title { margin: 0 0 2px; font-weight: 600; }
+.sel-cand-model { min-width: 8em; overflow-wrap: anywhere; }
+.sel-cand-margin { font-family: var(--font-mono); }
+.sel-cand-why { color: var(--text-muted); font-size: 0.9em; overflow-wrap: anywhere; }
+
+/* 앱 사이 링크로 온 영역을 잠깐 밝힌다(R0726 P2) — 움직임 줄이기면 깜박임 없이 테두리만 */
+.region.ergo-flash, .tab.ergo-flash { animation: ergo-flash 1.8s ease-out 1; }
+@keyframes ergo-flash { 0%, 30% { box-shadow: 0 0 0 3px var(--primary, #7aa2ff); background: color-mix(in srgb, var(--primary, #7aa2ff) 14%, transparent); } 100% { box-shadow: 0 0 0 0 transparent; background: transparent; } }
+@media (prefers-reduced-motion: reduce) { .region.ergo-flash, .tab.ergo-flash { animation: none; box-shadow: 0 0 0 3px var(--primary, #7aa2ff); } }
+/* R0726 연동 2단계 [허브 할 일 만들기] 제목 상자(질문 상자 안) */
+.hubtask-box { margin: 8px 0 12px; }
+.hubtask-box input { width: 100%; box-sizing: border-box; min-width: 0; padding: 6px 8px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--bg); color: var(--text); font: inherit; }

@@ -1,0 +1,78 @@
+{
+  "id": "merge-book",
+  "meta": {
+    "title": "합친 팩 시험 — 설계북 팩의 교재·편람 도구",
+    "format_version": {
+      "major": 1,
+      "minor": 7
+    },
+    "units_system": "SI"
+  },
+  "sections": [
+    {
+      "id": "s1",
+      "name": "합친 팩 시험 — 설계북 팩의 교재·편람 도구",
+      "kind": "flow",
+      "regions": [
+        {
+          "id": "note",
+          "type": "text",
+          "calc_on": false,
+          "body": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "팩 합치기(R0716 ①-D) 시험용 표본 — 지어낸 입력 값뿐이다. 팩을 합치기 전과 뒤에 같은 결과가 나오는지만 견주며, 카탈로그 값은 이 파일에 없다."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "mb",
+          "type": "selector",
+          "calc_on": true,
+          "tool_id": "mathbook",
+          "inputs": {
+            "topic": "\"radian\"",
+            "radian__theta_deg": "30 deg"
+          }
+        },
+        {
+          "id": "mc",
+          "type": "selector",
+          "calc_on": true,
+          "tool_id": "mechbook",
+          "inputs": {
+            "in": "\"rotary\"",
+            "out": "\"linear_feed\""
+          }
+        },
+        {
+          "id": "db",
+          "type": "selector",
+          "calc_on": true,
+          "tool_id": "designbook",
+          "inputs": {
+            "card": "\"ks_oring\""
+          }
+        },
+        {
+          "id": "mf",
+          "type": "selector",
+          "calc_on": true,
+          "tool_id": "mfgbook",
+          "inputs": {
+            "card": "\"m01\""
+          }
+        }
+      ],
+      "children": []
+    }
+  ]
+}

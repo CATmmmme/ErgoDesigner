@@ -1,0 +1,359 @@
+{
+  "state": {
+    "on": false,
+    "x": 40,
+    "y": 40,
+    "mode": "analog",
+    "size": "large",
+    "opacity": 1.0,
+    "keep": false,
+    "menu_hidden": false,
+    "scale": 1.5,
+    "ontop": true,
+    "locked": false
+  },
+  "style": {
+    "seconds": true,
+    "date": true,
+    "weekday": true,
+    "hour24": false,
+    "ampm": true,
+    "font": "title",
+    "bold": false,
+    "ticks": "60",
+    "hands": "thick",
+    "rounding": 8,
+    "bg_alpha": 1.0,
+    "show_next": false
+  },
+  "time": "오후 2:05:09",
+  "date": "2026년 9월 29일 화요일",
+  "a_date": "2026-09-29",
+  "a_day": "화요일",
+  "time_px": 54.400000000000006,
+  "diam": 88,
+  "r": 42.0,
+  "hands": {
+    "hour": [
+      63.38550069293972,
+      33.94077722266608
+    ],
+    "minute": [
+      60.82361141742565,
+      15.889793688493409
+    ],
+    "second": [
+      73.2216938368231,
+      22.769196687195873
+    ]
+  },
+  "hand_w": {
+    "hour": 6.4,
+    "minute": 4.141176470588236,
+    "second": 1.0,
+    "hub": 3.142857142857143
+  },
+  "ticks": [
+    [
+      0,
+      60,
+      true
+    ],
+    [
+      1,
+      60,
+      false
+    ],
+    [
+      2,
+      60,
+      false
+    ],
+    [
+      3,
+      60,
+      false
+    ],
+    [
+      4,
+      60,
+      false
+    ],
+    [
+      5,
+      60,
+      true
+    ],
+    [
+      6,
+      60,
+      false
+    ],
+    [
+      7,
+      60,
+      false
+    ],
+    [
+      8,
+      60,
+      false
+    ],
+    [
+      9,
+      60,
+      false
+    ],
+    [
+      10,
+      60,
+      true
+    ],
+    [
+      11,
+      60,
+      false
+    ],
+    [
+      12,
+      60,
+      false
+    ],
+    [
+      13,
+      60,
+      false
+    ],
+    [
+      14,
+      60,
+      false
+    ],
+    [
+      15,
+      60,
+      true
+    ],
+    [
+      16,
+      60,
+      false
+    ],
+    [
+      17,
+      60,
+      false
+    ],
+    [
+      18,
+      60,
+      false
+    ],
+    [
+      19,
+      60,
+      false
+    ],
+    [
+      20,
+      60,
+      true
+    ],
+    [
+      21,
+      60,
+      false
+    ],
+    [
+      22,
+      60,
+      false
+    ],
+    [
+      23,
+      60,
+      false
+    ],
+    [
+      24,
+      60,
+      false
+    ],
+    [
+      25,
+      60,
+      true
+    ],
+    [
+      26,
+      60,
+      false
+    ],
+    [
+      27,
+      60,
+      false
+    ],
+    [
+      28,
+      60,
+      false
+    ],
+    [
+      29,
+      60,
+      false
+    ],
+    [
+      30,
+      60,
+      true
+    ],
+    [
+      31,
+      60,
+      false
+    ],
+    [
+      32,
+      60,
+      false
+    ],
+    [
+      33,
+      60,
+      false
+    ],
+    [
+      34,
+      60,
+      false
+    ],
+    [
+      35,
+      60,
+      true
+    ],
+    [
+      36,
+      60,
+      false
+    ],
+    [
+      37,
+      60,
+      false
+    ],
+    [
+      38,
+      60,
+      false
+    ],
+    [
+      39,
+      60,
+      false
+    ],
+    [
+      40,
+      60,
+      true
+    ],
+    [
+      41,
+      60,
+      false
+    ],
+    [
+      42,
+      60,
+      false
+    ],
+    [
+      43,
+      60,
+      false
+    ],
+    [
+      44,
+      60,
+      false
+    ],
+    [
+      45,
+      60,
+      true
+    ],
+    [
+      46,
+      60,
+      false
+    ],
+    [
+      47,
+      60,
+      false
+    ],
+    [
+      48,
+      60,
+      false
+    ],
+    [
+      49,
+      60,
+      false
+    ],
+    [
+      50,
+      60,
+      true
+    ],
+    [
+      51,
+      60,
+      false
+    ],
+    [
+      52,
+      60,
+      false
+    ],
+    [
+      53,
+      60,
+      false
+    ],
+    [
+      54,
+      60,
+      false
+    ],
+    [
+      55,
+      60,
+      true
+    ],
+    [
+      56,
+      60,
+      false
+    ],
+    [
+      57,
+      60,
+      false
+    ],
+    [
+      58,
+      60,
+      false
+    ],
+    [
+      59,
+      60,
+      false
+    ]
+  ],
+  "scale_label": "150%"
+}

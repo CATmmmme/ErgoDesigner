@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-include-open"
+description = "Enables the include_open command without any pre-configured scope."
+commands.allow = ["include_open"]
+
+[[permission]]
+identifier = "deny-include-open"
+description = "Denies the include_open command without any pre-configured scope."
+commands.deny = ["include_open"]

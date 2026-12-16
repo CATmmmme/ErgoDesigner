@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-doc-latex-to-text"
+description = "Enables the doc_latex_to_text command without any pre-configured scope."
+commands.allow = ["doc_latex_to_text"]
+
+[[permission]]
+identifier = "deny-doc-latex-to-text"
+description = "Denies the doc_latex_to_text command without any pre-configured scope."
+commands.deny = ["doc_latex_to_text"]

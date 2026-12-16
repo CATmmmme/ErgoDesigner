@@ -1,0 +1,67 @@
+{
+  "id": "example-units-stress",
+  "meta": {
+    "title": "단위 계산 — 응력 = 힘 / 단면적",
+    "format_version": {
+      "major": 1,
+      "minor": 7
+    },
+    "units_system": "SI",
+    "page": {
+      "size": "A4",
+      "orientation": "portrait"
+    }
+  },
+  "sections": [
+    {
+      "id": "s1",
+      "kind": "flow",
+      "regions": [
+        {
+          "id": "r1",
+          "type": "text",
+          "calc_on": true,
+          "body": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "단위가 붙은 값을 그대로 계산하고 `to` 로 보고 싶은 단위로 바꾼다. 값은 예시 입력이다."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "r2",
+          "type": "math",
+          "calc_on": true,
+          "source": "F := 12 kN"
+        },
+        {
+          "id": "r3",
+          "type": "math",
+          "calc_on": true,
+          "source": "A := 300 mm^2"
+        },
+        {
+          "id": "r4",
+          "type": "math",
+          "calc_on": true,
+          "source": "sigma := F / A"
+        },
+        {
+          "id": "r5",
+          "type": "math",
+          "calc_on": true,
+          "source": "sigma_MPa := sigma to MPa"
+        }
+      ],
+      "children": []
+    }
+  ]
+}

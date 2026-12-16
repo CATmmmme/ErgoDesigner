@@ -1,0 +1,99 @@
+{
+  "id": "golden-fe-10",
+  "meta": {
+    "title": "골든 FE-10 — Ansys VM191 두 원통 Hertz 접촉(평면변형) — 반폭 1.20 mm",
+    "format_version": {
+      "major": 1,
+      "minor": 7
+    },
+    "units_system": "SI"
+  },
+  "sections": [
+    {
+      "id": "main",
+      "name": "Ansys VM191 두 원통 Hertz 접촉(평면변형) — 반폭 1.20 mm",
+      "kind": "flow",
+      "regions": [
+        {
+          "id": "src",
+          "type": "text",
+          "calc_on": false,
+          "body": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "FE-10 두 원통 Hertz 선접촉 반폭. 식 출처: Johnson, K.L. (1985) Contact Mechanics, Cambridge Univ. Press §4.2 — b = √(4 F R*/(π E*)), 1/R* = 1/R1 + 1/R2 (볼록–볼록), 1/E* = (1−ν1²)/E1 + (1−ν2²)/E2. 정답 b = 1.20 mm 는 Ansys Mechanical APDL Verification Manual VM191 목표값(솔버 사례 sources). F 는 단위 길이당 하중 N/mm."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "E1",
+          "type": "math",
+          "calc_on": true,
+          "source": "E1 := 30000 MPa"
+        },
+        {
+          "id": "nu1",
+          "type": "math",
+          "calc_on": true,
+          "source": "nu1 := 0.25"
+        },
+        {
+          "id": "R1",
+          "type": "math",
+          "calc_on": true,
+          "source": "R1 := 10 mm"
+        },
+        {
+          "id": "E2",
+          "type": "math",
+          "calc_on": true,
+          "source": "E2 := 29120 MPa"
+        },
+        {
+          "id": "nu2",
+          "type": "math",
+          "calc_on": true,
+          "source": "nu2 := 0.3"
+        },
+        {
+          "id": "R2",
+          "type": "math",
+          "calc_on": true,
+          "source": "R2 := 13 mm"
+        },
+        {
+          "id": "F_line",
+          "type": "math",
+          "calc_on": true,
+          "source": "F_line := 3200 N/mm"
+        },
+        {
+          "id": "E_star",
+          "type": "math",
+          "calc_on": true,
+          "source": "E_star := 1/((1 - nu1^2)/E1 + (1 - nu2^2)/E2)"
+        },
+        {
+          "id": "R_eq",
+          "type": "math",
+          "calc_on": true,
+          "source": "R_eq := R1*R2/(R1 + R2)"
+        },
+        {
+          "id": "b",
+          "type": "math",
+          "calc_on": true,
+          "source": "b := sqrt(4*F_line*R_eq/(π*E_star))"
+        }
+      ]
+    }
+  ]
+}

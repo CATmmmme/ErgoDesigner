@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-update-startup"
+description = "Enables the update_startup command without any pre-configured scope."
+commands.allow = ["update_startup"]
+
+[[permission]]
+identifier = "deny-update-startup"
+description = "Denies the update_startup command without any pre-configured scope."
+commands.deny = ["update_startup"]

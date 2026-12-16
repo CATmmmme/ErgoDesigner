@@ -1,0 +1,71 @@
+/* 화면 분할·탭 끌기·탭 그룹(web/js/panes/). 색·크기는 theme.css 변수 이름만 쓴다. */
+
+.panes { flex: 1; min-height: 0; min-width: 0; display: flex; }
+.pane-split { display: flex; min-width: 0; min-height: 0; flex: 1 1 0; }
+.pane-split.is-row { flex-direction: row; }
+.pane-split.is-col { flex-direction: column; }
+.pane-leaf { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 0; flex: 1 1 0; background: var(--bg); }
+.pane-split > .pane-leaf, .pane-split > .pane-split { flex-basis: 0; flex-shrink: 1; }
+
+/* 경계: 끌어 크기 */
+.pane-gutter { flex: none; background: var(--line-strong); position: relative; z-index: 2; touch-action: none; }
+.pane-gutter.is-row { width: var(--pane-gutter); cursor: col-resize; }
+.pane-gutter.is-col { height: var(--pane-gutter); cursor: row-resize; }
+.pane-gutter:hover, .pane-gutter:focus-visible, .panes.resizing .pane-gutter { background: var(--acc-ink); outline: none; }
+.panes.resizing { user-select: none; }
+.panes.resizing .pane-leaf { pointer-events: none; overflow: hidden; }
+.panes.resizing .pane-leaf > * { width: var(--freeze-w, auto); }
+
+/* 좁게 나뉜 칸(.slim, panes.js 가 --pane-slim 과 견줘 붙임): 본문 양옆 여백을 줄인다 */
+.pane-leaf.slim { --page-pad: var(--s6); }
+
+/* 칸이 둘 이상일 때:초점 칸 탭 줄에 옅은 강조, 다른 칸 고른 탭은 흐리게 */
+.panes.multi .pane-leaf.focused > .tabbar { box-shadow: inset 0 var(--focus-w) 0 var(--acc-ink); }
+.panes.multi .pane-leaf:not(.focused) .tab[aria-selected="true"] { color: var(--text-2); }
+
+/* 끌어 놓을 자리 */
+.pane-drop { display: none; position: absolute; top: var(--head-h); left: 0; right: 0; bottom: 0; z-index: 5; pointer-events: none;
+  background: var(--accent-soft); border: var(--focus-w) solid var(--acc-ink); border-radius: var(--r-md); }
+.pane-drop.on { display: block; }
+.pane-drop.z-left { right: 50%; }
+.pane-drop.z-right { left: 50%; }
+.pane-drop.z-top { bottom: 50%; }
+.pane-drop.z-bottom { top: calc(50% + var(--head-h) / 2); }
+.tab.drop-before, .tab-group.drop-before { box-shadow: inset var(--focus-w) 0 0 var(--acc-ink); }
+.tabs.drop-end { box-shadow: inset calc(-1 * var(--focus-w)) 0 0 var(--acc-ink); }
+.panes.dragging .tab { cursor: grabbing; }
+
+/* 탭 그룹(브라우저식 이름·색 묶음) — 테마 10색 */
+.grp-gray { --grp: var(--c-gray); --grp-bg: var(--c-gray-bg); }
+.grp-brown { --grp: var(--c-brown); --grp-bg: var(--c-brown-bg); }
+.grp-orange { --grp: var(--c-orange); --grp-bg: var(--c-orange-bg); }
+.grp-yellow { --grp: var(--c-yellow); --grp-bg: var(--c-yellow-bg); }
+.grp-green { --grp: var(--c-green); --grp-bg: var(--c-green-bg); }
+.grp-blue { --grp: var(--c-blue); --grp-bg: var(--c-blue-bg); }
+.grp-purple { --grp: var(--c-purple); --grp-bg: var(--c-purple-bg); }
+.grp-pink { --grp: var(--c-pink); --grp-bg: var(--c-pink-bg); }
+.grp-red { --grp: var(--c-red); --grp-bg: var(--c-red-bg); }
+.grp-default { --grp: var(--text-3); --grp-bg: var(--hover); }
+.tab-group {
+  flex: none; align-self: center; display: inline-flex; align-items: center; gap: var(--s2);
+  min-width: var(--tab-group-min); height: var(--tab-group-h); padding: 0 var(--s4); margin: 0 var(--s1);
+  border: 0; border-radius: var(--r); background: var(--grp); color: var(--on-accent);
+  font: inherit; font-size: var(--fs-small); font-weight: var(--w-name); cursor: pointer; user-select: none;
+}
+.tab-group .grp-name { max-width: var(--tab-min); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tab-group .grp-count { opacity: 0.8; }
+.tab-group:hover { filter: brightness(1.1); }
+.tab-group:focus-visible { outline: var(--focus-w) solid var(--acc-ink); outline-offset: var(--s1); }
+.tab.in-group { box-shadow: inset 0 calc(-1 * var(--focus-w)) 0 var(--grp); }
+.tab.in-group[aria-selected="true"] { background: var(--grp-bg); }
+
+/* 좁은 폭(폰): 분할을 접어 초점 칸 하나만 — 다른 칸 탭은 탭 목록(v)으로 고른다 */
+.panes.is-narrow .pane-gutter { display: none; }
+.panes.is-narrow .pane-leaf:not(.focused) { display: none; }
+.panes.is-narrow .pane-split:not(:has(.pane-leaf.focused)) { display: none; }
+.panes.is-narrow .pane-leaf.focused, .panes.is-narrow .pane-split:has(.pane-leaf.focused) { flex-grow: 1 !important; }
+
+@media print {
+  .pane-gutter, .pane-drop, .pane-leaf:not(.focused) { display: none !important; }
+  .panes, .pane-split, .pane-leaf { display: block !important; position: static !important; }
+}

@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-drawing-path-class-excl"
+description = "Enables the drawing_path_class_excl command without any pre-configured scope."
+commands.allow = ["drawing_path_class_excl"]
+
+[[permission]]
+identifier = "deny-drawing-path-class-excl"
+description = "Denies the drawing_path_class_excl command without any pre-configured scope."
+commands.deny = ["drawing_path_class_excl"]

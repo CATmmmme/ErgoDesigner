@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-selector-scene"
+description = "Enables the selector_scene command without any pre-configured scope."
+commands.allow = ["selector_scene"]
+
+[[permission]]
+identifier = "deny-selector-scene"
+description = "Denies the selector_scene command without any pre-configured scope."
+commands.deny = ["selector_scene"]

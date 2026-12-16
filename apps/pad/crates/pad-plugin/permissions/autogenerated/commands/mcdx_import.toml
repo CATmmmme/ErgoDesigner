@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-mcdx-import"
+description = "Enables the mcdx_import command without any pre-configured scope."
+commands.allow = ["mcdx_import"]
+
+[[permission]]
+identifier = "deny-mcdx-import"
+description = "Denies the mcdx_import command without any pre-configured scope."
+commands.deny = ["mcdx_import"]

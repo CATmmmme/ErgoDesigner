@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-drawing-index-open-target"
+description = "Enables the drawing_index_open_target command without any pre-configured scope."
+commands.allow = ["drawing_index_open_target"]
+
+[[permission]]
+identifier = "deny-drawing-index-open-target"
+description = "Denies the drawing_index_open_target command without any pre-configured scope."
+commands.deny = ["drawing_index_open_target"]

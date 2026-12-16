@@ -1,0 +1,372 @@
+[
+{
+"name": "plain",
+"ok": true,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 1 1\"><g><path d=\"M0 0L1 1\"/><text x=\"1\">a</text></g></svg>"
+},
+{
+"name": "single-quote",
+"ok": true,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect fill='red' width='1'/></svg>"
+},
+{
+"name": "ws-between-attrs",
+"ok": true,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"\n  viewBox=\"0 0 1 1\"\t>\n<rect  x=\"1\"\n/></svg>"
+},
+{
+"name": "internal-url-ref",
+"ok": true,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><defs><linearGradient id=\"g\"><stop offset=\"0\"/></linearGradient></defs><rect fill=\"url(#g)\"/></svg>"
+},
+{
+"name": "internal-url-quoted",
+"ok": true,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect fill=\"url('#g')\" stroke=\"url( #g )\"/></svg>"
+},
+{
+"name": "style-plain-and-url-attr",
+"ok": true,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect style=\"fill:red;stroke:#000\" fill=\"url(#g)\"/></svg>"
+},
+{
+"name": "gt-and-on-inside-value",
+"ok": true,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><text data-x=\"a&gt;b on=1\">t</text></svg>"
+},
+{
+"name": "data-on-name",
+"ok": true,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect data-onion=\"1\" stroke-width=\"2\"/></svg>"
+},
+{
+"name": "xmlns-prefix-declared",
+"ok": true,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:x=\"http://www.w3.org/1999/xlink\"><rect/></svg>"
+},
+{
+"name": "entities-ok",
+"ok": true,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><text title=\"90&#176; &amp; a\">&lt;script&gt; &amp;x</text></svg>"
+},
+{
+"name": "raw-tab-in-value",
+"ok": true,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect title=\"a\tb\"/></svg>"
+},
+{
+"name": "title-element",
+"ok": true,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><title>t</title><desc>d</desc><rect/></svg>"
+},
+{
+"name": "onload",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" onload=\"x()\"></svg>"
+},
+{
+"name": "onclick-in-quotes-tag-gt",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect title='a>b' onclick=\"1\"/></svg>"
+},
+{
+"name": "prefixed-onclick",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:x=\"urn:x\"><rect x:onclick=\"1\"/></svg>"
+},
+{
+"name": "href",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect href=\"#a\"/></svg>"
+},
+{
+"name": "xlink-href",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\"><rect xlink:href=\"x\"/></svg>"
+},
+{
+"name": "custom-prefix-href",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:x=\"http://www.w3.org/1999/xlink\"><rect x:href=\"http://e\"/></svg>"
+},
+{
+"name": "src",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect src=\"x\"/></svg>"
+},
+{
+"name": "script-element",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><script>alert(1)</script></svg>"
+},
+{
+"name": "foreignObject",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><foreignObject/></svg>"
+},
+{
+"name": "image-element",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><image href=\"x\"/></svg>"
+},
+{
+"name": "use-element",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><use href=\"#a\"/></svg>"
+},
+{
+"name": "a-element",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><a/></svg>"
+},
+{
+"name": "external-url-fill",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect fill=\"url(http://e.example/y)\"/></svg>"
+},
+{
+"name": "external-url-spaced-quoted",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect filter=\"url( 'http://e/f' )\"/></svg>"
+},
+{
+"name": "url-with-extra",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect fill=\"url(#a) url(http://e/b)\"/></svg>"
+},
+{
+"name": "style-url-internal",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect style=\"fill:url(#a)\"/></svg>"
+},
+{
+"name": "style-url-external",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect style=\"fill:url(http://e/x)\"/></svg>"
+},
+{
+"name": "style-backslash-escape",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect style=\"fill:\\75 rl(http://e/x)\"/></svg>"
+},
+{
+"name": "attr-backslash-escape",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect fill=\"u\\72l(http://e/x)\"/></svg>"
+},
+{
+"name": "style-expression",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect style=\"width:expression(1)\"/></svg>"
+},
+{
+"name": "style-import",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect style=\"@import 'x'\"/></svg>"
+},
+{
+"name": "javascript-value",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect fill=\"javascript:1\"/></svg>"
+},
+{
+"name": "javascript-entity",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect fill=\"java&#115;cript:1\"/></svg>"
+},
+{
+"name": "javascript-upper",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect fill=\"JavaScript:1\"/></svg>"
+},
+{
+"name": "control-char-ref",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect title=\"a&#1;b\"/></svg>"
+},
+{
+"name": "tab-char-ref",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect title=\"a&#9;b\"/></svg>"
+},
+{
+"name": "c1-control-char-ref",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect title=\"a&#133;b\"/></svg>"
+},
+{
+"name": "comment",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><!-- x --></svg>"
+},
+{
+"name": "cdata",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><![CDATA[x]]></svg>"
+},
+{
+"name": "not-svg",
+"ok": false,
+"svg": "<div/>"
+},
+{
+"name": "not-xml",
+"ok": false,
+"svg": "그림 아님"
+},
+{
+"name": "unterminated",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\""
+},
+{
+"name": "unclosed-element",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><g></svg>"
+},
+{
+"name": "mismatched-close",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><g></rect></svg>"
+},
+{
+"name": "two-roots",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"/><svg xmlns=\"http://www.w3.org/2000/svg\"/>"
+},
+{
+"name": "text-outside-root",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"/>tail"
+},
+{
+"name": "unknown-entity-attr",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect title=\"a&nbsp;b\"/></svg>"
+},
+{
+"name": "unknown-entity-text",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><text>a&nbsp;b</text></svg>"
+},
+{
+"name": "bare-amp-text",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><text>a & b</text></svg>"
+},
+{
+"name": "lt-in-attr",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect title=\"a<b\"/></svg>"
+},
+{
+"name": "valueless-attr",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect hidden/></svg>"
+},
+{
+"name": "unquoted-attr",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect x=1/></svg>"
+},
+{
+"name": "duplicate-attr",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect x=\"1\" x=\"2\"/></svg>"
+},
+{
+"name": "bad-attr-name-dot",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect a.b=\"1\"/></svg>"
+},
+{
+"name": "too-many-elements",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/><rect/></svg>"
+},
+{
+"name": "too-deep",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g><g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></g></svg>"
+},
+{
+"name": "nested-svg",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><g/><svg><rect/></svg></svg>"
+},
+{
+"name": "nested-svg-upper",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><SVG/></svg>"
+},
+{
+"name": "url-feff",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect fill=\"url(﻿#a)\"/></svg>"
+},
+{
+"name": "url-feff-after",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect fill=\"url(#a﻿)\"/></svg>"
+},
+{
+"name": "url-nbsp",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect fill=\"url( #a)\"/></svg>"
+},
+{
+"name": "url-ideographic-space",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect fill=\"url(　#a)\"/></svg>"
+},
+{
+"name": "url-css-ws-ok",
+"ok": true,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect fill=\"url(  #a\t)\" stroke=\"url( '#b' )\"/></svg>"
+},
+{
+"name": "prefix-xlink-title",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect xlink:title=\"a\"/></svg>"
+},
+{
+"name": "prefix-inkscape",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:inkscape=\"http://www.inkscape.org/namespaces/inkscape\"><g inkscape:label=\"L\"/></svg>"
+},
+{
+"name": "prefix-xml-space",
+"ok": true,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><text xml:space=\"preserve\">a</text></svg>"
+},
+{
+"name": "style-image-set",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect style=\"mask-image:image-set('x' 1x)\"/></svg>"
+},
+{
+"name": "style-src",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect style=\"fill:src(x)\"/></svg>"
+},
+{
+"name": "style-cross-fade",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect style=\"background:cross-fade(a,b)\"/></svg>"
+},
+{
+"name": "style-image-fn",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect style=\"background:image(x)\"/></svg>"
+},
+{
+"name": "style-element",
+"ok": false,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect style=\"background:element(#a)\"/></svg>"
+},
+{
+"name": "style-plain-ok",
+"ok": true,
+"svg": "<svg xmlns=\"http://www.w3.org/2000/svg\"><rect style=\"fill:red;stroke-width:2\"/></svg>"
+}
+]

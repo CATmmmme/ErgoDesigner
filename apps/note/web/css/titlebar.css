@@ -1,0 +1,27 @@
+/* 설치형(Tauri) 창 단추(사용자 2026-10-25 "제목표시줄도 투명도 똑같이 해줘") — js/ui/titlebar.js.
+   창 틀은 껐고 맨 위 탭 줄·칸 머리가 제목 줄이다. 단추는 바탕 없이 그 위에 떠서 칸 색·투명도를 그대로 보인다.
+   웹 판에는 .wincontrols 가 없다(<html data-frame="tauri"> 일 때만 만듦). 값은 theme.css 이름만. */
+.wincontrols {
+  position: fixed; top: 0; right: 0; z-index: 55; /* 대화 상자 덮개(50) 위·토스트(60)·메뉴(70) 아래 */
+  display: flex; height: var(--head-h);
+}
+.wc-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: var(--wc-btn-w); height: 100%; padding: 0; border: 0; border-radius: 0;
+  background: transparent; color: var(--text-2); cursor: default;
+}
+.wc-btn:hover { background: var(--hover); color: var(--text); }
+.wc-btn:active { background: var(--active); color: var(--text); }
+.wc-btn.wc-close:hover, .wc-btn.wc-close:active { background: var(--wc-close-bg); color: var(--wc-close-fg); }
+.wc-glyph { width: calc(var(--icon-sm) - var(--s1)); height: calc(var(--icon-sm) - var(--s1)); fill: none; stroke: currentColor; stroke-width: var(--line-w); vector-effect: non-scaling-stroke; shape-rendering: crispEdges; }
+.wc-max .wc-restore-glyph { display: none; }
+:root[data-maximized] .wc-max .wc-max-glyph { display: none; }
+:root[data-maximized] .wc-max .wc-restore-glyph { display: inline; }
+
+/* 단추 밑에 깔린 머리 줄은 단추 자리만큼 오른쪽을 비운다 */
+:root[data-frame="tauri"] .wc-under { padding-right: calc(var(--wc-btn-w) * 3); }
+/* 오른쪽 칸 머리(아이콘 여섯)는 폭이 모자라면 아이콘 단추를 좁힌다 — 기본 폭(300)에서 단추 밑으로 들어가지 않게 */
+:root[data-frame="tauri"] .pane-head.wc-under { overflow: hidden; gap: var(--s1); }
+:root[data-frame="tauri"] .pane-head.wc-under > .ib { flex: 0 1 var(--icon-btn); min-width: calc(var(--icon) + var(--s2)); }
+
+@media print { .wincontrols { display: none; } }

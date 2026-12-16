@@ -1,0 +1,244 @@
+{
+  "_doc": "골든에서 건너뛴 솔버 사례. kind: missing_function(패드 함수 모자람) · needs_solver(FE/격자 해석 필요) · solver_output_ratio(독립 정답값 없음) · needs_confirmation(솔버 사례에 tol 없음 — 허용치를 새로 만들지 않고 묻는다).",
+  "skipped": [
+    {
+      "id": "CT-02",
+      "title": "Hertz 선접촉(긴 롤러 중앙 단면) — p_center/p0·반폭",
+      "solver_file": "OdysseySolver/benchmarks/cases/contact.json",
+      "solver_commit": "338c3b4",
+      "lines": "87-166",
+      "solver_status": "run",
+      "kind": "solver_output_ratio",
+      "reason": "정답이 솔버 출력 대 Hertz 식의 비(p_center/p0 = 1, b/b_H = 1)라 닫힌 식 쪽 독립 정답값이 없다. 비를 패드에서 다시 만들면 식을 자기 자신과 비교하게 된다.",
+      "needs": []
+    },
+    {
+      "id": "CT-03",
+      "title": "Hertz 타원 접촉(Rx 40·Ry 8) — p0·a·b·δ (타원적분 정확해)",
+      "solver_file": "OdysseySolver/benchmarks/cases/contact.json",
+      "solver_commit": "338c3b4",
+      "lines": "167-260",
+      "solver_status": "run",
+      "kind": "missing_function",
+      "reason": "정답이 완전 타원적분 K(e)·E(e)와 비 방정식의 근(이분법)으로 만든 값이다. 패드 P1 내장 함수에는 타원적분도 1변수 근 찾기도 없다.",
+      "needs": [
+        {
+          "function": "ellipk(m)·ellipe(m) 완전 타원적분 제1·2종",
+          "pad_syntax": "docs/grammar.md §7.1 내장 함수 표(141~161줄)에 없음; design-plan.md 190줄 특수 함수 행은 P3 puruspe/special 계획"
+        },
+        {
+          "function": "1변수 근 root(f, x, a, b) 또는 find (이분법 대체)",
+          "pad_syntax": "docs/grammar.md §7.1 의 root(x, n)은 n제곱근뿐; design-plan.md 278줄 수치 솔버(근·find)는 P3"
+        }
+      ]
+    },
+    {
+      "id": "CT-05",
+      "title": "타원 접촉 이심 k = a/b (Ry/Rx = 2.82) — Brewe–Hamrock 1976 표 I",
+      "solver_file": "OdysseySolver/benchmarks/cases/contact.json",
+      "solver_commit": "338c3b4",
+      "lines": "338-405",
+      "solver_status": "run",
+      "kind": "missing_function",
+      "reason": "정답은 Brewe–Hamrock 1976 표 I 의 k(Ry/Rx). 정답이 완전 타원적분 K(e)·E(e)와 비 방정식의 근(이분법)으로 만든 값이다. 패드 P1 내장 함수에는 타원적분도 1변수 근 찾기도 없다.",
+      "needs": [
+        {
+          "function": "ellipk(m)·ellipe(m) 완전 타원적분 제1·2종",
+          "pad_syntax": "docs/grammar.md §7.1 내장 함수 표(141~161줄)에 없음; design-plan.md 190줄 특수 함수 행은 P3 puruspe/special 계획"
+        },
+        {
+          "function": "1변수 근 root(f, x, a, b) 또는 find (이분법 대체)",
+          "pad_syntax": "docs/grammar.md §7.1 의 root(x, n)은 n제곱근뿐; design-plan.md 278줄 수치 솔버(근·find)는 P3"
+        }
+      ]
+    },
+    {
+      "id": "CT-06",
+      "title": "타원 접촉 이심 k = a/b (Ry/Rx = 5.314) — Brewe–Hamrock 1976 표 I",
+      "solver_file": "OdysseySolver/benchmarks/cases/contact.json",
+      "solver_commit": "338c3b4",
+      "lines": "406-473",
+      "solver_status": "run",
+      "kind": "missing_function",
+      "reason": "정답은 Brewe–Hamrock 1976 표 I 의 k(Ry/Rx). 정답이 완전 타원적분 K(e)·E(e)와 비 방정식의 근(이분법)으로 만든 값이다. 패드 P1 내장 함수에는 타원적분도 1변수 근 찾기도 없다.",
+      "needs": [
+        {
+          "function": "ellipk(m)·ellipe(m) 완전 타원적분 제1·2종",
+          "pad_syntax": "docs/grammar.md §7.1 내장 함수 표(141~161줄)에 없음; design-plan.md 190줄 특수 함수 행은 P3 puruspe/special 계획"
+        },
+        {
+          "function": "1변수 근 root(f, x, a, b) 또는 find (이분법 대체)",
+          "pad_syntax": "docs/grammar.md §7.1 의 root(x, n)은 n제곱근뿐; design-plan.md 278줄 수치 솔버(근·find)는 P3"
+        }
+      ]
+    },
+    {
+      "id": "CT-07",
+      "title": "타원 접촉 이심 k = a/b (Ry/Rx = 8.33) — Brewe–Hamrock 1976 표 I",
+      "solver_file": "OdysseySolver/benchmarks/cases/contact.json",
+      "solver_commit": "338c3b4",
+      "lines": "474-541",
+      "solver_status": "run",
+      "kind": "missing_function",
+      "reason": "정답은 Brewe–Hamrock 1976 표 I 의 k(Ry/Rx). 정답이 완전 타원적분 K(e)·E(e)와 비 방정식의 근(이분법)으로 만든 값이다. 패드 P1 내장 함수에는 타원적분도 1변수 근 찾기도 없다.",
+      "needs": [
+        {
+          "function": "ellipk(m)·ellipe(m) 완전 타원적분 제1·2종",
+          "pad_syntax": "docs/grammar.md §7.1 내장 함수 표(141~161줄)에 없음; design-plan.md 190줄 특수 함수 행은 P3 puruspe/special 계획"
+        },
+        {
+          "function": "1변수 근 root(f, x, a, b) 또는 find (이분법 대체)",
+          "pad_syntax": "docs/grammar.md §7.1 의 root(x, n)은 n제곱근뿐; design-plan.md 278줄 수치 솔버(근·find)는 P3"
+        }
+      ]
+    },
+    {
+      "id": "CT-08",
+      "title": "타원 접촉 이심 k = a/b (Ry/Rx = 11.805) — Brewe–Hamrock 1976 표 I",
+      "solver_file": "OdysseySolver/benchmarks/cases/contact.json",
+      "solver_commit": "338c3b4",
+      "lines": "542-609",
+      "solver_status": "run",
+      "kind": "missing_function",
+      "reason": "정답은 Brewe–Hamrock 1976 표 I 의 k(Ry/Rx). 정답이 완전 타원적분 K(e)·E(e)와 비 방정식의 근(이분법)으로 만든 값이다. 패드 P1 내장 함수에는 타원적분도 1변수 근 찾기도 없다.",
+      "needs": [
+        {
+          "function": "ellipk(m)·ellipe(m) 완전 타원적분 제1·2종",
+          "pad_syntax": "docs/grammar.md §7.1 내장 함수 표(141~161줄)에 없음; design-plan.md 190줄 특수 함수 행은 P3 puruspe/special 계획"
+        },
+        {
+          "function": "1변수 근 root(f, x, a, b) 또는 find (이분법 대체)",
+          "pad_syntax": "docs/grammar.md §7.1 의 root(x, n)은 n제곱근뿐; design-plan.md 278줄 수치 솔버(근·find)는 P3"
+        }
+      ]
+    },
+    {
+      "id": "CT-09",
+      "title": "대수 크라우닝 롤러(Johns–Gohar 형, zm 12.7 µm) 끝 압력 — Fujiwara 2010 그림 3-4",
+      "solver_file": "OdysseySolver/benchmarks/cases/contact.json",
+      "solver_commit": "338c3b4",
+      "lines": "610-642",
+      "solver_status": "run",
+      "kind": "needs_solver",
+      "reason": "정답(끝 압력 3700 MPa)은 축 256×원주 32 격자 접촉 수치해(Johns–Gohar 대수 크라우닝)이고 저자가 격자 의존을 밝혔다. 닫힌 식이 없다.",
+      "needs": [
+        {
+          "function": "반무한체 접촉 격자 해석(pad-num 이식)",
+          "pad_syntax": "design-plan.md 423줄: contact/halfspace.py 는 P5 Rust 이식 전까지 골든 사례로만"
+        }
+      ]
+    },
+    {
+      "id": "FE-01",
+      "title": "NAFEMS LE1 타원 막(평면응력) — 점 D σyy",
+      "solver_file": "OdysseySolver/benchmarks/cases/fe.json",
+      "solver_commit": "338c3b4",
+      "lines": "4-34",
+      "solver_status": "run",
+      "kind": "needs_solver",
+      "reason": "정답은 CalculiX 등 FE 해석으로만 나오는 값(닫힌 식이 없는 NAFEMS·셸·접촉 벤치)이다. 패드 식으로 쓸 수 없다.",
+      "needs": [
+        {
+          "function": "해석 스케치 영역(OdysseySolver 호출, 해석 기능은 2026-11-25 걷음)",
+          "pad_syntax": "design-plan.md 424줄 해석 스케치(P3)"
+        }
+      ]
+    },
+    {
+      "id": "FE-02",
+      "title": "NAFEMS LE10 두꺼운 타원 판 압력(3D) — 점 D 윗면 σyy",
+      "solver_file": "OdysseySolver/benchmarks/cases/fe.json",
+      "solver_commit": "338c3b4",
+      "lines": "35-65",
+      "solver_status": "run",
+      "kind": "needs_solver",
+      "reason": "정답은 CalculiX 등 FE 해석으로만 나오는 값(닫힌 식이 없는 NAFEMS·셸·접촉 벤치)이다. 패드 식으로 쓸 수 없다.",
+      "needs": [
+        {
+          "function": "해석 스케치 영역(OdysseySolver 호출, 해석 기능은 2026-11-25 걷음)",
+          "pad_syntax": "design-plan.md 424줄 해석 스케치(P3)"
+        }
+      ]
+    },
+    {
+      "id": "FE-07",
+      "title": "롤러–블록 평면변형 접촉(CalculiX) 대 Hertz 선접촉",
+      "solver_file": "OdysseySolver/benchmarks/cases/fe.json",
+      "solver_commit": "338c3b4",
+      "lines": "179-205",
+      "solver_status": "run",
+      "kind": "needs_solver",
+      "reason": "정답이 FE 반력으로 다시 계산한 Hertz 기준 대 FE 최대 압력의 비(1.0)다. 정답은 CalculiX 등 FE 해석으로만 나오는 값(닫힌 식이 없는 NAFEMS·셸·접촉 벤치)이다. 패드 식으로 쓸 수 없다.",
+      "needs": [
+        {
+          "function": "해석 스케치 영역(OdysseySolver 호출, 해석 기능은 2026-11-25 걷음)",
+          "pad_syntax": "design-plan.md 424줄 해석 스케치(P3)"
+        }
+      ]
+    },
+    {
+      "id": "FE-08",
+      "title": "NAFEMS LE11 원통·테이퍼·구 열하중 — 점 A σzz = −105 MPa",
+      "solver_file": "OdysseySolver/benchmarks/cases/fe.json",
+      "solver_commit": "338c3b4",
+      "lines": "206-228",
+      "solver_status": "pending",
+      "kind": "needs_solver",
+      "reason": "솔버에서도 pending(입력 누락). 정답은 CalculiX 등 FE 해석으로만 나오는 값(닫힌 식이 없는 NAFEMS·셸·접촉 벤치)이다. 패드 식으로 쓸 수 없다.",
+      "needs": [
+        {
+          "function": "해석 스케치 영역(OdysseySolver 호출, 해석 기능은 2026-11-25 걷음)",
+          "pad_syntax": "design-plan.md 424줄 해석 스케치(P3)"
+        }
+      ]
+    },
+    {
+      "id": "FE-09",
+      "title": "MacNeal–Harder 핀치 반구(꼭대기 18° 구멍) 점하중 — 점 A 반경 변위 0.094",
+      "solver_file": "OdysseySolver/benchmarks/cases/fe.json",
+      "solver_commit": "338c3b4",
+      "lines": "229-256",
+      "solver_status": "run",
+      "kind": "needs_solver",
+      "reason": "정답은 CalculiX 등 FE 해석으로만 나오는 값(닫힌 식이 없는 NAFEMS·셸·접촉 벤치)이다. 패드 식으로 쓸 수 없다.",
+      "needs": [
+        {
+          "function": "해석 스케치 영역(OdysseySolver 호출, 해석 기능은 2026-11-25 걷음)",
+          "pad_syntax": "design-plan.md 424줄 해석 스케치(P3)"
+        }
+      ]
+    },
+    {
+      "id": "FE-13",
+      "title": "NAFEMS LE5 Z 단면 외팔보 비틀림 — 점 A σxx = −108 MPa",
+      "solver_file": "OdysseySolver/benchmarks/cases/fe.json",
+      "solver_commit": "338c3b4",
+      "lines": "340-369",
+      "solver_status": "run",
+      "kind": "needs_solver",
+      "reason": "정답은 CalculiX 등 FE 해석으로만 나오는 값(닫힌 식이 없는 NAFEMS·셸·접촉 벤치)이다. 패드 식으로 쓸 수 없다.",
+      "needs": [
+        {
+          "function": "해석 스케치 영역(OdysseySolver 호출, 해석 기능은 2026-11-25 걷음)",
+          "pad_syntax": "design-plan.md 424줄 해석 스케치(P3)"
+        }
+      ]
+    },
+    {
+      "id": "FE-14",
+      "title": "NAFEMS LE3 닫힌 반구 셸 점하중 — 점 A ux = 0.185 m",
+      "solver_file": "OdysseySolver/benchmarks/cases/fe.json",
+      "solver_commit": "338c3b4",
+      "lines": "370-395",
+      "solver_status": "run",
+      "kind": "needs_solver",
+      "reason": "정답은 CalculiX 등 FE 해석으로만 나오는 값(닫힌 식이 없는 NAFEMS·셸·접촉 벤치)이다. 패드 식으로 쓸 수 없다.",
+      "needs": [
+        {
+          "function": "해석 스케치 영역(OdysseySolver 호출, 해석 기능은 2026-11-25 걷음)",
+          "pad_syntax": "design-plan.md 424줄 해석 스케치(P3)"
+        }
+      ]
+    }
+  ]
+}

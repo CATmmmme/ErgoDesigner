@@ -1,0 +1,13 @@
+/* Fluent 2 계열의 기존 토큰·명시적 단추를 따르는 복구 화면. */
+.recovery-notice { position: fixed; right: var(--s6); bottom: var(--s12); z-index: 59; max-width: calc(100vw - 32px); align-items: center; flex-wrap: wrap; }
+.dialog.recovery { width: min(960px, calc(100vw - 32px)); }
+.recovery-item { border-top: 1px solid var(--line-strong); padding: var(--s5) 0; }
+.recovery-item h3 { font-size: var(--fs-body); margin: 0 0 var(--s3); overflow-wrap: anywhere; }
+.recovery-path { color: var(--text-2); overflow-wrap: anywhere; font-size: var(--fs-small); }
+.recovery-actions { display: flex; gap: var(--s3); margin-top: var(--s4); }
+.recovery-diff { overflow: auto; max-height: 36vh; border: 1px solid var(--line-strong); border-radius: var(--r-md); padding: var(--s3); tab-size: 5; }
+.recovery-line { min-height: 1.5em; white-space: pre; }
+.recovery-line.add { background: var(--ok-soft); color: var(--ok-text); }
+.recovery-line.del { background: var(--err-soft); color: var(--err); }
+.recovery-result { margin-top: var(--s3); }
+.recovery-item[data-resolved] .recovery-preview { display: none; }

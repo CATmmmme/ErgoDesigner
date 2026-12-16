@@ -1,0 +1,114 @@
+// 달력 네 칸(달력·날짜 없음·메모판·그날 목록)의 분할·접기·끌어 놓기 — 원본 ui/tabs/calendar_layout.py CalendarLayout.
+// 나무·칸 사각형·놓을 자리·비율 끌기 계산은 Rust(`layout_*`)가 하고 여기는 그 사각형대로 칸을 놓고 포인터를 전한다.
+import { h } from "../../dom.js";
+import { openMenu } from "../../menu.js";
+import { dragger, rafOnce } from "./util.js";
+
+const TITLES = { calendar: "달력", undated: "날짜 없음", notes: "메모판", day: "그날 목록" };   // 원본 TITLES
+const SPLIT_HINT = "끌어서 비율 조절 · 두 번 누르면 반반";
+const GAP = 6;
+
+const nodeAt = (tree, path) => { let n = tree; for (const c of path) n = n[c]; return n; };
+
+/** panes: {key: 노드}. `state` = {tree, collapsed}. onSave(state)로 저장(설정 `calendar_layout`) */
+export function createLayout(app, panes, state, onSave) {
+  const root = h("div", { class: "td-lay" });
+  const els = {}, heads = {}, foldBtns = {};
+  const overlay = h("div", { class: "td-dock", hidden: true });
+  let rects = {}, bars = [], seq = 0, splitEls = [];
+
+  for (const [key, node] of Object.entries(panes)) {
+    const head = h("button", { type: "button", class: "td-pane-title", text: TITLES[key], title: "끌어서 다른 칸 가장자리에 붙이기 · 두 번 누르면 접기·펴기 · 오른쪽 클릭 메뉴", "data-key": key });
+    const fold = h("button", { type: "button", class: "btn sm sq ghost td-fold", text: "−", "aria-label": `${TITLES[key]} 접기·펴기`, onclick: () => toggle(key) });
+    heads[key] = head; foldBtns[key] = fold;
+    const content = h("div", { class: "td-pane-body" }, node);
+    els[key] = h("section", { class: "td-pane", "data-pane": key, "aria-label": TITLES[key] }, h("header", { class: "td-pane-head" }, head, fold), content);
+    head.addEventListener("pointerdown", (e) => startDrag(e, key));
+    head.addEventListener("dblclick", () => toggle(key));
+    head.addEventListener("contextmenu", (e) => { e.preventDefault(); openMenu({ x: e.clientX, y: e.clientY }, [
+      { text: state.collapsed.includes(key) ? "펼치기" : "접기", onClick: () => toggle(key) }, { text: "기본 배치로", onClick: reset }]); });
+    root.append(els[key]);
+  }
+  root.append(overlay);
+
+  const save = () => onSave(state);
+  async function toggle(key) {
+    const s = new Set(state.collapsed); if (s.has(key)) s.delete(key); else s.add(key);
+    state.collapsed = [...s].sort(); await save(); arrange();
+  }
+  async function reset() {
+    const r = await app.call("layout_normalize", {});
+    if (r) { state.tree = r.tree; state.collapsed = r.collapsed; await save(); arrange(); }
+  }
+
+  async function arrange() {
+    if (!state.tree) return;   // 나무를 아직 못 읽었으면 기다린다
+    const my = ++seq;
+    const w = root.clientWidth - 0, hgt = root.clientHeight;
+    if (w <= 0 || hgt <= 0) return;
+    const header = heads.calendar.parentElement.offsetHeight || 36;
+    for (const k of Object.keys(els)) {
+      const closed = state.collapsed.includes(k);
+      els[k].classList.toggle("closed", closed);
+      foldBtns[k].textContent = closed ? "+" : "−";
+    }
+    const r = await app.call("layout_rects", { tree: state.tree, collapsed: state.collapsed, w, h: hgt, header, gap: GAP });
+    if (!r || my !== seq) return;
+    rects = r.rects;
+    bars = r.bars;
+    for (const [k, [x, y, rw, rh]] of Object.entries(rects)) Object.assign(els[k].style, { left: x + "px", top: y + "px", width: Math.max(1, rw) + "px", height: Math.max(1, rh) + "px" });
+    for (const s of splitEls) s.remove();
+    splitEls = [];
+    for (const b of bars) {
+      if (!b.shown) continue;
+      const [x, y, bw, bh] = b.rect;
+      const s = h("div", { class: "td-split " + (b.axis === "v" ? "vert" : "horz"), title: SPLIT_HINT, role: "separator", "aria-orientation": b.axis === "v" ? "vertical" : "horizontal",
+        style: { left: x + "px", top: y + "px", width: bw + "px", height: bh + "px" } });
+      s.addEventListener("pointerdown", (e) => splitDrag(e, b));
+      s.addEventListener("dblclick", () => setRatio(b.path, 0.5, true));
+      root.append(s); splitEls.push(s);
+    }
+    root.dispatchEvent(new CustomEvent("td-arranged", { detail: { rects } }));
+  }
+
+  async function setRatio(path, ratio, persist) {
+    const n = nodeAt(state.tree, path); n.ratio = ratio;
+    if (persist) await save();
+    arrange();
+  }
+  function splitDrag(e, b) {
+    const startRatio = nodeAt(state.tree, b.path).ratio, startA = Math.round(startRatio * b.avail);
+    const x0 = e.clientX, y0 = e.clientY;
+    let last = startRatio;
+    const move = rafOnce(async (ev) => {
+      const d = b.axis === "v" ? ev.clientX - x0 : ev.clientY - y0;
+      const r = await app.call("layout_drag", { start_a: startA, delta: d, avail: b.avail });
+      if (r && r.ratio != null) { last = r.ratio; nodeAt(state.tree, b.path).ratio = last; arrange(); }
+    });
+    dragger(e, { onStart: () => ({}), onMove: (ev) => move(ev), onEnd: async () => { await save(); } });
+    // 문턱 이전에도 분리 막대는 바로 잡히게(원본 Splitter) — 문턱 6px 는 같은 값
+  }
+
+  function startDrag(e, key) {
+    let target = null;
+    dragger(e, {
+      onStart: () => { overlay.hidden = false; return {}; },
+      onMove: rafOnce(async (ev) => {
+        const rr = root.getBoundingClientRect();
+        const t = await app.call("layout_target", { rects, source: key, x: ev.clientX - rr.left, y: ev.clientY - rr.top });
+        target = t && t.key ? t : null;
+        if (target) { const [x, y, w, hh] = target.rect; Object.assign(overlay.style, { left: x + "px", top: y + "px", width: w + "px", height: hh + "px" }); overlay.hidden = false; } else overlay.hidden = true;
+      }),
+      onEnd: async (ev, ok) => {
+        overlay.hidden = true;
+        if (!ok || !target) return;
+        const r = await app.call("layout_dock", { tree: state.tree, source: key, target: target.key, edge: target.edge });
+        if (r) { state.tree = r; await save(); arrange(); }
+      },
+    });
+  }
+
+  const ro = new ResizeObserver(() => arrange());
+  ro.observe(root);
+  return { el: root, arrange, rects: () => rects, dispose() { ro.disconnect(); } };
+}

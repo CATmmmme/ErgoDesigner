@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-preset-rename"
+description = "Enables the preset_rename command without any pre-configured scope."
+commands.allow = ["preset_rename"]
+
+[[permission]]
+identifier = "deny-preset-rename"
+description = "Denies the preset_rename command without any pre-configured scope."
+commands.deny = ["preset_rename"]

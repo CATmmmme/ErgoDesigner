@@ -1,0 +1,93 @@
+{
+  "id": "golden-ct-04",
+  "meta": {
+    "title": "골든 CT-04 — 강체 원형 평판 압자(Boussinesq) — 접근량·중심 압력",
+    "format_version": {
+      "major": 1,
+      "minor": 7
+    },
+    "units_system": "SI"
+  },
+  "sections": [
+    {
+      "id": "main",
+      "name": "강체 원형 평판 압자(Boussinesq) — 접근량·중심 압력",
+      "kind": "flow",
+      "regions": [
+        {
+          "id": "src",
+          "type": "text",
+          "calc_on": false,
+          "body": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "CT-04 강체 원형 평판 압자. 식 출처: Johnson, K.L. (1985) Contact Mechanics, Cambridge Univ. Press 3장 — p(r) = W/(2πa√(a²−r²)) 이므로 중심 압력은 W/(2πa²), δ = W/(2aE*) (Sneddon 1965 P = 2aE*δ, Int. J. Eng. Sci. 3(1) 47–57). 절 번호 미확인(솔버 closed_form.py flat_punch). 중심 압력은 r = 0 에서 평가한 값."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "a",
+          "type": "math",
+          "calc_on": true,
+          "source": "a := 1 mm"
+        },
+        {
+          "id": "W_load",
+          "type": "math",
+          "calc_on": true,
+          "source": "W_load := 1000 N"
+        },
+        {
+          "id": "E1",
+          "type": "math",
+          "calc_on": true,
+          "source": "E1 := 208000 MPa"
+        },
+        {
+          "id": "nu1",
+          "type": "math",
+          "calc_on": true,
+          "source": "nu1 := 0.3"
+        },
+        {
+          "id": "E2",
+          "type": "math",
+          "calc_on": true,
+          "source": "E2 := 206000 MPa"
+        },
+        {
+          "id": "nu2",
+          "type": "math",
+          "calc_on": true,
+          "source": "nu2 := 0.29"
+        },
+        {
+          "id": "E_star",
+          "type": "math",
+          "calc_on": true,
+          "source": "E_star := 1/((1 - nu1^2)/E1 + (1 - nu2^2)/E2)"
+        },
+        {
+          "id": "delta",
+          "type": "math",
+          "calc_on": true,
+          "source": "delta := W_load/(2*a*E_star)"
+        },
+        {
+          "id": "p_center",
+          "type": "math",
+          "calc_on": true,
+          "source": "p_center := W_load/(2*π*a^2)"
+        }
+      ]
+    }
+  ]
+}

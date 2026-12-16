@@ -1,0 +1,71 @@
+{
+  "future_section": {
+    "zeta": 1,
+    "alpha": [
+      1,
+      2.5,
+      1e-07,
+      12345678901234567890,
+      -0.0
+    ],
+    "text": "한글 \"따옴표\" \\ \n\t\u0001  😀 é",
+    "empty_list": [],
+    "empty_obj": {},
+    "nested": {
+      "b": null,
+      "a": true,
+      "c": [
+        [],
+        {},
+        [
+          {
+            "k": "v"
+          }
+        ]
+      ]
+    }
+  },
+  "todo": {
+    "hide_done": true,
+    "unknown_todo_key": "keep",
+    "page": "calendar"
+  },
+  "schema": 1,
+  "bom_compare": {
+    "last_file_a": "X:/지어낸/a.xlsx",
+    "last_export_dir": "X:/지어낸/out",
+    "last_file_b": "X:/지어낸/b.xlsx",
+    "my_extra": 7
+  },
+  "ui": {
+    "width": 1111,
+    "font_scale": 1.2,
+    "workspace": {
+      "instances": {
+        "todo#1": {
+          "color": "#aabbcc"
+        }
+      }
+    }
+  },
+  "drawing_path": {
+    "dirs": [
+      "X:/지어낸/d1",
+      "X:/지어낸/d2"
+    ],
+    "future_key": {
+      "x": 1
+    },
+    "excel": "X:/지어낸/목록.xlsx",
+    "subst": []
+  },
+  "label_tags": {
+    "entries": [
+      {
+        "key": "red",
+        "name": "긴급",
+        "desc": "당일 처리"
+      }
+    ]
+  }
+}

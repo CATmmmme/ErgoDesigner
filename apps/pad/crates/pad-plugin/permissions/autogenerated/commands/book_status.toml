@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-book-status"
+description = "Enables the book_status command without any pre-configured scope."
+commands.allow = ["book_status"]
+
+[[permission]]
+identifier = "deny-book-status"
+description = "Denies the book_status command without any pre-configured scope."
+commands.deny = ["book_status"]

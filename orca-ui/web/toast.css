@@ -1,0 +1,39 @@
+/* orca-ui 공용 알림 모양(R0721). tokens.css 변수(--menu·--text·--border-strong·--ok·--warn·--error·--primary)를 쓰고, 없으면 어두운 판 값. */
+.otoast-root {
+  position: fixed; right: 16px; bottom: 16px; z-index: 2147483000;
+  display: flex; flex-direction: column; align-items: flex-end; gap: 8px;
+  max-width: min(360px, calc(100vw - 32px)); pointer-events: none;
+  font: 13px/1.45 var(--font, system-ui, sans-serif);
+}
+.otoast-root > * { pointer-events: auto; }
+.otoast-slot { display: flex; flex-direction: column; align-items: flex-end; width: 100%; }
+.otoast, .otoast-item { --lv: var(--primary, #4c8dff); }
+.otoast {
+  display: flex; align-items: flex-start; gap: 8px; width: 100%; box-sizing: border-box;
+  padding: 10px 8px 10px 12px; color: var(--text, #f4f5f6);
+  background: var(--menu, #2c2c2c); border: 1px solid var(--border-strong, #444); border-left: 3px solid var(--lv);
+  border-radius: 6px; box-shadow: var(--toast-shadow, 0 6px 20px rgba(0,0,0,.35));
+}
+.otoast-ok { --lv: var(--ok, #4caf78); }
+.otoast-warn { --lv: var(--warn, #d9a441); }
+.otoast-error { --lv: var(--error, #e5645b); }
+.otoast-sym { flex: none; width: 16px; text-align: center; font-weight: 700; color: var(--lv, inherit); }
+.otoast-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.otoast-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.otoast-action, .otoast-x, .otoast-badge, .otoast-clear {
+  font: inherit; color: var(--text, #f4f5f6); background: transparent; border: 1px solid transparent;
+  border-radius: 4px; padding: 2px 8px; cursor: pointer;
+}
+.otoast-action { color: var(--lv); border-color: var(--lv); flex: none; }
+.otoast-x { flex: none; padding: 0 6px; font-size: 16px; line-height: 20px; color: var(--text-muted, #b8bcc2); }
+.otoast-action:hover, .otoast-x:hover, .otoast-clear:hover, .otoast-badge:hover { background: var(--hover, rgba(255,255,255,.08)); }
+.otoast-badge { background: var(--menu, #2c2c2c); border-color: var(--border-strong, #444); color: var(--text-muted, #b8bcc2); font-size: 12px; }
+.otoast-badge[hidden], .otoast-panel[hidden] { display: none; }
+.otoast-panel {
+  width: 100%; box-sizing: border-box; max-height: 40vh; overflow: auto; padding: 6px;
+  color: var(--text, #f4f5f6); background: var(--menu, #2c2c2c); border: 1px solid var(--border-strong, #444); border-radius: 6px;
+  box-shadow: var(--toast-shadow, 0 6px 20px rgba(0,0,0,.35));
+}
+.otoast-list { list-style: none; margin: 0; padding: 0; }
+.otoast-item { display: flex; gap: 8px; padding: 4px 6px; }
+.otoast-clear { display: block; margin: 4px 0 0 auto; font-size: 12px; color: var(--text-muted, #b8bcc2); }

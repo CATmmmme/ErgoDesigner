@@ -1,0 +1,27 @@
+{
+  "id": "FE-05",
+  "title": "정사각 박판 단순지지 균일 압력 — 중앙 처짐(α = 0.00406235)",
+  "document": "FE-05.odpad",
+  "source": {
+    "solver_file": "OdysseySolver/benchmarks/cases/fe.json",
+    "solver_commit": "338c3b4",
+    "lines": "123-150",
+    "literature": [
+      "S.P. Timoshenko, S. Woinowsky-Krieger, Theory of Plates and Shells, 2nd ed., McGraw-Hill 1959 — Table 8 p.120 (b/a=1 α=0.00406) — 아래 Batista 가 같은 값 확인 [https://arxiv.org/abs/1001.3016]",
+      "M. Batista, Uniformly Loaded Rectangular Thin Plates with Symmetrical Boundary Conditions, arXiv:1001.3016 2010 — SSSS b/a=1 α = 0.00406235 [https://arxiv.org/abs/1001.3016]"
+    ]
+  },
+  "pad_tol": {
+    "rel": 1e-09,
+    "source": "정답이 솔버 benchmarks/closed_form.py 가 배정밀도(f64)로 계산한 값이다 — 연산 순서 차이만 허용하는 상대 1e-9 (docs/rules/verify.md 허용오차는 정답의 인쇄 자릿수에 맞춘다). 솔버 사례의 tol_rel 은 FE 해석용이라 판정에 쓰지 않고 출력에만 쓴다."
+  },
+  "reference": {
+    "w_center": {
+      "value": 2.112422,
+      "unit": "mm",
+      "tol_rel": 0.05,
+      "tol_source": "±5%(기본) — 정답 = α·q·a⁴/D"
+    }
+  },
+  "notes": "솔버 notes: CalculiX S8R 은 내부에서 C3D20R 로 펼친다(두꺼운 판 이론에 가까움). a/t=100 이라 전단 영향 작음."
+}
