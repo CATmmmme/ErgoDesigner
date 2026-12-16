@@ -1,0 +1,77 @@
+/* 탭 줄·메뉴·대화 상자·도구 모음·자리표시 — 딥 테마(theme.css 값 표) */
+
+/* 탭 */
+.tabs { display: flex; align-items: center; gap: 4px; min-width: 0; flex: 0 1 auto; overflow-x: auto; scrollbar-width: none; position: relative; }
+.tabs::-webkit-scrollbar { display: none; }
+.tab { height: var(--h-btn); padding: 0 12px; border: 0; border-radius: var(--r-pill); background: transparent; color: var(--text-muted); cursor: pointer; display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; flex: none; touch-action: none; }
+.tab:hover { background: var(--hover); }
+.tab { position: relative; }
+.tab[aria-selected="true"] { background: var(--checked); color: var(--text); box-shadow: inset 0 0 0 1px var(--edge); }
+.tab[aria-selected="true"]::after { content: ""; position: absolute; left: 12px; right: 12px; bottom: 0; height: 3px; border-radius: var(--r-pill); background: var(--fill); }
+.tab .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--text-faint); }
+.tab .tx { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+.tab .tc { color: var(--text-faint); font-size: calc(12px * var(--k)); display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; border-radius: 50%; }
+.tab .tc:hover { color: var(--text); background: var(--hover); }
+.tab.drag { opacity: 0.5; }
+.drop-mark { position: fixed; z-index: 60; width: 2px; border-radius: 2px; background: var(--primary); pointer-events: none; }
+body.dragging-tab { cursor: grabbing; }
+body.dragging-tab * { cursor: grabbing !important; }
+
+/* 메뉴·대화 상자·도구 모음 — 떠 있는 창: 판과 같은 불투명 바탕 + 테두리 + 그늘. 뒤가 안 비친다(뒤 흐림 없음) */
+.menu, .menu-out, .dialog, .toolbox, .toolbox-out { background: var(--plate); border: 1px solid var(--float-edge); box-shadow: var(--float-sh); }
+.menu, .menu-out { position: fixed; z-index: 70; min-width: 190px; max-width: 340px; max-height: calc(100vh - 24px); overflow-y: auto; padding: 6px; border-radius: var(--r-card); }
+.mi { display: flex; align-items: center; gap: 10px; width: 100%; min-height: calc(32px * var(--k)); padding: 0 12px; border: 0; border-radius: 12px; background: transparent; text-align: left; white-space: nowrap; }
+.mi:hover:not(:disabled), .mi.cur { background: var(--hover); }
+.mi:disabled { color: var(--text-faint); cursor: default; }
+.mi .mk { width: 14px; flex: none; color: var(--primary-ink); }
+.mi .sw { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.mi small { margin-left: auto; padding-left: 14px; color: var(--text-faint); font-size: calc(12px * var(--k)); }
+:is(.menu, .menu-out) hr { border: 0; border-top: 1px solid var(--hair); margin: 6px 4px; }
+:is(.menu, .menu-out) .mh { padding: 4px 12px; color: var(--text-faint); font-size: calc(12px * var(--k)); }
+
+.scrim, .scrim-out { position: fixed; inset: 0; z-index: 80; background: var(--scrim); display: grid; place-items: center; padding: 16px; }
+.dialog { width: min(480px, 100%); max-height: 100%; display: flex; flex-direction: column; border-radius: var(--r-pane); padding: 18px 20px 16px; gap: 12px; user-select: text; -webkit-user-select: text; }
+.dialog.wide { width: min(560px, 100%); }
+.dialog h2 { margin: 0; font-size: calc(17px * var(--k)); font-weight: 600; }
+.dialog .db { overflow-y: auto; min-height: 0; display: flex; flex-direction: column; gap: 10px; line-height: 1.6; white-space: pre-wrap; padding: 2px; }
+.dialog .copy-foot { flex: none; display: flex; flex-direction: column; gap: 2px; }
+.dialog .copy-note { flex: none; color: var(--text-muted); font-size: calc(12px * var(--k)); line-height: 1.5; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.dialog .df { display: flex; justify-content: flex-end; gap: 8px; }
+.dialog label.fld { display: flex; flex-direction: column; gap: 6px; color: var(--text-muted); }
+.dialog label.chk { display: flex; align-items: center; gap: 8px; color: var(--text-muted); }
+.dialog .db.ok { color: var(--ok-ink); }
+.dialog .db.warn { color: var(--warn-ink); }
+.dialog .db.error { color: var(--error-ink); }
+
+/* 도구 모음(떠 있는 창) */
+.toolbox, .toolbox-out { position: fixed; z-index: 50; width: 270px; max-height: calc(100vh - 16px); display: flex; flex-direction: column; border-radius: var(--r-card); padding: 10px; }
+:is(.toolbox, .toolbox-out) header { display: flex; align-items: center; gap: 4px; margin: 0 2px 2px 8px; font-weight: 600; font-size: var(--fs-small); }
+:is(.toolbox, .toolbox-out) .sub { margin: 0 8px 6px; color: var(--text-faint); font-size: calc(12px * var(--k)); }
+:is(.toolbox, .toolbox-out) .tools { display: flex; flex-direction: column; border-top: 1px solid var(--hair); padding-top: 6px; min-height: 0; overflow-y: auto; }
+.tool-cat { flex: none; margin: calc(6px * var(--k)) 8px calc(1px * var(--k)); color: var(--text-faint); font-size: calc(12px * var(--k)); font-weight: 600; line-height: 1.2; }
+.tool-cat:first-child { margin-top: 0; }
+.tool-it { flex: none; display: flex; align-items: center; gap: 10px; height: calc(36px * var(--k)); padding: 0 8px; border: 0; border-radius: 12px; background: transparent; text-align: left; width: 100%; }
+.tool-it:hover { background: var(--hover); }
+.tool-it u { text-decoration: none; width: calc(26px * var(--k)); height: calc(26px * var(--k)); border-radius: 8px; background: var(--acc-mid); color: var(--on-primary); display: grid; place-items: center; font-weight: 700; font-size: calc(12.5px * var(--k)); flex: none; }
+/* 도구 그림(R0704, tool_icons.js) — 판 = --acc-mid(대표색), 도형 = currentColor = --on-primary: 테마·대표색을 바꾸면 변수가 바뀌어 함께 따라간다. 색 값을 적지 않는다 */
+.tool-it u svg, .todo-card u svg { width: 62%; height: 62%; display: block; }
+.tool-it small { margin-left: auto; color: var(--text-faint); font-size: calc(12px * var(--k)); }
+
+/* 자리표시 — 도구 본체가 아직 없을 때 */
+.todo-card { margin: auto; max-width: 420px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; padding: 0 12px; }
+.todo-card u { text-decoration: none; width: 54px; height: 54px; border-radius: 16px; background: var(--primary-bg); color: var(--primary-ink); display: grid; place-items: center; font-weight: 700; font-size: 22px; }
+.todo-card b { font-size: calc(17px * var(--k)); font-weight: 600; }
+.todo-card p { text-wrap: balance; margin: 0; color: var(--text-faint); line-height: 1.6; }
+
+.set-hint { color: var(--text-faint); font-size: calc(12px * var(--k)); }
+.set-halt { color: var(--warn-ink); font-size: calc(13px * var(--k)); }
+.dialog .col { display: flex; flex-direction: column; gap: 10px; white-space: normal; }
+
+/* 진행 막대의 '진행률 모름' 줄인 움직임 — 이동 없이 같은 자리에서 천천히 밝아졌다 어두워진다(conf.css·bom_compare.css·drawing_path.css 가 씀) */
+@keyframes hub-busy-fade { from { opacity: 0.35; } to { opacity: 1; } }
+
+/* 찾은 글 강조(R0745, js/findmark.js): 모든 일치 --find-mark, 지금 일치 --find-mark-now. 값은 노트의 --mark·--mark-now 와 같다(어둡게 호박색·밝게 형광펜 노랑). */
+:root { --find-mark: rgba(214, 161, 74, 0.28); --find-mark-now: rgba(214, 161, 74, 0.58); }
+:root[data-theme="light"] { --find-mark: rgba(255, 212, 0, 0.32); --find-mark-now: rgba(255, 212, 0, 0.62); }
+::highlight(ergo-find), ::highlight(ergo-find-list) { background-color: var(--find-mark); color: inherit; }
+::highlight(ergo-find-now) { background-color: var(--find-mark-now); color: inherit; }

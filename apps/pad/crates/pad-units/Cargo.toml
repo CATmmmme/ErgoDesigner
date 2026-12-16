@@ -1,0 +1,13 @@
+[package]
+name = "pad-units"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[dependencies]
+num-rational = "0.4.2"
+
+[dev-dependencies]
+pad-parse = { path = "../pad-parse" }
+proptest = "1.12.0"

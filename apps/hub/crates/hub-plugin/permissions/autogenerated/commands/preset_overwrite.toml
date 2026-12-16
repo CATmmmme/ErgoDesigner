@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-preset-overwrite"
+description = "Enables the preset_overwrite command without any pre-configured scope."
+commands.allow = ["preset_overwrite"]
+
+[[permission]]
+identifier = "deny-preset-overwrite"
+description = "Denies the preset_overwrite command without any pre-configured scope."
+commands.deny = ["preset_overwrite"]

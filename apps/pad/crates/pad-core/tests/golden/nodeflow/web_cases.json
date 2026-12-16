@@ -1,0 +1,146 @@
+{
+  "note": "웹 평가(M8-S4) 사례 — engine_reply 는 파이썬 엔진 nodeflow 도구의 응답(pad-app nodeflow_equiv 가 PAD_WRITE_GOLDEN=1 로 굳힘)",
+  "cases": [
+    {
+      "name": "w01_tool_downstream",
+      "project": "{\"format\": \"odyssey-selector-project\", \"format_version\": 1, \"graph\": {\"nodes\": [{\"id\": \"a\", \"kind\": \"number\", \"params\": {\"value\": 3.0}}, {\"id\": \"t\", \"kind\": \"tool:cross_roller_ring\"}, {\"id\": \"s\", \"kind\": \"add\"}, {\"id\": \"m\", \"kind\": \"multiply\"}, {\"id\": \"d\", \"kind\": \"display\"}, {\"id\": \"x\", \"kind\": \"number\", \"params\": {\"value\": 5.0}}, {\"id\": \"y\", \"kind\": \"add\"}, {\"id\": \"e\", \"kind\": \"display\"}], \"links\": [{\"id\": \"l1\", \"from_node\": \"t\", \"from_pin\": \"result\", \"to_node\": \"s\", \"to_pin\": \"a\"}, {\"id\": \"l2\", \"from_node\": \"a\", \"from_pin\": \"value\", \"to_node\": \"s\", \"to_pin\": \"b\"}, {\"id\": \"l3\", \"from_node\": \"s\", \"from_pin\": \"result\", \"to_node\": \"m\", \"to_pin\": \"a\"}, {\"id\": \"l4\", \"from_node\": \"m\", \"from_pin\": \"result\", \"to_node\": \"d\", \"to_pin\": \"value\"}, {\"id\": \"l5\", \"from_node\": \"x\", \"from_pin\": \"value\", \"to_node\": \"y\", \"to_pin\": \"a\"}, {\"id\": \"l6\", \"from_node\": \"y\", \"from_pin\": \"result\", \"to_node\": \"e\", \"to_pin\": \"value\"}]}}",
+      "engine_reply": "{\"ok\": true, \"tool\": \"nodeflow\", \"nodes\": {\"a\": {\"in\": {}, \"out\": {\"value\": 3.0}, \"flags\": [], \"error\": null}, \"x\": {\"in\": {}, \"out\": {\"value\": 5.0}, \"flags\": [], \"error\": null}, \"s\": {\"in\": {}, \"out\": {}, \"flags\": [\"undetermined\"], \"error\": \"웹 미지원 노드의 값을 받습니다 — 데스크톱 노드 편집기에서 계산하세요.\"}, \"y\": {\"in\": {\"a\": 5.0, \"b\": 0.0}, \"out\": {\"result\": 5.0}, \"flags\": [], \"error\": null}, \"m\": {\"in\": {}, \"out\": {}, \"flags\": [\"undetermined\"], \"error\": \"웹 미지원 노드의 값을 받습니다 — 데스크톱 노드 편집기에서 계산하세요.\"}, \"e\": {\"in\": {\"value\": 5.0}, \"out\": {}, \"flags\": [], \"error\": null}, \"d\": {\"in\": {}, \"out\": {}, \"flags\": [\"undetermined\"], \"error\": \"웹 미지원 노드의 값을 받습니다 — 데스크톱 노드 편집기에서 계산하세요.\"}}, \"unsupported\": [\"t\"], \"warnings\": [], \"app_version\": \"0.1.0\"}"
+    },
+    {
+      "name": "w02_sel_node_only",
+      "project": "{\"format\": \"odyssey-selector-project\", \"format_version\": 1, \"graph\": {\"nodes\": [{\"id\": \"t\", \"kind\": \"sel:thk.lmguide\"}], \"links\": []}}",
+      "engine_reply": "{\"ok\": true, \"tool\": \"nodeflow\", \"nodes\": {}, \"unsupported\": [\"t\"], \"warnings\": [], \"app_version\": \"0.1.0\"}"
+    },
+    {
+      "name": "w03_retired_and_unknown_kinds",
+      "project": "{\"format\": \"odyssey-selector-project\", \"format_version\": 1, \"graph\": {\"nodes\": [{\"id\": \"a\", \"kind\": \"number\", \"params\": {\"value\": 1.0}}, {\"id\": \"r\", \"kind\": \"tool:seal\"}, {\"id\": \"u\", \"kind\": \"nonexistent_kind\"}, {\"id\": \"v\", \"kind\": \"sel:trelleborg.quadring\"}, {\"id\": \"d\", \"kind\": \"display\"}], \"links\": [{\"id\": \"l1\", \"from_node\": \"r\", \"from_pin\": \"out\", \"to_node\": \"d\", \"to_pin\": \"value\"}, {\"id\": \"l2\", \"from_node\": \"a\", \"from_pin\": \"value\", \"to_node\": \"u\", \"to_pin\": \"in\"}]}}",
+      "engine_reply": "{\"ok\": true, \"tool\": \"nodeflow\", \"nodes\": {\"a\": {\"in\": {}, \"out\": {\"value\": 1.0}, \"flags\": [], \"error\": null}, \"d\": {\"in\": {}, \"out\": {}, \"flags\": [\"undetermined\"], \"error\": \"웹 미지원 노드의 값을 받습니다 — 데스크톱 노드 편집기에서 계산하세요.\"}}, \"unsupported\": [\"r\", \"u\", \"v\"], \"warnings\": [], \"app_version\": \"0.1.0\"}"
+    },
+    {
+      "name": "w04_kind_missing_or_not_text",
+      "project": "{\"format\": \"odyssey-selector-project\", \"format_version\": 1, \"graph\": {\"nodes\": [{\"id\": \"k1\"}, {\"id\": \"k2\", \"kind\": 5}, {\"id\": \"k3\", \"kind\": null}, {\"id\": \"k4\", \"kind\": [\"number\"]}, {\"id\": \"a\", \"kind\": \"number\", \"params\": {\"value\": 2.0}}], \"links\": []}}",
+      "engine_reply": "{\"ok\": true, \"tool\": \"nodeflow\", \"nodes\": {\"a\": {\"in\": {}, \"out\": {\"value\": 2.0}, \"flags\": [], \"error\": null}}, \"unsupported\": [\"k1\", \"k2\", \"k3\", \"k4\"], \"warnings\": [], \"app_version\": \"0.1.0\"}"
+    },
+    {
+      "name": "w05_links_between_and_into_unsupported",
+      "project": "{\"format\": \"odyssey-selector-project\", \"format_version\": 1, \"graph\": {\"nodes\": [{\"id\": \"a\", \"kind\": \"number\", \"params\": {\"value\": 7.0}}, {\"id\": \"t1\", \"kind\": \"tool:x\"}, {\"id\": \"t2\", \"kind\": \"sel:y\"}, {\"id\": \"d\", \"kind\": \"display\"}, {\"id\": \"e\", \"kind\": \"display\"}], \"links\": [{\"id\": \"l1\", \"from_node\": \"t1\", \"from_pin\": \"o\", \"to_node\": \"t2\", \"to_pin\": \"i\"}, {\"id\": \"l2\", \"from_node\": \"a\", \"from_pin\": \"value\", \"to_node\": \"t1\", \"to_pin\": \"in\"}, {\"id\": \"l3\", \"from_node\": \"t2\", \"from_pin\": \"o\", \"to_node\": \"d\", \"to_pin\": \"value\"}, {\"id\": \"l4\", \"from_node\": \"a\", \"from_pin\": \"value\", \"to_node\": \"e\", \"to_pin\": \"value\"}]}}",
+      "engine_reply": "{\"ok\": true, \"tool\": \"nodeflow\", \"nodes\": {\"a\": {\"in\": {}, \"out\": {\"value\": 7.0}, \"flags\": [], \"error\": null}, \"d\": {\"in\": {}, \"out\": {}, \"flags\": [\"undetermined\"], \"error\": \"웹 미지원 노드의 값을 받습니다 — 데스크톱 노드 편집기에서 계산하세요.\"}, \"e\": {\"in\": {\"value\": 7.0}, \"out\": {}, \"flags\": [], \"error\": null}}, \"unsupported\": [\"t1\", \"t2\"], \"warnings\": [], \"app_version\": \"0.1.0\"}"
+    },
+    {
+      "name": "w06_transitive_taint_through_chain",
+      "project": "{\"format\": \"odyssey-selector-project\", \"format_version\": 1, \"graph\": {\"nodes\": [{\"id\": \"t\", \"kind\": \"tool:a\"}, {\"id\": \"a1\", \"kind\": \"add\"}, {\"id\": \"a2\", \"kind\": \"add\"}, {\"id\": \"a3\", \"kind\": \"multiply\"}, {\"id\": \"d\", \"kind\": \"display\"}, {\"id\": \"k\", \"kind\": \"number\", \"params\": {\"value\": 4.0}}], \"links\": [{\"id\": \"l1\", \"from_node\": \"t\", \"from_pin\": \"o\", \"to_node\": \"a1\", \"to_pin\": \"a\"}, {\"id\": \"l2\", \"from_node\": \"a1\", \"from_pin\": \"result\", \"to_node\": \"a2\", \"to_pin\": \"a\"}, {\"id\": \"l3\", \"from_node\": \"a2\", \"from_pin\": \"result\", \"to_node\": \"a3\", \"to_pin\": \"a\"}, {\"id\": \"l4\", \"from_node\": \"a3\", \"from_pin\": \"result\", \"to_node\": \"d\", \"to_pin\": \"value\"}, {\"id\": \"l5\", \"from_node\": \"k\", \"from_pin\": \"value\", \"to_node\": \"a2\", \"to_pin\": \"b\"}]}}",
+      "engine_reply": "{\"ok\": true, \"tool\": \"nodeflow\", \"nodes\": {\"a1\": {\"in\": {}, \"out\": {}, \"flags\": [\"undetermined\"], \"error\": \"웹 미지원 노드의 값을 받습니다 — 데스크톱 노드 편집기에서 계산하세요.\"}, \"k\": {\"in\": {}, \"out\": {\"value\": 4.0}, \"flags\": [], \"error\": null}, \"a2\": {\"in\": {}, \"out\": {}, \"flags\": [\"undetermined\"], \"error\": \"웹 미지원 노드의 값을 받습니다 — 데스크톱 노드 편집기에서 계산하세요.\"}, \"a3\": {\"in\": {}, \"out\": {}, \"flags\": [\"undetermined\"], \"error\": \"웹 미지원 노드의 값을 받습니다 — 데스크톱 노드 편집기에서 계산하세요.\"}, \"d\": {\"in\": {}, \"out\": {}, \"flags\": [\"undetermined\"], \"error\": \"웹 미지원 노드의 값을 받습니다 — 데스크톱 노드 편집기에서 계산하세요.\"}}, \"unsupported\": [\"t\"], \"warnings\": [], \"app_version\": \"0.1.0\"}"
+    },
+    {
+      "name": "w07_duplicate_id_removes_the_builtin_too",
+      "project": "{\"format\": \"odyssey-selector-project\", \"format_version\": 1, \"graph\": {\"nodes\": [{\"id\": \"n1\", \"kind\": \"tool:x\"}, {\"id\": \"n1\", \"kind\": \"number\", \"params\": {\"value\": 1.0}}, {\"id\": \"n2\", \"kind\": \"number\", \"params\": {\"value\": 2.0}}], \"links\": [{\"id\": \"l1\", \"from_node\": \"n1\", \"from_pin\": \"value\", \"to_node\": \"n2\", \"to_pin\": \"x\"}]}}",
+      "engine_reply": "{\"ok\": true, \"tool\": \"nodeflow\", \"nodes\": {\"n2\": {\"in\": {}, \"out\": {}, \"flags\": [\"undetermined\"], \"error\": \"웹 미지원 노드의 값을 받습니다 — 데스크톱 노드 편집기에서 계산하세요.\"}}, \"unsupported\": [\"n1\"], \"warnings\": [], \"app_version\": \"0.1.0\"}"
+    },
+    {
+      "name": "w08_off_node_without_id_and_numeric_ids",
+      "project": "{\"format\": \"odyssey-selector-project\", \"format_version\": 1, \"graph\": {\"nodes\": [{\"kind\": \"tool:x\"}, {\"id\": 1, \"kind\": \"tool:y\"}, {\"id\": true, \"kind\": \"number\"}, {\"id\": 2.0, \"kind\": \"sel:z\"}, {\"id\": \"a\", \"kind\": \"number\", \"params\": {\"value\": 1.0}}], \"links\": []}}",
+      "engine_reply": "{\"ok\": true, \"tool\": \"nodeflow\", \"nodes\": {\"a\": {\"in\": {}, \"out\": {\"value\": 1.0}, \"flags\": [], \"error\": null}}, \"unsupported\": [1, 2.0, null], \"warnings\": [], \"app_version\": \"0.1.0\"}"
+    },
+    {
+      "name": "w09_link_ends_equal_by_python_numbers",
+      "project": "{\"format\": \"odyssey-selector-project\", \"format_version\": 1, \"graph\": {\"nodes\": [{\"id\": 1, \"kind\": \"tool:y\"}, {\"id\": \"d\", \"kind\": \"display\"}], \"links\": [{\"id\": \"l1\", \"from_node\": 1.0, \"from_pin\": \"o\", \"to_node\": \"d\", \"to_pin\": \"value\"}]}}",
+      "engine_reply": "{\"ok\": true, \"tool\": \"nodeflow\", \"nodes\": {\"d\": {\"in\": {}, \"out\": {}, \"flags\": [\"undetermined\"], \"error\": \"웹 미지원 노드의 값을 받습니다 — 데스크톱 노드 편집기에서 계산하세요.\"}}, \"unsupported\": [1], \"warnings\": [], \"app_version\": \"0.1.0\"}"
+    },
+    {
+      "name": "w10_unhashable_id_on_off_node",
+      "project": "{\"format\": \"odyssey-selector-project\", \"format_version\": 1, \"graph\": {\"nodes\": [{\"id\": \"a\", \"kind\": \"number\", \"params\": {\"value\": 1.0}}, {\"id\": [1], \"kind\": \"tool:x\"}], \"links\": []}}",
+      "engine_reply": "{\"ok\": false, \"error\": {\"code\": \"internal\", \"message\": \"계산 중 예기치 않은 오류: TypeError: cannot use 'list' as a set element (unhashable type: 'list')\"}, \"tool\": \"nodeflow\"}"
+    },
+    {
+      "name": "w11_unhashable_ids_order",
+      "project": "{\"format\": \"odyssey-selector-project\", \"format_version\": 1, \"graph\": {\"nodes\": [{\"id\": [1], \"kind\": \"number\"}, {\"id\": {\"a\": 1}, \"kind\": \"tool:x\"}], \"links\": []}}",
+      "engine_reply": "{\"ok\": false, \"error\": {\"code\": \"internal\", \"message\": \"계산 중 예기치 않은 오류: TypeError: cannot use 'dict' as a set element (unhashable type: 'dict')\"}, \"tool\": \"nodeflow\"}"
+    },
+    {
+      "name": "w12_unhashable_id_on_builtin_node",
+      "project": "{\"format\": \"odyssey-selector-project\", \"format_version\": 1, \"graph\": {\"nodes\": [{\"id\": {\"a\": 1}, \"kind\": \"number\"}, {\"id\": \"t\", \"kind\": \"tool:x\"}], \"links\": []}}",
+      "engine_reply": "{\"ok\": false, \"error\": {\"code\": \"internal\", \"message\": \"계산 중 예기치 않은 오류: TypeError: cannot use 'dict' as a set element (unhashable type: 'dict')\"}, \"tool\": \"nodeflow\"}"
+    },
+    {
+      "name": "w13_unhashable_link_end_after_off_from",
+      "project": "{\"format\": \"odyssey-selector-project\", \"format_version\": 1, \"graph\": {\"nodes\": [{\"id\": \"t\", \"kind\": \"tool:x\"}, {\"id\": \"d\", \"kind\": \"display\"}], \"links\": [{\"id\": \"l1\", \"from_node\": \"t\", \"from_pin\": \"o\", \"to_node\": [\"d\"], \"to_pin\": \"value\"}]}}",
+      "engine_reply": "{\"ok\": false, \"error\": {\"code\": \"internal\", \"message\": \"계산 중 예기치 않은 오류: TypeError: cannot use 'list' as a set element (unhashable type: 'list')\"}, \"tool\": \"nodeflow\"}"
+    },
+    {
+      "name": "w14_unhashable_link_from",
+      "project": "{\"format\": \"odyssey-selector-project\", \"format_version\": 1, \"graph\": {\"nodes\": [{\"id\": \"t\", \"kind\": \"tool:x\"}], \"links\": [{\"id\": \"l1\", \"from_node\": [\"t\"], \"from_pin\": \"o\", \"to_node\": \"t\", \"to_pin\": \"i\"}]}}",
+      "engine_reply": "{\"ok\": false, \"error\": {\"code\": \"internal\", \"message\": \"계산 중 예기치 않은 오류: TypeError: cannot use 'list' as a set element (unhashable type: 'list')\"}, \"tool\": \"nodeflow\"}"
+    },
+    {
+      "name": "w15_load_error_comes_before_the_hidden_unhashable_end",
+      "project": "{\"format\": \"other\", \"format_version\": 1, \"graph\": {\"nodes\": [{\"id\": \"t\", \"kind\": \"tool:x\"}, {\"id\": \"d\", \"kind\": \"display\"}], \"links\": [{\"id\": \"l1\", \"from_node\": \"t\", \"from_pin\": \"o\", \"to_node\": [\"d\"], \"to_pin\": \"value\"}]}}",
+      "engine_reply": "{\"ok\": false, \"error\": {\"code\": \"invalid_project\", \"message\": \"Odyssey Selector 프로젝트 파일이 아닙니다: 웹 화면\"}, \"tool\": \"nodeflow\"}"
+    },
+    {
+      "name": "w16_non_object_entries_with_off_nodes",
+      "project": "{\"format\": \"odyssey-selector-project\", \"format_version\": 1, \"graph\": {\"nodes\": [{\"id\": \"t\", \"kind\": \"tool:x\"}, 5], \"links\": []}}",
+      "engine_reply": "{\"ok\": false, \"error\": {\"code\": \"invalid_project\", \"message\": \"graph.nodes 는 객체들의 목록이어야 합니다: 웹 화면\"}, \"tool\": \"nodeflow\"}"
+    },
+    {
+      "name": "w17_non_object_link_with_off_nodes",
+      "project": "{\"format\": \"odyssey-selector-project\", \"format_version\": 1, \"graph\": {\"nodes\": [{\"id\": \"t\", \"kind\": \"tool:x\"}], \"links\": [7]}}",
+      "engine_reply": "{\"ok\": false, \"error\": {\"code\": \"invalid_project\", \"message\": \"graph.links 는 객체들의 목록이어야 합니다: 웹 화면\"}, \"tool\": \"nodeflow\"}"
+    },
+    {
+      "name": "w18_view_and_catalog_keys_for_removed_nodes",
+      "project": "{\"format\": \"odyssey-selector-project\", \"format_version\": 1, \"graph\": {\"nodes\": [{\"id\": \"a\", \"kind\": \"number\", \"params\": {\"value\": 1.0}}, {\"id\": \"t\", \"kind\": \"tool:x\"}], \"links\": []}, \"view\": {\"nodes\": {\"a\": {\"pos\": [1, 2]}, \"t\": {\"pos\": [3, 4]}}}, \"catalog\": {\"x\": 1}}",
+      "engine_reply": "{\"ok\": true, \"tool\": \"nodeflow\", \"nodes\": {\"a\": {\"in\": {}, \"out\": {\"value\": 1.0}, \"flags\": [], \"error\": null}}, \"unsupported\": [\"t\"], \"warnings\": [\"노드 t 의 위치는 노드가 없어 무시\", \"이 판이 모르는 항목 1개는 저장하면 사라집니다: catalog\"], \"app_version\": \"0.1.0\"}"
+    },
+    {
+      "name": "w19_cycle_among_builtins_beside_off",
+      "project": "{\"format\": \"odyssey-selector-project\", \"format_version\": 1, \"graph\": {\"nodes\": [{\"id\": \"t\", \"kind\": \"tool:x\"}, {\"id\": \"p\", \"kind\": \"add\"}, {\"id\": \"q\", \"kind\": \"add\"}], \"links\": [{\"id\": \"l1\", \"from_node\": \"p\", \"from_pin\": \"result\", \"to_node\": \"q\", \"to_pin\": \"a\"}, {\"id\": \"l2\", \"from_node\": \"q\", \"from_pin\": \"result\", \"to_node\": \"p\", \"to_pin\": \"a\"}, {\"id\": \"l3\", \"from_node\": \"t\", \"from_pin\": \"o\", \"to_node\": \"p\", \"to_pin\": \"b\"}]}}",
+      "engine_reply": "{\"ok\": false, \"error\": {\"code\": \"invalid_project\", \"message\": \"q -> p 연결은 순환을 만든다 — 연결 l2: 웹 화면\"}, \"tool\": \"nodeflow\"}"
+    },
+    {
+      "name": "w20_nonfinite_beside_unsupported",
+      "project": "{\"format\": \"odyssey-selector-project\", \"format_version\": 1, \"graph\": {\"nodes\": [{\"id\": \"t\", \"kind\": \"tool:x\"}, {\"id\": \"a\", \"kind\": \"number\", \"params\": {\"value\": 1e+308}}, {\"id\": \"m\", \"kind\": \"multiply\"}, {\"id\": \"d\", \"kind\": \"display\"}], \"links\": [{\"id\": \"l1\", \"from_node\": \"a\", \"from_pin\": \"value\", \"to_node\": \"m\", \"to_pin\": \"a\"}, {\"id\": \"l2\", \"from_node\": \"a\", \"from_pin\": \"value\", \"to_node\": \"m\", \"to_pin\": \"b\"}, {\"id\": \"l3\", \"from_node\": \"m\", \"from_pin\": \"result\", \"to_node\": \"d\", \"to_pin\": \"value\"}]}}",
+      "engine_reply": "{\"ok\": true, \"tool\": \"nodeflow\", \"nodes\": {\"a\": {\"in\": {}, \"out\": {\"value\": 1e+308}, \"flags\": [], \"error\": null}, \"m\": {\"in\": {}, \"out\": {}, \"flags\": [\"undetermined\"], \"error\": \"결과가 유한한 숫자가 아닙니다.\"}, \"d\": {\"in\": {}, \"out\": {}, \"flags\": [\"undetermined\"], \"error\": \"결과가 유한한 숫자가 아닙니다.\"}}, \"unsupported\": [\"t\"], \"warnings\": [], \"app_version\": \"0.1.0\"}"
+    },
+    {
+      "name": "w21_unit_convert_downstream_of_off",
+      "project": "{\"format\": \"odyssey-selector-project\", \"format_version\": 1, \"graph\": {\"nodes\": [{\"id\": \"t\", \"kind\": \"tool:x\"}, {\"id\": \"u\", \"kind\": \"util:unit_convert\", \"params\": {\"conversion\": \"mm_to_m\"}}, {\"id\": \"d\", \"kind\": \"display\"}], \"links\": [{\"id\": \"l1\", \"from_node\": \"t\", \"from_pin\": \"o\", \"to_node\": \"u\", \"to_pin\": \"value\"}, {\"id\": \"l2\", \"from_node\": \"u\", \"from_pin\": \"result\", \"to_node\": \"d\", \"to_pin\": \"value\"}]}}",
+      "engine_reply": "{\"ok\": true, \"tool\": \"nodeflow\", \"nodes\": {\"u\": {\"in\": {}, \"out\": {}, \"flags\": [\"undetermined\"], \"error\": \"웹 미지원 노드의 값을 받습니다 — 데스크톱 노드 편집기에서 계산하세요.\"}, \"d\": {\"in\": {}, \"out\": {}, \"flags\": [\"undetermined\"], \"error\": \"웹 미지원 노드의 값을 받습니다 — 데스크톱 노드 편집기에서 계산하세요.\"}}, \"unsupported\": [\"t\"], \"warnings\": [], \"app_version\": \"0.1.0\"}"
+    },
+    {
+      "name": "w22_unsupported_sorted_by_text",
+      "project": "{\"format\": \"odyssey-selector-project\", \"format_version\": 1, \"graph\": {\"nodes\": [{\"id\": \"b2\", \"kind\": \"tool:x\"}, {\"id\": \"a10\", \"kind\": \"tool:x\"}, {\"id\": \"a9\", \"kind\": \"tool:x\"}, {\"id\": 10, \"kind\": \"tool:y\"}, {\"id\": 9, \"kind\": \"tool:y\"}, {\"id\": null, \"kind\": \"tool:z\"}], \"links\": []}}",
+      "engine_reply": "{\"ok\": true, \"tool\": \"nodeflow\", \"nodes\": {}, \"unsupported\": [10, 9, null, \"a10\", \"a9\", \"b2\"], \"warnings\": [], \"app_version\": \"0.1.0\"}"
+    },
+    {
+      "name": "w23_graph_errors_unchanged_with_off",
+      "project": "{\"format\": \"odyssey-selector-project\", \"format_version\": 1, \"graph\": {\"nodes\": [{\"id\": \"t\", \"kind\": \"tool:x\"}], \"links\": null}}",
+      "engine_reply": "{\"ok\": false, \"error\": {\"code\": \"invalid_project\", \"message\": \"graph.nodes·graph.links 가 목록이 아닙니다.\"}, \"tool\": \"nodeflow\"}"
+    },
+    {
+      "name": "w24_bad_format_with_off",
+      "project": "{\"format\": \"other\", \"format_version\": 1, \"graph\": {\"nodes\": [{\"id\": \"t\", \"kind\": \"tool:x\"}], \"links\": []}}",
+      "engine_reply": "{\"ok\": false, \"error\": {\"code\": \"invalid_project\", \"message\": \"Odyssey Selector 프로젝트 파일이 아닙니다: 웹 화면\"}, \"tool\": \"nodeflow\"}"
+    },
+    {
+      "name": "w25_not_json",
+      "project": "{",
+      "engine_reply": "{\"ok\": false, \"error\": {\"code\": \"invalid_project\", \"message\": \"프로젝트 내용을 JSON 으로 읽을 수 없습니다.\"}, \"tool\": \"nodeflow\"}"
+    },
+    {
+      "name": "w26_empty_project",
+      "project": "{\"format\": \"odyssey-selector-project\", \"format_version\": 1, \"graph\": {\"nodes\": [], \"links\": []}}",
+      "engine_reply": "{\"ok\": true, \"tool\": \"nodeflow\", \"nodes\": {}, \"unsupported\": [], \"warnings\": [], \"app_version\": \"0.1.0\"}"
+    },
+    {
+      "name": "w27_pad_doc_kind_is_off_without_a_host",
+      "project": "{\"format\": \"odyssey-selector-project\", \"format_version\": 1, \"graph\": {\"nodes\": [{\"id\": \"a\", \"kind\": \"number\", \"params\": {\"value\": 1.0}}, {\"id\": \"p\", \"kind\": \"pad:doc\", \"params\": {\"path\": \"x.odpad\"}}, {\"id\": \"d\", \"kind\": \"display\"}], \"links\": [{\"id\": \"l1\", \"from_node\": \"p\", \"from_pin\": \"y\", \"to_node\": \"d\", \"to_pin\": \"value\"}]}}",
+      "engine_reply": "{\"ok\": true, \"tool\": \"nodeflow\", \"nodes\": {\"a\": {\"in\": {}, \"out\": {\"value\": 1.0}, \"flags\": [], \"error\": null}, \"d\": {\"in\": {}, \"out\": {}, \"flags\": [\"undetermined\"], \"error\": \"웹 미지원 노드의 값을 받습니다 — 데스크톱 노드 편집기에서 계산하세요.\"}}, \"unsupported\": [\"p\"], \"warnings\": [], \"app_version\": \"0.1.0\"}"
+    },
+    {
+      "name": "w28_default_style_project_without_off",
+      "project": "{\"format\": \"odyssey-selector-project\", \"format_version\": 1, \"graph\": {\"nodes\": [{\"id\": \"a\", \"kind\": \"number\", \"params\": {\"value\": 3.0}}, {\"id\": \"b\", \"kind\": \"number\", \"params\": {\"value\": 4.0}}, {\"id\": \"s\", \"kind\": \"add\"}, {\"id\": \"d\", \"kind\": \"display\"}], \"links\": [{\"id\": \"l1\", \"from_node\": \"a\", \"from_pin\": \"value\", \"to_node\": \"s\", \"to_pin\": \"a\"}, {\"id\": \"l2\", \"from_node\": \"b\", \"from_pin\": \"value\", \"to_node\": \"s\", \"to_pin\": \"b\"}, {\"id\": \"l3\", \"from_node\": \"s\", \"from_pin\": \"result\", \"to_node\": \"d\", \"to_pin\": \"value\"}]}}",
+      "engine_reply": "{\"ok\": true, \"tool\": \"nodeflow\", \"nodes\": {\"a\": {\"in\": {}, \"out\": {\"value\": 3.0}, \"flags\": [], \"error\": null}, \"b\": {\"in\": {}, \"out\": {\"value\": 4.0}, \"flags\": [], \"error\": null}, \"s\": {\"in\": {\"a\": 3.0, \"b\": 4.0}, \"out\": {\"result\": 7.0}, \"flags\": [], \"error\": null}, \"d\": {\"in\": {\"value\": 7.0}, \"out\": {}, \"flags\": [], \"error\": null}}, \"unsupported\": [], \"warnings\": [], \"app_version\": \"0.1.0\"}"
+    }
+  ],
+  "engine_commit": "b3e70c261bc71cd996a11b55ac09dc5e495d31de"
+}

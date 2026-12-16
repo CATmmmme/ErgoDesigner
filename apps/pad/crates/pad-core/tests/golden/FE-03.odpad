@@ -1,0 +1,111 @@
+{
+  "id": "golden-fe-03",
+  "meta": {
+    "title": "골든 FE-03 — 외팔보 균일 분포 하중(3D 고체) — 끝 처짐 대 Timoshenko 보",
+    "format_version": {
+      "major": 1,
+      "minor": 7
+    },
+    "units_system": "SI"
+  },
+  "sections": [
+    {
+      "id": "main",
+      "name": "외팔보 균일 분포 하중(3D 고체) — 끝 처짐 대 Timoshenko 보",
+      "kind": "flow",
+      "regions": [
+        {
+          "id": "src",
+          "type": "text",
+          "calc_on": false,
+          "body": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "FE-03 외팔보 균일 분포 하중 끝 처짐(Timoshenko 보). 굽힘 qL⁴/(8EI): Timoshenko & Gere, Mechanics of Materials (쪽 미확인 — 솔버 사례 sources). 전단 qL²/(2κGA), 직사각 단면 κ = 10(1+ν)/(12+11ν): Cowper, J. Appl. Mech. 33(2) 335–340 (1966). G = E/(2(1+ν)), I = bh³/12 (표준식)."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "L_beam",
+          "type": "math",
+          "calc_on": true,
+          "source": "L_beam := 100 mm"
+        },
+        {
+          "id": "b",
+          "type": "math",
+          "calc_on": true,
+          "source": "b := 10 mm"
+        },
+        {
+          "id": "h_beam",
+          "type": "math",
+          "calc_on": true,
+          "source": "h_beam := 10 mm"
+        },
+        {
+          "id": "q",
+          "type": "math",
+          "calc_on": true,
+          "source": "q := 1 N/mm"
+        },
+        {
+          "id": "E",
+          "type": "math",
+          "calc_on": true,
+          "source": "E := 210000 MPa"
+        },
+        {
+          "id": "nu",
+          "type": "math",
+          "calc_on": true,
+          "source": "nu := 0.3"
+        },
+        {
+          "id": "I_area",
+          "type": "math",
+          "calc_on": true,
+          "source": "I_area := b*h_beam^3/12"
+        },
+        {
+          "id": "G_shear",
+          "type": "math",
+          "calc_on": true,
+          "source": "G_shear := E/(2*(1 + nu))"
+        },
+        {
+          "id": "kappa",
+          "type": "math",
+          "calc_on": true,
+          "source": "kappa := 10*(1 + nu)/(12 + 11*nu)"
+        },
+        {
+          "id": "bend",
+          "type": "math",
+          "calc_on": true,
+          "source": "bend := q*L_beam^4/(8*E*I_area)"
+        },
+        {
+          "id": "shear",
+          "type": "math",
+          "calc_on": true,
+          "source": "shear := q*L_beam^2/(2*kappa*G_shear*b*h_beam)"
+        },
+        {
+          "id": "tip_deflection",
+          "type": "math",
+          "calc_on": true,
+          "source": "tip_deflection := bend + shear"
+        }
+      ]
+    }
+  ]
+}

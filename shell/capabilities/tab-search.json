@@ -1,0 +1,13 @@
+{
+  "identifier": "tab-search",
+  "description": "찾기 탭 웹뷰(tab-search)만(R0726 연동 3단계): 한 곳에서 찾기(ergo_search)·Esc 로 이전 탭으로(ergo_search_back)·결과 누르면 건너가기(ergo_open). 링크 복사(ergo_link_of)·미리보기·폴더 설정 같은 다른 껍데기 명령은 없다 — 사내 요청·자료의 결과가 이 PC 밖으로 나가는 길을 이 탭에 두지 않는다.",
+  "webviews": [
+    "tab-search"
+  ],
+  "permissions": [
+    "allow-page-report",
+    "allow-ergo-open",
+    "allow-ergo-search",
+    "allow-ergo-search-back"
+  ]
+}

@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-perf-enabled"
+description = "Enables the perf_enabled command without any pre-configured scope."
+commands.allow = ["perf_enabled"]
+
+[[permission]]
+identifier = "deny-perf-enabled"
+description = "Denies the perf_enabled command without any pre-configured scope."
+commands.deny = ["perf_enabled"]

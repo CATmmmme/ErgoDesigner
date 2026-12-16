@@ -1,0 +1,12 @@
+[package]
+name = "pad-parse"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[dependencies]
+# XID_Start·XID_Continue 판정(grammar.md §6) — std 에 없다. 의존 없음·MIT/Apache.
+unicode-ident = "1.0.27"
+# 이름 NFC 정규화(grammar.md §12-11) [사용자 2026-11-03] — MIT/Apache-2.0, 표는 Unicode-3.0.
+unicode-normalization = "=0.1.26"

@@ -1,0 +1,88 @@
+{
+  "version": 1,
+  "columns": "3",
+  "size": "크게",
+  "메모": {
+    "남기기": [
+      1,
+      2,
+      {
+        "a": null
+      }
+    ]
+  },
+  "categories": [
+    {
+      "name": "업무",
+      "items": [
+        {
+          "name": "도면 폴더",
+          "kind": "folder",
+          "target": "D:\\자료\\도면",
+          "args": "",
+          "workdir": "",
+          "badge": "",
+          "id": "s00000010"
+        },
+        {
+          "name": "계산기",
+          "kind": "file",
+          "target": "C:\\프로그램\\계산기.exe",
+          "args": "--빠른",
+          "workdir": "C:\\프로그램",
+          "badge": "계",
+          "note": "자주 씀\n두 줄째",
+          "id": "s00000020",
+          "label": "red"
+        },
+        {
+          "name": "포털",
+          "kind": "url",
+          "target": "intranet.example.com",
+          "args": "",
+          "workdir": "",
+          "badge": "",
+          "id": "s00000030",
+          "icon": {
+            "kind": "badge",
+            "text": "포",
+            "color": "#12ab9f"
+          }
+        },
+        {
+          "name": "명령",
+          "kind": "cmd",
+          "target": "tool.exe --옵션",
+          "args": "",
+          "workdir": "",
+          "badge": "",
+          "id": "s00000040",
+          "icon": {
+            "kind": "file",
+            "path": "C:\\Windows\\System32\\shell32.dll",
+            "index": 4,
+            "copy": "s0000004.png"
+          }
+        }
+      ]
+    },
+    {
+      "name": "참고 자료 🙂",
+      "items": [
+        {
+          "name": "긴 이름 긴 이름 긴 이름 긴 이름 긴 이름 긴 이름 긴 이름 긴 이름 긴 이름 긴 이름 긴 이름 긴 이름 ",
+          "kind": "file",
+          "target": "매뉴얼.pdf",
+          "args": "",
+          "workdir": "",
+          "badge": "",
+          "id": "s00000050"
+        }
+      ]
+    },
+    {
+      "name": "비어 있음",
+      "items": []
+    }
+  ]
+}

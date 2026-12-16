@@ -1,0 +1,20 @@
+{
+  "id": "blink-v1",
+  "model": "minishlab/blink-multilingual-64M-int8 (어휘 가지치기판 — scripts/embed_model.py build)",
+  "license": "MIT",
+  "dim": 256,
+  "files": [
+    {"name": "config.json", "bytes": 86, "sha256": "829feadfefd9a20c0b23995cbc0d946b49c9b52f055580576d9f305facc55280"},
+    {"name": "model.safetensors", "bytes": 32165976, "sha256": "4f3132a57c91fa06620bd3a2fb36f5b8b64750dca9852370e003bcc1b5cfdb3f"},
+    {"name": "tokenizer.json", "bytes": 2136555, "sha256": "47db66b8280a43b076366dcf14c79bcfb96d47be3f06e1f3c9235cf9da32e3dc"}
+  ],
+  "asset": {"name": "ergo-model-blink-v1.zip"},
+  "source": {
+    "repo": "https://huggingface.co/minishlab/blink-multilingual-64M-int8",
+    "files": [
+      {"name": "config.json", "bytes": 86, "sha256": "829feadfefd9a20c0b23995cbc0d946b49c9b52f055580576d9f305facc55280"},
+      {"name": "model.safetensors", "bytes": 64000088, "sha256": "728507cfe6788644c6186c18d883c3804468cd14fa317d938a596c12b34df88d"},
+      {"name": "tokenizer.json", "bytes": 11647800, "sha256": "ef35c27d219591f17dede1e0c14f4c5b9ccf5240faad4b1bb24bcbf51470b97d"}
+    ]
+  }
+}

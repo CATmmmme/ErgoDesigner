@@ -1,0 +1,241 @@
+{
+  "id": "library-beam-cantilever_end_point",
+  "meta": {
+    "title": "보 계산 블록 — 외팔보 · 자유단 집중하중",
+    "format_version": {
+      "major": 1,
+      "minor": 7
+    },
+    "units_system": "SI"
+  },
+  "sections": [
+    {
+      "id": "def",
+      "name": "블록 정의 — 외팔보 · 자유단 집중하중",
+      "kind": "flow",
+      "regions": [
+        {
+          "id": "note",
+          "type": "text",
+          "calc_on": false,
+          "body": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "heading",
+                "attrs": {
+                  "level": 1
+                },
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "보 계산 — 외팔보 · 자유단 집중하중"
+                  }
+                ]
+              },
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "외팔보 · 자유단 집중하중 — 블록 정의. 이 구역의 줄(위→아래)이 블록의 입력과 결과다. 입력은 P·L·E·I·c(또는 Z 를 직접), 결과는 R(반력)·M_max(최대 굽힘모멘트)·delta_max(최대 처짐)·sigma_max(최대 굽힘응력)이고, 인스턴스에서 `인스턴스.이름` 으로 읽는다. 하중은 자유단 집중하중 P(하중 방향 +)."
+                  }
+                ]
+              },
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "적용 범위 — 외팔보(한쪽 고정단), 자유단 집중하중 한 개. 선형 탄성 재료, 균일 단면(EI 일정), 미소 처짐(처짐이 지간에 견줘 작음), 오일러-베르누이 보 이론(전단 변형 무시 — 지간이 단면 높이의 대략 10배 이상일 때), 대칭 굽힘(비틀림·비대칭 굽힘 없음), 정적 하중, 자중은 하중에 넣어 줘야 한다. 짧고 두꺼운 보·소성 구간·큰 처짐·동하중에는 쓰지 않는다. sigma_max 는 굽힘 응력만이다(전단 응력·집중 응력·좌굴 제외)."
+                  }
+                ]
+              },
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "부호와 위치 — P 이 양(보를 누르는 방향)이면 R·M_max·delta_max 도 양이고, 하중을 음수로 주면 같은 크기의 음수(반대 방향 하중)가 된다. sigma_max 는 |M_max|/Z 라 늘 0 이상이다. M_max 는 고정단, delta_max 는 자유단에서 일어난다. R 은 고정단 전단 반력, M_max 는 고정단 반력 모멘트의 크기. 입력 L·E·I·c 가 0 이하이거나 Z 를 직접 넣은 값이 0 이하이면 오류 값이 나온다(E 와 I 는 따로 0 보다 커야 하고, c 는 Z := I / c 를 쓸 때, Z 는 계산값이든 직접 입력이든 0 보다 커야 한다)."
+                  }
+                ]
+              },
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "출처 — 식마다 아래 수식 줄의 메모에 교재·식 번호·표 행·URL·조회일이 적혀 있다. 교재 둘은 공개 교재(Lord 외, Roylance 모두 CC BY-NC-SA 4.0)이고 웹 교재라 쪽 번호가 없다. 사내 자료·유료 팩 자료는 쓰지 않았다. 단면 성질은 입력값이며 형강 표는 LB1(`lib()`)로 읽어 넣을 수 있다."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "in_P",
+          "type": "math",
+          "calc_on": true,
+          "source": "P := 1 kN",
+          "memo": "입력: 집중하중. 하중이 보를 누르는 방향이 +, 음수는 반대 방향(위로 향함). 단위는 힘. (기본값은 이 문서의 시험용 예제 값 [AI 제안])"
+        },
+        {
+          "id": "in_L",
+          "type": "math",
+          "calc_on": true,
+          "source": "L := 2 m",
+          "memo": "입력: 지간(보 길이). 0 보다 커야 한다. (기본값은 이 문서의 시험용 예제 값 [AI 제안])"
+        },
+        {
+          "id": "in_E",
+          "type": "math",
+          "calc_on": true,
+          "source": "E := 200 GPa",
+          "memo": "입력: 종탄성계수 — 재료값. 단위는 압력. (기본값은 이 문서의 시험용 예제 값 [AI 제안])"
+        },
+        {
+          "id": "in_I",
+          "type": "math",
+          "calc_on": true,
+          "source": "I := 1e7 mm^4",
+          "memo": "입력: 굽힘축에 대한 단면 이차 모멘트. 단위는 길이⁴. 형강 표 값은 LB1 `lib(표, 행, 열)` 로 읽어 넣을 수 있다. (기본값은 이 문서의 시험용 예제 값 [AI 제안])"
+        },
+        {
+          "id": "in_c",
+          "type": "math",
+          "calc_on": true,
+          "source": "c := 50 mm",
+          "memo": "입력: 중립축에서 가장 먼 섬유까지의 거리. 아래 Z := I / c 에 쓰이고, Z 를 직접 입력하면 쓰이지 않는다. (기본값은 이 문서의 시험용 예제 값 [AI 제안])"
+        },
+        {
+          "id": "lc",
+          "type": "math",
+          "calc_on": true,
+          "source": "Lc := if(L > 0 m, L, 1 m / 0)",
+          "memo": "검사: 지간이 0 이하이면 `1 m / 0` 으로 0 나누기 오류가 나서 이 줄과 이 값을 쓰는 결과가 모두 오류가 된다(식이 아니라 입력 검사) [AI 제안]."
+        },
+        {
+          "id": "ei",
+          "type": "math",
+          "calc_on": true,
+          "source": "EI := if(E > 0 Pa and I > 0 m^4, E * I, 1 N*m^2 / 0)",
+          "memo": "검사: E 또는 I 가 0 이하이면(둘이 모두 음수여도) 0 나누기 오류가 나서 처짐이 오류가 된다. E 와 I 를 따로 본다(식이 아니라 입력 검사) [AI 제안]."
+        },
+        {
+          "id": "r",
+          "type": "math",
+          "calc_on": true,
+          "source": "R := P",
+          "memo": "출처: Roylance, Mechanics of Materials(MIT OCW, Engineering LibreTexts, CC BY-NC-SA 4.0) 4.1절 그림 2(고정단 보의 자유단 하중) — 전단력 V = −P 로 일정, 벽 반력의 크기는 P. https://eng.libretexts.org/Bookshelves/Mechanical_Engineering/Mechanics_of_Materials_(Roylance)/04%3A_Bending/4.01%3A_Shear_and_Bending_Moment_Diagrams (조회 2026-11-15)."
+        },
+        {
+          "id": "mmax",
+          "type": "math",
+          "calc_on": true,
+          "source": "M_max := P * Lc",
+          "memo": "출처: Roylance, Mechanics of Materials(MIT OCW, Engineering LibreTexts, CC BY-NC-SA 4.0) 4.1절 그림 2 — M(x) = P x (x 는 자유단에서 잰 거리), 벽에서 x = L 이라 P L. https://eng.libretexts.org/Bookshelves/Mechanical_Engineering/Mechanics_of_Materials_(Roylance)/04%3A_Bending/4.01%3A_Shear_and_Bending_Moment_Diagrams (조회 2026-11-15). 최대 모멘트는 고정단."
+        },
+        {
+          "id": "dmax",
+          "type": "math",
+          "calc_on": true,
+          "source": "delta_max := P * Lc^3 / (3 * EI)",
+          "memo": "출처: Lord·Richardson·Davison·Dillard, Strength of Materials(Virginia Tech, Engineering LibreTexts, CC BY-NC-SA 4.0) 부록 B 'Slope and Deflection Tables' — 외팔보 끝 집중하중 행, 인쇄식 y_max = −PL³/3EI. https://eng.libretexts.org/Bookshelves/Mechanical_Engineering/Strength_of_Materials/16%3A_Appendices/16.02%3A_Slope_and_Deflection_Tables (조회 2026-11-15; 웹 교재라 쪽 번호가 없어 표 행으로 가리킨다). 표의 y_max 부호(−)는 아래 방향 좌표 규약이고, 이 블록은 하중 방향을 +로 둔 값을 낸다. 자유단."
+        },
+        {
+          "id": "z",
+          "type": "math",
+          "calc_on": true,
+          "source": "Z := I / c",
+          "memo": "출처: Lord·Richardson·Davison·Dillard, Strength of Materials(Virginia Tech, Engineering LibreTexts, CC BY-NC-SA 4.0) 식 9.3 S = I/c. https://jrgrohs.github.io/StrengthofMaterials/Chapter%209.html (조회 2026-11-15). Z 를 입력으로 직접 덮어쓰면 I·c 는 쓰이지 않는다."
+        },
+        {
+          "id": "zc",
+          "type": "math",
+          "calc_on": true,
+          "source": "Zc := if(Z > 0 m^3, Z, 1 m^3 / 0)",
+          "memo": "검사: 단면계수(계산한 Z 든 직접 넣은 Z 든)가 0 이하이면 0 나누기 오류가 나서 응력이 오류가 된다. c 가 음수이면 Z := I / c 가 음수라 여기서 걸린다(식이 아니라 입력 검사) [AI 제안]."
+        },
+        {
+          "id": "smax",
+          "type": "math",
+          "calc_on": true,
+          "source": "sigma_max := abs(M_max) / Zc",
+          "memo": "출처: Lord·Richardson·Davison·Dillard, Strength of Materials(Virginia Tech, Engineering LibreTexts, CC BY-NC-SA 4.0) 식 9.1 σ_max = Mc/I 와 식 9.3 S = I/c (9장 '굽힘 하중') — σ_max = M_max/Z, 크기만 낸다(부호 없음). https://jrgrohs.github.io/StrengthofMaterials/Chapter%209.html (조회 2026-11-15). Z 는 단면계수 S 와 같은 양이다."
+        }
+      ],
+      "children": []
+    },
+    {
+      "id": "ex",
+      "name": "예제",
+      "kind": "flow",
+      "regions": [
+        {
+          "id": "ex_note",
+          "type": "text",
+          "calc_on": false,
+          "body": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "heading",
+                "attrs": {
+                  "level": 1
+                },
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "예제(골든)"
+                  }
+                ]
+              },
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "아래 인스턴스는 블록을 그대로 부르는 예제이며, 이 문서의 시험이 결과를 인쇄 자릿수까지 견준다. 입력을 고치면 인스턴스 결과가 바뀐다."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "ex1_t",
+          "type": "text",
+          "calc_on": false,
+          "body": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "ex1: 손계산 예제(인쇄 예제 아님): P = 1 kN, L = 2 m, E = 200 GPa, I = 1×10⁷ mm⁴, c = 50 mm → R = 1 kN, M_max = 2 kN·m, δ_max = 1000·2³/(3·2×10⁶) = 1.3333×10⁻³ m, σ_max = 2 kN·m/(2×10⁻⁴ m³) = 10 MPa."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "ex1",
+          "type": "block",
+          "calc_on": true,
+          "def": "def",
+          "inputs": {
+            "P": "1 kN",
+            "L": "2 m",
+            "E": "200 GPa",
+            "I": "1e7 mm^4",
+            "c": "50 mm"
+          }
+        }
+      ],
+      "children": []
+    }
+  ]
+}

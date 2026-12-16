@@ -1,0 +1,77 @@
+{
+  "id": "merge-thk",
+  "meta": {
+    "title": "합친 팩 시험 — 부품 팩의 THK 도구",
+    "format_version": {
+      "major": 1,
+      "minor": 7
+    },
+    "units_system": "SI"
+  },
+  "sections": [
+    {
+      "id": "s1",
+      "name": "합친 팩 시험 — 부품 팩의 THK 도구",
+      "kind": "flow",
+      "regions": [
+        {
+          "id": "note",
+          "type": "text",
+          "calc_on": false,
+          "body": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "팩 합치기(R0716 ①-D) 시험용 표본 — 지어낸 입력 값뿐이다. 팩을 합치기 전과 뒤에 같은 결과가 나오는지만 견주며, 카탈로그 값은 이 파일에 없다."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "bs",
+          "type": "selector",
+          "calc_on": true,
+          "tool_id": "ballscrew",
+          "inputs": {
+            "orientation": "\"horizontal\"",
+            "mounting": "\"fixed_supported\"",
+            "mass_kg": "60 kg",
+            "speed_m_s": "0.5 m/s",
+            "stroke_mm": "400 mm",
+            "support_span_mm": "500 mm",
+            "cycles_per_min": "10/min",
+            "accel_time_s": "0.1 s",
+            "external_force_N": "0 N",
+            "mu": "0.01",
+            "required_life_h": "20000 h"
+          }
+        },
+        {
+          "id": "lg",
+          "type": "selector",
+          "calc_on": true,
+          "tool_id": "lmguide",
+          "inputs": {
+            "mount_type": "\"4_block\"",
+            "mass_kg": "40 kg",
+            "l0_mm": "200 mm",
+            "l1_mm": "150 mm",
+            "l2_mm": "0 mm",
+            "l3_mm": "0 mm",
+            "stroke_mm": "500 mm",
+            "cycles_per_min": "10/min",
+            "speed_m_s": "0.5 m/s",
+            "required_life_h": "20000 h"
+          }
+        }
+      ],
+      "children": []
+    }
+  ]
+}

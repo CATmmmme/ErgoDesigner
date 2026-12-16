@@ -1,0 +1,93 @@
+{
+  "id": "golden-fe-12",
+  "meta": {
+    "title": "골든 FE-12 — 직사각 박판 b/a = 2 4변 고정 균일 압력 — 중앙 처짐(α = 0.00253296)",
+    "format_version": {
+      "major": 1,
+      "minor": 7
+    },
+    "units_system": "SI"
+  },
+  "sections": [
+    {
+      "id": "main",
+      "name": "직사각 박판 b/a = 2 4변 고정 균일 압력 — 중앙 처짐(α = 0.00253296)",
+      "kind": "flow",
+      "regions": [
+        {
+          "id": "src",
+          "type": "text",
+          "calc_on": false,
+          "body": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "FE-12 직사각 b/a = 2 4변 고정(CCCC) — Batista Table 5a α = 0.00253296 (Timoshenko Table 35 p.161 은 0.00254), a 는 짧은 변. 판 중앙 처짐 w = α·q·a⁴/D, D = E t³/(12(1−ν²)) — Timoshenko & Woinowsky-Krieger, Theory of Plates and Shells 2nd ed. (McGraw-Hill 1959). α 는 Batista(2010) arXiv:1001.3016 표 값(소수 여덟 자리, 솔버 사례 title·sources.where): 0.00253296."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "a",
+          "type": "math",
+          "calc_on": true,
+          "source": "a := 1000 mm"
+        },
+        {
+          "id": "b_long",
+          "type": "math",
+          "calc_on": true,
+          "source": "b_long := 2000 mm"
+        },
+        {
+          "id": "t",
+          "type": "math",
+          "calc_on": true,
+          "source": "t := 10 mm"
+        },
+        {
+          "id": "q",
+          "type": "math",
+          "calc_on": true,
+          "source": "q := 0.01 MPa"
+        },
+        {
+          "id": "E",
+          "type": "math",
+          "calc_on": true,
+          "source": "E := 210000 MPa"
+        },
+        {
+          "id": "nu",
+          "type": "math",
+          "calc_on": true,
+          "source": "nu := 0.3"
+        },
+        {
+          "id": "alpha",
+          "type": "math",
+          "calc_on": true,
+          "source": "alpha := 0.00253296"
+        },
+        {
+          "id": "D_plate",
+          "type": "math",
+          "calc_on": true,
+          "source": "D_plate := E*t^3/(12*(1 - nu^2))"
+        },
+        {
+          "id": "w_center",
+          "type": "math",
+          "calc_on": true,
+          "source": "w_center := alpha*q*a^4/D_plate"
+        }
+      ]
+    }
+  ]
+}

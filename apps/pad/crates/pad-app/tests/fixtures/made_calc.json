@@ -1,0 +1,394 @@
+{
+ "verdict": "ok",
+ "verdict_label": "충족",
+ "verdict_color": "ok",
+ "complete": true,
+ "headline": "TEST 9999-9.9ZZZ9+999LX9Z 은(는) 이 조건에서 사용할 수 있습니다 - 가장 빠듯한 점검: 움직이는 거리 ≤ 표 거리",
+ "big_number": {
+  "label": "움직이는 거리 ≤ 표 거리",
+  "value": 1.0,
+  "text": "1",
+  "limit_text": "≤ 1",
+  "ratio": 1.0,
+  "color": "ok",
+  "item_key": "stroke"
+ },
+ "items": [
+  {
+   "key": "buckling",
+   "name": "휨 하중 Wmax ≤ Q1",
+   "value": 300.0,
+   "allowed": 6000.0,
+   "unit": "N",
+   "ratio": 0.05,
+   "status": "pass",
+   "status_label": "통과",
+   "note": "휨 판정은 여러 구간의 가장 큰 절댓값을 당김·누름 구분 없이 쓴다(지어낸 설명 글).",
+   "value_text": "300",
+   "allowed_text": "6,000",
+   "comparison": "le",
+   "scope": {
+    "mounting": "한쪽 고정 - 한쪽 받침",
+    "phase": "max"
+   },
+   "required": true,
+   "value_state": "finite",
+   "utilization": 0.05,
+   "source_refs": [
+    {
+     "formula_id": "X9-10-(0-1)",
+     "page_pdf": 10,
+     "page_printed": "X9-10",
+     "file": "999-9K_99_MadeUpCatalog.pdf"
+    },
+    {
+     "formula_id": "X9-11-(1-1)",
+     "page_pdf": 11,
+     "page_printed": "X9-11",
+     "file": "999-9K_99_MadeUpCatalog.pdf"
+    },
+    {
+     "formula_id": "X9-12-(2-1)",
+     "page_pdf": 12,
+     "page_printed": "X9-12",
+     "file": "999-9K_99_MadeUpCatalog.pdf"
+    },
+    {
+     "formula_id": "X9-13-(3-1)",
+     "page_pdf": 13,
+     "page_printed": "X9-13",
+     "file": "999-9K_99_MadeUpCatalog.pdf"
+    },
+    {
+     "formula_id": "X9-14-(4-1)",
+     "page_pdf": 14,
+     "page_printed": "X9-14",
+     "file": "999-9K_99_MadeUpCatalog.pdf"
+    },
+    {
+     "formula_id": "X9-15-(5-1)",
+     "page_pdf": 15,
+     "page_printed": "X9-15",
+     "file": "999-9K_99_MadeUpCatalog.pdf"
+    },
+    {
+     "formula_id": "X9-16-(6-1)",
+     "page_pdf": 16,
+     "page_printed": "X9-16",
+     "file": "999-9K_99_MadeUpCatalog.pdf"
+    }
+   ]
+  },
+  {
+   "key": "tensile",
+   "name": "허용 당김·누름 하중 Wmax ≤ Q2",
+   "value": 300.0,
+   "allowed": 15000.0,
+   "unit": "N",
+   "ratio": 0.02,
+   "status": "pass",
+   "status_label": "통과",
+   "note": "",
+   "value_text": "300",
+   "allowed_text": "15,000",
+   "comparison": "le",
+   "scope": {
+    "mounting": "한쪽 고정 - 한쪽 받침",
+    "phase": "max"
+   },
+   "required": true,
+   "value_state": "finite",
+   "utilization": 0.02,
+   "source_refs": [
+    {
+     "formula_id": "X9-10-(0-1)",
+     "page_pdf": 10,
+     "page_printed": "X9-10",
+     "file": "999-9K_99_MadeUpCatalog.pdf"
+    },
+    {
+     "formula_id": "X9-11-(1-1)",
+     "page_pdf": 11,
+     "page_printed": "X9-11",
+     "file": "999-9K_99_MadeUpCatalog.pdf"
+    },
+    {
+     "formula_id": "X9-12-(2-1)",
+     "page_pdf": 12,
+     "page_printed": "X9-12",
+     "file": "999-9K_99_MadeUpCatalog.pdf"
+    },
+    {
+     "formula_id": "X9-13-(3-1)",
+     "page_pdf": 13,
+     "page_printed": "X9-13",
+     "file": "999-9K_99_MadeUpCatalog.pdf"
+    },
+    {
+     "formula_id": "X9-14-(4-1)",
+     "page_pdf": 14,
+     "page_printed": "X9-14",
+     "file": "999-9K_99_MadeUpCatalog.pdf"
+    },
+    {
+     "formula_id": "X9-15-(5-1)",
+     "page_pdf": 15,
+     "page_printed": "X9-15",
+     "file": "999-9K_99_MadeUpCatalog.pdf"
+    },
+    {
+     "formula_id": "X9-16-(6-1)",
+     "page_pdf": 16,
+     "page_printed": "X9-16",
+     "file": "999-9K_99_MadeUpCatalog.pdf"
+    }
+   ]
+  },
+  {
+   "key": "rpm",
+   "name": "회전수 N ≤ 허용 회전수",
+   "value": 2000.0,
+   "allowed": 4000.0,
+   "unit": "min⁻¹",
+   "ratio": 0.5,
+   "status": "pass",
+   "status_label": "통과",
+   "note": "허용 회전수 = 표(MADE_UP.json allowable_speed_min-1 열, 지어낸 이름). 요구 회전수 = 60000·V/P(식 (1), 감속비 1).",
+   "value_text": "2,000",
+   "allowed_text": "4,000",
+   "comparison": "le",
+   "scope": {
+    "mounting": "한쪽 고정 - 한쪽 받침",
+    "phase": "max"
+   },
+   "required": true,
+   "value_state": "finite",
+   "utilization": 0.5,
+   "source_refs": [
+    {
+     "formula_id": "시험 치수표 TEST 9999-9.9ZZZ9+999LX9Z",
+     "page_pdf": 99,
+     "page_printed": "X9-99",
+     "file": "999-9K_99_MadeUpCatalog.pdf"
+    },
+    {
+     "formula_id": "X9-11-(1-1)",
+     "page_pdf": 11,
+     "page_printed": "X9-11",
+     "file": "999-9K_99_MadeUpCatalog.pdf"
+    }
+   ]
+  },
+  {
+   "key": "stroke",
+   "name": "움직이는 거리 ≤ 표 거리",
+   "value": 400.0,
+   "allowed": 400.0,
+   "unit": "mm",
+   "ratio": 1.0,
+   "status": "pass",
+   "status_label": "통과",
+   "note": "표 거리를 이 형번의 상한으로 읽었다.",
+   "value_text": "400",
+   "allowed_text": "400",
+   "comparison": "le",
+   "scope": {
+    "mounting": "한쪽 고정 - 한쪽 받침",
+    "phase": "max"
+   },
+   "required": true,
+   "value_state": "finite",
+   "utilization": 1.0,
+   "source_refs": [
+    {
+     "formula_id": "시험 치수표 TEST 9999-9.9ZZZ9+999LX9Z",
+     "page_pdf": 99,
+     "page_printed": "X9-99",
+     "file": "999-9K_99_MadeUpCatalog.pdf"
+    }
+   ]
+  },
+  {
+   "key": "life",
+   "name": "수명 Lh (요구 수명 없음)",
+   "value": 123456.0,
+   "allowed": null,
+   "unit": "h",
+   "ratio": null,
+   "status": "info",
+   "status_label": "참고",
+   "note": "흔들림 계수를 넣은 값. 넣지 않으면 1,234,567 h.",
+   "value_text": "123,456",
+   "allowed_text": "-",
+   "comparison": null,
+   "scope": {
+    "mounting": "한쪽 고정 - 한쪽 받침",
+    "phase": "max"
+   },
+   "required": false,
+   "value_state": "finite",
+   "utilization": null,
+   "source_refs": [
+    {
+     "formula_id": "X9-11-(1-1)",
+     "page_pdf": 11,
+     "page_printed": "X9-11",
+     "file": "999-9K_99_MadeUpCatalog.pdf"
+    },
+    {
+     "formula_id": "X9-12-(2-1)",
+     "page_pdf": 12,
+     "page_printed": "X9-12",
+     "file": "999-9K_99_MadeUpCatalog.pdf"
+    },
+    {
+     "formula_id": "X9-13-(3-1)",
+     "page_pdf": 13,
+     "page_printed": "X9-13",
+     "file": "999-9K_99_MadeUpCatalog.pdf"
+    }
+   ]
+  },
+  {
+   "key": "torque_other",
+   "name": "T4 기타(받침·밀봉)",
+   "value": null,
+   "allowed": null,
+   "unit": "N·mm",
+   "ratio": null,
+   "status": "info",
+   "status_label": "참고",
+   "note": "표 값 없음(-). 합계에서 0으로 취급한다(지어낸 설명).",
+   "value_text": "-",
+   "allowed_text": "-",
+   "comparison": null,
+   "scope": {
+    "mounting": "한쪽 고정 - 한쪽 받침",
+    "phase": "max"
+   },
+   "required": false,
+   "value_state": "unavailable",
+   "utilization": null,
+   "source_refs": [
+    {
+     "formula_id": "X9-14-(4-1)",
+     "page_pdf": 14,
+     "page_printed": "X9-14",
+     "file": "999-9K_99_MadeUpCatalog.pdf"
+    }
+   ]
+  },
+  {
+   "key": "torque_accel",
+   "name": "빨라질 때 TK",
+   "value": 456.789,
+   "allowed": null,
+   "unit": "N·mm",
+   "ratio": null,
+   "status": "info",
+   "status_label": "참고",
+   "note": "참고값 - 판정에 쓰지 않음.",
+   "value_text": "456.789",
+   "allowed_text": "-",
+   "comparison": null,
+   "scope": {
+    "mounting": "한쪽 고정 - 한쪽 받침",
+    "phase": "max"
+   },
+   "required": false,
+   "value_state": "finite",
+   "utilization": null,
+   "source_refs": [
+    {
+     "formula_id": "X9-10-(0-1)",
+     "page_pdf": 10,
+     "page_printed": "X9-10",
+     "file": "999-9K_99_MadeUpCatalog.pdf"
+    },
+    {
+     "formula_id": "X9-11-(1-1)",
+     "page_pdf": 11,
+     "page_printed": "X9-11",
+     "file": "999-9K_99_MadeUpCatalog.pdf"
+    },
+    {
+     "formula_id": "X9-12-(2-1)",
+     "page_pdf": 12,
+     "page_printed": "X9-12",
+     "file": "999-9K_99_MadeUpCatalog.pdf"
+    },
+    {
+     "formula_id": "X9-13-(3-1)",
+     "page_pdf": 13,
+     "page_printed": "X9-13",
+     "file": "999-9K_99_MadeUpCatalog.pdf"
+    }
+   ]
+  },
+  {
+   "key": "torque_decel",
+   "name": "느려질 때 Tg",
+   "value": -345.678,
+   "allowed": null,
+   "unit": "N·mm",
+   "ratio": null,
+   "status": "info",
+   "status_label": "참고",
+   "note": "참고값 - 판정에 쓰지 않음.",
+   "value_text": "-345.678",
+   "allowed_text": "-",
+   "comparison": null,
+   "scope": {
+    "mounting": "한쪽 고정 - 한쪽 받침",
+    "phase": "max"
+   },
+   "required": false,
+   "value_state": "finite",
+   "utilization": null,
+   "source_refs": [
+    {
+     "formula_id": "X9-10-(0-1)",
+     "page_pdf": 10,
+     "page_printed": "X9-10",
+     "file": "999-9K_99_MadeUpCatalog.pdf"
+    },
+    {
+     "formula_id": "X9-11-(1-1)",
+     "page_pdf": 11,
+     "page_printed": "X9-11",
+     "file": "999-9K_99_MadeUpCatalog.pdf"
+    },
+    {
+     "formula_id": "X9-12-(2-1)",
+     "page_pdf": 12,
+     "page_printed": "X9-12",
+     "file": "999-9K_99_MadeUpCatalog.pdf"
+    },
+    {
+     "formula_id": "X9-13-(3-1)",
+     "page_pdf": 13,
+     "page_printed": "X9-13",
+     "file": "999-9K_99_MadeUpCatalog.pdf"
+    }
+   ]
+  }
+ ],
+ "notes": [
+  "해석(E-01, docs/reviews/2026-01-01_made_up_formula_notes.md): 부호가 섞여 있으면 구간마다 절댓값을 쓴다 — 지어낸 해석 메모이며 긴 낱말 allowable_speed_min-1 을 섞었다.",
+  "해석(E-02, docs/reviews/2026-01-01_made_up_formula_notes.md): 부호가 섞여 있으면 구간마다 절댓값을 쓴다 — 지어낸 해석 메모이며 긴 낱말 allowable_speed_min-1 을 섞었다.",
+  "해석(E-03, docs/reviews/2026-01-01_made_up_formula_notes.md): 부호가 섞여 있으면 구간마다 절댓값을 쓴다 — 지어낸 해석 메모이며 긴 낱말 allowable_speed_min-1 을 섞었다.",
+  "해석(E-04, docs/reviews/2026-01-01_made_up_formula_notes.md): 부호가 섞여 있으면 구간마다 절댓값을 쓴다 — 지어낸 해석 메모이며 긴 낱말 allowable_speed_min-1 을 섞었다.",
+  "해석(E-05, docs/reviews/2026-01-01_made_up_formula_notes.md): 부호가 섞여 있으면 구간마다 절댓값을 쓴다 — 지어낸 해석 메모이며 긴 낱말 allowable_speed_min-1 을 섞었다.",
+  "해석(E-06, docs/reviews/2026-01-01_made_up_formula_notes.md): 부호가 섞여 있으면 구간마다 절댓값을 쓴다 — 지어낸 해석 메모이며 긴 낱말 allowable_speed_min-1 을 섞었다.",
+  "해석(E-07, docs/reviews/2026-01-01_made_up_formula_notes.md): 부호가 섞여 있으면 구간마다 절댓값을 쓴다 — 지어낸 해석 메모이며 긴 낱말 allowable_speed_min-1 을 섞었다.",
+  "해석(E-08, docs/reviews/2026-01-01_made_up_formula_notes.md): 부호가 섞여 있으면 구간마다 절댓값을 쓴다 — 지어낸 해석 메모이며 긴 낱말 allowable_speed_min-1 을 섞었다.",
+  "해석(E-09, docs/reviews/2026-01-01_made_up_formula_notes.md): 부호가 섞여 있으면 구간마다 절댓값을 쓴다 — 지어낸 해석 메모이며 긴 낱말 allowable_speed_min-1 을 섞었다.",
+  "해석(E-10, docs/reviews/2026-01-01_made_up_formula_notes.md): 부호가 섞여 있으면 구간마다 절댓값을 쓴다 — 지어낸 해석 메모이며 긴 낱말 allowable_speed_min-1 을 섞었다.",
+  "해석(E-11, docs/reviews/2026-01-01_made_up_formula_notes.md): 부호가 섞여 있으면 구간마다 절댓값을 쓴다 — 지어낸 해석 메모이며 긴 낱말 allowable_speed_min-1 을 섞었다.",
+  "해석(E-12, docs/reviews/2026-01-01_made_up_formula_notes.md): 부호가 섞여 있으면 구간마다 절댓값을 쓴다 — 지어낸 해석 메모이며 긴 낱말 allowable_speed_min-1 을 섞었다."
+ ],
+ "pending": [],
+ "cautions": [
+  "받침·밀봉 마찰이 표에 없음 — 0으로 취급(지어낸 주의)"
+ ]
+}

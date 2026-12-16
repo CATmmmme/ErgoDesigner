@@ -1,0 +1,27 @@
+{
+  "id": "FE-11",
+  "title": "직사각 박판 b/a = 2 단순지지 균일 압력 — 중앙 처짐(α = 0.01012866)",
+  "document": "FE-11.odpad",
+  "source": {
+    "solver_file": "OdysseySolver/benchmarks/cases/fe.json",
+    "solver_commit": "338c3b4",
+    "lines": "284-312",
+    "literature": [
+      "M. Batista, Uniformly Loaded Rectangular Thin Plates with Symmetrical Boundary Conditions, arXiv:1001.3016 2010 — Table 2a(SSSS, ν = 0.3) b/a = 2: α = 0.01012866 (w = α·q·a⁴/D, a 짧은 변) — 본문: Timoshenko Table 8 p.120 과 적힌 자리까지 같음 (pdftotext 로 직접 읽음, 2026-10-11) [https://arxiv.org/abs/1001.3016]",
+      "S.P. Timoshenko, S. Woinowsky-Krieger, Theory of Plates and Shells, 2nd ed., McGraw-Hill 1959 — Table 8 p.120 (b/a = 2 α = 0.01013) — Batista 인용, 원문 미열람 [https://arxiv.org/abs/1001.3016]"
+    ]
+  },
+  "pad_tol": {
+    "rel": 1e-09,
+    "source": "정답이 솔버 benchmarks/closed_form.py 가 배정밀도(f64)로 계산한 값이다 — 연산 순서 차이만 허용하는 상대 1e-9 (docs/rules/verify.md 허용오차는 정답의 인쇄 자릿수에 맞춘다). 솔버 사례의 tol_rel 은 FE 해석용이라 판정에 쓰지 않고 출력에만 쓴다."
+  },
+  "reference": {
+    "w_center": {
+      "value": 5.2669032,
+      "unit": "mm",
+      "tol_rel": 0.05,
+      "tol_source": "±5%(기본) — 정답 = α·q·a⁴/D (D = Et³/12(1−ν²), q·a⁴/D = 520 mm)"
+    }
+  },
+  "notes": "b_long 은 문서에 입력으로만 두며 식에 쓰지 않는다(α 가 b/a 를 담음). / 솔버 notes: FE-05 와 같은 모델, 긴 변만 2배. 등급 B: Batista 는 arXiv 원고(심사 여부 미확인)."
+}

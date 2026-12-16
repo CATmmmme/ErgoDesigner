@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-calc-state"
+description = "Enables the calc_state command without any pre-configured scope."
+commands.allow = ["calc_state"]
+
+[[permission]]
+identifier = "deny-calc-state"
+description = "Denies the calc_state command without any pre-configured scope."
+commands.deny = ["calc_state"]

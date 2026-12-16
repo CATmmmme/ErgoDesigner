@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<!-- 폰 찾기 화면(R0748) — 데스크톱 찾기 탭(tabs/search.html)과 같은 화면 코드(tabs/search.js)를 쓰고, 이 문서에만 걸리는 CSP 를 스스로 건다(헤더는 세 앱이 쓰는 것의 합집합이라 넓다). 이 화면은 스크립트·스타일·IPC 만 쓴다 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>찾기</title>
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="ui/motion.css">
+<link rel="stylesheet" href="ui/toast.css">
+<link rel="stylesheet" href="tabs/desk.css">
+<link rel="stylesheet" href="tabs/search.css">
+<link rel="stylesheet" href="phone-search.css">
+<body>
+<div id="app">
+  <section id="pane" class="pane" aria-label="한 곳에서 찾기">
+    <div class="head">
+      <input id="q" type="search" placeholder="노트·패드·허브에서 한 번에 찾기" aria-label="찾기" autocomplete="off" spellcheck="false" enterkeyhint="search">
+      <button id="back" type="button" title="이전 탭으로 돌아가요">닫기</button>
+    </div>
+    <p id="pick" class="pickline" hidden></p>
+    <div id="chips" class="chips" role="group" aria-label="어디서 찾았나"></div>
+    <p id="status" class="muted" role="status" aria-live="polite"></p>
+    <div id="results"></div>
+  </section>
+</div>
+<script type="module" src="tabs/search.js"></script>
+</body>
+</html>

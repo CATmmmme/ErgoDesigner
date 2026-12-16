@@ -1,0 +1,57 @@
+/* 3D 도식 장면 그릇(.pad-scene3d) 범위의 변수 — 패드 tokens.css 에 없는 것만, 값은 OdysseySelector webapp/theme/tokens.json 그대로
+   (tokens.json sha256 5cf928ca7452dd36). 밝게·어둡게 모두 같은 값(색은 패드 tokens.css 에 이미 있어 더하지 않음). 패드 전역 토큰은 바꾸지 않는다. */
+.pad-scene3d {
+  --scene-fov: 40;
+  --scene-outline-segments: 32;
+  --scene-dim-px: 2px;
+  --scene-dim-active-px: 5px;
+  --scene-line-px: 1.5px;
+  --scene-rail-px: 2px;
+  --scene-hidden-alpha: 0.45;
+  --scene-hidden-alpha-active: 0.9;
+  --scene-fade-alpha: 0.3;
+  --scene-dash-px: 7px;
+  --scene-gap-px: 5px;
+  --scene-point-px: 9px;
+  --scene-point-active-px: 18px;
+  --scene-handle-px: 46px;
+  --scene-hit-px: 36px;
+  --scene-soft-mix: 0.55;
+  --scene-light-ambient: 1.1;
+  --scene-light-key: 2.2;
+  --scene-depth-bias: 0.0006;
+  --scene-near-ratio: 0.05;
+  --scene-far-extra: 3;
+  --scene-min-dist: 0.6;
+  --scene-max-dist: 4;
+  --scene-fit-margin: 1.15;
+  --scene-fit-label-extra: 1.1;
+  --scene-fit-fill: 0.8;
+  --scene-view-ms: 280;
+  --scene-label-gap-px: 6px;
+  --scene-label-edge-px: 6px;
+  --scene-leader-px: 1.5px;
+  --scene-leader-min-px: 18px;
+  --scene-body-min-px: 24px;
+  --scene-plane-min-cos: 0.1;
+  --fs-small: 15px;
+  --fs-body: 18px;
+  --fw-regular: 400;
+  --fw-semi: 600;
+  --lh-body: 1.5;
+  --lh-tight: 1.25;
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --r-card: 4px;
+  --r-btn: 4px;
+  --r-input: 4px;
+  --r-pill: 8px;
+  --tap: 56px;
+  --tap-min: 44px;
+  --hair: 1px;
+  --touch-drag-slop: 12px;
+  --layout-column: 640px;
+}

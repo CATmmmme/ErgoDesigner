@@ -1,0 +1,389 @@
+{
+  "id": "library-section-angle",
+  "meta": {
+    "title": "단면 성질 블록 — ㄱ 형강(앵글)",
+    "format_version": {
+      "major": 1,
+      "minor": 7
+    },
+    "units_system": "SI",
+    "page": {
+      "size": "A4",
+      "orientation": "portrait"
+    }
+  },
+  "sections": [
+    {
+      "id": "s1",
+      "kind": "flow",
+      "regions": [],
+      "children": [
+        {
+          "id": "def",
+          "name": "블록 정의 — 단면 성질 — ㄱ 형강(앵글, 필릿 r 포함)",
+          "kind": "flow",
+          "regions": [
+            {
+              "id": "r1",
+              "type": "text",
+              "calc_on": true,
+              "body": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "heading",
+                    "attrs": {
+                      "level": 1
+                    },
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "단면 성질 — ㄱ 형강(앵글, 필릿 r 포함)"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "ㄱ 형강(앵글)의 단면 성질 블록 정의. 입력은 H(세로 다리 길이)·B(가로 다리 길이)·t(두께, 두 다리 같음)·r(안쪽 필릿 반경). 같은 변 앵글은 H = B. 결과는 A·xc·yc(바깥 모서리 뒷면에서 도심까지)·Ix·Iy(도심을 지나 다리에 평행한 축)·Ixy(곱 관성)·Zx·Zy·ix·iy, 그리고 주축 I_max·I_min·i_min(최소 단면 2차 반경, 좌굴 검토용)이다."
+                      }
+                    ]
+                  },
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "좌표 — 바깥 모서리 꼭짓점이 원점, 세로 다리는 +y, 가로 다리는 +x 로 뻗는다. Ix·Iy 는 도심을 지나 다리에 평행한 축에 대한 값이고, Ixy 는 그 축들의 곱 관성(부호는 이 좌표에서)이다. Zx = Ix/(도심에서 더 먼 쪽 y 거리), Zy = Iy/(더 먼 쪽 x 거리)."
+                      }
+                    ]
+                  },
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "계산 방식 — 세로 다리 직사각형(t×H), 가로 다리의 남은 부분(B−t)×t, 안쪽 모서리 필릿 하나의 합성이다. 필릿 r 은 계산에 넣었다 — 면적 A 와 I 에 안쪽 모서리 필릿(반경 r)이 더해진다. 다리 끝(toe) 반경·플랜지 끝 둥글림·플랜지 경사(테이퍼)는 넣지 않았다(그런 규격 단면은 표 값과 조금 어긋난다 — 표는 사용자가 자기 CSV 로 lib() 에 넣는다). 규격 앵글은 다리 끝에 반경이 있어(토 반경) 표 값과 조금 어긋난다."
+                      }
+                    ]
+                  },
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "적용 범위 — 두께가 같은 직각 앵글. 비대칭 단면이라 굽힘이 주축에서 벗어난다(Ixy ≠ 0). 선형 탄성 단면 성질만, 전단 중심·비틀림은 없다. 치수가 안 맞으면 오류 값. 출처: 평행축 정리 I = I_c + A d²: Wikipedia 'Second moment of area'(CC BY-SA 4.0) https://en.wikipedia.org/wiki/Second_moment_of_area (조회 2026-11-20); 주축 변환(Mohr 원): I_max,min = (Ix+Iy)/2 ± √(((Ix−Iy)/2)² + Ixy²) — 예: IIT Guwahati ME101 강의 L19-21 https://www.iitg.ac.in/rkbc/me101/Presentation/L19-21.pdf (조회 2026-11-20, 검색 결과로 확인한 식, 쪽 번호 미확인); SCI Blue Book 해설 '3. Section properties' https://ihsbb.steel-sci.com/explanatory-notes/properties/ (조회 2026-11-20) — 단면 이차 모멘트는 모서리 반경·필릿을 넣어 계산, i = √(I/A), 탄성 단면계수 W = I/(극단 섬유까지 거리). 규격 표 값은 싣지 않는다. Z 는 탄성 단면계수(AISC 표의 S 에 해당, 소성 단면계수 아님)."
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "id": "r2",
+              "type": "math",
+              "calc_on": true,
+              "source": "H := 90 mm",
+              "memo": "입력: 세로 다리 길이(바깥 모서리부터) (기본값은 계산 확인용 임의 값 — 규격 호칭과 치수가 같더라도 규격 표 값이 아니라 치수로 계산한 값이다 [AI 제안])"
+            },
+            {
+              "id": "r3",
+              "type": "math",
+              "calc_on": true,
+              "source": "B := 60 mm",
+              "memo": "입력: 가로 다리 길이(바깥 모서리부터) (기본값은 계산 확인용 임의 값 — 규격 호칭과 치수가 같더라도 규격 표 값이 아니라 치수로 계산한 값이다 [AI 제안])"
+            },
+            {
+              "id": "r4",
+              "type": "math",
+              "calc_on": true,
+              "source": "t := 8 mm",
+              "memo": "입력: 다리 두께 (기본값은 계산 확인용 임의 값 — 규격 호칭과 치수가 같더라도 규격 표 값이 아니라 치수로 계산한 값이다 [AI 제안])"
+            },
+            {
+              "id": "r5",
+              "type": "math",
+              "calc_on": true,
+              "source": "r := 7 mm",
+              "memo": "입력: 안쪽 필릿 반경. 0 이면 필릿 없음 (기본값은 계산 확인용 임의 값 — 규격 호칭과 치수가 같더라도 규격 표 값이 아니라 치수로 계산한 값이다 [AI 제안])"
+            },
+            {
+              "id": "r6",
+              "type": "math",
+              "calc_on": true,
+              "source": "ok := if(t > 0 mm and r >= 0 mm and t < H and t < B and r <= H - t + 0.000001 mm and r <= B - t + 0.000001 mm, 1, 1 / 0)",
+              "memo": "검사: 치수가 양수이고 서로 들어맞는지(두께가 높이·폭을 넘지 않는지, 필릿이 변에 들어가는지). '이하' 한계(필릿이 변에 꽉 차는 경우 등)는 정확히 그 값도 통과하도록 1 nm(0.000001 mm)의 부동소수 여유를 둔다 [AI 제안]. 어기면 `1 / 0` 으로 0 나누기 오류가 나서 이 줄과 아래 모든 결과가 오류가 된다(식이 아니라 입력 검사) [AI 제안]."
+            },
+            {
+              "id": "r7",
+              "type": "math",
+              "calc_on": true,
+              "source": "Hc := H * ok",
+              "memo": "검사된 입력: H 에 ok(1 또는 오류)를 곱한 값. 아래 식은 이 값만 쓴다."
+            },
+            {
+              "id": "r8",
+              "type": "math",
+              "calc_on": true,
+              "source": "Bc := B * ok",
+              "memo": "검사된 입력: B 에 ok(1 또는 오류)를 곱한 값. 아래 식은 이 값만 쓴다."
+            },
+            {
+              "id": "r9",
+              "type": "math",
+              "calc_on": true,
+              "source": "tc := t * ok",
+              "memo": "검사된 입력: t 에 ok(1 또는 오류)를 곱한 값. 아래 식은 이 값만 쓴다."
+            },
+            {
+              "id": "r10",
+              "type": "math",
+              "calc_on": true,
+              "source": "rc := r * ok",
+              "memo": "검사된 입력: r 에 ok(1 또는 오류)를 곱한 값. 아래 식은 이 값만 쓴다."
+            },
+            {
+              "id": "r11",
+              "type": "math",
+              "calc_on": true,
+              "source": "k := (10 - 3 * π) / (3 * (4 - π))",
+              "memo": "보조: 필릿 도심이 두 변에서 떨어진 거리 = k r, k ≈ 0.2234. 정사각형·사분원의 변 모멘트 균형에서 손유도 [AI 제안] (사분원 도심 4r/(3π) 는 Wikipedia 'List of second moments of area'(CC BY-SA 4.0) https://en.wikipedia.org/wiki/List_of_second_moments_of_area (조회 2026-11-20) 'Quarter circle')."
+            },
+            {
+              "id": "r12",
+              "type": "math",
+              "calc_on": true,
+              "source": "Aq := π / 4 * rc^2",
+              "memo": "보조: 사분원 면적. 모서리 필릿(정사각형 한 모서리와 사분원 사이의 면적 spandrel) 면적·도심·도심 관성은 손유도 [AI 제안]: 한 변 r 인 정사각형에서 중심이 맞은 모서리에 있는 사분원을 뺀 것이고, 사분원 값은 Wikipedia 'List of second moments of area'(CC BY-SA 4.0) https://en.wikipedia.org/wiki/List_of_second_moments_of_area (조회 2026-11-20) 'Quarter circle'(변 기준 πr⁴/16, 도심 기준 (π/16−4/(9π))r⁴) 이다. 독립 수치 적분과 견준 시험이 library_shapes.rs 에 있다"
+            },
+            {
+              "id": "r13",
+              "type": "math",
+              "calc_on": true,
+              "source": "Is := rc^4 / 3 - ((π / 16 - 4 / (9 * π)) * rc^4 + Aq * (rc - 4 * rc / (3 * π))^2)",
+              "memo": "보조: 필릿(spandrel)의 모서리 변에 대한 관성 = 정사각형 r⁴/3 에서 사분원(도심 기준 + 평행축)을 뺀 값. 모서리 필릿(정사각형 한 모서리와 사분원 사이의 면적 spandrel) 면적·도심·도심 관성은 손유도 [AI 제안]: 한 변 r 인 정사각형에서 중심이 맞은 모서리에 있는 사분원을 뺀 것이고, 사분원 값은 Wikipedia 'List of second moments of area'(CC BY-SA 4.0) https://en.wikipedia.org/wiki/List_of_second_moments_of_area (조회 2026-11-20) 'Quarter circle'(변 기준 πr⁴/16, 도심 기준 (π/16−4/(9π))r⁴) 이다. 독립 수치 적분과 견준 시험이 library_shapes.rs 에 있다"
+            },
+            {
+              "id": "r14",
+              "type": "math",
+              "calc_on": true,
+              "source": "As := rc^2 - Aq",
+              "memo": "보조: 필릿 면적 = (1−π/4) r². 모서리 필릿(정사각형 한 모서리와 사분원 사이의 면적 spandrel) 면적·도심·도심 관성은 손유도 [AI 제안]: 한 변 r 인 정사각형에서 중심이 맞은 모서리에 있는 사분원을 뺀 것이고, 사분원 값은 Wikipedia 'List of second moments of area'(CC BY-SA 4.0) https://en.wikipedia.org/wiki/List_of_second_moments_of_area (조회 2026-11-20) 'Quarter circle'(변 기준 πr⁴/16, 도심 기준 (π/16−4/(9π))r⁴) 이다. 독립 수치 적분과 견준 시험이 library_shapes.rs 에 있다"
+            },
+            {
+              "id": "r15",
+              "type": "math",
+              "calc_on": true,
+              "source": "Ic := Is - As * (k * rc)^2",
+              "memo": "보조: 필릿 자기 도심축에 대한 관성(두 축 같음, 대각 대칭). 모서리 필릿(정사각형 한 모서리와 사분원 사이의 면적 spandrel) 면적·도심·도심 관성은 손유도 [AI 제안]: 한 변 r 인 정사각형에서 중심이 맞은 모서리에 있는 사분원을 뺀 것이고, 사분원 값은 Wikipedia 'List of second moments of area'(CC BY-SA 4.0) https://en.wikipedia.org/wiki/List_of_second_moments_of_area (조회 2026-11-20) 'Quarter circle'(변 기준 πr⁴/16, 도심 기준 (π/16−4/(9π))r⁴) 이다. 독립 수치 적분과 견준 시험이 library_shapes.rs 에 있다"
+            },
+            {
+              "id": "r16",
+              "type": "math",
+              "calc_on": true,
+              "source": "Ixys := rc^4 / 4 - ((rc^4 / 8 - 4 * rc^4 / (9 * π)) + Aq * (rc - 4 * rc / (3 * π))^2) - As * (k * rc)^2",
+              "memo": "보조: 필릿의 자기 도심축에 대한 곱 관성 = 정사각형 r⁴/4 − 사분원(도심 기준 r⁴/8 − 4r⁴/(9π) + 평행축 A d²) − 필릿 면적 × (k r)². 손유도 [AI 제안]; 사분원 값 근거: Wikipedia 'List of second moments of area'(CC BY-SA 4.0) https://en.wikipedia.org/wiki/List_of_second_moments_of_area (조회 2026-11-20). 독립 수치 적분으로 시험한다."
+            },
+            {
+              "id": "r17",
+              "type": "math",
+              "calc_on": true,
+              "source": "A1 := tc * Hc",
+              "memo": "보조: 세로 다리 면적(t×H)."
+            },
+            {
+              "id": "r18",
+              "type": "math",
+              "calc_on": true,
+              "source": "A2 := (Bc - tc) * tc",
+              "memo": "보조: 가로 다리에서 세로 다리와 겹치지 않는 (B−t)×t 면적."
+            },
+            {
+              "id": "r19",
+              "type": "math",
+              "calc_on": true,
+              "source": "A := A1 + A2 + As",
+              "memo": "출처: 직사각형 합성 + 필릿 1개, 기본 정의 ∫dA."
+            },
+            {
+              "id": "r20",
+              "type": "math",
+              "calc_on": true,
+              "source": "xc := (A1 * tc / 2 + A2 * (Bc + tc) / 2 + As * (tc + k * rc)) / A",
+              "memo": "출처: 도심 = Σ(A_i x_i)/ΣA_i(바깥 모서리 기준). 필릿 도심 = (t + k r, t + k r)."
+            },
+            {
+              "id": "r21",
+              "type": "math",
+              "calc_on": true,
+              "source": "yc := (A1 * Hc / 2 + A2 * tc / 2 + As * (tc + k * rc)) / A",
+              "memo": "출처: 같은 정의, y 방향."
+            },
+            {
+              "id": "r22",
+              "type": "math",
+              "calc_on": true,
+              "source": "Ix := tc * Hc^3 / 12 + A1 * (Hc / 2 - yc)^2 + (Bc - tc) * tc^3 / 12 + A2 * (tc / 2 - yc)^2 + Ic + As * (tc + k * rc - yc)^2",
+              "memo": "출처: 평행축 정리 I_x = I_cx + A d². 평행축 정리 I = I_c + A d²: Wikipedia 'Second moment of area'(CC BY-SA 4.0) https://en.wikipedia.org/wiki/Second_moment_of_area (조회 2026-11-20)"
+            },
+            {
+              "id": "r23",
+              "type": "math",
+              "calc_on": true,
+              "source": "Iy := Hc * tc^3 / 12 + A1 * (tc / 2 - xc)^2 + tc * (Bc - tc)^3 / 12 + A2 * ((Bc + tc) / 2 - xc)^2 + Ic + As * (tc + k * rc - xc)^2",
+              "memo": "출처: 평행축 정리. 평행축 정리 I = I_c + A d²: Wikipedia 'Second moment of area'(CC BY-SA 4.0) https://en.wikipedia.org/wiki/Second_moment_of_area (조회 2026-11-20)"
+            },
+            {
+              "id": "r24",
+              "type": "math",
+              "calc_on": true,
+              "source": "Ixy := A1 * (tc / 2 - xc) * (Hc / 2 - yc) + A2 * ((Bc + tc) / 2 - xc) * (tc / 2 - yc) + Ixys + As * (tc + k * rc - xc) * (tc + k * rc - yc)",
+              "memo": "출처: 곱 관성의 평행축 정리 I_xy = I_cxy + A x y(직사각형은 자기 도심축에 대해 0). 정의 I_xy = ∬xy dA: 평행축 정리 I = I_c + A d²: Wikipedia 'Second moment of area'(CC BY-SA 4.0) https://en.wikipedia.org/wiki/Second_moment_of_area (조회 2026-11-20). 위 필릿 보조 줄(Ixys) 사용."
+            },
+            {
+              "id": "r25",
+              "type": "math",
+              "calc_on": true,
+              "source": "Zx := Ix / max(yc, Hc - yc)",
+              "memo": "출처: 탄성 단면계수 W = I / 극단 섬유까지 거리(더 먼 쪽 y). SCI Blue Book 해설 '3. Section properties' https://ihsbb.steel-sci.com/explanatory-notes/properties/ (조회 2026-11-20) — 단면 이차 모멘트는 모서리 반경·필릿을 넣어 계산, i = √(I/A), 탄성 단면계수 W = I/(극단 섬유까지 거리). Z 는 탄성 단면계수(AISC 표의 S 에 해당, 소성 단면계수 아님)."
+            },
+            {
+              "id": "r26",
+              "type": "math",
+              "calc_on": true,
+              "source": "Zy := Iy / max(xc, Bc - xc)",
+              "memo": "출처: 같은 정의, 더 먼 쪽 x. SCI Blue Book 해설 '3. Section properties' https://ihsbb.steel-sci.com/explanatory-notes/properties/ (조회 2026-11-20) — 단면 이차 모멘트는 모서리 반경·필릿을 넣어 계산, i = √(I/A), 탄성 단면계수 W = I/(극단 섬유까지 거리). Z 는 탄성 단면계수(AISC 표의 S 에 해당, 소성 단면계수 아님)."
+            },
+            {
+              "id": "r27",
+              "type": "math",
+              "calc_on": true,
+              "source": "ix := sqrt(Ix / A)",
+              "memo": "출처: i = √(I/A). SCI Blue Book 해설 '3. Section properties' https://ihsbb.steel-sci.com/explanatory-notes/properties/ (조회 2026-11-20) — 단면 이차 모멘트는 모서리 반경·필릿을 넣어 계산, i = √(I/A), 탄성 단면계수 W = I/(극단 섬유까지 거리)"
+            },
+            {
+              "id": "r28",
+              "type": "math",
+              "calc_on": true,
+              "source": "iy := sqrt(Iy / A)",
+              "memo": "출처: 같은 정의. SCI Blue Book 해설 '3. Section properties' https://ihsbb.steel-sci.com/explanatory-notes/properties/ (조회 2026-11-20) — 단면 이차 모멘트는 모서리 반경·필릿을 넣어 계산, i = √(I/A), 탄성 단면계수 W = I/(극단 섬유까지 거리)"
+            },
+            {
+              "id": "r29",
+              "type": "math",
+              "calc_on": true,
+              "source": "I_max := (Ix + Iy) / 2 + sqrt(((Ix - Iy) / 2)^2 + Ixy^2)",
+              "memo": "출처: 주 단면 2차 모멘트(Mohr 원). 주축 변환(Mohr 원): I_max,min = (Ix+Iy)/2 ± √(((Ix−Iy)/2)² + Ixy²) — 예: IIT Guwahati ME101 강의 L19-21 https://www.iitg.ac.in/rkbc/me101/Presentation/L19-21.pdf (조회 2026-11-20, 검색 결과로 확인한 식, 쪽 번호 미확인)"
+            },
+            {
+              "id": "r30",
+              "type": "math",
+              "calc_on": true,
+              "source": "I_min := (Ix + Iy) / 2 - sqrt(((Ix - Iy) / 2)^2 + Ixy^2)",
+              "memo": "출처: 같은 식의 작은 쪽. 주축 변환(Mohr 원): I_max,min = (Ix+Iy)/2 ± √(((Ix−Iy)/2)² + Ixy²) — 예: IIT Guwahati ME101 강의 L19-21 https://www.iitg.ac.in/rkbc/me101/Presentation/L19-21.pdf (조회 2026-11-20, 검색 결과로 확인한 식, 쪽 번호 미확인)"
+            },
+            {
+              "id": "r31",
+              "type": "math",
+              "calc_on": true,
+              "source": "i_min := sqrt(I_min / A)",
+              "memo": "출처: i = √(I/A) 를 약한 주축 I_min 에 적용한 최소 단면 2차 반경(앵글 좌굴 검토에 쓰는 값). SCI Blue Book 해설 '3. Section properties' https://ihsbb.steel-sci.com/explanatory-notes/properties/ (조회 2026-11-20) — 단면 이차 모멘트는 모서리 반경·필릿을 넣어 계산, i = √(I/A), 탄성 단면계수 W = I/(극단 섬유까지 거리)"
+            }
+          ],
+          "children": []
+        },
+        {
+          "id": "ex",
+          "name": "예제",
+          "kind": "flow",
+          "regions": [
+            {
+              "id": "r32",
+              "type": "text",
+              "calc_on": true,
+              "body": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "예제 구역 — 정의 구역의 블록에 치수를 넣은 인스턴스. 예제 치수는 계산 확인용 임의 값이다 — 규격 호칭과 치수가 같더라도 규격 표 값은 싣지 않았고 성질은 모두 치수로 계산한 값이다. 시험(crates/pad-core/tests/library_shapes.rs)이 독립 수치 적분(단면을 얇게 썬 합산)과 견준다. 값은 `인스턴스.A`·`.Ix` 같이 읽는다."
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "id": "r33",
+              "type": "text",
+              "calc_on": true,
+              "body": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "예제 1: 90 × 60 × 8 mm 다른 변 앵글, 필릿 r 7 mm(계산 확인용 임의 치수)."
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "id": "r34",
+              "type": "block",
+              "calc_on": true,
+              "def": "def",
+              "inputs": {
+                "H": "90 mm",
+                "B": "60 mm",
+                "t": "8 mm",
+                "r": "7 mm"
+              }
+            },
+            {
+              "id": "r35",
+              "type": "text",
+              "calc_on": true,
+              "body": {
+                "type": "doc",
+                "content": [
+                  {
+                    "type": "paragraph",
+                    "content": [
+                      {
+                        "type": "text",
+                        "text": "예제 2: 같은 변 앵글 75 × 75 × 9, r = 0(필릿 없음) — 같은 변 앵글이라 Ix = Iy 이고 주축은 대각선 방향이다(I_max ≠ Ix)."
+                      }
+                    ]
+                  }
+                ]
+              }
+            },
+            {
+              "id": "r36",
+              "type": "block",
+              "calc_on": true,
+              "def": "def",
+              "inputs": {
+                "H": "75 mm",
+                "B": "75 mm",
+                "t": "9 mm",
+                "r": "0 mm"
+              }
+            }
+          ],
+          "children": []
+        }
+      ]
+    }
+  ]
+}

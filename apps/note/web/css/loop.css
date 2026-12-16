@@ -1,0 +1,74 @@
+/* Loop 모양(시험판, 사용자 2026-11-20 "loop+노트패드색이 마음에 드네") — 색은 토큰 그대로 두고 모양만 바꾼다:
+   떠 있는 둥근 칸·알약 단추·가는 큰 제목. 판 색·입체는 deep.css 한 곳(딥 하나, 사용자 2026-11-22 R0645 — 번짐 배경은 뺌).
+   칸 뒤 흐림(backdrop-filter)은 넣지 않는다 — 10-25 에 호버·입력 끊김으로 뺀 것. */
+:root {
+  --r: 10px;
+  --r-md: 14px;
+  --r-lg: 18px;
+  --loop-r: 24px;   /* 칸 모서리 */
+  --loop-gap: 8px;  /* 칸 사이·창 가장자리 */
+  --loop-edge: color-mix(in srgb, var(--text) 10%, transparent); /* 칸 가장자리 가는 선 */
+}
+
+/* ---------- 틀: 칸을 띄우고 둥글게 ---------- */
+.shell { padding: var(--loop-gap); column-gap: var(--loop-gap); }
+.ribbon, .side, .right-wrap, .main { border: var(--line-w) solid var(--loop-edge); }
+.ribbon { border-radius: var(--r-pill); padding-top: var(--s2); }
+.side, .right-wrap { border-radius: var(--loop-r); }
+.pane-head { background: transparent; } /* 바깥 칸과 같은 색이라 둥근 귀 밖으로 나오지 않게 */
+.main { border-bottom: 0; border-radius: var(--loop-r) var(--loop-r) 0 0; }
+.tabbar { border-radius: calc(var(--loop-r) - var(--line-w)) calc(var(--loop-r) - var(--line-w)) 0 0; align-items: center; padding-left: var(--s5); }
+.status { border: var(--line-w) solid var(--loop-edge); border-top: 0; border-radius: 0 0 var(--loop-r) var(--loop-r); padding-left: var(--s6); padding-right: var(--s6); }
+.side-foot { border-top-color: var(--loop-edge); }
+/* 접은 칸 자리에 빈 사이가 두 번 생기지 않게 열을 뺀다(좁은 화면 배치는 app.css 그대로) */
+@media (min-width: 761px) {
+  .shell.no-side { grid-template-columns: var(--ribbon-w) minmax(0, 1fr) var(--right-w); grid-template-areas: "ribbon main right" "ribbon status right"; }
+  .shell.no-right { grid-template-columns: var(--ribbon-w) var(--left-w) minmax(0, 1fr); grid-template-areas: "ribbon side main" "ribbon side status"; }
+  .shell.no-side.no-right { grid-template-columns: var(--ribbon-w) minmax(0, 1fr); grid-template-areas: "ribbon main" "ribbon status"; }
+}
+/* 설치형 창 단추: 오른쪽 위 칸 안으로 들이고 닫기 단추 귀를 칸에 맞춘다 */
+.wincontrols { top: calc(var(--loop-gap) + var(--line-w)); right: calc(var(--loop-gap) + var(--line-w)); }
+.wc-btn.wc-close { border-top-right-radius: calc(var(--loop-r) - var(--line-w)); }
+
+/* 설치형: 창 자체를 둥글게(사용자 2026-11-20). 창은 투명이고 body 를 둥글게 잘라 그린다 — 떠 있는 층(메뉴·덮개·배경)까지 같이 잘린다.
+   바깥 R = 칸 R + 사이(같은 중심). 최대화하면 네모. 그림자가 없어 가장자리에 가는 선 하나를 얹는다.
+   화면에만 — 인쇄(PDF)에서는 fixed 인 body::after 가 쪽마다 찍히고 둥글게 잘리면 안 된다. */
+@media screen {
+  :root[data-frame="tauri"] body { background: transparent; clip-path: inset(0 round calc(var(--loop-r) + var(--loop-gap))); }
+  :root[data-frame="tauri"] #app { background: var(--bg); }
+  :root[data-frame="tauri"] body::after { content: ""; position: fixed; inset: 0; z-index: 90; pointer-events: none; border: var(--line-w) solid var(--loop-edge); border-radius: calc(var(--loop-r) + var(--loop-gap)); }
+  :root[data-frame="tauri"][data-maximized] body { clip-path: none; }
+  :root[data-frame="tauri"][data-maximized] body::after { content: none; }
+  :root[data-maximized] .wincontrols { top: 0; right: 0; }
+  :root[data-maximized] .wc-btn.wc-close { border-top-right-radius: 0; }
+}
+
+/* 좁은 화면(app.css 의 760px 갈래): 떠 있는 칸도 사이(--loop-gap)만큼 띄운다 — 띠·창 가장자리에 붙지 않게 */
+@media (max-width: 760px) {
+  .side, .right-wrap { top: var(--loop-gap); bottom: var(--loop-gap); }
+  .side { left: calc(var(--loop-gap) + var(--ribbon-w) + var(--loop-gap)); width: min(var(--left-w), calc(100vw - var(--ribbon-w) - var(--s12) - var(--loop-gap) * 3)); }
+  .right-wrap { right: var(--loop-gap); width: min(var(--right-w), calc(100vw - var(--s12) - var(--loop-gap) * 2)); }
+}
+
+/* ---------- 알약 단추·탭 ---------- */
+.btn, .chip, .badge, .ib, .vault-switch, .tab, .tab .close, input.input, select.input { border-radius: var(--r-pill); }
+.btn { padding: 0 var(--s6); }
+.btn.small { padding: 0 var(--s5); }
+input.input, select.input { padding: 0 var(--s5); }
+textarea.input { border-radius: var(--r-md); }
+.tabs { align-items: center; }
+.tab { height: calc(var(--tab-h) - var(--s3)); }
+.tab[aria-selected="true"] { box-shadow: inset 0 0 0 var(--line-w) var(--loop-edge); }
+
+/* ---------- 가는 큰 제목 ---------- */
+/* 페이지 제목(.doc-title)은 가늘게 하지 않는다 — 사용자 2026-11-21 "제목 글자가 너무 얇아 보여"(기본 굵기 --w-title 그대로) */
+.home-greet, .start h1 { font-weight: 300; letter-spacing: -0.01em; }
+
+/* 설정 창: 카드 바탕 줄 */
+.bg-settings { gap: var(--s4); min-width: 0; }
+.bg-foot { flex-wrap: wrap; gap: var(--s4); }
+/* 설정 창: 대표색 줄(R0660) — 견본은 둥근 단추, 색은 --sw(CSSOM) */
+.color-swatches { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s4); }
+.color-swatch { width: var(--btn-h); height: var(--btn-h); padding: 0; border: var(--line-w) solid var(--control-line); border-radius: var(--r-pill); background: var(--sw); cursor: pointer; }
+.color-swatch[aria-pressed="true"] { box-shadow: 0 0 0 var(--s1) var(--bg), 0 0 0 calc(var(--s1) + var(--line-w)) var(--text); }
+.bg-color { width: calc(var(--btn-h) + var(--s4)); height: var(--btn-h); padding: var(--s1); border: var(--line-w) solid var(--control-line); border-radius: var(--r-pill); background: transparent; cursor: pointer; justify-self: start; }

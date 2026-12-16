@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-dxf-import"
+description = "Enables the dxf_import command without any pre-configured scope."
+commands.allow = ["dxf_import"]
+
+[[permission]]
+identifier = "deny-dxf-import"
+description = "Denies the dxf_import command without any pre-configured scope."
+commands.deny = ["dxf_import"]

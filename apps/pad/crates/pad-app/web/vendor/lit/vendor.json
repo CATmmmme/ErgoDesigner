@@ -1,0 +1,13 @@
+{
+  "name": "lit",
+  "version": "3.3.3",
+  "file": "lit-all.min.js",
+  "kind": "Lit 3 공식 배포 묶음(lit/dist 저장소 all/lit-all.min.js, 한 파일 ES 모듈 — LitElement·html·css·svg·지시어 포함)",
+  "url": "https://cdn.jsdelivr.net/gh/lit/dist@3.3.3/all/lit-all.min.js",
+  "downloaded": "2026-10-12",
+  "sha256": "e14e8c5cece98af1f21c737187763f51fa4efba87be1641916d9bf475472bcb9",
+  "license": "BSD-3-Clause",
+  "license_file": "LICENSE.txt",
+  "license_url": "https://cdn.jsdelivr.net/gh/lit/lit@main/LICENSE",
+  "note": "처음 시도한 npm lit@3.3.1/lit-all.min.js 주소는 404 였다(그 경로에 파일 없음). 파일 안 머리말에 BSD-3-Clause 표시가 있다."
+}

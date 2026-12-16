@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-doc-apply"
+description = "Enables the doc_apply command without any pre-configured scope."
+commands.allow = ["doc_apply"]
+
+[[permission]]
+identifier = "deny-doc-apply"
+description = "Denies the doc_apply command without any pre-configured scope."
+commands.deny = ["doc_apply"]

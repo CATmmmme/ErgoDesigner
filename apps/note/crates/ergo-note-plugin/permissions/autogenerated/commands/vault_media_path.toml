@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-vault-media-path"
+description = "Enables the vault_media_path command without any pre-configured scope."
+commands.allow = ["vault_media_path"]
+
+[[permission]]
+identifier = "deny-vault-media-path"
+description = "Denies the vault_media_path command without any pre-configured scope."
+commands.deny = ["vault_media_path"]

@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-drawing-path-distribute"
+description = "Enables the drawing_path_distribute command without any pre-configured scope."
+commands.allow = ["drawing_path_distribute"]
+
+[[permission]]
+identifier = "deny-drawing-path-distribute"
+description = "Denies the drawing_path_distribute command without any pre-configured scope."
+commands.deny = ["drawing_path_distribute"]

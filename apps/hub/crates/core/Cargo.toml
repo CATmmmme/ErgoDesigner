@@ -1,0 +1,51 @@
+[package]
+name = "drawbom-core"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+drawbom-theme = { path = "../drawbom-theme" } # 테마·시계 색 계산(파일을 안 쓰는 순수 계산)
+# 설정·라벨 JSON — 키 순서 보존(파이썬 dict 순서)·숫자 원문 보존(arbitrary_precision)
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order", "arbitrary_precision"] }
+# 엑셀 읽기(.xls·.xlsx) — 원본은 xlrd·openpyxl·python_calamine
+calamine = { version = "0.38", features = ["dates"] }
+chrono = { version = "=0.4.45", default-features = false, features = ["clock", "std"] }
+sha2 = "0.11"
+# 바로가기 PNG 사본 — zlib 압축·풀기(원본 pngio 는 표준 zlib). MIT/Zlib/Apache-2.0
+miniz_oxide = "0.8"
+# BOM 비교·검사·도면 수정(W5·W6) — 파이썬 re·unicodedata·openpyxl·yaml 대응(docs/stage3/frame.md)
+regex = "1"
+unicode-normalization = "0.1"
+rust_xlsxwriter = "0.103"
+serde_yaml_ng = "0.10"
+encoding_rs = "0.8" # 콘솔 출력 cp949 해독(calamine 이 이미 끌어옴)
+# W3·W4 도면 복사·검색 — 엑셀(xlsx) 안 파일(zip) 읽고 쓰기(calamine 이 이미 쓰는 판·기능 그대로). 한글 정규화·새 엑셀 내보내기는 위 unicode-normalization·rust_xlsxwriter 를 같이 쓴다
+zip = { version = "9", default-features = false, features = ["deflate"] }
+
+# 할 일 동기화(R0688) — 노트 동기화 서버와 같은 종단간 암호·계약. 판은 ErgoNote 와 같이 고정한다(core/Cargo.toml). 계산은 RustCrypto, 인자 상한은 todosync/scrypt.rs
+scrypt = { version = "=0.12.0", default-features = false }
+hmac = "=0.13.0"
+aes-gcm = { version = "=0.11.1", features = ["zeroize"] }
+base64 = "=0.23.1"
+zeroize = "1"
+getrandom = "0.4" # 소금·IV 난수
+# 서버 통신 — 사용자가 넣은 주소로만, https(시험은 127.0.0.1 http). rustls+ring+webpki-roots 만 켠다(gzip·쿠키 없음)
+ureq = { version = "=3.5.2", default-features = false, features = ["rustls"] }
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.56"
+windows = { version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com",
+    "Win32_System_Variant",
+    "Win32_System_Ole",
+    "Win32_UI_Accessibility",
+    "Win32_UI_Shell",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[dev-dependencies]
+tempfile = "3"

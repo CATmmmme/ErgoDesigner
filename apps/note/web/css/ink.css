@@ -1,0 +1,33 @@
+/* S펜 필기 칸(사용자 2026-12-01) — web/js/ui/inkpad.js(펜으로 쓰는 판)·web/js/ink.js. 판(.ink-sheet)은 필기 칸을 열 때만 생기고 안드로이드(폰 표식)에서만 열려서
+   데스크톱 화면은 바뀌지 않는다. 색·간격은 theme.css 변수만 쓰고, 획 색(사용자가 고른 값)만 예외다. */
+
+/* 글씨 색 보정(어둡게 테마의 검정 획): CSS 반전 필터 대신 보이는 쪽 색만 바꾼다(js/ink.js displayColor — 형광펜은 그대로). 저장한 SVG 값은 늘 원래 색. */
+
+.ink-sheet { position: fixed; inset: 0; z-index: 45; display: flex; flex-direction: column; background: var(--bg); color: var(--text); font-size: var(--fs-ui); }
+.ink-sheet [hidden] { display: none !important; }
+.ink-title { flex: none; padding: var(--s3) var(--s5) 0; font-size: var(--fs-small); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ink-bar { flex: none; display: flex; flex-direction: column; gap: var(--s2); padding: var(--s2) var(--s4) var(--s3); border-bottom: var(--line-w) solid var(--line); }
+.ink-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); min-width: 0; }
+.ink-status { margin-left: auto; padding-left: var(--s2); }
+.ink-btn { flex: none; display: inline-flex; align-items: center; justify-content: center; min-height: var(--btn-h); min-width: var(--btn-h); padding: 0 var(--s4); border: var(--line-w) solid var(--line); border-radius: var(--r); background: transparent; color: var(--text); font: inherit; cursor: pointer; }
+.ink-btn:hover { background: var(--hover); }
+.ink-btn[aria-pressed="true"] { background: var(--checked); border-color: var(--primary); color: var(--text); }
+.ink-btn.primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.ink-btn[disabled] { opacity: 0.4; cursor: default; }
+.ink-icon { padding: 0; font-size: 20px; }
+.ink-swatches { display: contents; }
+.ink-swatch { flex: none; width: calc(var(--btn-h) - 6px); height: calc(var(--btn-h) - 6px); border: var(--line-w) solid var(--line); border-radius: var(--r-pill); cursor: pointer; padding: 0; }
+.ink-swatch[aria-pressed="true"] { outline: var(--focus-w) solid var(--primary); outline-offset: var(--s1); }
+.ink-custom { flex: none; width: calc(var(--btn-h) - 6px); height: calc(var(--btn-h) - 6px); padding: 0; border: var(--line-w) solid var(--line); border-radius: var(--r-pill); background: transparent; cursor: pointer; }
+.ink-custom.is-picked { outline: var(--focus-w) solid var(--primary); outline-offset: var(--s1); }
+.ink-sep { width: var(--line-w); align-self: stretch; margin: 0 var(--s2); background: var(--line); }
+.ink-dot { display: block; border-radius: var(--r-pill); background: currentColor; }
+.ink-dot[data-n="0"] { width: 3px; height: 3px; }
+.ink-dot[data-n="1"] { width: 6px; height: 6px; }
+.ink-dot[data-n="2"] { width: 11px; height: 11px; }
+
+.ink-scroll { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: var(--s4); }
+.ink-paper { width: 100%; max-width: 1000px; margin: 0 auto; background: var(--bg-card); border: var(--line-w) solid var(--line); border-radius: var(--r-lg); overflow: hidden; }
+/* touch-action 은 늘 none — 펜 획이 브라우저 굴리기에 끊기지 않게(손가락 굴리기는 inkpad.js 가 직접, 안드로이드 에뮬레이터 실측 2026-12-01) */
+.ink-board { display: block; width: 100%; height: auto; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.ink-size { min-width: calc(var(--btn-h) - 4px); padding: 0; }

@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-mcdx-reorder-preview"
+description = "Enables the mcdx_reorder_preview command without any pre-configured scope."
+commands.allow = ["mcdx_reorder_preview"]
+
+[[permission]]
+identifier = "deny-mcdx-reorder-preview"
+description = "Denies the mcdx_reorder_preview command without any pre-configured scope."
+commands.deny = ["mcdx_reorder_preview"]

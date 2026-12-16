@@ -1,0 +1,67 @@
+/* 만든 것: orca-ui tools/vendor_web.py — 고치지 않는다. 원본 web/motion.css sha256 81ba23d6978b1762 */
+/* orca-ui 움직임 조각(R0721). 원본 tokens.json `motion`. 앱 고유 선택자 없음 — 앱은 속성만 단다.
+   움직이는 속성은 transform·opacity 뿐(레이아웃 속성 금지). 값 출처는 tokens.json motion._source. */
+:root {
+  --motion-fast: 100ms;
+  --motion-base: 150ms;
+  --motion-panel: 250ms;
+  --motion-exit-ratio: .66; /* 나감 = 들어옴 × 이 값 */
+  --ease-in: cubic-bezier(0, 0, 0, 1);
+  --ease-out: cubic-bezier(1, 0, 1, 1);
+  --ease-move: cubic-bezier(0.55, 0.55, 0, 1);
+  --motion-dist-small: 4px;
+  --motion-dist-large: 8px;
+}
+
+/* 눌림·초점: :where 라 앱 규칙이 항상 이긴다 */
+:where(button, [role="button"], [data-press]):not(:disabled, [aria-disabled="true"]) {
+  transition: transform var(--motion-fast) var(--ease-in);
+}
+:where(button, [role="button"], [data-press]):not(:disabled, [aria-disabled="true"]):active {
+  transform: scale(.97);
+}
+:where(a, button, input, select, textarea, summary, [role="button"], [tabindex]):focus-visible {
+  outline: 2px solid var(--primary, #256ef4);
+  outline-offset: 2px;
+}
+
+/* 들어옴/나감: 속성 data-motion = pop(대화상자·팔레트) | menu(메뉴·팝업, 위에서) | rise(토스트·아래에서)
+   | slide-left | slide-right(옆 판이 그쪽 끝에서) | fade.
+   들어옴 = 요소가 나타나는(삽입·hidden 해제) 순간 자동. 나감 = 앱이 data-state="leaving" 을 달고 animationend 뒤 치운다. */
+@keyframes motion-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes motion-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes motion-pop-in { from { opacity: 0; transform: scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes motion-pop-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: scale(.97); } }
+@keyframes motion-menu-in { from { opacity: 0; transform: translateY(calc(var(--motion-dist-small) * -1)); } to { opacity: 1; transform: none; } }
+@keyframes motion-menu-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(calc(var(--motion-dist-small) * -1)); } }
+@keyframes motion-rise-in { from { opacity: 0; transform: translateY(var(--motion-dist-large)); } to { opacity: 1; transform: none; } }
+@keyframes motion-rise-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(var(--motion-dist-small)); } }
+@keyframes motion-left-in { from { opacity: 0; transform: translateX(calc(var(--motion-dist-large) * -1)); } to { opacity: 1; transform: none; } }
+@keyframes motion-left-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(calc(var(--motion-dist-large) * -1)); } }
+@keyframes motion-right-in { from { opacity: 0; transform: translateX(var(--motion-dist-large)); } to { opacity: 1; transform: none; } }
+@keyframes motion-right-out { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateX(var(--motion-dist-large)); } }
+
+[data-motion] { animation: motion-fade-in var(--motion-base) var(--ease-in) both; }
+[data-motion="pop"] { animation-name: motion-pop-in; animation-duration: var(--motion-panel); }
+[data-motion="menu"] { animation-name: motion-menu-in; animation-duration: var(--motion-base); }
+[data-motion="rise"] { animation-name: motion-rise-in; animation-duration: var(--motion-base); }
+[data-motion="slide-left"] { animation-name: motion-left-in; animation-duration: var(--motion-panel); }
+[data-motion="slide-right"] { animation-name: motion-right-in; animation-duration: var(--motion-panel); }
+
+[data-motion][data-state="leaving"] { animation-name: motion-fade-out; animation-timing-function: var(--ease-out); animation-fill-mode: forwards; pointer-events: none; }
+[data-motion="pop"][data-state="leaving"] { animation-name: motion-pop-out; animation-duration: calc(var(--motion-panel) * var(--motion-exit-ratio)); }
+[data-motion="menu"][data-state="leaving"] { animation-name: motion-menu-out; animation-duration: calc(var(--motion-base) * var(--motion-exit-ratio)); }
+[data-motion="rise"][data-state="leaving"] { animation-name: motion-rise-out; animation-duration: calc(var(--motion-base) * var(--motion-exit-ratio)); }
+[data-motion="slide-left"][data-state="leaving"] { animation-name: motion-left-out; animation-duration: calc(var(--motion-panel) * var(--motion-exit-ratio)); }
+[data-motion="slide-right"][data-state="leaving"] { animation-name: motion-right-out; animation-duration: calc(var(--motion-panel) * var(--motion-exit-ratio)); }
+[data-motion="fade"][data-state="leaving"] { animation-duration: calc(var(--motion-base) * var(--motion-exit-ratio)); }
+
+/* 줄인 움직임: 이동·확대 빼고 페이드만. 시험용으로 :root[data-reduce-motion] 도 같은 효과 */
+@media (prefers-reduced-motion: reduce) {
+  :where(button, [role="button"], [data-press]):not(:disabled, [aria-disabled="true"]):active { transform: none; }
+  [data-motion]:not([data-state="leaving"]) { animation-name: motion-fade-in; }
+  [data-motion][data-state="leaving"] { animation-name: motion-fade-out; }
+}
+:root[data-reduce-motion] :where(button, [role="button"], [data-press]):not(:disabled, [aria-disabled="true"]):active { transform: none; }
+:root[data-reduce-motion] [data-motion]:not([data-state="leaving"]) { animation-name: motion-fade-in; }
+:root[data-reduce-motion] [data-motion][data-state="leaving"] { animation-name: motion-fade-out; }

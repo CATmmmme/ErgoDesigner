@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-image-put"
+description = "Enables the image_put command without any pre-configured scope."
+commands.allow = ["image_put"]
+
+[[permission]]
+identifier = "deny-image-put"
+description = "Denies the image_put command without any pre-configured scope."
+commands.deny = ["image_put"]

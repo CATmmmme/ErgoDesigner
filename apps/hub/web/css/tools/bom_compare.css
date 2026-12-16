@@ -1,0 +1,97 @@
+/* BOM 비교 화면 모양 — 이 도구 안쪽 클래스는 `.t-bom-compare` 아래에만 쓴다(다른 도구·틀과 겹치지 않게).
+   아래 앞쪽 `bk-*` 는 BOM 비교·BOM 검사·도면 수정이 같이 쓰는 부품(표·막대·경로 줄·경계)이라 세 도구 뿌리 클래스를 묶어 적용한다 — 부품 코드는 js/tools/bom_kit/kit.js.
+   색·크기는 theme.css 의 변수만 쓴다. 인라인 style 은 쓰지 않는다(CSP) — 계산되는 값만 CSSOM. */
+
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; overflow-x: hidden; overflow-y: auto; }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) > * { flex: none; min-width: 0; }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) :is(.bk-table, .bk-split) { flex: 1 1 0; }
+
+/* 줄·제목·글 */
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-title b { font-size: calc(17px * var(--k)); font-weight: 600; }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-menu { display: flex; flex-direction: column; gap: 8px; }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-menu[hidden], :is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-fold[hidden] { display: none; }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-fold { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-sum { min-width: 0; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-bar > .bk-sum { flex: 1 1 200px; }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-warn { color: var(--warn-ink); overflow-wrap: anywhere; max-height: 5.6em; overflow-y: auto; user-select: text; -webkit-user-select: text; }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-lbl { color: var(--text-muted); white-space: nowrap; }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-sel { max-width: 100%; color-scheme: var(--scheme, dark); padding: 0 10px 0 12px; }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-sel option { background: var(--card); color: var(--text); }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-sep { height: 1px; background: var(--hair); }
+
+/* 진행 막대 — 쉴 때는 숨는다 */
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-pulse { position: relative; flex: 1 1 140px; min-width: 120px; max-width: 320px; height: var(--h-sm); border-radius: var(--r-pill); background: var(--btn); overflow: hidden; display: flex; align-items: center; justify-content: center; }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-pulse[hidden] { display: none; }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-pulse i { position: absolute; left: 0; top: 0; bottom: 0; width: 100%; background: var(--primary-bg); transform: translateX(calc((var(--p, 0) - 1) * 100%)); transition: transform var(--motion-base, 150ms) var(--ease-move, linear); }   /* 채움은 늘 전체 폭, transform 으로 밀어 넣는다(R0721) — 진행률 = --p(0~1) */
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-pulse.ind i { width: 35%; transform: none; transition: none; animation: bk-slide 1.6s ease-in-out infinite alternate; }
+@keyframes bk-slide { from { transform: translateX(0); } to { transform: translateX(185.7%); } }   /* 막대 폭의 65% = 채움 폭(35%)의 185.7% */
+@media (prefers-reduced-motion: reduce) { :is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-pulse.ind i { width: 100%; animation: hub-busy-fade 1.6s ease-in-out infinite alternate; } }
+:root[data-reduce-motion] :is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-pulse.ind i { width: 100%; animation: hub-busy-fade 1.6s ease-in-out infinite alternate; }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-pt { position: relative; padding: 0 12px; font-size: var(--fs-small); color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+
+/* 표 — 머리 줄은 위에 붙고(sticky) 열 너비는 --bk-cols(CSSOM) 한 곳에서 정한다 */
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-table { position: relative; min-height: 160px; display: flex; flex-direction: column; border-radius: var(--r-tile) var(--r-tile) var(--r-br, var(--r-tile)) var(--r-bl, var(--r-tile)); background: var(--inner); border: 1px solid var(--hair); overflow: hidden; }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-scroll { flex: 1; min-height: 0; overflow: auto; outline-offset: -2px; border-radius: calc(var(--r-tile) - 1px) calc(var(--r-tile) - 1px) calc(var(--r-br, var(--r-tile)) - 1px) calc(var(--r-bl, var(--r-tile)) - 1px); }   /* 포커스 링(윤곽)이 표 모서리를 따라가게 — 안쪽 R = 표 R − 테두리 1(각진 링이 표 모서리에 잘리던 것) */
+/* 칸(.pane) 아래 모서리와 겹치는 표·상세 — 안쪽 R = 칸 R(--r-pane) − 칸 테두리 1 − 도구 바닥 여백(--pad-b), 위쪽 모서리와 칸 사이 모서리는 그대로 --r-tile(orca-ui 겹친 모서리 규칙, 알약 예외) */
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) { --r-corner: min(var(--r-tile), calc(var(--r-pane) - 1px - var(--pad-b, 16px))); }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) > .bk-table:last-child { --r-bl: var(--r-corner); --r-br: var(--r-corner); }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) > .bk-split:last-child:not(.stacked) > :first-child { --r-bl: var(--r-corner); }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) > .bk-split:last-child:not(.stacked) > :last-child { --r-br: var(--r-corner); }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) > .bk-split.stacked:last-child > :last-child { --r-bl: var(--r-corner); --r-br: var(--r-corner); }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-inner { display: flex; flex-direction: column; }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) :is(.bk-hrow, .bk-row) { display: grid; grid-template-columns: var(--bk-cols); }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-hrow { position: sticky; top: 0; z-index: 2; background: var(--menu); border-bottom: 1px solid var(--hair); }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) :is(.bk-h, .bk-c) { min-width: 0; height: calc(28px * var(--k)); line-height: calc(28px * var(--k)); padding: 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-h { position: relative; overflow: visible; color: var(--text-muted); font-size: var(--fs-small); font-weight: 600; }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-ht { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-grip { position: absolute; right: -4px; top: 0; bottom: 0; width: 9px; z-index: 3; cursor: col-resize; touch-action: none; }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-grip::after { content: ""; position: absolute; left: 4px; top: 25%; bottom: 25%; width: 1px; background: var(--field-line); }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-grip:hover::after { background: var(--primary); width: 2px; left: 3px; }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-row { cursor: default; }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-row:hover { background: var(--hover); }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-row.sel { background: var(--primary-bg); }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .tone-add { color: var(--ok-ink); }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .tone-del { color: var(--error-ink); }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) :is(.tone-chg, .tone-bad) { color: var(--warn-ink); }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .tone-dim { color: var(--text-faint); }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-empty { position: absolute; left: 0; right: 0; top: calc(34px * var(--k)); padding: 16px; text-align: center; color: var(--text-faint); pointer-events: none; }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-empty[hidden] { display: none; }
+
+/* 경로 줄 */
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-pathrow { display: flex; align-items: center; gap: 8px; min-width: 0; border-radius: var(--r-pill); }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-pl { flex: none; width: calc(110px * var(--k)); color: var(--text-muted); white-space: nowrap; }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-path { flex: 1 1 0; min-width: 80px; font-family: var(--font); }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-path:disabled { opacity: 0.55; }
+
+/* 끌어놓기 칸 — 끌고 있는 동안 */
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .drop-hot { box-shadow: 0 0 0 2px var(--primary); }
+.t-bom-check.drop-hot { box-shadow: inset 0 0 0 2px var(--primary); border-radius: var(--r-tile); }
+
+/* 경계 — 표 | 경계 | 상세(좁으면 위·아래) */
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-split { display: flex; min-height: 220px; gap: 0; }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-split.stacked { flex-direction: column; min-height: 340px; }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-split > :first-child { flex: 0 0 68%; min-width: 0; min-height: 0; }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-split > :last-child { flex: 1 1 0; min-width: 0; min-height: 0; }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-gutter { flex: none; width: var(--gap); cursor: col-resize; position: relative; touch-action: none; }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-split.stacked > .bk-gutter { width: auto; height: var(--gap); cursor: row-resize; }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-gutter::after { content: ""; position: absolute; left: 50%; top: 20%; bottom: 20%; width: 2px; margin-left: -1px; border-radius: 2px; background: transparent; }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-split.stacked > .bk-gutter::after { left: 20%; right: 20%; top: 50%; bottom: auto; width: auto; height: 2px; margin: -1px 0 0; }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-gutter:hover::after, :is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-gutter.drag::after { background: color-mix(in srgb, var(--primary) 60%, transparent); }
+
+/* ───── BOM 비교 ───── */
+.t-bom-compare .bc-file { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.t-bom-compare .bc-info { flex: 1 1 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-faint); }
+.t-bom-compare .bc-info.warn { color: var(--warn-ink); }
+.t-bom-compare .bc-detail { overflow: auto; display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border-radius: var(--r-tile) var(--r-tile) var(--r-br, var(--r-tile)) var(--r-bl, var(--r-tile)); background: var(--inner); border: 1px solid var(--hair); user-select: text; -webkit-user-select: text; }
+.t-bom-compare .bc-detail h3 { margin: 0; font-size: calc(17px * var(--k)); font-weight: 600; overflow-wrap: anywhere; }
+.t-bom-compare .bc-detail h4 { margin: 4px 0 0; font-size: var(--fs-small); font-weight: 600; color: var(--text-muted); }
+.t-bom-compare .bc-detail p { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.t-bom-compare .bc-st { font-weight: 600; }
+.t-bom-compare .bc-ab { display: grid; grid-template-columns: calc(92px * var(--k)) minmax(0, 1fr) minmax(0, 1fr); gap: 4px 12px; }
+.t-bom-compare .bc-ab > div { overflow-wrap: anywhere; min-width: 0; }
+.t-bom-compare .bc-ab .k { color: var(--text-faint); }
+.t-bom-compare .bc-ab .hd { color: var(--text-faint); font-weight: 600; }
+.t-bom-compare .bc-ab .hi { color: var(--warn-ink); font-weight: 700; }
+.t-bom-compare .tone-note-hi { color: var(--warn-ink); }

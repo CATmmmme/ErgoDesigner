@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="dark">
+  <title>ErgoPad</title>
+  <link rel="stylesheet" href="vendor/mathlive/mathlive-static.css">
+  <link rel="stylesheet" href="vendor/prosemirror/prosemirror-view/style/prosemirror.css">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="motion.css">
+  <link rel="stylesheet" href="toast.css">
+  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="regions/mechanism_figure.css">
+  <link rel="stylesheet" href="regions/selector_iso.css">
+  <link rel="stylesheet" href="regions/regions.css">
+  <link rel="stylesheet" href="regions/mechanism_gallery.css">
+  <link rel="stylesheet" href="background.css">
+  <link rel="stylesheet" href="titlebar.css">
+  <link rel="stylesheet" href="mysel/mysel.css">
+  <link rel="stylesheet" href="workbench/workbench.css">
+  <link rel="stylesheet" href="books/books.css">
+  <link rel="stylesheet" href="hover.css">
+  <link rel="stylesheet" href="emptystart.css">
+  <link rel="stylesheet" href="loop.css">
+  <link rel="stylesheet" href="deep.css">
+  <link rel="stylesheet" href="theme-light.css">
+  <link rel="stylesheet" href="board/board.css">
+  <link rel="stylesheet" href="board/phone_list.css">
+</head>
+<body>
+  <!-- 단색 선 아이콘(16 칸, 선 굵기 1.25). 시안 mockups/a.html 의 것 그대로 -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+    <symbol id="i-open" viewBox="0 0 16 16"><path d="M2 12.5V3.5h4l1.5 1.5H13v2.5"/><path d="M2 12.5l1.75-5h10.5l-1.75 5z"/></symbol>
+    <symbol id="i-save" viewBox="0 0 16 16"><path d="M3 2.5h8.5l2 2v9H3z"/><path d="M5.5 2.5v3.5h5V2.5"/><path d="M5.5 13.5v-4h5v4"/></symbol>
+    <symbol id="i-close" viewBox="0 0 16 16"><path d="M4 4l8 8M12 4l-8 8"/></symbol>
+    <symbol id="i-pdf" viewBox="0 0 16 16"><path d="M4 1.75h5l3 3v9.5H4z"/><path d="M9 1.75v3h3"/><path d="M6 8.5h4M6 11h4"/></symbol>
+    <symbol id="i-undo" viewBox="0 0 16 16"><path d="M5.5 3.5L2.75 6.25 5.5 9"/><path d="M3 6.25h5.5a3.75 3.75 0 010 7.5H5.5"/></symbol>
+    <symbol id="i-redo" viewBox="0 0 16 16"><path d="M10.5 3.5l2.75 2.75L10.5 9"/><path d="M13 6.25H7.5a3.75 3.75 0 000 7.5h3"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+    <symbol id="i-text" viewBox="0 0 16 16"><path d="M3 4h10M3 8h10M3 12h6"/></symbol>
+    <symbol id="i-calc" viewBox="0 0 16 16"><path d="M12 3.5H4.5L8 8l-3.5 4.5H12"/></symbol>
+    <symbol id="i-sel" viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="3.5" rx="1"/><rect x="2.5" y="9.5" width="11" height="3.5" rx="1"/><path d="M10.5 11.25l.75.75 1.5-1.5"/></symbol>
+    <symbol id="i-up" viewBox="0 0 16 16"><path d="M4 9.5L8 5.5l4 4"/></symbol>
+    <symbol id="i-down" viewBox="0 0 16 16"><path d="M4 6.5l4 4 4-4"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 16 16"><path d="M3 4.5h10M6.5 4.5V3h3v1.5M4.5 4.5l.5 8.5h6l.5-8.5M7 7v4M9 7v4"/></symbol>
+    <symbol id="i-steps" viewBox="0 0 16 16"><path d="M3 5.5h10M3 10.5h10"/></symbol>
+    <symbol id="i-explain" viewBox="0 0 16 16"><path d="M2 8s2.25-3.75 6-3.75S14 8 14 8s-2.25 3.75-6 3.75S2 8 2 8z"/><circle cx="8" cy="8" r="1.7"/></symbol>
+    <symbol id="i-hidekw" viewBox="0 0 16 16"><path d="M2 8s2.25-3.75 6-3.75S14 8 14 8s-2.25 3.75-6 3.75S2 8 2 8z"/><path d="M3 13L13 3"/></symbol>
+    <symbol id="i-resfmt" viewBox="0 0 16 16"><path d="M2.5 11.5l3-7 3 7M3.5 9.5h4M10.5 6.5h3M12 5v3M10.5 11.5h3"/></symbol>
+    <symbol id="i-link" viewBox="0 0 16 16"><path d="M6.75 9.25a2.5 2.5 0 003.5 0l2.5-2.5a2.5 2.5 0 00-3.5-3.5l-.75.75"/><path d="M9.25 6.75a2.5 2.5 0 00-3.5 0l-2.5 2.5a2.5 2.5 0 003.5 3.5l.75-.75"/></symbol>
+    <symbol id="i-task" viewBox="0 0 16 16"><rect x="2.75" y="2.75" width="10.5" height="10.5" rx="2"/><path d="M5.5 8.25l1.8 1.8 3.2-3.6"/></symbol>
+    <symbol id="i-capture" viewBox="0 0 16 16"><rect x="3.5" y="7.5" width="9" height="6" rx="1"/><path d="M5.5 7.5V5.5a2.5 2.5 0 015 0v2"/></symbol>
+    <symbol id="i-src" viewBox="0 0 16 16"><path d="M6 4.5L2.75 8 6 11.5M10 4.5L13.25 8 10 11.5"/></symbol>
+    <symbol id="i-page" viewBox="0 0 16 16"><rect x="2.5" y="4" width="11" height="8" rx="1"/><path d="M5 1.75h6M5 14.25h6"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 16 16"><path d="M4 1.75h5l3 3v9.5H4z"/><path d="M9 1.75v3h3"/></symbol>
+    <symbol id="i-nodes" viewBox="0 0 16 16"><rect x="1.75" y="2.5" width="4.5" height="4" rx="1"/><rect x="9.75" y="9.5" width="4.5" height="4" rx="1"/><path d="M6.25 4.5h2a1.5 1.5 0 011.5 1.5v5.5"/></symbol>
+    <symbol id="i-search" viewBox="0 0 16 16"><circle cx="6.75" cy="6.75" r="4.25"/><path d="M10 10l3.5 3.5"/></symbol>
+    <symbol id="i-newdoc" viewBox="0 0 16 16"><path d="M4 1.75h5l3 3v9.5H4z"/><path d="M9 1.75v3h3"/><path d="M8 7.75v4M6 9.75h4"/></symbol>
+    <symbol id="i-import" viewBox="0 0 16 16"><path d="M8 2v7.5M5 7l3 3 3-3"/><path d="M2.75 11v2.75h10.5V11"/></symbol>
+    <symbol id="i-sliders" viewBox="0 0 16 16"><path d="M2.5 5h11M2.5 11h11"/><circle cx="6" cy="5" r="1.5"/><circle cx="10.5" cy="11" r="1.5"/></symbol>
+    <symbol id="i-board" viewBox="0 0 16 16"><rect x="1.75" y="2.25" width="5.5" height="4.5" rx="1"/><rect x="8.75" y="2.25" width="5.5" height="7" rx="1"/><rect x="1.75" y="8.25" width="5.5" height="5.5" rx="1"/><rect x="8.75" y="11" width="5.5" height="2.75" rx="1"/></symbol>
+    <symbol id="i-more" viewBox="0 0 16 16"><circle cx="3" cy="8" r="0.75"/><circle cx="8" cy="8" r="0.75"/><circle cx="13" cy="8" r="0.75"/></symbol>
+  </defs></svg>
+  <div class="app">
+    <div class="topbar">
+    <nav class="tabrow" aria-label="열린 문서">
+      <div id="tabs" class="tabs" role="tablist"></div>
+    </nav>
+    </div>
+    <!-- DOM 순서: 머리(탭 줄) → 띠 → 작업 영역. 낮은 창에서 넘치는 위쪽 명령은 더 보기 메뉴에 둔다. -->
+    <nav class="ribbon" aria-label="명령">
+      <div class="ribbon-top" aria-hidden="true"></div>
+      <div class="ribbon-scroll">
+        <button id="new" class="ribbon-btn" title="새 판 (Ctrl+N)" aria-label="새 판 (Ctrl+N)"><svg class="i" aria-hidden="true"><use href="#i-newdoc"/></svg></button>
+        <button id="open" class="ribbon-btn" title="열기 (Ctrl+O)" aria-label="열기 (Ctrl+O)"><svg class="i" aria-hidden="true"><use href="#i-open"/></svg></button>
+        <button id="save" class="ribbon-btn" title="저장 (Ctrl+S)" aria-label="저장 (Ctrl+S)" disabled><svg class="i" aria-hidden="true"><use href="#i-save"/></svg></button>
+        <div class="ribbon-sep" aria-hidden="true"></div>
+        <button id="undo" class="ribbon-btn" title="되돌리기 (Ctrl+Z)" aria-label="되돌리기 (Ctrl+Z)" disabled><svg class="i" aria-hidden="true"><use href="#i-undo"/></svg></button>
+        <button id="redo" class="ribbon-btn" title="다시 하기 (Ctrl+Y)" aria-label="다시 하기 (Ctrl+Y)" disabled><svg class="i" aria-hidden="true"><use href="#i-redo"/></svg></button>
+        <div class="ribbon-sep" aria-hidden="true"></div>
+        <button id="add-open" class="ribbon-btn" title="영역 넣기" aria-label="영역 넣기" aria-controls="add-pop" aria-haspopup="menu" aria-expanded="false"><svg class="i" aria-hidden="true"><use href="#i-plus"/></svg></button>
+        <div class="ribbon-sep" aria-hidden="true"></div>
+        <button id="find-open" class="ribbon-btn" title="찾기·바꾸기 (Ctrl+K)" aria-label="찾기·바꾸기 (Ctrl+K)" aria-controls="find-bar" aria-expanded="false"><svg class="i" aria-hidden="true"><use href="#i-search"/></svg></button>
+        <div class="ribbon-sep" aria-hidden="true"></div>
+        <button id="pack-list" class="ribbon-btn" title="팩 목록" aria-label="팩 목록" aria-controls="ask" aria-haspopup="dialog" aria-expanded="false"><svg class="i" aria-hidden="true"><use href="#i-sel"/></svg></button>
+        <button id="pack-import" class="ribbon-btn" title="팩 가져오기 — 선정기 팩(.odpack) 파일을 골라 넣기" aria-label="팩 가져오기"><svg class="i" aria-hidden="true"><use href="#i-import"/></svg></button>
+        <div class="ribbon-sep" aria-hidden="true"></div>
+        <button id="styles-open" class="ribbon-btn" title="스타일 관리자 (Ctrl+Alt+Y)" aria-label="스타일 관리자 (Ctrl+Alt+Y)" aria-controls="ask" aria-haspopup="dialog" aria-expanded="false"><svg class="i" aria-hidden="true"><use href="#i-text"/></svg></button>
+        <button id="docopts-open" class="ribbon-btn" title="문서 설정 (Ctrl+Alt+D) — 결과 서식·단위계·계산 옵션·머리글/바닥글" aria-label="문서 설정 (Ctrl+Alt+D)" aria-controls="ask" aria-haspopup="dialog" aria-expanded="false" disabled><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg></button>
+        <button id="page" class="ribbon-btn" title="용지 방향 바꾸기" aria-label="용지 방향 바꾸기" disabled><svg class="i" aria-hidden="true"><use href="#i-page"/></svg></button>
+        <button id="pdf" class="ribbon-btn" title="PDF 파일로 내보내기" aria-label="PDF 내보내기" disabled><svg class="i" aria-hidden="true"><use href="#i-pdf"/></svg></button>
+        <button id="ribbon-more" class="ribbon-btn" title="더 보기" aria-label="더 보기" aria-controls="ribbon-more-pop" aria-haspopup="menu" aria-expanded="false" hidden><svg class="i" aria-hidden="true"><use href="#i-more"/></svg></button>
+      </div>
+      <div class="ribbon-bottom">
+        <button id="background-settings" class="ribbon-btn" title="배경 설정" aria-label="배경 설정" aria-controls="ask" aria-haspopup="dialog" aria-expanded="false"><svg class="i" aria-hidden="true"><use href="#i-sliders"/></svg></button>
+        <button id="close" class="ribbon-btn" title="문서 닫기 (Ctrl+W)" aria-label="문서 닫기 (Ctrl+W)" disabled><svg class="i" aria-hidden="true"><use href="#i-close"/></svg></button>
+      </div>
+    </nav>
+    <div id="add-pop" class="menu" data-motion="menu" role="menu" aria-label="영역 넣기" hidden>
+      <!-- 항목은 app.js 가 등록표(kinds.js)에서 만든다 -->
+    </div>
+    <div id="ribbon-more-pop" class="menu" data-motion="menu" role="menu" aria-label="더 보기" hidden></div>
+    <div id="ctx" class="menu" data-motion="menu" role="menu" aria-label="탭 메뉴" hidden></div>
+    <p id="perf" hidden></p>
+    <section id="find-bar" role="search" aria-label="문서 찾기·바꾸기" hidden>
+      <div class="find-line">
+        <input id="find-query" type="search" aria-label="찾을 내용" placeholder="찾을 내용">
+        <span id="find-count" role="status" aria-live="polite">0개 일치</span><span id="find-kind" class="find-badge" hidden></span>
+        <button id="find-prev" title="이전 일치 (Shift+Enter)" aria-label="이전 일치">이전</button><button id="find-next" title="다음 일치 (Enter)" aria-label="다음 일치">다음</button>
+        <button id="find-close" aria-label="찾기 닫기 (Esc)">닫기</button>
+      </div>
+      <!-- 뜻 찾기(R0747): 껍데기가 모델을 줄 때만 find.js 가 보인다 -->
+      <div id="find-sense" class="find-line find-sense" role="status" aria-label="뜻으로 맞은 영역" hidden>
+        <span class="find-badge">뜻</span><span id="find-sense-count"></span>
+        <button id="find-sense-prev" title="이전 뜻 일치" aria-label="이전 뜻 일치">이전</button><button id="find-sense-next" title="다음 뜻 일치" aria-label="다음 뜻 일치">다음</button>
+        <span id="find-sense-snip"></span>
+      </div>
+      <div class="find-line">
+        <input id="find-replacement" aria-label="바꿀 내용" placeholder="바꿀 내용">
+        <button id="find-one">바꾸기</button><button id="find-all">모두 바꾸기</button>
+      </div>
+      <div class="find-line find-options">
+        <!-- [사용자 2026-11-10] 세 선택 모두 기본 꺼짐 -->
+        <label><input id="find-case" type="checkbox">대소문자 구분</label>
+        <label><input id="find-word" type="checkbox">단어 단위</label>
+        <label><input id="find-sub" type="checkbox">아래첨자 포함</label>
+        <span id="find-preview" aria-label="현재 일치"></span>
+      </div>
+    </section>
+    <main id="regions" aria-label="계산서 영역" tabindex="-1"></main>
+    <!-- 열린 계산서가 없을 때의 안내 카드: emptystart.js 가 채운다(R0746 가6) -->
+    <div id="empty-start" hidden></div>
+    <!-- 내 선정기 탭(W7-12 L5b): mysel/mysel.js 가 화면을 넣는다 -->
+    <div id="mysel-view" aria-label="내 선정기"></div>
+  </div>
+  <div id="ask" data-motion="fade" role="alertdialog" aria-modal="true" aria-labelledby="ask-text" hidden>
+    <div class="box" data-motion="pop">
+      <p id="ask-text"></p>
+      <div id="ask-buttons"></div>
+    </div>
+  </div>
+  <script src="host.js"></script>
+  <script src="ime.js"></script>
+  <script src="ergolink.js"></script>
+  <script src="motion.js"></script>
+  <script src="notify.js"></script>
+  <script src="shellquit.js"></script>
+  <script src="vendor/mathlive/mathlive.min.js"></script>
+  <script src="mathfield.js"></script>
+  <script src="perf.js"></script>
+  <script src="selectorview.js"></script>
+  <script src="packexplain.js"></script>
+  <script src="workbench/state.js"></script>
+  <script src="workbench/panel.js"></script>
+  <script src="workbench/evidence.js"></script>
+  <script src="workbench/fields.js"></script>
+  <script src="workbench/fit_view.js"></script>
+  <script src="workbench/parts_view.js"></script>
+  <script src="workbench/tool_view.js"></script>
+  <script src="workbench/card_gallery.js"></script>
+  <script src="workbench/book_view.js"></script>
+  <script src="workbench/lists.js"></script>
+  <script src="books/state.js"></script>
+  <script src="books/cite_dialog.js"></script>
+  <script src="books/book_panel.js"></script>
+  <script src="numpad.js"></script>
+  <script src="emptystart.js"></script>
+  <script src="imagehost.js"></script>
+  <script src="xlsxview.js"></script>
+  <script src="mcdxreport.js"></script>
+  <script src="kinds.js"></script>
+  <!-- P2 영역 종류: regions/<종류>.js 를 여기 한 줄씩(kinds.js 뒤, app.js 앞). 각자 window.padKinds.register 만 부른다 -->
+  <script src="regions/selector3d.js"></script>
+  <script src="regions/table.js"></script>
+  <script src="trust.js"></script>
+  <script src="fileio.js"></script>
+  <script src="regions/control.js"></script>
+  <script src="regions/verify.js"></script>
+  <script src="regions/image.js"></script>
+  <script src="regions/drawing.js"></script>
+  <script src="regions/program.js"></script>
+  <script src="regions/solve.js"></script>
+  <script src="regions/plot.js"></script>
+  <script src="regions/mechanism_figure.js"></script>
+  <script src="regions/selector_iso.js"></script>
+  <script src="regions/mechanism_book.js"></script>
+  <script src="regions/mechanism_gallery.js"></script>
+  <script src="regions/mechanism.js"></script>
+  <script src="regions/block.js"></script>
+  <script src="regions/analysis.js"></script>
+  <script src="regions/include.js"></script>
+  <script src="regions/frozen.js"></script>
+  <script src="regions/sheet.js"></script>
+  <script src="regions/cite.js"></script>
+  <!-- P5 영역 종류 자리(파일 판 1.6, C5): regions/sheet.js 는 W8-2(시트 화면)가 파일을 만들 때 이 줄 위에 <script> 한 줄을 더한다. plot 새 종류(polar·contour·surface·scatter3d)는 regions/plot.js 의 KINDS 에 W7-3·W7-4 후속이 더한다 -->
+  <script src="regions/regions.js"></script>
+  <script src="tabs.js"></script>
+  <script src="background.js"></script>
+  <script src="appcolor.js"></script>
+  <script src="shellsettings.js"></script>
+  <script src="titlebar.js"></script>
+  <script src="frame.js"></script>
+  <script src="mysel/mysel.js"></script>
+  <script src="virtual.js"></script>
+  <script src="board/board_model.js"></script>
+  <script src="board/filters.js"></script>
+  <script src="board/cards.js"></script>
+  <script src="board/calc_card.js"></script>
+  <script src="board/board.js"></script>
+  <script src="board/phone_list.js"></script>
+  <script src="board/library.js"></script>
+  <script src="board/session.js"></script>
+  <script src="findmark.js"></script>
+  <script src="find.js"></script>
+  <script src="hover.js"></script>
+  <script type="module" src="texteditor.js"></script>
+  <script type="module" src="styles.js"></script>
+  <script type="module" src="docopts.js"></script>
+  <script src="calc_ctl.js"></script>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

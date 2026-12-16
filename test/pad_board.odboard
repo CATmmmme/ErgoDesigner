@@ -1,0 +1,39 @@
+{
+  "id": "test-sum-product",
+  "meta": {
+    "title": "합과 곱 — 시험 판",
+    "format_version": { "major": 1, "minor": 10 },
+    "units_system": "SI"
+  },
+  "sections": [
+    {
+      "id": "board",
+      "kind": "flow",
+      "regions": [
+        {
+          "id": "r1",
+          "type": "text",
+          "calc_on": true,
+          "body": {
+            "type": "doc",
+            "content": [
+              { "type": "paragraph", "content": [{ "type": "text", "text": "`sum(식, 변수, 시작, 끝)` 은 변수를 그 식 안에서만 쓴다." }] }
+            ]
+          }
+        },
+        { "id": "r2", "type": "math", "calc_on": true, "source": "s := sum(i^2, i, 1, 10)" },
+        { "id": "r3", "type": "math", "calc_on": true, "source": "p := product(k, k, 1, 5)" }
+      ],
+      "children": []
+    }
+  ],
+  "board": {
+    "v": 1,
+    "nodes": [
+      { "id": "n1", "type": "card", "kind": "memo", "x": 40, "y": 40, "width": 360, "height": 120, "regions": ["r1"], "title": "", "view": {} },
+      { "id": "n2", "type": "card", "kind": "calc", "x": 40, "y": 200, "width": 360, "height": 120, "regions": ["r2"], "title": "", "view": {} },
+      { "id": "n3", "type": "card", "kind": "calc", "x": 40, "y": 360, "width": 360, "height": 120, "regions": ["r3"], "title": "", "view": {} }
+    ],
+    "edges": []
+  }
+}

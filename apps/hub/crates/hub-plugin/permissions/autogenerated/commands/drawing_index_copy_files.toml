@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-drawing-index-copy-files"
+description = "Enables the drawing_index_copy_files command without any pre-configured scope."
+commands.allow = ["drawing_index_copy_files"]
+
+[[permission]]
+identifier = "deny-drawing-index-copy-files"
+description = "Denies the drawing_index_copy_files command without any pre-configured scope."
+commands.deny = ["drawing_index_copy_files"]

@@ -1,0 +1,123 @@
+{
+  "format": "odyssey-selector-project",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "saved_at": "2026-01-01T09:00:00+09:00",
+  "graph": {
+    "nodes": [
+      {
+        "id": "n1",
+        "kind": "number",
+        "params": {
+          "value": 3.0
+        }
+      },
+      {
+        "id": "n2",
+        "kind": "number",
+        "params": {
+          "value": 4.0
+        }
+      },
+      {
+        "id": "n3",
+        "kind": "number",
+        "params": {
+          "value": 2.0
+        }
+      },
+      {
+        "id": "n4",
+        "kind": "add",
+        "params": {}
+      },
+      {
+        "id": "n5",
+        "kind": "multiply",
+        "params": {}
+      },
+      {
+        "id": "n6",
+        "kind": "display",
+        "params": {}
+      }
+    ],
+    "links": [
+      {
+        "id": "l1",
+        "from_node": "n1",
+        "from_pin": "value",
+        "to_node": "n4",
+        "to_pin": "a"
+      },
+      {
+        "id": "l2",
+        "from_node": "n2",
+        "from_pin": "value",
+        "to_node": "n4",
+        "to_pin": "b"
+      },
+      {
+        "id": "l3",
+        "from_node": "n4",
+        "from_pin": "result",
+        "to_node": "n5",
+        "to_pin": "a"
+      },
+      {
+        "id": "l4",
+        "from_node": "n3",
+        "from_pin": "value",
+        "to_node": "n5",
+        "to_pin": "b"
+      },
+      {
+        "id": "l5",
+        "from_node": "n5",
+        "from_pin": "result",
+        "to_node": "n6",
+        "to_pin": "value"
+      }
+    ]
+  },
+  "view": {
+    "nodes": {
+      "n1": {
+        "pos": [
+          40,
+          40
+        ]
+      },
+      "n2": {
+        "pos": [
+          270,
+          40
+        ]
+      },
+      "n3": {
+        "pos": [
+          500,
+          40
+        ]
+      },
+      "n4": {
+        "pos": [
+          40,
+          200
+        ]
+      },
+      "n5": {
+        "pos": [
+          270,
+          200
+        ]
+      },
+      "n6": {
+        "pos": [
+          500,
+          200
+        ]
+      }
+    }
+  }
+}

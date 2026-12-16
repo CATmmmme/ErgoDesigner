@@ -1,0 +1,6 @@
+{
+  "identifier": "bar",
+  "description": "위 막대 웹뷰만 껍데기 명령(탭 목록·탭 바꾸기·상태 점·창 끌기·창 단추)을 부른다.",
+  "webviews": ["bar"],
+  "permissions": ["allow-shell-tabs", "allow-shell-switch-tab", "allow-shell-status", "allow-page-report", "allow-win-drag", "allow-win-toggle-max", "allow-win-minimize", "allow-win-close"]
+}

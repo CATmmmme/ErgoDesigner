@@ -1,0 +1,26 @@
+{
+  "id": "FE-12",
+  "title": "직사각 박판 b/a = 2 4변 고정 균일 압력 — 중앙 처짐(α = 0.00253296)",
+  "document": "FE-12.odpad",
+  "source": {
+    "solver_file": "OdysseySolver/benchmarks/cases/fe.json",
+    "solver_commit": "338c3b4",
+    "lines": "313-339",
+    "literature": [
+      "M. Batista, Uniformly Loaded Rectangular Thin Plates with Symmetrical Boundary Conditions, arXiv:1001.3016 2010 — Table 5a(CCCC, ν = 0.3) b/a = 2: α = 0.00253296 — 본문: Timoshenko Table 35 p.161 과 4~5 자리 같음, Timoshenko 0.00254 와 차이 언급 (직접 읽음, 2026-10-11) [https://arxiv.org/abs/1001.3016]"
+    ]
+  },
+  "pad_tol": {
+    "rel": 1e-09,
+    "source": "정답이 솔버 benchmarks/closed_form.py 가 배정밀도(f64)로 계산한 값이다 — 연산 순서 차이만 허용하는 상대 1e-9 (docs/rules/verify.md 허용오차는 정답의 인쇄 자릿수에 맞춘다). 솔버 사례의 tol_rel 은 FE 해석용이라 판정에 쓰지 않고 출력에만 쓴다."
+  },
+  "reference": {
+    "w_center": {
+      "value": 1.3171392,
+      "unit": "mm",
+      "tol_rel": 0.05,
+      "tol_source": "±5%(기본) — 정답 = α·q·a⁴/D"
+    }
+  },
+  "notes": "b_long 은 문서에 입력으로만 두며 식에 쓰지 않는다(α 가 b/a 를 담음). / 솔버 notes: 고정 = 가장자리 절점 1~6 자유도 0(FE-06 과 같음)."
+}

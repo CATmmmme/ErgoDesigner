@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-doc-recover"
+description = "Enables the doc_recover command without any pre-configured scope."
+commands.allow = ["doc_recover"]
+
+[[permission]]
+identifier = "deny-doc-recover"
+description = "Denies the doc_recover command without any pre-configured scope."
+commands.deny = ["doc_recover"]

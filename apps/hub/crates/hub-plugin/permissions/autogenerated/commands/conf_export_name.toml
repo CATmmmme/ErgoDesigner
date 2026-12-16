@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-conf-export-name"
+description = "Enables the conf_export_name command without any pre-configured scope."
+commands.allow = ["conf_export_name"]
+
+[[permission]]
+identifier = "deny-conf-export-name"
+description = "Denies the conf_export_name command without any pre-configured scope."
+commands.deny = ["conf_export_name"]

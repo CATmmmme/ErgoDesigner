@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-table-to-csv"
+description = "Enables the table_to_csv command without any pre-configured scope."
+commands.allow = ["table_to_csv"]
+
+[[permission]]
+identifier = "deny-table-to-csv"
+description = "Denies the table_to_csv command without any pre-configured scope."
+commands.deny = ["table_to_csv"]

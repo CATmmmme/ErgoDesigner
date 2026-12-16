@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-shortcuts-icon-apply"
+description = "Enables the shortcuts_icon_apply command without any pre-configured scope."
+commands.allow = ["shortcuts_icon_apply"]
+
+[[permission]]
+identifier = "deny-shortcuts-icon-apply"
+description = "Denies the shortcuts_icon_apply command without any pre-configured scope."
+commands.deny = ["shortcuts_icon_apply"]

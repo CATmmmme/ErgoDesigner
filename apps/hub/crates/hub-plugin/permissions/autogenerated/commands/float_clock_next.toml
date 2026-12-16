@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-float-clock-next"
+description = "Enables the float_clock_next command without any pre-configured scope."
+commands.allow = ["float_clock_next"]
+
+[[permission]]
+identifier = "deny-float-clock-next"
+description = "Denies the float_clock_next command without any pre-configured scope."
+commands.deny = ["float_clock_next"]

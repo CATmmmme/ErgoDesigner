@@ -1,0 +1,32 @@
+[package]
+name = "pad-core"
+version = "0.1.0"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[dependencies]
+indexmap = "2.14.2"
+num-complex = "0.4.6"
+petgraph = "0.8.3"
+rayon = "1.12.0"
+# 셀렉터 영역: 엔진 응답 JSON 읽기·입력 JSON 쓰기(selector.rs).
+# float_roundtrip: 노드 계산(nodeflow.rs)이 파이썬 float() 와 같은 올림(비트 단위)으로 숫자 글자를 읽어야 한다.
+serde_json = { version = "1.0.154", features = ["float_roundtrip"] }
+pad-parse = { path = "../pad-parse" }
+pad-units = { path = "../pad-units" }
+# 기호 평가(symbolic.rs): 요청·응답 타입만 쓴다. 보조 프로세스는 pad-app 이 묶는다.
+pad-sym = { path = "../pad-sym" }
+# 함수 연결 계약(F1, src/builtin/convert.rs): pad-num 수치 함수와 faer 행렬. 둘 다 작업공간에 이미 있는 크레이트.
+pad-num = { path = "../pad-num" }
+faer = "0.24.4"
+# wasm_call(builtin/wasm.rs, W9-3 UF2): WASM 플러그인 실행기(Q-WA ①, note-0371). pad-file 과 같은 판·기능, 새 크레이트 없음. wat·memory64·auto-dispatch 를 끄고 portable-dispatch 로 고정한다 — 기본(꼬리 호출 디스패치)은 최적화 안 된 빌드에서 명령마다 네이티브 스택을 쌓아 긴 계산이 프로세스를 죽인다.
+wasmi = { version = "=2.0.4", default-features = false, features = ["std", "validate", "portable-dispatch"] }
+
+[dev-dependencies]
+# 골든 시험(tests/golden.rs)이 .odpad 를 열고 사례 JSON 을 읽는다. 개발 전용 순환 — 통합 시험 크레이트에서만 쓴다.
+pad-file = { path = "../pad-file" }
+
+[[bench]]
+name = "recompute_bench"
+harness = false

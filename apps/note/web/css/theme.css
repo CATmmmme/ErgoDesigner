@@ -1,0 +1,245 @@
+/* ErgoNote 테마 — 색·글꼴·크기·간격은 이 파일 한 곳의 변수로만 정한다(화면 파일은 이름만 쓴다).
+   배치는 노트 앱 일반 배치(왼쪽 아이콘 띠·왼쪽 칸·탭·오른쪽 칸), 글 화면은 차분한 문서 편집기 모양. 어둡게가 기본.
+   [사용자 2026-10-24] 시안 5 조합 — 틀은 Fluent 2(PC 프로그램), 글 화면은 KRDS(한글 문장) 참고(R0409). */
+:root {
+  /* 글꼴: --font·--font-mono 는 공용 토큰(tokens.css, 생성) */
+  --font-serif: "Noto Serif KR", "Nanum Myeongjo", "Batang", Georgia, serif; /* 3차 A 페이지 스타일 '세리프' */
+  --font-geist: "Geist Notes", var(--font); /* 페이지 스타일 'Geist'(css/fonts.css 동봉, 한글은 --font 로) */
+  --font-emoji: "Segoe UI Emoji", "Apple Color Emoji", "Noto Color Emoji", var(--font); /* 3차 A 나무·틀 아이콘 */
+  --w-body: 400;
+  --w-name: 600;
+  --w-title: 700;
+
+  /* 글자 크기 */
+  --fs-xs: 11px;      /* 단축키 칩 */
+  --fs-small: 12px;   /* 상태 줄·보조 글·그래프 이름 */
+  --fs-ui: 14px;      /* 칸·탭·메뉴·단추 */
+  --fs-body: 15px;    /* 본문 — 패드 테마 15px(P/app.css:109), 시안 note-pad-theme.html */
+  --fs-h1: 30px;      /* 제목 2em = 15px × 2 (시안) */
+  --fs-h2: 22px;
+  --fs-h3: 18px;
+  --fs-title: 30px;   /* 페이지 제목 */
+  --fs-icon-big: 64px;/* 페이지 아이콘(이모지) */
+  --lh: 1.5;          /* 시안(줄 간격 1.5, 패드에 없어 고른 값) */
+  --lh-ui: 1.4;
+
+  /* 간격 */
+  --s1: 2px;
+  --s2: 4px;
+  --s3: 6px;
+  --s4: 8px;
+  --s5: 12px;
+  --s6: 16px;
+  --s8: 24px;
+  --s10: 32px;
+  --s12: 48px;
+
+  /* 모양 */
+  --r: 4px;
+  --r-md: 4px;
+  --r-lg: 8px;
+  --r-pill: 999px;
+  --line-w: 1px;
+  --focus-w: 2px;
+
+  /* 틀 크기 */
+  --ribbon-w: 48px;
+  --head-h: 44px;       /* 맨 위 줄(탭·칸 머리) */
+  --nav-h: 40px;        /* 탭 아래 뒤로·앞으로 줄 */
+  --row-h: 32px;        /* 칸 항목 한 줄 */
+  --btn-h: 32px;
+  --icon-btn: 32px;
+  --icon: 16px;
+  --icon-sm: 14px;
+  --icon-stroke: 1.25;  /* 패드 P/app.css:30 */
+  --left-w: 260px;      /* 처음 폭(끌어서 바꾸면 기억) */
+  --right-w: 300px;
+  --pane-min: 180px;
+  --pane-max: 560px;
+  --tab-w: 160px;       /* 탭 처음 폭 — 패드 P/app.css:48 */
+  --tab-max-on: 260px;  /* 고른 탭 최대 폭 — 패드 P/app.css:50 */
+  --tab-h: 34px;        /* 탭 높이 — 패드 P/app.css:48 */
+  --tab-min: 80px;
+  --pane-gutter: 4px;      /* 화면 분할 경계 굵기(panes.css) */
+  --pane-split-min: 160px; /* 나눈 칸 최소 폭·높이 */
+  --tab-group-h: 22px;     /* 탭 그룹 이름표 높이 */
+  --tab-group-min: 14px;   /* 이름 없는 그룹 이름표(색 점) 폭 */
+  --pane-slim: 640px;      /* 나눈 칸이 이보다 좁으면 본문 양옆 여백을 줄인다 */
+  --wc-btn-w: 46px;        /* 설치형 창 단추(최소화·최대화·닫기) 폭 — Windows 기본과 같게(titlebar.css) */
+  --page-w: 960px;      /* 본문 폭(넓게 보기 끄면) — 시안·패드 P/app.css:84 */
+  --page-pad: 24px;     /* 본문 양옆 */
+  --cover-h: 240px;
+  --dialog-w: 560px;
+  --dge-panel-w: 520px; /* 도식 고치기 창 오른쪽 판 */
+  --dge-thumb-h: 120px; /* 도식 종류 고르기 썸네일 */
+  --dge-port: 10px;     /* 연결 점 */
+  --palette-w: 640px;
+  --menu-w: 220px;
+  --input-min-w: 120px;
+  --narrow: 760px;      /* 이보다 좁으면 양쪽 칸을 겹쳐 띄운다(css 미디어 쿼리 값과 같게) */
+
+  /* 색: 공용 토큰(tokens.css, scripts/gen_tokens.py 가 orca-ui/tokens.json 에서 생성) — 아래 별칭이 노트 옛 이름을 토큰으로 잇는다 */
+  --bg-side: var(--rail);     /* 양쪽 칸 */
+  --bg-ribbon: var(--rail);   /* 왼쪽 띠 — 패드 테마라 칸·탭 줄과 같은 색(사용자 2026-11-08 시안) */
+  --bg-raised: var(--menu);   /* 메뉴·창 */
+  --bg-card: var(--card);     /* 판 위 카드(홈·노트 카드·DB 카드) */
+  --bg-input: var(--input);
+  --active: var(--checked);
+  --line-strong: var(--border-strong);
+  --control-line: #767676;    /* 입력칸·단추 테두리(부품 테두리, 장식선과 다른 역할 — design-settings.md 부품 테두리, 노트 전용·토큰에 없음). 어둡게 #767676 = 입력 #2d2d2d 3.03:1·바탕 #272727 3.29:1·칸 #202020 3.59:1 */
+  --text-2: var(--text-muted);
+  --text-3: var(--text-faint);
+  --accent: var(--primary);   /* 링크·고른 것만 */
+  --accent-soft: var(--primary-bg);
+  --on-accent: var(--on-primary);
+  --ok-soft: var(--ok-bg);
+  --warn-soft: var(--warn-bg);
+  --err: var(--error);
+  --err-soft: var(--error-bg);
+  /* 글자·선으로 쓰는 포인트(링크·고른 항목 글자·초점 선·끌기 줄) — 어둡게는 지금 쓰던 값 그대로(--accent 와 같은 --primary), 밝게는 짙은 쪽. 채움(--fill·--primary)은 두 테마가 같다 */
+  --acc-ink: var(--primary);
+  --ok-text: var(--ok);        /* 글자로 쓰는 상태색 — 밝게에서는 -ink 쪽(채움·아이콘용 --ok·--warn 은 글자 4.5:1 을 못 넘는다) */
+  --warn-text: var(--warn);
+
+  /* 노트 전용 색(토큰에 없음) — 어둡게(기본) */
+  --shadow: 0 8px 24px rgba(0, 0, 0, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.06);
+  --overlay: rgba(0, 0, 0, 0.25);
+  --float-side: rgba(0, 0, 0, 0.1);
+  --code-bg: rgba(255, 255, 255, 0.05);
+  --quote-bg: rgba(255, 255, 255, 0.035);
+  --callout-bg: rgba(255, 255, 255, 0.05);
+  --inline-code: var(--text); /* 시안: 인라인 코드는 본문 글자색 + --hover 바탕 */
+  --mark: rgba(214, 161, 74, 0.28);
+  --mark-now: rgba(214, 161, 74, 0.58); /* 지금 일치(R0745) — 모든 일치는 --mark, 지금 것만 한 단계 진하게 */
+  --scroll: rgba(255, 255, 255, 0.14);
+  --wc-close-bg: #c42b1c;  /* 설치형 창 닫기 단추 올림 — Windows 기본 빨강(밝게·어둡게 같음) */
+  --wc-close-fg: #ffffff;
+
+  /* 그래프 색 */
+  --g-note: #a8a8a8;
+  --g-canvas: #5b9fd6;
+  --g-tag: #5fb37a;
+  --g-unresolved: #d6a14a;
+  --g-attach: #6f6f6f;
+  --g-line: #3c3c3c;
+  --g-hl: #5b9fd6;
+
+  /* 캔버스 색 1~6 (JSON Canvas: 빨강·주황·노랑·초록·청록·보라) */
+  --c1: #e0726c;
+  --c2: #e09a4f;
+  --c3: #d9c25a;
+  --c4: #5fb37a;
+  --c5: #4fb6c4;
+  --c6: #a98ae0;
+
+  /* 코드 색 */
+  --hl-kw: #c792ea;
+  --hl-str: #9ccc65;
+  --hl-num: #f0a868;
+  --hl-com: #7a7a7a;
+
+  /* 3차 B 블록 10색(글자·바탕) */
+  --c-gray: #9b9b9b;   --c-gray-bg: rgba(155, 155, 155, 0.16);
+  --c-brown: #ba856f;  --c-brown-bg: rgba(186, 133, 111, 0.18);
+  --c-orange: #d08447; --c-orange-bg: rgba(208, 132, 71, 0.18);
+  --c-yellow: #cc9e4f; --c-yellow-bg: rgba(204, 158, 79, 0.18);
+  --c-green: #58a57a;  --c-green-bg: rgba(88, 165, 122, 0.18);
+  --c-blue: #5f9fe6;   --c-blue-bg: rgba(95, 159, 230, 0.18);
+  --c-purple: #a275d6; --c-purple-bg: rgba(162, 117, 214, 0.18);
+  --c-pink: #d4619c;   --c-pink-bg: rgba(212, 97, 156, 0.18);
+  --c-red: #df6460;    --c-red-bg: rgba(223, 100, 96, 0.18);
+  /* 표지 색(홈 카드 위 칸·노트 표지, 사용자 2026-10-25) — 블록 색과 같은 이름, 칸 위 아이콘(--cover-ink)과 4.5:1 이상 */
+  --cover-ink: #f3f3f3;
+  --cover-gray: #4b4b4b;  --cover-brown: #6a4a3c; --cover-orange: #7a4a24; --cover-yellow: #6b5622; --cover-green: #2f5c43;
+  --cover-blue: #2d4f7a;  --cover-purple: #533b77; --cover-pink: #6d3456;  --cover-red: #763532;
+  --nb-pop-w: 280px;    /* 아이콘·AI 띄움 창 폭 */
+  --nb-swatch: 20px;    /* 색 견본 한 칸 */
+  --nb-card-h: 56px;    /* 페이지·북마크·파일 카드 높이 */
+
+  /* 도식(```diagram·```mermaid) — diagram-design 2.6.98(MIT, Cathryn Lavery) style-guide 의 규칙만 옮김.
+     종이·먹·강조 하나. 어둡게는 원본 dark 스킨, 밝게는 원본 기본값. 그림자 없음, 강조는 한두 곳만. */
+  --dg-paper: #2d3142;  --dg-paper-2: #393e53;  --dg-node: #393e53;
+  --dg-ink: #f5f5f5;    --dg-ink-strong: #ffffff; --dg-muted: #bfc0c0; --dg-soft: #949eb2;
+  --dg-rule: rgba(245, 245, 245, 0.12); --dg-rule-solid: rgba(191, 192, 192, 0.25);
+  --dg-accent: #f08a59; --dg-accent-tint: rgba(240, 138, 89, 0.10); --dg-link: #739fdf;
+  --dg-ext: rgba(245, 245, 245, 0.03);  --dg-ext-line: rgba(245, 245, 245, 0.30);
+  --dg-store: rgba(245, 245, 245, 0.05);
+  --dg-input: rgba(191, 192, 192, 0.10);
+  --dg-opt: rgba(245, 245, 245, 0.02);  --dg-opt-line: rgba(245, 245, 245, 0.20);
+  --dg-frame: rgba(245, 245, 245, 0.04); --dg-frame-line: rgba(245, 245, 245, 0.22);
+  --dg-life: rgba(245, 245, 245, 0.20); --dg-drop: rgba(245, 245, 245, 0.28);
+  --dg-grid: rgba(245, 245, 245, 0.08); --dg-bar: rgba(191, 192, 192, 0.15); --dg-note: rgba(245, 245, 245, 0.05);
+  --dg-s1: #9caf8f; --dg-s2: #82a0c0; --dg-s3: #d3ad7a; --dg-s4: #b88670; --dg-s5: #8d8298;
+  /* 글꼴: Geist·Instrument Serif 가 깔려 있으면 쓰고, 없으면 앱 글꼴(밖에서 받지 않음) */
+  --dg-sans: "Geist", var(--font);
+  --dg-mono: "Geist Mono", var(--font-mono);
+  --dg-serif: "Instrument Serif", var(--font-serif);
+  /* 글 크기(SVG 단위 — 그림이 1.25배로 보인다) */
+  --dg-fs-title: 20px; --dg-fs-name: 12px; --dg-fs-name14: 14px; --dg-fs-name16: 16px;
+  --dg-fs-sub: 9px; --dg-fs-field: 10px; --dg-fs-eyebrow: 8px; --dg-fs-lab: 8px;
+  --dg-w-name: 600; --dg-w-small: 500; --dg-w-eyebrow: 500; --dg-w-title: 400;
+  --dg-track-eyebrow: 0.18em; --dg-track-lab: 0.12em; --dg-track-title: -0.02em;
+  /* 선 굵기(단위 없음 = SVG 단위)·점선 */
+  --dg-sw-hair: 0.8; --dg-sw-box: 1; --dg-sw-edge: 1.2; --dg-sw-accent: 1.4;
+  --dg-dash: 5 4; --dg-dash-opt: 4 3; --dg-dash-life: 3 3;
+  /* 카드 바탕(사용자 2026-10-25, R0645 로 번짐·칸 불투명은 뺐다) — css/deep.css·js/ui/cardbg.js. 설정 막대가 이 값을 덧씌운다. 이름의 bgimg 는 그림 배경 때 이름 그대로 */
+  --bgimg-card: 15%;     /* 판 위 카드 바탕 진하기(설정 '카드 바탕' 막대 0~60%, 0 = 바탕 없이 테두리만) — 사용자 2026-10-25 */
+  color-scheme: dark;
+}
+
+/* 인쇄·PDF 전용 흰 종이 색 — 앱 화면은 어두운 판 하나(R0620). app.js printNote 가 인쇄 동안만 <html data-print> 를 붙인다. */
+:root[data-print] {
+  --control-line: #8c8c8c;  /* 흰 종이: 입력 #ffffff 3.36:1·칸 #f3f3f3 3.03:1 */
+  --shadow: 0 8px 24px rgba(15, 15, 15, 0.12), 0 0 0 1px rgba(15, 15, 15, 0.06);
+  --overlay: rgba(15, 15, 15, 0.15);
+  --float-side: rgba(0, 0, 0, 0.03);
+  --code-bg: rgba(135, 131, 120, 0.12);
+  --quote-bg: rgba(135, 131, 120, 0.07);
+  --callout-bg: rgba(135, 131, 120, 0.1);
+  --mark: rgba(255, 212, 0, 0.32);
+  --mark-now: rgba(255, 212, 0, 0.62);
+  --scroll: rgba(55, 53, 47, 0.18);
+  --g-note: #6f6d68;
+  --g-canvas: #2f6fb3;
+  --g-tag: #2f7d4f;
+  --g-unresolved: #b9771b;
+  --g-attach: #a5a29b;
+  --g-line: #d9d8d4;
+  --g-hl: #2f6fb3;
+  --c1: #c4433a;
+  --c2: #c96f1b;
+  --c3: #a8870c;
+  --c4: #2f7d4f;
+  --c5: #1f8392;
+  --c6: #7b55c7;
+  --hl-kw: #8a3fb8;
+  --hl-str: #3d7d22;
+  --hl-num: #b25e12;
+  --hl-com: #6b6963;  /* 흰 종이 위 명암비 5.5:1(옛 #8f8d86 은 3.3:1 이라 인쇄 시험에서 걸림, R0620) */
+  --c-gray: #787774;   --c-gray-bg: rgba(120, 119, 116, 0.12);
+  --c-brown: #8c5b43;  --c-brown-bg: rgba(140, 91, 67, 0.12);
+  --c-orange: #c2600f; --c-orange-bg: rgba(194, 96, 15, 0.12);
+  --c-yellow: #a37a12; --c-yellow-bg: rgba(214, 167, 40, 0.18);
+  --c-green: #357a55;  --c-green-bg: rgba(53, 122, 85, 0.12);
+  --c-blue: #2a6fb8;   --c-blue-bg: rgba(42, 111, 184, 0.12);
+  --c-purple: #7a4bb5; --c-purple-bg: rgba(122, 75, 181, 0.12);
+  --c-pink: #b23a78;   --c-pink-bg: rgba(178, 58, 120, 0.12);
+  --c-red: #c4433a;    --c-red-bg: rgba(196, 67, 58, 0.12);
+  --cover-ink: #2f2e2b;
+  --cover-gray: #e3e2e0;  --cover-brown: #eee0da; --cover-orange: #fadec9; --cover-yellow: #fbf0cc; --cover-green: #dbeddb;
+  --cover-blue: #d3e5ef;  --cover-purple: #e8deee; --cover-pink: #f5e0e9;  --cover-red: #ffe2dd;
+  /* 도식 — 원본 기본(밝게) 스킨 */
+  --dg-paper: #f5f5f5;  --dg-paper-2: #ececec;  --dg-node: #ffffff;
+  --dg-ink: #2d3142;    --dg-ink-strong: #111111; --dg-muted: #4f5d75; --dg-soft: #5a6580;
+  --dg-rule: rgba(45, 49, 66, 0.12); --dg-rule-solid: #bfc0c0;
+  --dg-accent: #bf4520; --dg-accent-tint: rgba(191, 69, 32, 0.08); --dg-link: #2e5aa8;
+  --dg-ext: rgba(45, 49, 66, 0.03);  --dg-ext-line: rgba(45, 49, 66, 0.30);
+  --dg-store: rgba(45, 49, 66, 0.05);
+  --dg-input: rgba(79, 93, 117, 0.10);
+  --dg-opt: rgba(45, 49, 66, 0.02);  --dg-opt-line: rgba(45, 49, 66, 0.20);
+  --dg-frame: rgba(45, 49, 66, 0.02); --dg-frame-line: rgba(45, 49, 66, 0.22);
+  --dg-life: rgba(45, 49, 66, 0.20); --dg-drop: rgba(45, 49, 66, 0.28);
+  --dg-grid: rgba(45, 49, 66, 0.08); --dg-bar: rgba(79, 93, 117, 0.15); --dg-note: rgba(45, 49, 66, 0.04);
+  --dg-s1: #7c8f6f; --dg-s2: #5e7a9b; --dg-s3: #b8915a; --dg-s4: #9c6b50; --dg-s5: #6e6479;
+  color-scheme: light;
+}

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<title>명령</title>
+<link rel="stylesheet" href="../theme.css">
+<link rel="stylesheet" href="../ui/motion.css">
+<link rel="stylesheet" href="../ui/toast.css">
+<link rel="stylesheet" href="desk.css">
+<link rel="stylesheet" href="palette.css">
+<body>
+<div id="app">
+  <section id="pane" class="pane" aria-label="명령 팔레트">
+    <div class="head">
+      <input id="q" type="search" role="combobox" aria-controls="results" aria-expanded="true" aria-autocomplete="list" placeholder="명령 찾기 — 탭 이동·앱 명령" aria-label="명령 찾기" autocomplete="off" spellcheck="false" autofocus>
+      <button id="back" type="button" title="이전 탭으로 돌아가요 (Esc)">닫기 <span class="muted">Esc</span></button>
+    </div>
+    <p id="status" class="muted" role="status" aria-live="polite"></p>
+    <div id="results" role="listbox" aria-label="명령 목록"></div>
+  </section>
+</div>
+<script type="module" src="palette.js"></script>
+</body>
+</html>

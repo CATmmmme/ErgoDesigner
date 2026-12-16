@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-doc-take-pending"
+description = "Enables the doc_take_pending command without any pre-configured scope."
+commands.allow = ["doc_take_pending"]
+
+[[permission]]
+identifier = "deny-doc-take-pending"
+description = "Denies the doc_take_pending command without any pre-configured scope."
+commands.deny = ["doc_take_pending"]

@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-float-tab-forget"
+description = "Enables the float_tab_forget command without any pre-configured scope."
+commands.allow = ["float_tab_forget"]
+
+[[permission]]
+identifier = "deny-float-tab-forget"
+description = "Denies the float_tab_forget command without any pre-configured scope."
+commands.deny = ["float_tab_forget"]

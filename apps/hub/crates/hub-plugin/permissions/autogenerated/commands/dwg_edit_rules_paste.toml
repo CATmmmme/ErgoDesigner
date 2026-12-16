@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-dwg-edit-rules-paste"
+description = "Enables the dwg_edit_rules_paste command without any pre-configured scope."
+commands.allow = ["dwg_edit_rules_paste"]
+
+[[permission]]
+identifier = "deny-dwg-edit-rules-paste"
+description = "Denies the dwg_edit_rules_paste command without any pre-configured scope."
+commands.deny = ["dwg_edit_rules_paste"]

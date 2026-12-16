@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-conf-location-move"
+description = "Enables the conf_location_move command without any pre-configured scope."
+commands.allow = ["conf_location_move"]
+
+[[permission]]
+identifier = "deny-conf-location-move"
+description = "Denies the conf_location_move command without any pre-configured scope."
+commands.deny = ["conf_location_move"]

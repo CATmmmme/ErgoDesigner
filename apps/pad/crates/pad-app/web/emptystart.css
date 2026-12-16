@@ -1,0 +1,24 @@
+/* 빈 화면 안내 카드(R0746 가6, emptystart.js). 판·글자·단추는 설계북 판(workbench.css)과 같은 토큰. 카드는 열린 계산서가 없을 때만 보이고 #regions 를 대신한다. */
+#empty-start { flex: 1; min-height: 0; overflow-y: auto; display: flex; align-items: flex-start; justify-content: center; padding: 8vh 24px 24px; }
+#empty-start[hidden] { display: none; }
+body[data-empty] #regions { display: none; }
+.es-card { box-sizing: border-box; width: min(32em, 100%); padding: 24px 28px; border: 1px solid var(--border-strong); border-radius: var(--loop-r, 24px); background: linear-gradient(to bottom right, var(--plate-a, var(--menu)), var(--plate-b, var(--card))); }
+.es-title { margin: 0 0 16px; font-size: 1.25em; font-weight: 300; letter-spacing: -0.01em; }
+.es-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.es-btn { box-sizing: border-box; min-height: 32px; padding: 0 14px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--input); color: var(--text); font: inherit; cursor: pointer; }
+.es-btn:hover { background: var(--hover); }
+.es-btn.primary { background: var(--primary-bg); border-color: var(--primary); color: var(--primary-ink); }
+.es-sub { margin: 24px 0 8px; font-size: 0.9em; font-weight: 600; color: var(--text-muted); }
+.es-recent { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.es-doc { box-sizing: border-box; width: 100%; min-height: 40px; display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 6px 10px; border-radius: 6px; color: var(--text); text-align: start; }
+.es-doc:hover { background: var(--hover); }
+.es-doc-name { overflow: hidden; text-overflow: ellipsis; }
+.es-doc-meta { flex: none; max-width: 55%; overflow: hidden; text-overflow: ellipsis; font-size: 0.85em; color: var(--text-faint); }
+.es-note { margin: 8px 0 0; font-size: 0.9em; color: var(--text-muted); overflow-wrap: anywhere; }
+.es-note:empty { display: none; }
+.es-btn:focus-visible, .es-doc:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+/* 폰(보기만, 보드 설계서 16절): 누를 곳 44px 이상·좁은 폭에서 안쪽 여백 줄임 */
+.es-card[data-phone="true"] { padding: 20px 16px; }
+.es-card[data-phone="true"] .es-btn { min-height: 44px; }
+.es-card[data-phone="true"] .es-doc { min-height: 44px; align-items: center; }
+#empty-start:has(.es-card[data-phone="true"]) { padding: 16px 12px; }

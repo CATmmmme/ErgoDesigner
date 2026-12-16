@@ -1,0 +1,83 @@
+/* 딥 모양 — 창 틀: 떠 있는 둥근 칸·머리 줄·상태 줄. 창은 투명이고 body 를 둥글게 잘라 그린다(ErgoNote loop.css 와 같은 방식, 바깥 R = 칸 R + 사이).
+   최대화하면 네모. 그림자가 없어 가장자리에 가는 선 하나를 얹는다. 칸은 불투명 판(theme.css --plate)이고 칸 뒤 흐림은 쓰지 않는다. */
+#app { position: relative; height: 100%; display: flex; flex-direction: column; gap: var(--gap); padding: var(--gap); background: var(--bg); overflow: hidden; }
+
+@media screen {
+  :root[data-frame="tauri"] body { background: transparent; clip-path: inset(0 round var(--r-win)); }
+  :root[data-frame="tauri"] body::after { content: ""; position: fixed; inset: 0; z-index: 90; pointer-events: none; border: 1px solid var(--plate-edge); border-radius: var(--r-win); }
+  :root[data-frame="tauri"][data-maximized] body { clip-path: none; }
+  :root[data-frame="tauri"][data-maximized] body::after { content: none; }
+}
+
+/* 떠 있는 창(web/float/*.html, <body class="fl-page">)의 바깥 선은 떠 있는 창 테두리 */
+@media screen {
+  :root[data-frame="tauri"] body.fl-page::after { border-color: var(--float-edge); }
+}
+
+/* 머리 줄 */
+.head { flex: none; height: var(--h-head); display: flex; align-items: center; gap: 6px; padding: 0 8px 0 22px; border-radius: var(--r-pill); background: var(--panel); border: 1px solid var(--plate-edge); overflow: hidden; }
+.head h1 { margin: 0 2px 0 0; font-size: var(--fs-title); font-weight: 300; letter-spacing: -0.01em; white-space: nowrap; }
+.wc { display: flex; gap: 2px; margin-left: 8px; flex: none; }
+.wc button { width: 34px; height: var(--h-btn); border: 0; border-radius: var(--r-pill); background: transparent; color: var(--text-muted); display: grid; place-items: center; padding: 0; }
+.wc button:hover { background: var(--hover); }
+.wc .wc-close:hover { background: var(--error-bg); color: var(--error-ink); }
+.wc svg { width: 10px; height: 10px; fill: none; stroke: currentColor; stroke-width: 1; }
+.wc .wc-restore { display: none; }
+:root[data-maximized] .wc .wc-restore { display: grid; }
+:root[data-maximized] .wc .wc-max { display: none; }
+
+/* 칸 */
+.panes { flex: 1; min-height: 0; display: flex; gap: 0; }
+.pane { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; border-radius: var(--r-pane); background: var(--panel); border: 1px solid var(--plate-edge); overflow: hidden; }
+.panes:not(.split) .pane { flex: 1 1 100%; }
+/* 탭 줄 끝 [⋯](R0746 나4, 탭 안에서만 만든다) — 분할이면 오른쪽 칸 것만, 아니면 왼쪽 칸 것만 보인다(창 오른쪽 끝에 하나) */
+.panes.split .pane.left .tabbar-more { display: none; }
+.panes:not(.split) .pane.right .tabbar-more { display: none; }
+/* 큰 아이콘 도형(design/hub.svg 의 고리 + 날개 셋) — 창 오른쪽 아래에 하나, 칸 배경 한 겹, 내용 아래(기준 orca-ui docs/loop-theme.md).
+   둘로 나눠도 하나다: 오른쪽 칸에만 그리고 크기·자리는 나누기 전과 같다(사용자 2026-11-22 "화면분할을 해도 우측 하단 아이콘은 하나만").
+   한 변 0.26·창 안쪽 폭, 오른쪽 끝·아래 끝에서 0.04·0.05·폭 밖으로(판 모서리에서 잘림), 전체 불투명도 .24, 고리 hi→mid→lo(#c296ff #9b5cff #713fe6)·날개 acc-mid.
+   --pw = 창 안쪽 폭. 색을 svg 에 적어야 해서 값 표(theme.css --acc-*)를 거울처럼 따른다.
+   대표색(R0660): 사용자가 색을 바꾸면 web/js/accent.js 가 이 svg 를 다시 칠한 글을 `--ghost-img` 로 얹는다(앱 accent.rs 가 글자 바꾸기 — 기본 글은 앱의 GHOST_SVG 와 같아야 하고 시험이 지킨다). 변수가 없으면 아래 기본 그림이다. */
+.pane { --pw: calc(100vw - 2 * var(--gap));
+  background-image: var(--ghost-img, url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96' opacity='.24'><defs><linearGradient id='g' x1='.1' y1='0' x2='.9' y2='1'><stop offset='0' stop-color='%23c296ff'/><stop offset='.5' stop-color='%239b5cff'/><stop offset='1' stop-color='%23713fe6'/></linearGradient></defs><circle cx='48' cy='46' r='27' fill='none' stroke='url(%23g)' stroke-width='14'/><g fill='%239b5cff'><rect x='68' y='40.5' width='22' height='11' rx='5.5' transform='rotate(-90 48 46)'/><rect x='68' y='40.5' width='22' height='11' rx='5.5' transform='rotate(30 48 46)'/><rect x='68' y='40.5' width='22' height='11' rx='5.5' transform='rotate(150 48 46)'/></g></svg>")), var(--panel);
+  background-size: calc(var(--pw) * 0.26) calc(var(--pw) * 0.26), auto;
+  background-position: right calc(var(--pw) * -0.04) bottom calc(var(--pw) * -0.05), 0 0;
+  background-repeat: no-repeat; }
+/* 밝게: 큰 아이콘 도형 불투명도 .18(orca-ui deep.light ghost-opacity — 어둡게 .24). 위 기본 그림과 불투명도만 다르다. 대표색을 바꿨을 때의 글(--ghost-img)은 앱(Rust)이 준다 */
+:root[data-theme="light"] .pane { background-image: var(--ghost-img, url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96' opacity='.18'><defs><linearGradient id='g' x1='.1' y1='0' x2='.9' y2='1'><stop offset='0' stop-color='%23c296ff'/><stop offset='.5' stop-color='%239b5cff'/><stop offset='1' stop-color='%23713fe6'/></linearGradient></defs><circle cx='48' cy='46' r='27' fill='none' stroke='url(%23g)' stroke-width='14'/><g fill='%239b5cff'><rect x='68' y='40.5' width='22' height='11' rx='5.5' transform='rotate(-90 48 46)'/><rect x='68' y='40.5' width='22' height='11' rx='5.5' transform='rotate(30 48 46)'/><rect x='68' y='40.5' width='22' height='11' rx='5.5' transform='rotate(150 48 46)'/></g></svg>")), var(--panel); }
+.panes.split .pane.left { background: var(--panel); }
+/* 칸 폭(R0705): 비율대로 하되 왼쪽 칸은 최소 폭(--pane-min, theme.css) 밑으로 내려가지 않고 오른쪽 한계(100% − 간격 − 최소 폭)를 넘지 않는다. 오른쪽 칸은 flex 로 남은 폭을 받되 min-width 가 최소 폭을 지키므로, 창이 두 칸의 최소 폭 합보다 좁으면(창 최소 폭 900 에서는 없음) 오른쪽이 최소 폭을 지키며 창 밖으로 넘쳐 잘린다 */
+.panes.split .pane.left { flex: 0 0 clamp(var(--pane-min), calc((100% - var(--gap)) * var(--ratio, 0.5)), calc(100% - var(--gap) - var(--pane-min))); }
+.panes.split .pane.right { flex: 1 1 0; min-width: var(--pane-min); }
+/* 나눈 칸의 초점 칸에 대표색 테두리를 두지 않는다(사용자 2026-12-04 "화면분할시에 포인트컬러로 테두리 안 나오게") — 두 칸 모두 --plate-edge 그대로 */
+.gutter { flex: none; width: var(--gap); cursor: col-resize; position: relative; touch-action: none; }
+.gutter::after { content: ""; position: absolute; left: 50%; top: 20%; bottom: 20%; width: 2px; margin-left: -1px; border-radius: 2px; background: transparent; }
+.gutter:hover::after, .gutter.drag::after { background: color-mix(in srgb, var(--primary) 60%, transparent); }
+body.col-resizing { cursor: col-resize; }
+
+/* 좁은 칸(R0705) — 칸 자신의 폭이 글자 배율과 함께 움직이는 기준 아래면 panes.js 가 칸(.pane)에 표지를 단다(컨테이너 질의는 조건에 var() 를 못 써서 글자 배율을 따라가지 못한다).
+   data-narrow(폭 ≤ 560px × k): 도구 본체가 넘치는 것을 가로로 굴려서 어떤 단추도 잘려서 못 닿는 일이 없게 한다 — 내용이 들어가면 모습은 그대로(굴림 막대는 넘칠 때만). 입력칸은 읽을 수 있는 최소 폭 64px 을 지킨다.
+   data-tight(폭 ≤ 240px × k): 칸 머리·도구 본체 여백을 줄이고 [▦ 화면] 은 ▦ 만, 탭 줄은 최소 34px 을 지키며 굴리고, 단추는 말줄임. 기준값 근거는 설계도 5.13 */
+.pane[data-narrow] .tool-host { overflow-x: auto; }   /* 아래쪽 기본 .tool-host(overflow hidden)보다 앞서려고 .pane 표지를 붙인다 */
+.pane[data-narrow] .t-drawing-path .dp-scroll { overflow-x: auto; }   /* 도면 복사의 안쪽 굴림 칸 — 기본은 가로 숨김 */
+.pane[data-narrow] .tool-host > :is(.t-bom-compare, .t-bom-check, .t-dwg-edit) { overflow-x: auto; }   /* BOM 비교·검사·도면 수정 뿌리(bom_compare.css, 기본 가로 숨김) */
+.pane[data-narrow] .tool-host input:not([type=checkbox], [type=radio], [type=range], [type=color], .td-nb-find input) { min-width: 64px; }   /* 할 일 메모판의 찾기 칸은 뺀다 — 넘침을 숨기는 좁은 판 안이라 64px 로 키우면 [다음] 단추가 밀려 잘린다(결함 2회차) */
+.pane[data-tight] .tabbar { padding: 0 8px; gap: 2px; }
+.pane[data-tight] .tabbar .lbl { display: none; }
+.pane[data-tight] .tabs { min-width: 34px; }
+.pane[data-tight] .tab { padding: 0 8px; }
+.pane[data-tight] .tool-host { --pad-b: 8px; padding: 6px 8px var(--pad-b); word-break: keep-all; overflow-wrap: break-word; }
+.pane[data-tight] .tool-host :is(label, select, h1, h2, h3, small, .chip) { white-space: nowrap; }
+/* 단추·고르기는 칸보다 넓어지지 않고 글이 길면 말줄임(줄바꿈 대신 — 단추가 둘로 찢어지지 않게) */
+.pane[data-tight] .tool-host :is(.btn:not(.sq), select) { min-width: 0; max-width: 100%; }
+.pane[data-tight] .tool-host input { max-width: 100%; }
+.pane[data-tight] .tool-host .btn:not(.sq) { display: inline-block; line-height: var(--h-btn); flex: 0 1 auto; overflow: hidden; text-overflow: ellipsis; }
+.tabbar { flex: none; height: var(--h-tabbar); display: flex; align-items: center; gap: 4px; padding: 0 12px; min-width: 0; position: relative; }
+.stage { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; overflow: hidden; }
+.tool-host { --pad-b: 16px; flex: 1; min-height: 0; padding: 6px 16px var(--pad-b); display: flex; flex-direction: column; gap: 12px; overflow: hidden; }
+.pane-empty { white-space: pre-line; margin: auto; color: var(--text-faint); text-align: center; line-height: 1.7; padding: 0 24px; }
+
+/* 상태 줄 */
+.status { flex: none; height: var(--h-status); display: flex; align-items: center; gap: 14px; padding: 0 22px; font-size: var(--fs-small); color: var(--text-muted); min-width: 0; }
+.status .msg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.status em { font-style: normal; color: var(--text-faint); white-space: nowrap; }

@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-mysel-import"
+description = "Enables the mysel_import command without any pre-configured scope."
+commands.allow = ["mysel_import"]
+
+[[permission]]
+identifier = "deny-mysel-import"
+description = "Denies the mysel_import command without any pre-configured scope."
+commands.deny = ["mysel_import"]

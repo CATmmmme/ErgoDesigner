@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-doc-print-ready"
+description = "Enables the doc_print_ready command without any pre-configured scope."
+commands.allow = ["doc_print_ready"]
+
+[[permission]]
+identifier = "deny-doc-print-ready"
+description = "Denies the doc_print_ready command without any pre-configured scope."
+commands.deny = ["doc_print_ready"]

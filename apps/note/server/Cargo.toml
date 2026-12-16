@@ -1,0 +1,40 @@
+[package]
+name = "ergo-note-server"
+version = "0.1.0"
+description = "ErgoNote 동기화 서버(sync_server.py 의 Rust 판)"
+edition = "2021"
+publish = false
+license = "MIT"
+
+# 설치형(src-tauri)과 따로 빌드하는 독립 작업 영역 — 서버는 앱 설치기에 들어가지 않는다
+[workspace]
+
+[lib]
+name = "note_server"
+path = "src/lib.rs"
+
+[[bin]]
+name = "ergo-note-server"
+path = "src/main.rs"
+
+[dependencies]
+# 서버 루프·HTTP 머리 해석은 표준 라이브러리 스레드로 직접 짠다(파이썬 BaseHTTPRequestHandler 와 같은 규칙을 그대로 옮기려고 외부 HTTP 크레이트를 쓰지 않는다)
+# preserve_order: 파이썬 dict 처럼 키 순서를 지켜 state.json 을 바이트까지 같게 쓴다
+serde_json = { version = "1.0.154", features = ["preserve_order"] }
+sha2 = "0.11.1"
+getrandom = "0.4.3"
+# 로컬 시각 글자(created·last_seen), Date 머리글
+chrono = { version = "0.4.45", default-features = false, features = ["std", "clock"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2.191"   # statvfs(남은 공간)
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "unwind"
+strip = true

@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-bom-compare-meta"
+description = "Enables the bom_compare_meta command without any pre-configured scope."
+commands.allow = ["bom_compare_meta"]
+
+[[permission]]
+identifier = "deny-bom-compare-meta"
+description = "Denies the bom_compare_meta command without any pre-configured scope."
+commands.deny = ["bom_compare_meta"]

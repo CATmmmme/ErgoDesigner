@@ -1,0 +1,38 @@
+선정기 팩의 wasm(설치한 팩 안 app/pack.wasm)에 들어간 남의 코드·자료의 고지(R0647 M8-S7). 이 wasm 은 OdysseySelector 의 Rust 코드(우리 쪽, 이 제품과 같은 곳에서 관리)를 wasm32-unknown-unknown 으로 번역한 것이고 외부 크레이트 의존이 없다(`cargo tree --target wasm32-unknown-unknown -e normal` 실측, 팩 여섯 모두 pack-core·pycompat 뿐 — 2026-11-22). 아래는 그 코드가 옮겨 쓰거나 품은 남의 것이다.
+
+1. ARM optimized-routines 의 pow·exp·log 알고리즘과 표 — MIT OR Apache-2.0 WITH LLVM-exception (우리는 MIT 로 쓴다), Copyright (c) Arm Limited
+   OdysseySelector rust/pycompat/src/glibc_pow.rs·glibc_explog.rs 가 `math/pow.c`·`math/exp.c`·`math/log.c` 를 Rust 로 옮겼고, glibc_pow_data.rs·glibc_log_data.rs 는 `math/pow_log_data.c`·`exp_data.c`·`log_data.c` 의 표(N = 128)를 옮긴 생성 파일이다. 파이썬 `**`·`math.exp`·`math.log` 와 마지막 자리까지 같게 하려는 이식이다. 각 파일 머리에 같은 출처·라이선스가 적혀 있다.
+   출처 https://github.com/ARM-software/optimized-routines — 아래는 그 저장소 LICENSE 의 MIT 절 그대로다(조회 2026-11-22; 이 저장소 LICENSE 는 MIT 와 Apache-2.0 WITH LLVM-exception 이중 허가이고 저작권 줄은 "1999-2022"로 적혀 있다).
+
+2. 유니코드 16.0.0 자료에서 만든 표 — Unicode License V3, Copyright © 1991-2026 Unicode, Inc.
+   OdysseySelector rust/pycompat/src/nfkc_data.rs(NFKD 분해·결합 순서·합성 쌍)·unitables.rs(출력 불가 글자 범위·십진 숫자 묶음)와 rust/pack-misumi/src/casefold_data.rs(`str.casefold()` 표)는 파이썬 `unicodedata`(유니코드 16.0.0)에서 생성 스크립트로 뽑은 표다(파일 머리가 "유니코드 16.0.0"·"Python 3.14.4" 를 적는다. nfkc_data.rs 는 유니코드 16.0.0 만 적는다). 유니코드 자료의 라이선스는 위 [3] 공용 고지 1번에 옮긴 Unicode License V3 전문이다(조건: 자료 사본에 그 저작권·허가 문구를 함께 둔다).
+   그 조건이 컴파일된 wasm 안의 파생 표에도 걸리는지는 확인하지 못했다 — 걸릴 수 있다고 보고 보수적으로 여기에 싣는다.
+
+3. Rust 표준 라이브러리 (wasm32-unknown-unknown 대상으로 wasm 에 정적으로 이어짐) — MIT OR Apache-2.0
+   core·alloc·std 와 그것이 품은 compiler-builtins·libm·dlmalloc 등 제3자 부분(각각 MIT 또는 Apache-2.0 계열)이 들어간다. 출처 https://github.com/rust-lang/rust (툴체인 문서 share/doc/rust/COPYRIGHT-library.html). MIT·Apache-2.0 전문은 아래 [6] 에 같은 글이 있다. (wasm 파일 안의 이 부분을 직접 열어 확인하지는 않았다 — 같은 툴체인으로 만든 해석 보조(solver.txt 2번)와 같은 부분이라고 보고 적었다.)
+
+---------------------------------------------------------------------------
+ARM optimized-routines LICENSE 의 MIT 절 (https://github.com/ARM-software/optimized-routines/blob/master/LICENSE 그대로)
+---------------------------------------------------------------------------
+MIT License
+-----------
+
+Copyright (c) 1999-2022, Arm Limited.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

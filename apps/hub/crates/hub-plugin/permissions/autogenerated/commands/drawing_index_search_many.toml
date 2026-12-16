@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-drawing-index-search-many"
+description = "Enables the drawing_index_search_many command without any pre-configured scope."
+commands.allow = ["drawing_index_search_many"]
+
+[[permission]]
+identifier = "deny-drawing-index-search-many"
+description = "Denies the drawing_index_search_many command without any pre-configured scope."
+commands.deny = ["drawing_index_search_many"]

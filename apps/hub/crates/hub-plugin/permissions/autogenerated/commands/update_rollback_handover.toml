@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-update-rollback-handover"
+description = "Enables the update_rollback_handover command without any pre-configured scope."
+commands.allow = ["update_rollback_handover"]
+
+[[permission]]
+identifier = "deny-update-rollback-handover"
+description = "Denies the update_rollback_handover command without any pre-configured scope."
+commands.deny = ["update_rollback_handover"]

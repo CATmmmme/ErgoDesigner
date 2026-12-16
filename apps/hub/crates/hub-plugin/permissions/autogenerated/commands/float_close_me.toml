@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-float-close-me"
+description = "Enables the float_close_me command without any pre-configured scope."
+commands.allow = ["float_close_me"]
+
+[[permission]]
+identifier = "deny-float-close-me"
+description = "Denies the float_close_me command without any pre-configured scope."
+commands.deny = ["float_close_me"]

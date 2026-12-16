@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-float-meeting-open"
+description = "Enables the float_meeting_open command without any pre-configured scope."
+commands.allow = ["float_meeting_open"]
+
+[[permission]]
+identifier = "deny-float-meeting-open"
+description = "Denies the float_meeting_open command without any pre-configured scope."
+commands.deny = ["float_meeting_open"]

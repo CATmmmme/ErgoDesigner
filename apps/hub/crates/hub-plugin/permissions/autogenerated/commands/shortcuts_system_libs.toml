@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-shortcuts-system-libs"
+description = "Enables the shortcuts_system_libs command without any pre-configured scope."
+commands.allow = ["shortcuts_system_libs"]
+
+[[permission]]
+identifier = "deny-shortcuts-system-libs"
+description = "Denies the shortcuts_system_libs command without any pre-configured scope."
+commands.deny = ["shortcuts_system_libs"]

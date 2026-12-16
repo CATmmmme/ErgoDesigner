@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<title>ErgoDesigner 막대</title>
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="ui/motion.css">
+<link rel="stylesheet" href="ui/toast.css">
+<link rel="stylesheet" href="bar.css">
+<body>
+<!-- 탭 줄과 제목 줄을 한 줄로 — 빈 곳(data-drag)을 끌면 창이 움직이고 두 번 누르면 최대화, 오른쪽 끝에 창 단추 셋(R0714 2차) -->
+<div id="bar" data-drag>
+  <div id="tabs" role="tablist" data-drag></div>
+  <div id="gap" data-drag></div>
+  <!-- 오른쪽 순서는 찾기 · 상태 · 설정(톱니) · 창 단추 — 도구 탭은 bar.js 가 `tool` 탭을 찾기는 #tools, 설정은 #tools-end 에 둔다 -->
+  <div id="tools" class="tools" role="tablist" aria-label="도구"></div>
+  <!-- 상태 점 하나(R0746 가10): 볼트 이름·대기 중 볼트·동기화 결과 — bar.js 가 채우고, 누르면 설정 탭 -->
+  <button type="button" id="status" data-level="off" title="상태를 읽는 중" aria-label="상태: 읽는 중"><span class="dot" aria-hidden="true"></span><span class="label"></span></button>
+  <div id="tools-end" class="tools" role="tablist" aria-label="설정"></div>
+  <div id="wc" role="group" aria-label="창 단추">
+    <button type="button" id="wc-min" class="wc-btn" title="최소화" aria-label="최소화" tabindex="-1"><svg class="wc-glyph" viewBox="0 0 10 10" aria-hidden="true"><path d="M0 5.5h10"/></svg></button>
+    <button type="button" id="wc-max" class="wc-btn" title="최대화" aria-label="최대화" tabindex="-1">
+      <svg class="wc-glyph wc-max-glyph" viewBox="0 0 10 10" aria-hidden="true"><rect x="0.5" y="0.5" width="9" height="9"/></svg>
+      <svg class="wc-glyph wc-restore-glyph" viewBox="0 0 10 10" aria-hidden="true"><rect x="0.5" y="2.5" width="7" height="7"/><path d="M2.5 2.5V0.5h7v7h-2"/></svg>
+    </button>
+    <button type="button" id="wc-close" class="wc-btn wc-close" title="닫기" aria-label="닫기" tabindex="-1"><svg class="wc-glyph" viewBox="0 0 10 10" aria-hidden="true"><path d="M0.5 0.5l9 9M9.5 0.5l-9 9"/></svg></button>
+  </div>
+</div>
+<script type="module" src="bar.js"></script>
+</body>
+</html>

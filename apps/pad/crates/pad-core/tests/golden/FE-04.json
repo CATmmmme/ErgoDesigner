@@ -1,0 +1,32 @@
+{
+  "id": "FE-04",
+  "title": "Lamé 두꺼운 원통 내압(평면변형) — 안쪽 원주 응력·반경 변위",
+  "document": "FE-04.odpad",
+  "source": {
+    "solver_file": "OdysseySolver/benchmarks/cases/fe.json",
+    "solver_commit": "338c3b4",
+    "lines": "95-122",
+    "literature": [
+      "S.P. Timoshenko, J.N. Goodier, Theory of Elasticity, 3rd ed., McGraw-Hill 1970 — 두꺼운 원통 Lamé 해 — 쪽 미확인(표준식) [https://en.wikipedia.org/wiki/Cylinder_stress]"
+    ]
+  },
+  "pad_tol": {
+    "rel": 1e-09,
+    "source": "정답이 솔버 benchmarks/closed_form.py 가 배정밀도(f64)로 계산한 값이다 — 연산 순서 차이만 허용하는 상대 1e-9 (docs/rules/verify.md 허용오차는 정답의 인쇄 자릿수에 맞춘다). 솔버 사례의 tol_rel 은 FE 해석용이라 판정에 쓰지 않고 출력에만 쓴다."
+  },
+  "reference": {
+    "sigma_theta_inner": {
+      "value": 166.66666666666669,
+      "unit": "MPa",
+      "tol_rel": 0.05,
+      "tol_source": "±5%(기본)"
+    },
+    "u_inner": {
+      "value": 0.009079365079365081,
+      "unit": "mm",
+      "tol_rel": 0.05,
+      "tol_source": "±5%(기본)"
+    }
+  },
+  "notes": "솔버 notes: 정답 = closed_form.lame_cylinder (평면변형 u = (1+ν)/E·[(1−2ν)C1·r + C2/r])."
+}

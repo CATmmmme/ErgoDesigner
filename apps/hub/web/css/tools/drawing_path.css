@@ -1,0 +1,105 @@
+/* 도면 복사 + 도면 검색 공용 모양(딥 테마). 모든 규칙은 `.t-drawing-path` 아래 — 도면 검색 화면 뿌리도 이 클래스를 단다(web/js/tools/drawing_path/kit.js 의 부품이 쓴다).
+   색은 tokens.css·theme.css 의 변수만 쓰고, 글자·높이는 var(--k)(글자 크기 배율)를 따른다. 인라인 style 속성은 쓰지 않는다(CSP). */
+.t-drawing-path { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+:is(.t-drawing-path, .dp-modal) .dp-head { flex: none; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+:is(.t-drawing-path, .dp-modal) .dp-title { margin: 0; font-size: var(--fs-title); font-weight: 300; letter-spacing: -0.01em; }
+:is(.t-drawing-path, .dp-modal) .dp-scroll { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; gap: 10px; padding: 2px 6px 6px 2px; }
+:is(.t-drawing-path, .dp-modal) .dp-scroll > * { flex: none; }
+:is(.t-drawing-path, .dp-modal) .dp-foot { flex: none; display: flex; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 1px solid var(--hair); }
+:is(.t-drawing-path, .dp-modal) .dp-gap { height: 6px; }
+
+:is(.t-drawing-path, .dp-modal) .dp-muted { color: var(--text-muted); font-size: var(--fs-small); }
+:is(.t-drawing-path, .dp-modal) .dp-wrap { display: block; white-space: normal; line-height: 1.55; }
+:is(.t-drawing-path, .dp-modal) .dp-sec { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+:is(.t-drawing-path, .dp-modal) .dp-sec b { font-weight: 600; }
+
+/* 입력 줄 */
+:is(.t-drawing-path, .dp-modal) .dp-flow { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: flex-end; min-width: 0; }
+:is(.t-drawing-path, .dp-modal) .dp-field { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+:is(.t-drawing-path, .dp-modal) .dp-lab { color: var(--text-muted); font-size: var(--fs-small); white-space: nowrap; }
+:is(.t-drawing-path, .dp-modal) .dp-in { max-width: 100%; }
+:is(.t-drawing-path, .dp-modal) .dp-sel { padding: 0 10px; max-width: 100%; }
+:is(.t-drawing-path, .dp-modal) .dp-sel option { background: var(--card); color: var(--text); }
+:is(.t-drawing-path, .dp-modal) .dp-pathrow { display: flex; gap: 8px; align-items: center; min-width: 0; }
+:is(.t-drawing-path, .dp-modal) .dp-path { flex: 1; width: auto; }
+:is(.t-drawing-path, .dp-modal) .dp-check { display: inline-flex; align-items: center; gap: 6px; min-height: var(--h-btn); color: var(--text); cursor: pointer; }
+:is(.t-drawing-path, .dp-modal) .dp-check input { accent-color: var(--primary); margin: 0; }
+:is(.t-drawing-path, .dp-modal) .dp-inline { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; min-width: 0; }
+:is(.t-drawing-path, .dp-modal) .dp-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+/* 접는 구역 */
+:is(.t-drawing-path, .dp-modal) .dp-fold { border: 1px solid var(--edge); border-radius: var(--r-card); background: var(--inner); min-width: 0; }
+:is(.t-drawing-path, .dp-modal) .dp-fold-head { width: 100%; display: flex; align-items: center; gap: 8px; min-height: calc(34px * var(--k)); padding: 0 14px; border: 0; background: transparent; text-align: left; font-weight: 600; border-radius: var(--r-card); }
+:is(.t-drawing-path, .dp-modal) .dp-fold-head:hover { background: var(--hover); }
+:is(.t-drawing-path, .dp-modal) .dp-fold-head > span:last-child { flex: 1; min-width: 0; padding: 4px 0; line-height: 1.4; }
+:is(.t-drawing-path, .dp-modal) .dp-caret { display: inline-block; flex: none; width: 1.1em; text-align: center; color: var(--text-faint); transition: transform 0.12s; }
+:is(.t-drawing-path, .dp-modal) .dp-fold.open .dp-caret { transform: rotate(90deg); }
+:is(.t-drawing-path, .dp-modal) .dp-fold-body { display: flex; flex-direction: column; gap: 10px; padding: 4px 14px 14px; min-width: 0; }
+
+/* 표 */
+:is(.t-drawing-path, .dp-modal) .dp-table { --cols: 1fr; display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 150px; border: 1px solid var(--field-line); border-radius: var(--r-tile); background: var(--field); overflow: hidden; }
+:is(.t-drawing-path, .dp-modal) .dp-table:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+:is(.t-drawing-path, .dp-modal) .dp-th, .t-drawing-path .dp-tr { display: grid; grid-template-columns: var(--cols); align-items: center; min-width: 0; }
+:is(.t-drawing-path, .dp-modal) .dp-th { flex: none; height: calc(28px * var(--k)); border-bottom: 1px solid var(--hair); color: var(--text-muted); font-size: var(--fs-small); background: var(--inner); }
+:is(.t-drawing-path, .dp-modal) .dp-hc { position: relative; padding: 0 10px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; height: 100%; display: flex; align-items: center; }
+:is(.t-drawing-path, .dp-modal) .dp-hc.sortable { cursor: pointer; user-select: none; }
+:is(.t-drawing-path, .dp-modal) .dp-hc.sortable:hover { color: var(--text); }
+:is(.t-drawing-path, .dp-modal) .dp-hc.sortable:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+:is(.t-drawing-path, .dp-modal) .dp-hc.sort-asc > span::after { content: " ▲"; font-size: 0.8em; }
+:is(.t-drawing-path, .dp-modal) .dp-hc.sort-desc > span::after { content: " ▼"; font-size: 0.8em; }
+:is(.t-drawing-path, .dp-modal) .dp-colgrip { position: absolute; right: 0; top: 4px; bottom: 4px; width: 6px; cursor: col-resize; border-right: 1px solid var(--hair); touch-action: none; }
+:is(.t-drawing-path, .dp-modal) .dp-tb { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; }
+:is(.t-drawing-path, .dp-modal) .dp-tr { min-height: calc(26px * var(--k)); cursor: default; border-bottom: 1px solid var(--hair); }
+:is(.t-drawing-path, .dp-modal) .dp-tr:hover { background: var(--hover); }
+:is(.t-drawing-path, .dp-modal) .dp-tr.sel { background: var(--primary-bg); color: var(--sel-ink, var(--primary-ink)); }
+:is(.t-drawing-path, .dp-modal) .dp-td { padding: 0 10px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+:is(.t-drawing-path, .dp-modal) .dp-tr.st-흐림 { color: var(--text-faint); }
+:is(.t-drawing-path, .dp-modal) .dp-tr.st-경고 .dp-td:last-child { color: var(--warn-ink); }
+:is(.t-drawing-path, .dp-modal) .dp-tr.st-오류 { color: var(--error-ink); }
+:is(.t-drawing-path, .dp-modal) .dp-tr.st-완료 { color: var(--ok-ink); }
+:is(.t-drawing-path, .dp-modal) .dp-listed { display: flex; gap: 8px; align-items: stretch; min-width: 0; }
+:is(.t-drawing-path, .dp-modal) .dp-listed .dp-table { flex: 1; }
+:is(.t-drawing-path, .dp-modal) .dp-side { display: flex; flex-direction: column; gap: 6px; flex: none; }
+:is(.t-drawing-path, .dp-modal) .dp-side .btn { justify-content: flex-start; }
+:is(.t-drawing-path, .dp-modal) .dp-clsrow { display: flex; gap: 8px; align-items: stretch; min-width: 0; }
+:is(.t-drawing-path, .dp-modal) .dp-clsrow .dp-table { flex: 1; height: 190px; }
+
+/* 높이 손잡이 */
+:is(.t-drawing-path, .dp-modal) .dp-grip { height: 10px; margin: -4px 0; cursor: row-resize; position: relative; touch-action: none; }
+:is(.t-drawing-path, .dp-modal) .dp-grip::after { content: ""; position: absolute; left: 40%; right: 40%; top: 4px; height: 2px; border-radius: 2px; background: var(--hair); }
+:is(.t-drawing-path, .dp-modal) .dp-grip:hover::after { background: color-mix(in srgb, var(--primary) 60%, transparent); }
+
+/* 로그 */
+:is(.t-drawing-path, .dp-modal) .dp-log { height: 220px; overflow: auto; border: 1px solid var(--field-line); border-radius: var(--r-tile); background: var(--field); padding: 8px 12px; font-family: var(--font-mono); font-size: var(--fs-small); line-height: 1.5; user-select: text; -webkit-user-select: text; }
+:is(.t-drawing-path, .dp-modal) .dp-cls-log { height: 140px; }
+:is(.t-drawing-path, .dp-modal) .ll { white-space: pre-wrap; word-break: break-all; min-height: 1.5em; }
+:is(.t-drawing-path, .dp-modal) .ll.error { color: var(--error-ink); }
+:is(.t-drawing-path, .dp-modal) .ll.warn { color: var(--warn-ink); }
+:is(.t-drawing-path, .dp-modal) .ll.ok { color: var(--ok-ink); }
+:is(.t-drawing-path, .dp-modal) .ll.check { color: var(--primary-ink); }
+:is(.t-drawing-path, .dp-modal) .ll.muted { color: var(--text-faint); }
+
+/* 진행 막대 */
+:is(.t-drawing-path, .dp-modal) .dp-prog { display: flex; align-items: center; gap: 12px; min-width: 0; }
+:is(.t-drawing-path, .dp-modal) .dp-bar { flex: 1; height: 8px; border-radius: var(--r-pill); background: var(--btn); overflow: hidden; position: relative; min-width: 40px; }
+:is(.t-drawing-path, .dp-modal) .dp-bar i { display: block; height: 100%; width: 100%; background: var(--fill); border-radius: var(--r-pill); transform: translateX(calc((var(--p, 0) - 1) * 100%)); transition: transform var(--motion-base, 150ms) var(--ease-move, linear); }   /* 채움은 늘 전체 폭, transform 으로 밀어 넣는다(R0721) — 진행률 = --p(0~1) */
+:is(.t-drawing-path, .dp-modal) .dp-bar.pulsing i { width: 28%; transform: none; transition: none; animation: dp-pulse 1.1s ease-in-out infinite alternate; }
+@keyframes dp-pulse { from { transform: translateX(0); } to { transform: translateX(257.1%); } }   /* 막대 폭의 72% = 채움 폭(28%)의 257.1% */
+@media (prefers-reduced-motion: reduce) { :is(.t-drawing-path, .dp-modal) .dp-bar.pulsing i { width: 100%; animation: hub-busy-fade 1.1s ease-in-out infinite alternate; } }
+:root[data-reduce-motion] :is(.t-drawing-path, .dp-modal) .dp-bar.pulsing i { width: 100%; animation: hub-busy-fade 1.1s ease-in-out infinite alternate; }
+:is(.t-drawing-path, .dp-modal) .dp-barlab { flex: none; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-muted); font-size: var(--fs-small); }
+
+/* 규칙 편집 창·모달 안 */
+.dialog.dp-modal { width: min(560px, 100%); }
+.dialog.dp-modal.wide { width: min(860px, 100%); }
+.dp-modal .dp-mbody { white-space: normal; }
+.dp-modal .input { padding: 0 12px; }
+.dp-modal .dp-rules { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.dp-modal .dp-rulebox { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.dp-modal .dp-rulehead { display: flex; align-items: center; justify-content: space-between; }
+.dp-modal .dp-ruleadd { display: flex; gap: 6px; align-items: center; }
+.dp-modal .dp-ruleadd .input { flex: 1; }
+.dp-modal .dp-help { margin: 0; color: var(--text-faint); font-size: var(--fs-small); white-space: pre-line; line-height: 1.5; }
+.dp-modal.dp-folderlist .dp-table { height: 280px; }
+.dp-modal.dp-subst .dp-table { height: 190px; }
+@media (max-width: 760px) { .dp-modal .dp-rules { grid-template-columns: 1fr; } }

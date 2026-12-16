@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-float-alarm-act"
+description = "Enables the float_alarm_act command without any pre-configured scope."
+commands.allow = ["float_alarm_act"]
+
+[[permission]]
+identifier = "deny-float-alarm-act"
+description = "Denies the float_alarm_act command without any pre-configured scope."
+commands.deny = ["float_alarm_act"]

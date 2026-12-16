@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<title>찾기</title>
+<link rel="stylesheet" href="../theme.css">
+<link rel="stylesheet" href="../ui/motion.css">
+<link rel="stylesheet" href="../ui/toast.css">
+<link rel="stylesheet" href="desk.css">
+<link rel="stylesheet" href="search.css">
+<body>
+<div id="app">
+  <section id="pane" class="pane" aria-label="한 곳에서 찾기">
+    <div class="head">
+      <input id="q" type="search" placeholder="노트·패드·허브에서 한 번에 찾기" aria-label="찾기" autocomplete="off" spellcheck="false" autofocus>
+      <button id="back" type="button" title="이전 탭으로 돌아가요 (Esc)">닫기 <span class="muted">Esc</span></button>
+    </div>
+    <p id="pick" class="pickline" hidden>할 일에 붙일 것을 골라 주세요 — 결과를 누르면 링크가 붙고 돌아가요. Esc 를 누르면 그냥 돌아가요.</p>
+    <div id="chips" class="chips" role="group" aria-label="어디서 찾았나"></div>
+    <p id="status" class="muted" role="status" aria-live="polite"></p>
+    <div id="results"></div>
+  </section>
+</div>
+<script type="module" src="search.js"></script>
+</body>
+</html>

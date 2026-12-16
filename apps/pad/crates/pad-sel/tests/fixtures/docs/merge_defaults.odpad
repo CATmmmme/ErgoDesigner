@@ -1,0 +1,54 @@
+{
+  "id": "merge-defaults",
+  "meta": {
+    "title": "합친 팩 시험 — 부품 팩 도구를 기본 입력으로",
+    "format_version": {
+      "major": 1,
+      "minor": 7
+    },
+    "units_system": "SI"
+  },
+  "sections": [
+    {
+      "id": "s1",
+      "name": "합친 팩 시험 — 부품 팩 도구를 기본 입력으로",
+      "kind": "flow",
+      "regions": [
+        {
+          "id": "note",
+          "type": "text",
+          "calc_on": false,
+          "body": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "팩 합치기(R0716 ①-D) 시험용 표본 — 입력을 비워 도구 기본값으로 계산한다. 팩을 합치기 전과 뒤에 같은 결과가 나오는지만 견주며, 카탈로그 값은 이 파일에 없다."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "be",
+          "type": "selector",
+          "calc_on": true,
+          "tool_id": "bearing",
+          "inputs": {}
+        },
+        {
+          "id": "bs",
+          "type": "selector",
+          "calc_on": true,
+          "tool_id": "misumi_ballscrew",
+          "inputs": {}
+        }
+      ],
+      "children": []
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "id": "FE-03",
+  "title": "외팔보 균일 분포 하중(3D 고체) — 끝 처짐 대 Timoshenko 보",
+  "document": "FE-03.odpad",
+  "source": {
+    "solver_file": "OdysseySolver/benchmarks/cases/fe.json",
+    "solver_commit": "338c3b4",
+    "lines": "66-94",
+    "literature": [
+      "G.R. Cowper, The shear coefficient in Timoshenko's beam theory, J. Appl. Mech. 33(2) 335–340 1966 — 직사각 단면 κ = 10(1+ν)/(12+11ν) [10.1115/1.3625046]",
+      "S.P. Timoshenko, J.M. Gere, Mechanics of Materials, 교과서(굽힘 처짐 qL⁴/8EI) 1972 — 끝 처짐 qL⁴/(8EI) — 쪽 미확인 [https://en.wikipedia.org/wiki/Deflection_(engineering)]"
+    ]
+  },
+  "pad_tol": {
+    "rel": 1e-09,
+    "source": "정답이 솔버 benchmarks/closed_form.py 가 배정밀도(f64)로 계산한 값이다 — 연산 순서 차이만 허용하는 상대 1e-9 (docs/rules/verify.md 허용오차는 정답의 인쇄 자릿수에 맞춘다). 솔버 사례의 tol_rel 은 FE 해석용이라 판정에 쓰지 않고 출력에만 쓴다."
+  },
+  "reference": {
+    "tip_deflection": {
+      "value": 0.07215714285714285,
+      "unit": "mm",
+      "tol_rel": 0.05,
+      "tol_source": "±5%(기본) — 굽힘 0.0714286 + 전단 0.000729, 3D 고정단 국부 효과는 보 이론에 없음"
+    }
+  },
+  "notes": "솔버 notes: 끝면 절점 평균 처짐. 정답 = closed_form.cantilever_udl."
+}

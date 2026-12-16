@@ -1,0 +1,64 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "ErgoNote",
+  "version": "0.1.0",
+  "identifier": "app.odyssey.notes",
+  "build": {
+    "frontendDist": "../web"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "ErgoNote",
+        "width": 1280,
+        "height": 820,
+        "minWidth": 480,
+        "minHeight": 360,
+        "resizable": true,
+        "decorations": false,
+        "dragDropEnabled": false,
+        "transparent": true,
+        "shadow": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost; media-src 'self' blob: http://asset.localhost; object-src 'none'; frame-src blob: http://asset.localhost ergohtml: http://ergohtml.localhost; base-uri 'none'; form-action 'none'",
+      "freezePrototype": false,
+      "assetProtocol": { "enable": true, "scope": [] }
+    }
+  },
+  "plugins": {
+    "fs": { "requireLiteralLeadingDot": false }
+  },
+  "bundle": {
+    "active": true,
+    "license": "MIT",
+    "copyright": "© 2026 Moon",
+    "licenseFile": "../LICENSE",
+    "resources": {
+      "../LICENSE": "LICENSE",
+      "../THIRD_PARTY_NOTICES.txt": "THIRD_PARTY_NOTICES.txt"
+    },
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.ico"
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": [
+          "Korean",
+          "English"
+        ],
+        "installerIcon": "icons/icon.ico"
+      }
+    }
+  }
+}

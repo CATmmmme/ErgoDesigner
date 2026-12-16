@@ -1,0 +1,65 @@
+/* 설정 탭 — 값은 ../theme.css 이름만(대표색·테마는 껍데기가 입힌다) */
+h2 { margin: 18px 0 8px; font-size: 15px; font-weight: 600; }
+section { max-width: 640px; }
+.muted { color: var(--text-faint); font-size: 12px; margin: 6px 0; }
+.field { display: block; margin: 12px 0 0; color: var(--text-muted); }
+.row { display: flex; gap: 8px; align-items: center; margin: 6px 0; }
+.check { display: block; margin: 10px 0; color: var(--text-muted); }
+input[type="text"], input[type="password"] { flex: 1 1 auto; min-width: 0; font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--plate-edge); border-radius: var(--r); padding: 6px 10px; }
+input[type="text"]:focus-visible, input[type="password"]:focus-visible, button:focus-visible, input[type="checkbox"]:focus-visible { outline: 2px solid var(--acc-ink); outline-offset: 2px; }
+button { font: inherit; color: var(--text); background: var(--hover); border: 1px solid var(--plate-edge); border-radius: var(--r-pill); padding: 5px 14px; cursor: pointer; flex: 0 0 auto; white-space: nowrap; }
+button:disabled { opacity: 0.5; cursor: default; }
+button.primary { color: var(--on-primary); background: var(--primary); border-color: transparent; }
+.note { margin: 12px 0; padding: 10px 14px; border: 1px solid var(--plate-edge); border-radius: var(--r-card); background: var(--card); color: var(--text); }
+.note p { color: inherit; margin: 4px 0; }
+.note.bad { border-color: var(--wc-close-bg); }
+#status { color: var(--text-muted); }
+code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
+[hidden], .cat-off { display: none !important; }
+/* 동기화 구역(R0739 4b) — 입력칸은 한 줄에 하나(폰 폭 360px 에서도 넘치지 않게) */
+.field > input { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; }
+fieldset.areas { border: 1px solid var(--plate-edge); border-radius: var(--r-card); margin: 10px 0; padding: 6px 12px 8px; }
+fieldset.areas legend { color: var(--text-muted); padding: 0 6px; }
+#sync-server, #sync-device { overflow-wrap: anywhere; }
+/* 갈래·찾기 틀(R0746 나2) — 왼쪽 갈래, 위 찾기. 좁으면(폰 폭 360px) 갈래가 위 한 줄로 */
+.set-top { display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 8px; }
+.set-top h1 { margin: 0; }
+#set-search { flex: 0 1 240px; min-width: 0; font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--plate-edge); border-radius: var(--r); padding: 5px 10px; }
+#set-search:focus-visible { outline: 2px solid var(--acc-ink); outline-offset: 2px; }
+.set-layout { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 20px; align-items: start; }
+#set-cats { display: flex; flex-direction: column; gap: 2px; position: sticky; top: 0; }
+#set-cats button { text-align: left; background: transparent; border-color: transparent; border-radius: var(--r); padding: 6px 10px; color: var(--text-muted); }
+#set-cats button:hover { background: var(--hover); }
+#set-cats button[aria-selected="true"] { background: var(--hover); color: var(--text); font-weight: 600; }
+.door .muted { margin: 0; }
+@media (max-width: 560px) {
+  .set-layout { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  #set-cats { flex-direction: row; flex-wrap: wrap; position: static; }
+}
+/* 앱별 설정 줄(R0746 나2 2단계) — ui/approws.js 가 그린다. 폰 폭(360px)에서도 한 줄에 하나, 가로로 넘치지 않게 */
+.app-holder > section { margin-bottom: 4px; }
+.app-status { border: 1px solid var(--plate-edge); border-radius: var(--r-card); background: var(--card); padding: 8px 14px; }
+.app-status .muted { margin: 4px 0; }
+.app-status .row { margin: 6px 0 2px; }
+.ar-row { padding: 10px 0; border-bottom: 1px solid var(--plate-edge); }
+.ar-row:last-child { border-bottom: 0; }
+.ar-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.ar-name { color: var(--text); font-weight: 600; }
+.ar-scope { color: var(--text-faint); font-size: 12px; border: 1px solid var(--plate-edge); border-radius: var(--r-pill); padding: 0 8px; }
+.ar-desc, .ar-why { margin: 4px 0; overflow-wrap: anywhere; }
+.ar-why { color: var(--warn); }
+.ar-ctl { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 6px; min-width: 0; }
+.ar-range { flex: 1 1 140px; min-width: 0; accent-color: var(--acc-ink); }
+.ar-num { width: 72px; font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--plate-edge); border-radius: var(--r); padding: 4px 8px; }
+.ar-text { flex: 1 1 200px; min-width: 0; }
+.ar-select { flex: 1 1 160px; min-width: 0; font: inherit; color: var(--text); background: var(--card); border: 1px solid var(--plate-edge); border-radius: var(--r); padding: 5px 8px; }
+.ar-radios { display: flex; gap: 14px; flex-wrap: wrap; }
+.ar-opt { display: inline-flex; gap: 6px; align-items: center; color: var(--text-muted); }
+.ar-switch { width: 18px; height: 18px; accent-color: var(--acc-ink); }
+.ar-swatches { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.ar-swatch { width: 24px; height: 24px; padding: 0; border-radius: var(--r-pill); background: var(--sw, var(--card)); border: 2px solid var(--plate-edge); }
+.ar-swatch[aria-pressed="true"] { border-color: var(--text); }
+.ar-color { width: 32px; height: 26px; padding: 0; border: 1px solid var(--plate-edge); border-radius: var(--r); background: transparent; }
+.ar-num:focus-visible, .ar-select:focus-visible, .ar-text:focus-visible, .ar-range:focus-visible, .ar-switch:focus-visible, .ar-swatch:focus-visible, .ar-color:focus-visible, .ar-opt input:focus-visible { outline: 2px solid var(--acc-ink); outline-offset: 2px; }
+.ar-row input[type="text"] { flex: 1 1 200px; }
+.copyright { margin-top: 24px; }

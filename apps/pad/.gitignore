@@ -1,0 +1,10 @@
+__pycache__/
+.venv/
+node_modules/
+target/
+dist/
+build/
+# 리눅스에서 빌드하면 Tauri 가 만든다(윈도의 windows-schema.json 짝) — 플랫폼마다 달라 넣지 않는다
+crates/pad-app/gen/schemas/linux-schema.json
+# 시험 팩의 비밀 키는 저장소 밖에 둔다(scripts/make_test_packs.py)
+crates/pad-sel/tests/fixtures/packs/*.key

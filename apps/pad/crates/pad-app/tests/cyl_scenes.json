@@ -1,0 +1,83 @@
+[
+  ["cyl_force", "실린더 추력", [
+    {"name": "default", "set": [], "show": ["solve", "medium", "bore_mode", "D_iso3320_mm", "p_pneu_MPa"], "hide": ["D_iso15552_mm", "D_iso6432_mm", "D_iso21287_mm", "D_mm", "cand_series", "F_out_need", "p_hyd_MPa"]},
+    {"name": "hydraulic", "set": [["medium", "hydraulic"]], "show": ["p_hyd_MPa"], "hide": ["p_pneu_MPa"]},
+    {"name": "reset-solve-bore", "set": [["solve", "bore"], ["F_out_need", 3000], ["F_in_need", 1500]], "show": ["cand_series", "F_out_need", "F_in_need"], "hide": ["bore_mode", "D_iso3320_mm", "F_out_req"]},
+    {"name": "solve-rod", "set": [["solve", "rod"], ["F_in_need_rod", 600]], "show": ["F_in_need_rod", "F_out_req", "bore_mode"], "hide": ["rod_mode", "cand_series"]},
+    {"name": "solve-pressure", "set": [["solve", "pressure"], ["F_out_need", 2000]], "show": ["F_out_need", "bore_mode", "rod_mode"], "hide": ["p_pneu_MPa", "p_hyd_MPa"]},
+    {"name": "reset-direct-iso15552", "set": [["bore_series", "iso15552"], ["D_iso15552_mm", 100]], "show": ["D_iso15552_mm"], "hide": ["D_iso3320_mm"]},
+    {"name": "reset-notfit", "set": [["F_out_req", 5000], ["F_in_req", 4000]]},
+    {"name": "reset-direct-diameter", "set": [["bore_mode", "direct"], ["D_mm", 63.5], ["rod_mode", "direct"], ["d_mm", 22]], "show": ["D_mm", "d_mm"], "hide": ["bore_series", "D_iso3320_mm"]}
+  ]],
+  ["cyl_mass", "단순 형상 질량", [
+    {"name": "default", "set": [], "show": ["shape", "cylinder_D", "material"], "hide": ["hollow_D", "box_a", "rho_custom", "m_kg"]},
+    {"name": "hollow", "set": [["shape", "hollow"]], "show": ["hollow_D", "hollow_d_in"], "hide": ["cylinder_D"]},
+    {"name": "box-length", "set": [["shape", "box"], ["solve", "length"], ["m_kg", 2.5]], "show": ["box_a", "m_kg"]},
+    {"name": "solve-density", "set": [["shape", "plate"], ["solve", "density"], ["m_kg", 3.2]], "hide": ["material"], "show": ["m_kg"]},
+    {"name": "reset-frustum", "set": [["shape", "frustum"], ["material", "custom"], ["rho_custom", 2.7]], "show": ["rho_custom", "frustum_D1"]},
+    {"name": "reset-notfit", "set": [["shape", "hollow"], ["hollow_d_in", 60]]},
+    {"name": "reset-hexbar-size", "set": [["shape", "hex_bar"], ["solve", "size"], ["m_kg", 0.5]], "show": ["m_kg"]}
+  ]],
+  ["cyl_load", "부하로 필요 추력 구하기", [
+    {"name": "default", "set": [], "show": ["solve", "motion", "m_kg", "mu"], "hide": ["F_given"]},
+    {"name": "inclined-down", "set": [["motion", "down"], ["theta_deg", 30], ["a_ms2", 0.5], ["f_ext", 20], ["sf", 1.5]]},
+    {"name": "solve-mass", "set": [["solve", "mass"], ["F_given", 800]], "show": ["F_given"], "hide": ["m_kg"]},
+    {"name": "solve-accel", "set": [["solve", "accel"]], "hide": ["a_ms2"]},
+    {"name": "solve-mu", "set": [["solve", "mu"]], "hide": ["mu"]},
+    {"name": "reset-notfit", "set": [["mu", -1]]}
+  ]],
+  ["cyl_speed", "속도·유량·시간", [
+    {"name": "default", "set": [], "show": ["solve", "S_mm", "Q_lpm"], "hide": ["v_mms", "cand_series", "direction"]},
+    {"name": "direction-in", "set": [["direction", "in"]]},
+    {"name": "solve-flow", "set": [["solve", "flow"], ["v_mms", 150]], "show": ["v_mms"], "hide": ["Q_lpm"]},
+    {"name": "solve-time", "set": [["solve", "time"]], "hide": ["v_mms"]},
+    {"name": "solve-bore", "set": [["solve", "bore"], ["Q_lpm", 40], ["v_mms", 200]], "show": ["cand_series", "v_mms"], "hide": ["bore_mode", "D_iso3320_mm"]},
+    {"name": "reset-notfit", "set": [["Q_lpm", 0]]}
+  ]],
+  ["cyl_air", "공기 소비량", [
+    {"name": "default", "set": [], "show": ["solve", "acting", "S_mm", "p_MPa", "n_pm"], "hide": ["Q_lpm", "cand_series"]},
+    {"name": "single-acting", "set": [["acting", "single"]]},
+    {"name": "solve-cycles", "set": [["solve", "cycles"], ["Q_lpm", 150]], "show": ["Q_lpm"], "hide": ["n_pm"]},
+    {"name": "solve-bore", "set": [["solve", "bore"], ["n_pm", 60]], "show": ["cand_series"], "hide": ["bore_mode"]},
+    {"name": "reset-notfit", "set": [["bore_mode", "direct"], ["D_mm", 0]]}
+  ]],
+  ["cyl_buckling", "로드 좌굴", [
+    {"name": "default", "set": [], "show": ["solve", "end", "material", "d_mm", "L_mm", "F_N"], "hide": ["K_custom", "E_custom", "F_need_N", "sf"]},
+    {"name": "fixed-free", "set": [["end", "fixed_free"]]},
+    {"name": "custom-k-material", "set": [["end", "custom"], ["K_custom", 0.85], ["material", "custom"], ["E_custom", 190000], ["sy_MPa", 280]], "show": ["K_custom", "E_custom", "sy_MPa"]},
+    {"name": "reset-solve-rod", "set": [["solve", "rod"], ["L_mm", 800]], "hide": ["d_mm"], "show": ["F_need_N"]},
+    {"name": "solve-length", "set": [["solve", "length"], ["d_mm", 16]], "hide": ["L_mm"]},
+    {"name": "reset-notfit", "set": [["F_N", 20000], ["d_mm", 8], ["L_mm", 900]], "show": ["F_N"]}
+  ]],
+  ["cyl_tube", "튜브 벽두께", [
+    {"name": "default", "set": [], "show": ["solve", "ID_mm", "p_MPa", "sigma_MPa"], "hide": ["t_mm"]},
+    {"name": "solve-pressure", "set": [["solve", "pressure"]], "show": ["t_mm"], "hide": ["p_MPa"]},
+    {"name": "solve-stress", "set": [["solve", "stress"]], "hide": ["sigma_MPa"]},
+    {"name": "solve-id", "set": [["solve", "id"]], "hide": ["ID_mm"]},
+    {"name": "reset-thick-wall", "set": [["solve", "pressure"], ["ID_mm", 30], ["t_mm", 30], ["sigma_MPa", 250]]},
+    {"name": "reset-notfit", "set": [["t_mm", 0]]}
+  ]],
+  ["cyl_cushion", "쿠션·운동에너지", [
+    {"name": "default", "set": [], "show": ["solve", "side", "m_kg", "v_mms", "s_mm", "p_c"], "hide": ["E_allow2"]},
+    {"name": "rod-side", "set": [["side", "rod"]]},
+    {"name": "solve-mass", "set": [["solve", "mass"], ["E_allow", 2]], "hide": ["m_kg"]},
+    {"name": "solve-velocity", "set": [["solve", "velocity"]], "hide": ["v_mms"]},
+    {"name": "solve-length", "set": [["solve", "length"]], "hide": ["s_mm"]},
+    {"name": "reset-notfit", "set": [["E_allow", 0.5], ["F_push", 3000]]}
+  ]],
+  ["cyl_link", "링크 각도 추력", [
+    {"name": "default", "set": [], "show": ["solve", "T_Nm", "R_mm", "theta_deg"], "hide": ["F_N"]},
+    {"name": "solve-torque", "set": [["solve", "torque"]], "show": ["F_N"], "hide": ["T_Nm"]},
+    {"name": "solve-lever", "set": [["solve", "lever"]], "hide": ["R_mm"]},
+    {"name": "solve-angle", "set": [["solve", "angle"]], "hide": ["theta_deg"]},
+    {"name": "reset-notfit", "set": [["theta_deg", 0]]}
+  ]],
+  ["cyl_tierod", "타이로드·볼트 축력", [
+    {"name": "default", "set": [], "show": ["solve", "bore_mode", "p_MPa", "n_bolt", "size", "sigma_limit", "sf"]},
+    {"name": "size-m12", "set": [["size", "M12"], ["p_MPa", 1.6]]},
+    {"name": "solve-count", "set": [["solve", "count"]], "hide": ["n_bolt"]},
+    {"name": "solve-size", "set": [["solve", "size"]], "hide": ["size"]},
+    {"name": "solve-pressure", "set": [["solve", "pressure"]], "hide": ["p_MPa"]},
+    {"name": "reset-notfit", "set": [["sigma_limit", 20]]}
+  ]]
+]

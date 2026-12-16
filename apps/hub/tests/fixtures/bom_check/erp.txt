@@ -1,0 +1,5 @@
+No	P/N	Part Name	규격	소요량
+1	BBB-001	지지대	T2	4
+2	BBB-002	볼트	M6	12
+3	BBB-003	덮개	T1	1
+4	BBB-004	고무발	D10	4

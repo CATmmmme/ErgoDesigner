@@ -1,0 +1,64 @@
+{
+  "schema": 1,
+  "drawing_path": {
+    "excel": "",
+    "sheet": "",
+    "dirs": [],
+    "recursive": true,
+    "exts": ".pdf, .dwg",
+    "header_text": "도면번호",
+    "source_col": "E",
+    "write_col": "K",
+    "status_col": "",
+    "path_type": "file",
+    "hyperlink": true,
+    "strip_paren": true,
+    "skip_if_filled": false,
+    "overwrite_excel": false,
+    "do_copy": true,
+    "copy_dir": "도면파일",
+    "dup_action": "keep_first",
+    "copy_all": false,
+    "excl_kws": "폐기",
+    "excl_mode": "search",
+    "subst": [
+      {
+        "a": "O000",
+        "b": "O00",
+        "mode": "both",
+        "ic": true,
+        "on": true,
+        "memo": "영문 O 뒤 0 셋 = 0 둘(조항 1, 2026-09-29)"
+      }
+    ]
+  },
+  "classify": {
+    "class_map": {},
+    "work_dir": "",
+    "class_col": "I",
+    "path_col": "",
+    "result_col": "",
+    "class_excl_kws": ""
+  },
+  "drawing_index": {
+    "exclude_classes": [],
+    "exclude_keywords": [
+      "폐기"
+    ],
+    "link_to_server": true,
+    "max_results": 1000,
+    "target_root": "",
+    "target_roots": [],
+    "max_results_view": 500,
+    "stale_days": 7,
+    "recent_queries": [],
+    "auto_index": true
+  },
+  "bom_compare": {
+    "last_export_dir": ""
+  },
+  "todo": {
+    "page": "kanban",
+    "hide_done": false
+  }
+}

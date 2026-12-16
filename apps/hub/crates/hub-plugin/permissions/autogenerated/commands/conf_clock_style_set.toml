@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-conf-clock-style-set"
+description = "Enables the conf_clock_style_set command without any pre-configured scope."
+commands.allow = ["conf_clock_style_set"]
+
+[[permission]]
+identifier = "deny-conf-clock-style-set"
+description = "Denies the conf_clock_style_set command without any pre-configured scope."
+commands.deny = ["conf_clock_style_set"]

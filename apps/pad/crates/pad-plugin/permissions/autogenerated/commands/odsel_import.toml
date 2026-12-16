@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-odsel-import"
+description = "Enables the odsel_import command without any pre-configured scope."
+commands.allow = ["odsel_import"]
+
+[[permission]]
+identifier = "deny-odsel-import"
+description = "Denies the odsel_import command without any pre-configured scope."
+commands.deny = ["odsel_import"]

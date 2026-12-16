@@ -1,0 +1,24 @@
+{
+  "_설명": "화면 시험(tests/web/todo_check.mjs)이 규칙 서버에 넣는 지어낸 자료. 실제 회사 자료가 아니다. col 은 칸 순서(0=첫 칸).",
+  "tasks": [
+    { "title": "보고서 정리", "col": 0, "start": "2026-11-17", "due": "2026-11-20", "priority": "high", "note": "- [ ] 초안 쓰기\n- [x] 자료 모으기", "label": "" },
+    { "title": "자재 발주", "col": 0, "start": "", "due": "2026-11-25", "priority": "normal", "note": "", "label": "" },
+    { "title": "날짜 없는 일", "col": 0, "start": "", "due": "", "priority": "normal", "note": "", "label": "" },
+    { "title": "회의록 보내기", "col": 1, "start": "", "due": "2026-11-18", "priority": "normal", "note": "", "label": "" },
+    { "title": "점검표 작성", "col": 1, "start": "2026-11-16", "due": "2026-11-19", "priority": "normal", "note": "", "label": "red" },
+    { "title": "끝난 일", "col": 3, "start": "", "due": "2026-11-10", "priority": "low", "note": "", "label": "" }
+  ],
+  "schedules": [
+    { "person": "가나다", "title": "연차", "start": "2026-11-23", "end": "2026-11-24", "kind": "휴가", "note": "" },
+    { "person": "라마바", "title": "교육", "start": "2026-11-19", "end": "2026-11-19", "kind": "교육", "note": "신입 교육" }
+  ],
+  "meetings": [
+    { "day": "2026-11-18", "title": "주간 점검" },
+    { "day": "2026-11-12", "title": "지난주 정리" }
+  ],
+  "memos": [
+    { "x": 32, "y": 32, "body": "# 장보기\n- 우유\n- 달걀\n- [ ] 빵" },
+    { "x": 320, "y": 48, "body": "**중요** 금요일까지 *초안* 완성" },
+    { "x": 128, "y": 272, "body": "`코드` 메모\n> 인용 줄" }
+  ]
+}

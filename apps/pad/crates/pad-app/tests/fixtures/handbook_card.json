@@ -1,0 +1,219 @@
+{
+ "tool_id": "matbook",
+ "card_id": "scm415",
+ "report": {
+  "items": [
+   {
+    "key": "match_ss400",
+    "name": "일반구조용 압연강재(SS400)",
+    "value": null,
+    "value_text": "프레임·브래킷·베이스 플레이트에 가장 흔한 값싼 구조 강재. 열처리해서 경도를 올리는 재료가 아니다.",
+    "allowed": null,
+    "allowed_text": "",
+    "unit": "",
+    "comparison": null,
+    "required": false,
+    "status": "info",
+    "status_label": "참고",
+    "value_state": "finite",
+    "utilization": null,
+    "ratio": null,
+    "note": "탄소강·구조용강",
+    "source_refs": []
+   },
+   {
+    "key": "match_s45c",
+    "name": "기계구조용 탄소강(S45C)",
+    "value": null,
+    "value_text": "축·스프로킷·평기어·핀 등 일반 기계부품의 기본 열처리용 중탄소강. 조질하면 SS400 보다 한 단계 강하다.",
+    "allowed": null,
+    "allowed_text": "",
+    "unit": "",
+    "comparison": null,
+    "required": false,
+    "status": "info",
+    "status_label": "참고",
+    "value_state": "finite",
+    "utilization": null,
+    "ratio": null,
+    "note": "탄소강·구조용강",
+    "source_refs": []
+   },
+   {
+    "key": "match_s50c",
+    "name": "기계구조용 탄소강(S50C)",
+    "value": null,
+    "value_text": "S45C 보다 탄소가 조금 많아 같은 열처리에서 더 단단하고 덜 질긴 중탄소강.",
+    "allowed": null,
+    "allowed_text": "",
+    "unit": "",
+    "comparison": null,
+    "required": false,
+    "status": "info",
+    "status_label": "참고",
+    "value_state": "finite",
+    "utilization": null,
+    "ratio": null,
+    "note": "탄소강·구조용강",
+    "source_refs": []
+   },
+   {
+    "key": "match_scm415",
+    "name": "크롬몰리브덴강 — 침탄용(SCM415)",
+    "value": null,
+    "value_text": "표면만 단단히 하고 속은 질기게 해야 하는 기어·핀·캠용 저탄소 합금강. 침탄 후 담금질해 쓴다.",
+    "allowed": null,
+    "allowed_text": "",
+    "unit": "",
+    "comparison": null,
+    "required": false,
+    "status": "info",
+    "status_label": "참고",
+    "value_state": "finite",
+    "utilization": null,
+    "ratio": null,
+    "note": "합금강·구조용강",
+    "source_refs": []
+   },
+   {
+    "key": "attrs",
+    "name": "분류",
+    "value_text": "재료 계열 철강 · 열처리 경화 표면경화"
+   }
+  ],
+  "card": {
+   "id": "scm415",
+   "order": 4,
+   "title": "크롬몰리브덴강 — 침탄용(SCM415)",
+   "group": "합금강·구조용강",
+   "attrs": {
+    "family": "steel",
+    "hardening": "case",
+    "strength": "high",
+    "corrosion": "poor",
+    "machinability": "good",
+    "role": "shaft_gear"
+   },
+   "facts": [
+    {
+     "name": "C(%)",
+     "value": "0.13~0.18",
+     "ref": 0
+    },
+    {
+     "name": "침탄 처리재 인장강도(MPa)",
+     "value": "830 이상, 연신 16% 이상, HB 235~321",
+     "ref": 0
+    },
+    {
+     "name": "표준 열처리(℃)",
+     "value": "1차 850~900 유냉, 2차 800~850 유냉, 뜨임 150~200 공냉",
+     "ref": 0
+    },
+    {
+     "name": "시험용 수치(확인 전 근거)",
+     "value": "1 ~ 2",
+     "ref": 1
+    }
+   ],
+   "tables": [
+    {
+     "title": "사용자 편람 — 크롬몰리브덴강",
+     "columns": [
+      "KS",
+      "JIS",
+      "용도",
+      "특징"
+     ],
+     "rows": [
+      [
+       "SCM435",
+       "SCM435",
+       "강도가 필요한 일반 기계부품, 지그용 핀, 고정 나사, 볼스크류",
+       "가공성·내마모성·기계가공면 우수"
+      ],
+      [
+       "SCM415",
+       "SCM415",
+       "〃",
+       "〃"
+      ],
+      [
+       "SCM420",
+       "SCM420",
+       "〃",
+       "〃"
+      ]
+     ],
+     "ref": 1,
+     "from_user": true
+    }
+   ],
+   "conflicts": [
+    {
+     "where": "시험용 침탄 인장강도",
+     "user": "830 MPa 이상",
+     "source": "780 MPa 이상",
+     "note": "시험용 — 둘 다 보여야 한다",
+     "ref": 1
+    }
+   ],
+   "refs": [
+    {
+     "book": "고베제강 Wire Rods and Bars Specification Tables (JIS G3101·G4051·G4053 발췌)",
+     "where": "성분표·기계적 성질 표",
+     "url": "https://www.kobelco.co.jp/english/products/download/steel-aluminum/pdf/wirerod_standard.pdf",
+     "checked": true,
+     "seen": "2026-11-18"
+    },
+    {
+     "book": "사용자 설계 편람(v0.1)",
+     "where": "11_기계재료",
+     "url": "",
+     "checked": false,
+     "seen": "2026-11-18"
+    }
+   ],
+   "figure_idea": {
+    "style": "anatomy",
+    "what": "기어 이빨 단면에 침탄층(진한색)과 심부(연한색)를 층으로 표시",
+    "labels": [
+     "침탄층",
+     "심부",
+     "유효 경화깊이"
+    ]
+   },
+   "summary": "표면만 단단히 하고 속은 질기게 해야 하는 기어·핀·캠용 저탄소 합금강. 침탄 후 담금질해 쓴다.",
+   "body": [
+    "C 0.13~0.18% 의 저탄소 — 침탄으로 표면 탄소를 올려 경화한다.",
+    "JIS 표 기준 침탄 처리재 인장 830 MPa 이상, HB 235~321 (1차 850~900℃ 유냉, 2차 800~850℃ 유냉, 150~200℃ 뜨임).",
+    "사용자 편람은 용도를 강도가 필요한 일반 기계부품·지그 핀·볼스크류로 적는다(SCM435·SCM420 과 묶음)."
+   ],
+   "pros": [
+    "침탄 후 표면 고경도 + 인성 있는 심부",
+    "S45C 보다 담금질성이 좋다"
+   ],
+   "cons": [
+    "침탄 공정이 추가로 필요하다",
+    "침탄 변형 여유를 가공 공차에 넣어야 한다"
+   ],
+   "uses": [
+    "기어·핀·캠",
+    "링크 부품",
+    "볼스크류 축"
+   ],
+   "related_tools": [],
+   "figure_svg": ""
+  },
+  "matches": [
+   "ss400",
+   "s45c",
+   "s50c",
+   "scm415"
+  ],
+  "headline": "맞는 재료 카드 56개",
+  "cautions": [],
+  "notes": [],
+  "pending": []
+ }
+}

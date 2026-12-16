@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-labels-get"
+description = "Enables the labels_get command without any pre-configured scope."
+commands.allow = ["labels_get"]
+
+[[permission]]
+identifier = "deny-labels-get"
+description = "Denies the labels_get command without any pre-configured scope."
+commands.deny = ["labels_get"]

@@ -1,0 +1,96 @@
+{
+  "format": "odyssey-selector-project",
+  "format_version": 1,
+  "app_version": "0.1.0",
+  "saved_at": "2026-01-01T09:00:00+09:00",
+  "graph": {
+    "nodes": [
+      {
+        "id": "n1",
+        "kind": "number",
+        "params": {
+          "value": 3.0,
+          "memo": "한글 메모 \u0001"
+        }
+      },
+      {
+        "id": "x1",
+        "kind": "tool:acme_widget",
+        "params": {
+          "zeta": 1,
+          "alpha": "가",
+          "tiny": 1e-05,
+          "big": 12345678901234567890,
+          "none": null,
+          "flag": true
+        },
+        "tool": {
+          "spec_version": 1,
+          "inputs": {
+            "load_N": 120.5,
+            "mode": "수평"
+          },
+          "selection": {
+            "series": "ZZ",
+            "model": "ZZ 01"
+          }
+        }
+      },
+      {
+        "id": "n9",
+        "kind": "display",
+        "params": {}
+      }
+    ],
+    "links": [
+      {
+        "id": "l2",
+        "from_node": "n1",
+        "from_pin": "value",
+        "to_node": "x1",
+        "to_pin": "load"
+      },
+      {
+        "id": "l1",
+        "from_node": "x1",
+        "from_pin": "life",
+        "to_node": "n9",
+        "to_pin": "value"
+      }
+    ]
+  },
+  "catalog": {
+    "acme": {
+      "sha256": "abababababababab"
+    }
+  },
+  "view": {
+    "nodes": {
+      "n9": {
+        "pos": [
+          500,
+          200
+        ]
+      },
+      "n1": {
+        "pos": [
+          40,
+          40
+        ]
+      },
+      "x1": {
+        "pos": [
+          270,
+          40
+        ]
+      }
+    },
+    "editor": {
+      "zoom": 1.25,
+      "pan": [
+        0,
+        0
+      ]
+    }
+  }
+}

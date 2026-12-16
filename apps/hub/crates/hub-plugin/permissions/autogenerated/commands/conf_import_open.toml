@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-conf-import-open"
+description = "Enables the conf_import_open command without any pre-configured scope."
+commands.allow = ["conf_import_open"]
+
+[[permission]]
+identifier = "deny-conf-import-open"
+description = "Denies the conf_import_open command without any pre-configured scope."
+commands.deny = ["conf_import_open"]

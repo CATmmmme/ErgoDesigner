@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<!--ergo-theme-->
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>시험 쪽 둘 — 네모</title>
+<style>
+/* 시험용으로 지어낸 쪽이다. 바탕은 창 높이까지 문서가 칠하고, 색은 처리기가 끼우는 변수만 쓴다. */
+html{background:var(--background)}
+body{margin:0;min-height:100vh;box-sizing:border-box;padding:12px;background:var(--background);color:var(--foreground);font-family:var(--font-sans)}
+section{border:1px solid var(--border);border-radius:8px;padding:10px;background:var(--card)}
+section[hidden]{display:none}
+p{color:var(--muted-foreground)}
+svg{display:block;width:100%;max-width:320px}
+button{background:var(--background);color:var(--foreground);border:1px solid var(--border);border-radius:6px;padding:4px 8px;font:inherit}
+</style>
+</head>
+<body>
+<h1>시험 쪽 둘 — 네모</h1>
+<section id="step-1"><h2>첫째 단계</h2><p>네모 하나를 그린다.</p><svg viewBox="0 0 320 80"><rect x="20" y="25" width="280" height="30" fill="var(--chart-2)"/></svg></section>
+<section id="step-2" hidden><h2>둘째 단계</h2><p>단계를 바꾸면 자리 알림이 간다.</p></section>
+<p><button id="next" type="button">단계 바꾸기</button></p>
+<script>
+/* 시험용 하네스(ergo-book/1): ready·pos 를 보내고 theme 메시지를 받아 색 변수를 바꾼다. 부모(e.source===parent)가 보낸 것만 받는다. */
+(function(){var NS="ergo-book/1",P=window.parent,OK=["--background","--foreground","--card","--muted-foreground","--border","--chart-1","--chart-2","--chart-3","--chart-4","--destructive","--font-sans","--font-mono"],last="";
+function post(o){o.ns=NS;P.postMessage(JSON.stringify(o),"*")}
+function pos(){var s=document.querySelectorAll('section[id^="step-"]');for(var i=0;i<s.length;i++)if(s[i].offsetParent!==null&&s[i].id!==last){last=s[i].id;post({t:"pos",step:last});return}}
+addEventListener("message",function(e){if(e.source!==P||typeof e.data!=="string")return;var m;try{m=JSON.parse(e.data)}catch(_){return}
+ if(!m||m.ns!==NS||m.t!=="theme"||!m.vars)return;var st=document.documentElement.style;
+ for(var k in m.vars)if(OK.indexOf(k)>=0&&/^[#(),.%\w\s"'-]{1,200}$/.test(m.vars[k]))st.setProperty(k,m.vars[k]);
+ if(m.scheme==="dark"||m.scheme==="light")st.colorScheme=m.scheme});
+document.getElementById("next").onclick=function(){document.querySelectorAll("section").forEach(function(s){s.hidden=!s.hidden})};
+document.addEventListener("click",function(){setTimeout(pos,0)},true);
+addEventListener("load",function(){post({t:"ready"});pos()});})();
+</script>
+</body>
+</html>

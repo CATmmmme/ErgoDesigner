@@ -1,0 +1,73 @@
+/* 폰 판 화면(phone_list.js — 보드 설계서 16절): 카드 목록, 보기만. 색은 토큰만(어둡게·밝게). 카드 안 영역 행·접힘·태그 색은 board.css(.bd-body·.bd-folded·.bd-tag)를 그대로 쓴다.
+   누를 곳은 카드 머리 접힘 단추 하나뿐이고 44px 이상이다. 영역 행 안의 입력·단추는 눌러도 아무 일이 없게 pointer-events 를 끈다(phone_list.js 의 막이가 둘째 겹). */
+#regions.pl-on {
+  display: flex; flex-direction: column; padding: 0; overflow: clip; position: relative; min-width: 0;
+}
+.pl-top {
+  flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 36px; box-sizing: border-box;
+  padding: 4px 12px; background: var(--card); border-bottom: 1px solid var(--border-strong); font-size: 12px; color: var(--text-faint);
+}
+.pl-mode { font-weight: 600; color: var(--text-muted); }
+.pl-list {
+  flex: 1; min-height: 0; overflow-x: hidden; overflow-y: auto; box-sizing: border-box; padding: 10px 10px 24px;
+  display: flex; flex-direction: column; gap: 10px; background: var(--bg); -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+}
+.pl-empty { margin: 24px 8px; text-align: center; color: var(--text-faint); font-size: 14px; }
+.pl-empty[hidden] { display: none; }
+.pl-group { margin: 8px 2px 0; font-size: 12px; font-weight: 600; color: var(--text-faint); }
+.pl-card {
+  flex: none; box-sizing: border-box; min-width: 0; display: flex; flex-direction: column;
+  background: var(--card); color: var(--text); border: 1px solid var(--border-strong); border-radius: 10px; overflow: hidden;
+}
+.pl-head { margin: 0; font: inherit; }
+.pl-fold {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 44px; box-sizing: border-box; min-width: 0;
+  padding: 6px 10px; border: 0; border-radius: 0; background: transparent; color: inherit; font: inherit; text-align: start; cursor: pointer;
+}
+.pl-fold:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.pl-fold:disabled { cursor: default; }
+.pl-title { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-info { flex: 0 1 auto; min-width: 0; max-width: 45%; font-size: 12px; color: var(--text-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-info:empty { display: none; }
+.pl-chev { flex: none; width: 16px; text-align: center; color: var(--text-faint); }
+.pl-body { border-top: 1px solid var(--line); overflow: visible; min-width: 0; container-type: inline-size; }
+.pl-closed .pl-body { display: none; }
+.pl-body > .region { max-width: none; margin: 0; }
+/* 읽기 전용: 카드 몸 안 입력·단추·칩은 눌러도 받지 않는다(스크롤은 그대로 목록으로 간다). 네이티브 펼침(summary)과 표 가로 스크롤은 살린다. */
+.pl-body :is(input, textarea, select, button, [role="button"], math-field, .reaction-line, .tools, .hb-star, .bd-chip) { pointer-events: none; }
+.pl-body :is(.ProseMirror, .mathview) { user-select: text; -webkit-user-select: text; cursor: auto; } /* 글 상자·수식 보기는 눌러도 못 고치지만(contenteditable=false, phone_list.js sweep) 길게 눌러 고르기·복사는 된다 */
+.pl-body :is(.tools, .raw, .del, .add, .up, .down, .grip, .region-grip, .bd-pfoot .bd-chip, .bd-chips, .memo-band > button) { display: none !important; } /* 메모·태그 열기 단추만 뺀다 — 메모·태그 글은 그대로 보인다 */
+.pl-body :is(summary, details) { pointer-events: auto; }
+.pl-body summary { min-height: 44px; display: flex; align-items: center; }
+.pl-body :is(table, .pad-table, .hb-grid, .bd-pscroll, .hb-table) { max-width: 100%; }
+.pl-body .bd-pscroll, .pl-body .hb-table, .pl-body .pad-table-wrap { overflow-x: auto; }
+/* 고르거나 적는 칸·단추는 보이지 않게 한다(눌러도 아무 일 없는 것을 눌러 보이게 두지 않음). ★ 쓴 줄 표시(.hb-star)·저장된 선정 이유(.hb-reason-in, 눌러도 안 받는다)·네이티브 펼침(summary)은 남긴다. */
+.pl-body :is(input:not(.hb-reason-in), select, textarea, button:not(.hb-star)) { display: none !important; }
+.pl-body .hb-reason-in { border-color: transparent; background: transparent; } /* 저장된 '선정 이유' 글은 칸 모양 없이 읽히게 */
+/* 폰은 판을 만들지 않는다 — 띠의 새 판 단추를 가린다(hidden 속성은 frame.js 넘침 배치가 다시 써서 폰에서 풀린다, 에뮬레이터 실측) */
+body[data-phone] #new { display: none !important; }
+/* 저장된 입력 한 줄(선정기·편람·부품 카드) · 엔진 없음 표시 */
+.pl-inputs, .pl-mark { margin: 0; padding: 8px 12px 0; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
+.pl-inputs-k { margin-right: 6px; font-size: 12px; color: var(--text-faint); }
+.pl-inputs-v { color: var(--text); }
+.pl-mark { font-size: 12px; color: var(--text-faint); }
+.pl-noengine .sel-fail, .pl-noengine .sel-notes, [data-pl-noengine] .sel-fail, [data-pl-noengine] .sel-notes { display: none; } /* '도구 … 가 없습니다 — … 팩을 가져오세요' 같은 카드마다의 안내는 위 한 줄 표시와 판을 열 때의 안내 한 줄이 대신한다 */
+/* 시트 카드: 읽기 전용 HTML 표(값이 있는 범위만), 상자 안에서 가로·세로 스크롤 */
+.pl-sheet-wrap { padding: 8px 10px 10px; min-width: 0; }
+.pl-sheet { max-height: min(60vh, 420px); overflow: auto; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--input); -webkit-overflow-scrolling: touch; }
+.pl-sheet:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.pl-sheet-t { border-collapse: separate; border-spacing: 0; width: max-content; min-width: 100%; font: 13px var(--font-mono, monospace); color: var(--text); }
+.pl-sheet-t th, .pl-sheet-t td { border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 5px 8px; min-width: 4.5em; max-width: 16em; text-align: start; white-space: pre-wrap; overflow-wrap: anywhere; vertical-align: top; }
+.pl-sheet-t th { position: sticky; top: 0; z-index: 1; background: var(--card); color: var(--text-muted); font-weight: 600; text-align: center; }
+.pl-sheet-t tbody th { top: auto; left: 0; min-width: 2.5em; z-index: 1; }
+.pl-sheet-t thead th:first-child { left: 0; z-index: 2; }
+.pl-sheet-err { display: block; margin-top: 2px; font: 11px var(--font, sans-serif); color: var(--error); white-space: normal; }
+.pl-sheet-note { margin: 6px 2px 0; font-size: 12px; color: var(--text-faint); }
+/* 그림·인용 카드: 읽기만 — 그림 고르기·대체 글 칸 이름·안내문은 가린다(칸은 숨겨져 이름만 남는다) */
+.pl-card[data-kind="image"] .pl-body :is(label, p) { display: none; }
+.pl-card[data-kind="image"] .pl-body img { max-width: 100%; height: auto; }
+/* 폰은 엔진 없이 저장된 값만 — 선정기 입력 칸 줄은 입력 한 줄 글(.pl-inputs)이 대신한다(이름표만 남아 헷갈림). 엔진이 못 돈 영역의 판정 띠·한 줄 안내는 가린다(카드 위 '엔진 없음' 표시가 대신) */
+.pl-body .sel-form { display: none; }
+.pl-noengine .sel-band :is(.chip, .sel-headline), [data-pl-noengine] .sel-band :is(.chip, .sel-headline) { display: none; }
+.pl-use { color: var(--text); overflow-wrap: anywhere; }
+.pl-body .cite-use { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }

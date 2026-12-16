@@ -1,0 +1,42 @@
+{
+  "data_of": "app.odyssey.notes",
+  "tabs": [
+    {
+      "id": "note",
+      "title": "노트",
+      "page": "note/index.html",
+      "origin": "app",
+      "ready_selector": "#app > :not(.boot)",
+      "icon": "icons/note.svg"
+    },
+    {
+      "id": "pad",
+      "title": "패드",
+      "page": "pad/index.html",
+      "icon": "icons/pad.svg"
+    },
+    {
+      "id": "hub",
+      "title": "허브",
+      "page": "hub/index.html",
+      "ready_selector": "#app > .panes",
+      "icon": "icons/hub.svg"
+    },
+    {
+      "id": "search",
+      "title": "찾기",
+      "tool": true
+    },
+    {
+      "id": "palette",
+      "title": "명령",
+      "tool": true,
+      "hidden": true
+    },
+    {
+      "id": "settings",
+      "title": "설정",
+      "tool": true
+    }
+  ]
+}

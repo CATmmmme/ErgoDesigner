@@ -1,0 +1,128 @@
+/* ErgoHub 테마 — 딥 한 모양, 판은 어둡게·밝게 둘(어둡게 사용자 2026-11-22 R0645, 밝게 R0662 사용자 2026-11-23). 값 표는 어둡게 = 이 :root 한 곳, 밝게 = 아래 :root[data-theme="light"] 한 벌.
+   부품 규칙은 loop.css·app.css·tools/*.css 가 이름만 쓴다. 판을 고르는 자리는 문서 뿌리의 data-theme(없거나 dark = 어둡게) — 본 창과 떠 있는 창마다 뿌리가 따로라 이 파일을 불러오는 모든 창이 같은 표를 받는다.
+   색 중 공용 원본(orca-ui tokens.json)에서 온 것은 tokens.css(생성, 어둡게 값만), 딥이 따로 정하는 것(창 바탕·판·포인트)은 여기. 기준: orca-ui docs/loop-theme.md, 밝게 값 원본 orca-ui tokens.json deep.light.
+   윈도 설정 따라가기·배경 번짐·칸 반투명·뒤 흐림은 없다. 떠 있는 창과 그 조상에 transform 을 쓰지 않는다. */
+:root {
+  --k: 1;                          /* 글자 크기 배율(0.8~1.6, 머리 줄 [글자 크기]) — 높이·글자가 같이 따라온다 */
+  --r-win: 32px;                   /* 창 모서리 = 칸 R + 사이 */
+  --r-pane: 24px;                  /* 칸 모서리 */
+  --r-card: 18px;
+  --r-tile: 14px;
+  --r-pill: 999px;
+  --pane-min: calc(112px * var(--k));   /* 나눈 칸의 최소 폭(R0705) — web/js/panes.js PANE_MIN 과 같은 값 */
+  --gap: 8px;                      /* 칸 사이·창 가장자리 */
+  --h-head: calc(48px * var(--k));
+  --h-btn: calc(30px * var(--k));
+  --h-sm: calc(26px * var(--k));
+  --h-tabbar: calc(46px * var(--k));
+  --h-status: calc(22px * var(--k));
+  --fs-ui: calc(14px * var(--k));
+  --fs-small: calc(13px * var(--k));
+  --fs-title: calc(21px * var(--k));
+
+  /* ---------- 딥 값 표 — 어둡게 ---------- */
+  --bg: #0c0d11;                                   /* 창 바탕, 한 가지 색 */
+  --plate-a: #23262f; --plate-b: #0d0e12;          /* 판 두 끝, 왼쪽 위 → 오른쪽 아래(to bottom right) */
+  --plate: linear-gradient(to bottom right, var(--plate-a), var(--plate-b));
+  --card: #181a20; --rail: #181a20; --menu: #181a20; /* 판 가운데색 P(0.5) — 판 밖에서 칸 색을 쓰는 곳 */
+  --plate-edge: rgba(128, 128, 128, 0.25);         /* 칸 가장자리 1px */
+  --float-edge: rgba(128, 128, 128, 0.3);          /* 떠 있는 창 테두리 */
+  --float-sh: 0 8px 24px rgba(0, 0, 0, 0.55);      /* 떠 있는 창 그늘 */
+  --text-faint: #a8a8a8;
+  /* 포인트색 = 허브 보라(design/hub.svg 의 ring 보라 #d7b5ff·#9b5cff·#5a2fd8 에서 두 끝을 가운데로 35% 당긴 값) */
+  --acc-hi: #c296ff; --acc-mid: #9b5cff; --acc-lo: #713fe6;
+  --primary: var(--acc-mid);
+  --primary-bg: color-mix(in srgb, var(--acc-mid) 18%, transparent);
+  --primary-ink: color-mix(in srgb, var(--acc-mid) 70%, #fff); /* 포인트 색조 글자(보라 위 글자가 아니라 어두운 판 위 글자) — 입체 채움은 글자에 쓰지 않는다 */
+  --sat-ink: #95befd;                              /* 뜻이 있는 색: 달력 토요일 파랑(원본 규칙) — 포인트색이 보라로 바뀌어도 파랑으로 둔다 */
+  --on-primary: #0d0e12;                           /* 포인트 바탕 위 글자 */
+  --fill: linear-gradient(to bottom, var(--acc-hi) 0%, var(--acc-mid) 55%, var(--acc-lo) 100%);   /* 진행 막대·탭 밑줄·선택 막대 */
+  --fill-b: linear-gradient(to bottom, var(--acc-hi) 0%, var(--acc-mid) 100%);                    /* 주 단추·고른 칩 */
+  --fill-sh: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 1px 2px rgba(0, 0, 0, 0.5);
+  --btn-sh: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 1px 3px rgba(0, 0, 0, 0.5);
+
+  --edge: color-mix(in srgb, var(--text) 10%, transparent);
+  --panel: var(--plate);
+  --inner: rgba(255, 255, 255, 0.035);
+  --field: rgba(255, 255, 255, 0.06);
+  --field-line: rgba(255, 255, 255, 0.10);
+  --btn: rgba(255, 255, 255, 0.06);
+  --hair: rgba(255, 255, 255, 0.06);
+}
+
+/* ---------- 딥 값 표 — 밝게 (R0662) ----------
+   값 원본은 orca-ui tokens.json `deep.light`(이름을 주석으로 단다). 어둡게의 흰 알파 칸은 검정 알파, 그늘은 푸른 기 도는 짙은 남색 알파.
+   포인트 채움(--acc-hi/mid/lo)·채움 위 글자(--on-primary)는 어둡게와 같아 여기서 다시 정하지 않는다. 밝은 판 위에 글자·선으로 쓰는 포인트만 --acc-ink(허브 기본 = mid × 0.5, deep.light accent-ink).
+   --acc-ink 의 대표색 따라가기 값은 색 식이 아니라 앱(Rust)이 넘긴다(둘째 마디) — 여기에는 기본색의 값만 둔다. 허브에 쓰이는 곳이 없는 값(thumb·track-off·dot-off·scroll·wc-*)은 두지 않는다. */
+:root[data-theme="light"] {
+  color-scheme: light;
+  --scheme: light;                                       /* 기본 컨트롤(select 등)의 색 구성 — 어둡게는 도구 CSS 의 기본값 dark */
+  --bg: #d8dbe1;                                         /* win-bg */
+  --plate-a: #ffffff; --plate-b: #edeff3;                /* plate-a / plate-b */
+  --card: #f6f7f9; --rail: #f6f7f9; --menu: #f6f7f9;     /* plate-mid = P(0.5) */
+  --plate-edge: rgba(60, 66, 78, 0.22);                  /* plate-edge */
+  --float-edge: rgba(60, 66, 78, 0.28);                  /* float-edge */
+  --float-sh: 0 8px 24px rgba(20, 24, 36, 0.22), 0 2px 6px rgba(20, 24, 36, 0.12);   /* float-sh */
+  --fill-sh: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 1px 2px rgba(20, 24, 36, 0.28);   /* fill-sh */
+  --btn-sh: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 1px 3px rgba(20, 24, 36, 0.30);     /* btn-sh */
+  --inner: rgba(0, 0, 0, 0.035);                         /* inner */
+  --field: rgba(0, 0, 0, 0.05);                          /* field */
+  --field-line: rgba(0, 0, 0, 0.12);                     /* field-line */
+  --btn: rgba(0, 0, 0, 0.05);                            /* btn */
+  --hair: rgba(0, 0, 0, 0.08);                           /* hair */
+  --hover: rgba(0, 0, 0, 0.05);                          /* hover */
+  --checked: rgba(0, 0, 0, 0.08);                        /* selected */
+  --line: rgba(60, 66, 78, 0.18);                        /* line */
+  --text: #1e2124; --text-muted: #464c53; --text-faint: #596068;   /* text · text-muted · text-faint */
+  --scrim: rgba(0, 0, 0, 0.47);                          /* scrim */
+  --ok: #2f7d4f; --warn: #9a6a12; --error: #c4433a;      /* ok · warn · error (채움·아이콘용, 글자에는 -ink) */
+  --ok-ink: #2c6b46; --warn-ink: #7a5514; --error-ink: #a33c36;   /* ok-ink · error-ink · warn-ink(#815b16 → #7a5514: 창 바탕 #d8dbe1 위 상태 줄에서 4.4:1 이라 색상은 두고 어둡게만 — 실측 4.83) */
+  --ok-bg: rgba(47, 125, 79, 0.1); --warn-bg: rgba(203, 145, 47, 0.14); --error-bg: rgba(196, 67, 58, 0.1);   /* color.light ok-bg·warn-bg·error-bg (deep.light 에 없는 칩 바탕 — 같은 출발점) */
+  --border-strong: #d1d1d1;                              /* color.light border-strong (deep.light 에 없음 — 메모 칸·시계 테두리) */
+  --sat-ink: #245fca;                                    /* 뜻이 있는 색: 달력 토요일 파랑 — 색상은 그대로(파랑), 밝은 판 위 글자 명암만. color.light primary-ink */
+  --acc-ink: #4e2e80;                                    /* accent-ink — 허브 기본 mid #9b5cff × 0.5 */
+  --primary: var(--acc-ink);                             /* 선·테두리·초점 고리·고른 표시 — 밝은 판 위에서는 짙은 쪽. 채움은 --acc-mid·--fill 을 직접 쓴다 */
+  --primary-ink: var(--acc-ink);                         /* 포인트 색조 글자 */
+  --day-other: rgba(0, 0, 0, 0.05);                      /* 달력 다른 달 날짜 칸 */
+  --primary-bg: color-mix(in srgb, var(--acc-mid) 10%, transparent);   /* 고른 줄·켠 단추 바탕 — 어둡게 18% 는 밝은 판 위에서 ok·warn·error -ink 글자를 4.5:1 아래로 떨어뜨려(실측 4.31~4.48) 10%(4.7 이상). deep.light 에 없는 값 */
+}
+:root[data-theme="light"] .input::placeholder { color: var(--text-muted); }   /* 안내 글자 — 창 바탕(--bg)에 직접 놓인 입력칸(떠 있는 탭)에서 text-faint 가 4.5:1 아래(실측 4.12) */
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }   /* 손으로 쓴 페이지의 hidden 은 flex·grid 에 지지 않게 맨 위에 둔다 */
+html, body { margin: 0; height: 100%; overflow: hidden; }
+body { background: var(--bg); color: var(--text); font: var(--fs-ui)/1.4 var(--font); user-select: none; -webkit-user-select: none; }
+button, input, select, textarea { font: inherit; color: inherit; }
+input, textarea { user-select: text; -webkit-user-select: text; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.grow { flex: 1 1 auto; min-width: 0; }
+.sep { width: 14px; flex: none; }
+.muted { color: var(--text-muted); }
+.faint { color: var(--text-faint); }
+.ico { display: inline-flex; align-items: center; justify-content: center; line-height: 0; }
+.ico svg { display: block; }
+
+/* 단추 — 알약 */
+.btn { height: var(--h-btn); padding: 0 14px; border: 0; border-radius: var(--r-pill); background: var(--btn); cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; flex: none; }
+.btn:hover { background: var(--checked); }
+.btn.ghost { background: transparent; color: var(--text-muted); }
+.btn.ghost:hover { background: var(--hover); }
+.btn.pri { background: var(--fill-b); background-origin: border-box; color: var(--on-primary); font-weight: 600; box-shadow: var(--btn-sh); }
+.btn.pri:hover { background: var(--fill-b); filter: brightness(1.12); }
+.btn.pri:active { filter: brightness(0.84); box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35); }
+.btn:not(.pri):active:not(:disabled) { filter: brightness(0.9); }   /* 눌림(R0721) — 크기 .97 는 vendor/motion.css */
+.btn.on { background: var(--primary-bg); color: var(--sel-ink, var(--primary-ink)); box-shadow: inset 0 0 0 1px var(--sel-edge, transparent); }   /* --sel-* 는 DrawBOM 색일 때만 온다 */
+.btn.sm { height: var(--h-sm); padding: 0 10px; font-size: var(--fs-small); }
+.btn.sq { width: var(--h-btn); padding: 0; justify-content: center; }
+.btn.sm.sq { width: var(--h-sm); }
+.btn:disabled { opacity: 0.4; cursor: default; }
+.btn:disabled:hover { background: var(--btn); }
+.btn.pri:disabled, .btn.pri:disabled:hover { background: var(--fill-b); filter: none; box-shadow: none; }
+
+/* 입력 */
+.input { height: var(--h-btn); border-radius: var(--r-pill); background: var(--field); border: 1px solid var(--field-line); padding: 0 14px; min-width: 0; }
+.input::placeholder { color: var(--text-faint); }
+.chip { height: 24px; padding: 0 10px; border-radius: var(--r-pill); display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; background: var(--btn); color: var(--text-muted); white-space: nowrap; }
+.chip.ok { background: var(--ok-bg); color: var(--ok-ink); }
+.chip.warn { background: var(--warn-bg); color: var(--warn-ink); }
+.chip.error { background: var(--error-bg); color: var(--error-ink); }

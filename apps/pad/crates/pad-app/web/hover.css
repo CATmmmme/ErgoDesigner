@@ -1,0 +1,15 @@
+/* W6-4: 기존 색·치수 토큰만. 정의=실선·◆, 사용=점선·↗. 참고처 Fluent 2. */
+.reaction-line { color: var(--text-muted); font-family: var(--font-mono); margin-block-start: var(--section-space); }
+.reaction-expression { white-space: pre-wrap; overflow-wrap: anywhere; }
+.reaction-name, .reaction-number { display: inline-flex; align-items: center; justify-content: center; min-inline-size: var(--section-tap); min-block-size: var(--section-tap); padding-inline: var(--section-space); color: var(--text); border-block-end: var(--section-line) dotted var(--text-muted); }
+.reaction-name { cursor: help; }
+.reaction-number { cursor: ew-resize; touch-action: none; user-select: none; font-variant-numeric: tabular-nums; }
+.reaction-name:focus-visible, .reaction-number:focus-visible, .reaction-number[data-preview] { outline: calc(var(--section-line) * 2) solid var(--primary); background: var(--primary-bg); }
+.reaction-status { display: block; color: var(--text-muted); }
+#regions[data-reacting] .region:not([data-relation]) { color: var(--text-muted); }
+#regions[data-reacting] .region:not([data-relation]) .body, #regions[data-reacting] .region:not([data-relation]) .result { color: var(--text-muted); filter: grayscale(1); }
+#regions .region[data-relation] { outline: calc(var(--section-line) * 2) solid var(--primary); outline-offset: calc(var(--section-line) * -2); background: var(--primary-bg); }
+#regions .region[data-relation="reads"] { outline-style: dashed; }
+#regions .region { position: relative; }
+#regions .region[data-relation]::after { content: attr(data-relation-label); position: absolute; inset-inline-start: var(--section-space); inset-block-start: var(--section-space); max-inline-size: 50%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; pointer-events: none; color: var(--acc-ink); font-family: var(--font); }
+@media (forced-colors: active) { #regions .region[data-relation] { outline-color: Highlight; } }

@@ -1,0 +1,6 @@
+/* 폰 찾기 화면만(R0748 결함 찾기 1회차) — 손가락으로 누르는 것은 44dp(CSS 44px) 이상. 데스크톱 찾기 탭(tabs/search.css)은 그대로 둔다. */
+.head input[type="search"] { min-height: 44px; box-sizing: border-box; }
+.head button { min-height: 44px; min-width: 44px; padding: 0 14px; }
+.chips { gap: 8px; }
+.chips button.chip { min-height: 44px; padding: 0 14px; line-height: 1.2; }
+#results .item { min-height: 44px; }

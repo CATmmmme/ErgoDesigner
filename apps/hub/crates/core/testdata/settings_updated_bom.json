@@ -1,0 +1,110 @@
+{
+  "schema": 1,
+  "drawing_path": {
+    "excel": "X:/지어낸/목록.xlsx",
+    "sheet": "",
+    "dirs": [
+      "X:/지어낸/d1",
+      "X:/지어낸/d2"
+    ],
+    "recursive": true,
+    "exts": ".pdf, .dwg",
+    "header_text": "도면번호",
+    "source_col": "E",
+    "write_col": "K",
+    "status_col": "",
+    "path_type": "file",
+    "hyperlink": true,
+    "strip_paren": true,
+    "skip_if_filled": false,
+    "overwrite_excel": false,
+    "do_copy": true,
+    "copy_dir": "도면파일",
+    "dup_action": "keep_first",
+    "copy_all": false,
+    "excl_kws": "폐기",
+    "excl_mode": "search",
+    "subst": [],
+    "future_key": {
+      "x": 1
+    }
+  },
+  "classify": {
+    "class_map": {},
+    "work_dir": "",
+    "class_col": "I",
+    "path_col": "",
+    "result_col": "",
+    "class_excl_kws": ""
+  },
+  "drawing_index": {
+    "exclude_classes": [],
+    "exclude_keywords": [
+      "폐기"
+    ],
+    "link_to_server": true,
+    "max_results": 1000,
+    "target_root": "",
+    "target_roots": [],
+    "max_results_view": 500,
+    "stale_days": 7,
+    "recent_queries": [],
+    "auto_index": true
+  },
+  "bom_compare": {
+    "last_export_dir": "X:/지어낸/새 출력",
+    "my_extra": 7,
+    "status_filter": "변경"
+  },
+  "todo": {
+    "page": "calendar",
+    "hide_done": true,
+    "unknown_todo_key": "keep"
+  },
+  "future_section": {
+    "zeta": 1,
+    "alpha": [
+      1,
+      2.5,
+      1e-07,
+      12345678901234567890,
+      -0.0
+    ],
+    "text": "한글 \"따옴표\" \\ \n\t\u0001  😀 é",
+    "empty_list": [],
+    "empty_obj": {},
+    "nested": {
+      "b": null,
+      "a": true,
+      "c": [
+        [],
+        {},
+        [
+          {
+            "k": "v"
+          }
+        ]
+      ]
+    }
+  },
+  "ui": {
+    "width": 1111,
+    "font_scale": 1.2,
+    "workspace": {
+      "instances": {
+        "todo#1": {
+          "color": "#aabbcc"
+        }
+      }
+    }
+  },
+  "label_tags": {
+    "entries": [
+      {
+        "key": "red",
+        "name": "긴급",
+        "desc": "당일 처리"
+      }
+    ]
+  }
+}

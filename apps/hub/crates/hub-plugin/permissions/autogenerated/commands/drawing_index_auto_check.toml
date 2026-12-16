@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-drawing-index-auto-check"
+description = "Enables the drawing_index_auto_check command without any pre-configured scope."
+commands.allow = ["drawing_index_auto_check"]
+
+[[permission]]
+identifier = "deny-drawing-index-auto-check"
+description = "Denies the drawing_index_auto_check command without any pre-configured scope."
+commands.deny = ["drawing_index_auto_check"]

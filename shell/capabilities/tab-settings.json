@@ -1,0 +1,35 @@
+{
+  "identifier": "tab-settings",
+  "description": "설정 탭 웹뷰(tab-settings)만: 자기 업데이트 명령(업데이트 확인 폴더 설정·지금 확인·업데이트·건너뛰기, src/update.rs)과 패드 폴더 설정 명령(보기·고르기·지우기, src/pad_folder.rs)과 한 볼트 설정 명령(보기·고르기·지우기, src/vault.rs)과 디자이너 동기화 명령 일곱(sync_*, src/sync.rs)과 자기 준비 보고. 허브 탭의 hub:owner 업데이트와는 별개다 — 통합 앱이 하나로 업데이트한다.",
+  "webviews": [
+    "tab-settings"
+  ],
+  "permissions": [
+    "allow-page-report",
+    "allow-update-state",
+    "allow-update-set",
+    "allow-update-check",
+    "allow-update-skip",
+    "allow-update-apply",
+    "allow-pad-folder-state",
+    "allow-pad-folder-pick",
+    "allow-pad-folder-clear",
+    "allow-vault-state",
+    "allow-vault-pick",
+    "allow-vault-clear",
+    "allow-vault-use-note",
+    "allow-sync-state",
+    "allow-sync-connect",
+    "allow-sync-disconnect",
+    "allow-sync-now",
+    "allow-sync-confirm-deletes",
+    "allow-sync-old-off",
+    "allow-sync-set",
+    "allow-prefs-state",
+    "allow-prefs-set",
+    "allow-app-settings-state",
+    "allow-app-settings-open",
+    "allow-app-setting-set",
+    "allow-palette-run"
+  ]
+}

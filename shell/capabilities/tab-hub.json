@@ -1,0 +1,28 @@
+{
+  "identifier": "tab-hub",
+  "description": "허브 탭 웹뷰(tab-hub)만: 링크 [고르기](ergo_pick_start, R0746 나6)와 hub 플러그인 공용 명령(plugin:hub| — 작업 공간·도구·설정·동기화·앱 대표색, hub:default). 업데이트·다시 시작(hub:owner)은 실행 파일 주인(허브 단독판)만 받으므로 이 탭에 주지 않는다. 떠 있는 창 명령은 열한 개만(R0748): 바탕화면 시계 켜기·끄기(float_clock_set_on)·회의 창 띄우기(float_meeting_open)·떠 있는 창이 맡긴 일 가져오기(float_actions_take) + 도구 모음 새 창·탭 새 창을 여는 쪽(도구 모음 열기 float_toolbox_open · 탭 새 창 열기 가능 확인 float_can_open · 열기 float_tab_open · 앞으로 float_tab_front · 닫기 float_tab_forget · 열린 새 창 목록 float_tab_list · 새 창 할 일 탭에 일 맡기기 float_task_edit · 끝내기 전 새 창 탭 저장 float_flush_all) — 나머지 float_*(도구 모음에서 도구 고르기·맨 위 고정·창 닫기·플로팅 모두 끄기 …)와 hub:float 묶음은 떠 있는 창(capabilities/float.json·float-tab.json)만 받는다. 이벤트는 듣기·듣기 해제만 받고 내보내기(core:event:allow-emit)는 없다 — 작업 공간 모양(float:ws)·새 창 할 일 탭에 맡기는 일(float:action)은 Rust 가 직접 낸다(R0748 결함 찾기 1회차 9). 새 창 쪽 명령은 Rust 가 주인 잠금(float_owner.lock)을 쥔 프로세스에만 연다. 파일 대화상자·클립보드는 웹뷰가 아니라 Rust 명령이 연다 — dialog·fs·clipboard 권한은 없다. 창·웹뷰 권한과 껍데기 명령은 보고(page_report)와 앱 사이 링크 둘(ergo_open·ergo_link_of, R0726)뿐이다. 허브 단독판 capabilities/default.json 에서 이 탭에 필요한 것만 웹뷰 단위로 옮긴 것.",
+  "webviews": [
+    "tab-hub"
+  ],
+  "permissions": [
+    "allow-page-report",
+    "allow-ergo-open",
+    "allow-ergo-pick-start",
+    "allow-ergo-link-of",
+    "allow-ergo-sense-doc",
+    "hub:default",
+    "hub:allow-float-clock-set-on",
+    "hub:allow-float-meeting-open",
+    "hub:allow-float-actions-take",
+    "hub:allow-float-toolbox-open",
+    "hub:allow-float-can-open",
+    "hub:allow-float-tab-open",
+    "hub:allow-float-tab-front",
+    "hub:allow-float-tab-forget",
+    "hub:allow-float-tab-list",
+    "hub:allow-float-task-edit",
+    "hub:allow-float-flush-all",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten"
+  ]
+}

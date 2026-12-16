@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-update-save-fail-text"
+description = "Enables the update_save_fail_text command without any pre-configured scope."
+commands.allow = ["update_save_fail_text"]
+
+[[permission]]
+identifier = "deny-update-save-fail-text"
+description = "Denies the update_save_fail_text command without any pre-configured scope."
+commands.deny = ["update_save_fail_text"]

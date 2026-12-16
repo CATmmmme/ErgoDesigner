@@ -1,0 +1,32 @@
+/* 만든 것: scripts/gen_tokens.py — 고치지 않는다. 원본 orca-ui/tokens.json sha256 6d78de85827f916d (color.dark, 딥이 정하는 색 뺌, motion) */
+:root {
+  --input: #2d2d2d;
+  --line: #1c1c1c;
+  --text: #f4f5f6;
+  --text-muted: #cdd1d5;
+  --ok: #5fb37a;
+  --warn: #d6a14a;
+  --error: #e0726c;
+  --border-strong: #3d3d3d;
+  --hover: rgba(255,255,255,.06);
+  --checked: rgba(255,255,255,.09);
+  --ok-bg: rgba(95,179,122,.14);
+  --warn-bg: rgba(214,161,74,.14);
+  --error-bg: rgba(224,114,108,.14);
+  --current: #d6a14a;
+  --ok-ink: #7dc093;
+  --warn-ink: #dcb26c;
+  --error-ink: #e48c88;
+  --scrim: rgba(0, 0, 0, 0.80);
+  --font: "Segoe UI Variable Text","Segoe UI","Malgun Gothic",sans-serif;
+  --font-mono: "Cascadia Mono","SFMono-Regular",Consolas,"D2Coding","Malgun Gothic",monospace;
+  --motion-fast: 100ms;
+  --motion-base: 150ms;
+  --motion-panel: 250ms;
+  --motion-exit-ratio: 0.66;
+  --ease-in: cubic-bezier(0,0,0,1);
+  --ease-out: cubic-bezier(1,0,1,1);
+  --ease-move: cubic-bezier(0.55,0.55,0,1);
+  --motion-dist-small: 4px;
+  --motion-dist-large: 8px;
+}

@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-float-tab-front"
+description = "Enables the float_tab_front command without any pre-configured scope."
+commands.allow = ["float_tab_front"]
+
+[[permission]]
+identifier = "deny-float-tab-front"
+description = "Denies the float_tab_front command without any pre-configured scope."
+commands.deny = ["float_tab_front"]

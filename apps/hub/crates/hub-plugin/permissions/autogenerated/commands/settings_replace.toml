@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-settings-replace"
+description = "Enables the settings_replace command without any pre-configured scope."
+commands.allow = ["settings_replace"]
+
+[[permission]]
+identifier = "deny-settings-replace"
+description = "Denies the settings_replace command without any pre-configured scope."
+commands.deny = ["settings_replace"]

@@ -1,0 +1,64 @@
+[package]
+name = "ergo-note-core"
+version = "0.1.0"
+description = "ErgoNote 순수 논리(암호 키 도출·병합·차이) — 화면·입출력 없는 Rust 판. 웹 판은 core/wasm 껍데기로 WASM 에 올려 쓴다(R0625 3단계)"
+edition = "2021"
+publish = false
+license = "MIT"
+
+# 설치형(src-tauri)·동기화 서버(server)와 따로 빌드하는 독립 작업 영역. wasm 껍데기(core/wasm)만 같은 작업 영역에 둔다
+[workspace]
+members = ["wasm"]
+default-members = [".", "wasm"]
+
+[features]
+# aead: AES-256-GCM·HMAC 이름표·볼트 머리까지 갖춘 암호 모듈(crypto). 웹 판은 WebCrypto 를 계속 써서 껍데기가 끈 채로 쓴다 — 설치형·도구가 Rust 로 직접 동기화할 때(3단계 뒤 묶음) 켠다
+default = ["aead"]
+aead = ["dep:aes-gcm", "dep:base64", "dep:unicode-normalization", "dep:zeroize"]
+
+[dependencies]
+scrypt = { version = "=0.12.0", default-features = false }
+pbkdf2 = { version = "=0.13.0", default-features = false, features = ["hmac"] }
+hmac = "=0.13.0"
+sha2 = "=0.11.1"
+# aes-gcm zeroize: 암호 장치(라운드 키)도 버릴 때 지운다 · zeroize: 도출 키·정규화한 암호·scrypt 원자료를 drop 때 지운다(결함 찾기 A)
+aes-gcm = { version = "=0.11.1", optional = true, features = ["zeroize"] }
+zeroize = { version = "=1.9.1", optional = true }
+base64 = { version = "=0.23.1", optional = true }
+unicode-normalization = { version = "=0.1.26", optional = true }
+
+# 정답표(tests/vectors/crypto.json)를 읽는 시험 전용
+[dev-dependencies]
+serde_json = "=1.0.154"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = "debuginfo"
+
+# 열쇠 도출(scrypt)은 한 번에 0.1~0.4 초 걸리는 단 하나의 뜨거운 곳이라 그 크레이트만 속도 최적화(s 는 JS 보다 느렸다, 실측은 docs/설계도.md)
+# 머리말·속성 읽기(yaml·frontmatter·propyaml)는 노트마다 불리는 뜨거운 길이라 이 크레이트도 속도 최적화(s 는 같은 읽기가 JS 보다 느렸다 — 실측은 docs/설계도.md)
+[profile.release.package.ergo-note-core]
+opt-level = 3
+[profile.release.package.scrypt]
+opt-level = 3
+[profile.release.package.sha2]
+opt-level = 3
+[profile.release.package.pbkdf2]
+opt-level = 3
+[profile.release.package.hmac]
+opt-level = 3
+[profile.release.package.salsa20]
+opt-level = 3
+[profile.release.package.digest]
+opt-level = 3
+[profile.release.package.block-buffer]
+opt-level = 3
+[profile.release.package.hybrid-array]
+opt-level = 3
+
+# 시험은 AES 소프트웨어 구현이 느려 최적화를 켠다(8 MiB 조각 시험)
+[profile.test]
+opt-level = 2

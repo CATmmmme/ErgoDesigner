@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-calc-cancel"
+description = "Enables the calc_cancel command without any pre-configured scope."
+commands.allow = ["calc_cancel"]
+
+[[permission]]
+identifier = "deny-calc-cancel"
+description = "Denies the calc_cancel command without any pre-configured scope."
+commands.deny = ["calc_cancel"]

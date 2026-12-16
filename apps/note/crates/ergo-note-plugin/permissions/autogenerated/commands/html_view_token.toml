@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-html-view-token"
+description = "Enables the html_view_token command without any pre-configured scope."
+commands.allow = ["html_view_token"]
+
+[[permission]]
+identifier = "deny-html-view-token"
+description = "Denies the html_view_token command without any pre-configured scope."
+commands.deny = ["html_view_token"]

@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-mysel-list"
+description = "Enables the mysel_list command without any pre-configured scope."
+commands.allow = ["mysel_list"]
+
+[[permission]]
+identifier = "deny-mysel-list"
+description = "Denies the mysel_list command without any pre-configured scope."
+commands.deny = ["mysel_list"]

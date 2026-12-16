@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-drawing-path-norm"
+description = "Enables the drawing_path_norm command without any pre-configured scope."
+commands.allow = ["drawing_path_norm"]
+
+[[permission]]
+identifier = "deny-drawing-path-norm"
+description = "Denies the drawing_path_norm command without any pre-configured scope."
+commands.deny = ["drawing_path_norm"]

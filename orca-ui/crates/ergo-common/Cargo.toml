@@ -1,0 +1,12 @@
+[package]
+name = "ergo-common"
+version = "0.1.0"
+description = "Ergo 앱들이 같이 쓰는 공용 crate(std 만) — app_colors(앱 대표색·테마 약속 v3) · designer(ErgoDesigner 가 켜져 있는지 보고 단독판을 그쪽으로 넘기기)"
+edition = "2021"
+publish = false
+
+[dependencies]
+
+# 시험 상대(지어낸 single-instance 서버) — 리눅스 D-Bus 는 tauri-plugin-single-instance 2.5.5 가 쓰는 zbus 와 같은 계열. 윈도 상대는 examples/fake_peer.rs 가 직접 쓴다.
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+zbus = "5.9"

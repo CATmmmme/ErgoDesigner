@@ -1,0 +1,80 @@
+{
+  "id": "merge-cyl",
+  "meta": {
+    "title": "합친 팩 시험 — 실린더 설계 팩(CYL)의 도구",
+    "format_version": {
+      "major": 1,
+      "minor": 7
+    },
+    "units_system": "SI"
+  },
+  "sections": [
+    {
+      "id": "s1",
+      "name": "합친 팩 시험 — 실린더 설계 팩(CYL)의 도구",
+      "kind": "flow",
+      "regions": [
+        {
+          "id": "note",
+          "type": "text",
+          "calc_on": false,
+          "body": {
+            "type": "doc",
+            "content": [
+              {
+                "type": "paragraph",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "실린더 설계 팩(CYL, R0723) 시험용 표본 — 지어낸 입력 값뿐이다. 팩을 넣기 전에는 계산 못 함(unsupported), 넣은 뒤에는 값이 나와야 하고 다른 팩 결과는 그대로여야 한다."
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "id": "cf",
+          "type": "selector",
+          "calc_on": true,
+          "tool_id": "cyl_force",
+          "inputs": {
+            "solve": "\"force\"",
+            "medium": "\"pneumatic\"",
+            "bore_mode": "\"standard\"",
+            "bore_series": "\"iso15552\"",
+            "D_iso15552_mm": "63",
+            "p_pneu_MPa": "0.5 MPa",
+            "F_out_req": "800 N"
+          }
+        },
+        {
+          "id": "cm",
+          "type": "selector",
+          "calc_on": true,
+          "tool_id": "cyl_mass",
+          "inputs": {
+            "solve": "\"mass\"",
+            "shape": "\"cylinder\"",
+            "cylinder_D": "50 mm",
+            "cylinder_L": "100 mm"
+          }
+        },
+        {
+          "id": "cl",
+          "type": "selector",
+          "calc_on": true,
+          "tool_id": "cyl_load",
+          "inputs": {
+            "solve": "\"force\"",
+            "motion": "\"up\"",
+            "theta_deg": "30 deg",
+            "m_kg": "10 kg",
+            "mu": "0.15"
+          }
+        }
+      ],
+      "children": []
+    }
+  ]
+}

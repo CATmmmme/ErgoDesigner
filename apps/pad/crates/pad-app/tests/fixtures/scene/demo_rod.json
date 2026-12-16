@@ -1,0 +1,237 @@
+{
+ "format": "mdscene/1",
+ "units": "mm",
+ "up": "z",
+ "title": "시험용 축과 통",
+ "source": {
+  "from": "지어낸 시험 장면",
+  "approx": [
+   "모든 치수는 시험용으로 지어낸 값"
+  ]
+ },
+ "keys": {
+  "travel_mm": {
+   "label": "움직인 거리",
+   "unit": "mm",
+   "value": 120.0,
+   "min": 0.0,
+   "max": null,
+   "step": 10.0,
+   "rail_min": 10.0,
+   "rail_max": 600.0
+  },
+  "F_kN": {
+   "label": "가로 하중",
+   "unit": "kN",
+   "value": 0.3,
+   "min": 0.0,
+   "max": null,
+   "step": 0.1,
+   "rail_max": 20.0
+  }
+ },
+ "points": [
+  {
+   "id": "c",
+   "at": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "mark": "text-muted"
+  },
+  {
+   "id": "a",
+   "from": "c",
+   "by": [
+    {
+     "key": "travel_mm",
+     "dir": [
+      -0.5,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "b",
+   "from": "c",
+   "by": [
+    {
+     "key": "travel_mm",
+     "dir": [
+      0.5,
+      0,
+      0
+     ]
+    }
+   ]
+  },
+  {
+   "id": "rod_l",
+   "from": "a",
+   "at": [
+    -70.0,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "rod_r",
+   "from": "b",
+   "at": [
+    70.0,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "tube_l",
+   "from": "c",
+   "at": [
+    -15.0,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "tube_r",
+   "from": "c",
+   "at": [
+    15.0,
+    0,
+    0
+   ]
+  },
+  {
+   "id": "f_tail",
+   "from": "c",
+   "at": [
+    0,
+    0,
+    80.0
+   ]
+  },
+  {
+   "id": "f_head",
+   "from": "c",
+   "at": [
+    0,
+    0,
+    22.0
+   ]
+  },
+  {
+   "id": "dim_a",
+   "from": "a",
+   "at": [
+    0,
+    0,
+    -45.0
+   ]
+  },
+  {
+   "id": "dim_b",
+   "from": "b",
+   "at": [
+    0,
+    0,
+    -45.0
+   ]
+  }
+ ],
+ "shapes": [
+  {
+   "id": "rod",
+   "kind": "cylinder",
+   "p0": "rod_l",
+   "p1": "rod_r",
+   "radius": 9.0,
+   "color": "text",
+   "tone": "soft"
+  },
+  {
+   "id": "range",
+   "kind": "cylinder",
+   "p0": "a",
+   "p1": "b",
+   "radius": 11.0,
+   "color": "current",
+   "tone": "soft"
+  },
+  {
+   "id": "tube",
+   "kind": "cylinder",
+   "p0": "tube_l",
+   "p1": "tube_r",
+   "radius": 18.0,
+   "color": "primary",
+   "tone": "soft"
+  },
+  {
+   "id": "arrow_F",
+   "kind": "arrow",
+   "from": "f_tail",
+   "to": "f_head",
+   "shaft_radius": 2.5,
+   "head_length": 12.0,
+   "head_radius": 6.0,
+   "color": "primary"
+  }
+ ],
+ "dims": [
+  {
+   "id": "dim_travel",
+   "a": "dim_a",
+   "b": "dim_b",
+   "key": "travel_mm",
+   "tick": [
+    0,
+    0,
+    1
+   ],
+   "tick_length": 10.0,
+   "text": "거리 {value} {unit}"
+  }
+ ],
+ "labels": [
+  {
+   "id": "label_F",
+   "anchor": "f_tail",
+   "text": "F {value} {unit}",
+   "key": "F_kN",
+   "color": "primary"
+  }
+ ],
+ "camera": {
+  "target": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "radius": 220.0,
+  "views": {
+   "iso": [
+    0.75,
+    -1.0,
+    0.7
+   ],
+   "front": [
+    0.0,
+    -1.0,
+    0.0
+   ],
+   "side": [
+    1.0,
+    0.0,
+    0.0
+   ],
+   "top": [
+    0.0,
+    -0.001,
+    1.0
+   ]
+  }
+ }
+}

@@ -1,0 +1,22 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "float",
+  "description": "떠 있는 창 가운데 탭 새 창을 뺀 것(바탕화면 시계·회의 창·알람 울림·도구 모음 새 창, R0748)만: 틀 없는 창이라 머리 줄 끌기·두 번 누르기 최대화(껍데기 명령 win_drag·win_toggle_max)와 크기 바꾸기·최소화·닫기만 더한다. 허브 플러그인은 hub:default 와 떠 있는 창 명령 묶음 hub:float(업데이트·다시 시작 hub:owner 는 없다). 탭 새 창(float-tab-*)은 도구를 그대로 실어 쓰는 창이라 필요한 명령만 낱개로 준 float-tab.json 이 따로 받는다(R0748 결함 찾기 1회차 10) — 이 묶음에 들어 있지 않다. 허브 화면과 같은 껍데기 전용 출처의 hub/float/ 화면이라 파일 대화상자·클립보드·바깥 주소 권한은 없다. core 권한은 `core:default` 가 아니라 이벤트 듣기·듣기 해제만 풀어 쓴다 — `core:default` 는 이벤트 내보내기(emit·emit_to)를 같이 줘 새 창 스크립트가 `float:tab-closed`·`float:flush` 같은 앱 알림을 흉내 낼 수 있었다(R0748 결함 찾기 2회차 5). 허브 단독판 capabilities/float.json 과 같은 권한에서 이 점만 다르다.",
+  "windows": [
+    "float-toolbox-*",
+    "float-clock-*",
+    "float-meeting-*",
+    "float-alarm-*"
+  ],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "hub:default",
+    "hub:float",
+    "allow-win-drag",
+    "allow-win-toggle-max",
+    "core:window:allow-start-resize-dragging",
+    "core:window:allow-minimize",
+    "core:window:allow-close"
+  ]
+}

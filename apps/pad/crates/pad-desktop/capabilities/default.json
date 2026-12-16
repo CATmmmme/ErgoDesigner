@@ -1,0 +1,20 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "주 창: 기본 코어 권한과 창 제목(저장 안 함 표시)·트레이로 숨기기(hide·show)·끝내기(저장 안 한 변경을 물은 뒤 destroy), 제목 줄의 창 끌기·최소화·최대화·닫기, 패드 플러그인(pad:default — 문서·편집·저장·인쇄·팩·내 선정기 명령 전부). 파일 대화상자는 웹뷰가 아니라 Rust 명령(dialog_*)이 열어 고른 경로만 인정 경로로 받고, 파일 읽기·쓰기는 Rust 명령(doc_*)이 하며 dialog·fs 플러그인 권한은 없다.",
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "core:default",
+    "core:window:allow-set-title",
+    "core:window:allow-destroy",
+    "core:window:allow-start-dragging",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-close",
+    "core:window:allow-hide",
+    "core:window:allow-show",
+    "pad:default"
+  ]
+}

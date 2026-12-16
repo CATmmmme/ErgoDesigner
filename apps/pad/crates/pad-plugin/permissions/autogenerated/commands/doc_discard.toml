@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-doc-discard"
+description = "Enables the doc_discard command without any pre-configured scope."
+commands.allow = ["doc_discard"]
+
+[[permission]]
+identifier = "deny-doc-discard"
+description = "Denies the doc_discard command without any pre-configured scope."
+commands.deny = ["doc_discard"]

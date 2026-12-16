@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-project-calc"
+description = "Enables the project_calc command without any pre-configured scope."
+commands.allow = ["project_calc"]
+
+[[permission]]
+identifier = "deny-project-calc"
+description = "Denies the project_calc command without any pre-configured scope."
+commands.deny = ["project_calc"]

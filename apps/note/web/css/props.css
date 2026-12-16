@@ -1,0 +1,101 @@
+/* 노트 속성 칸(web/js/props/panel.js)·속성 표 열(props/odbcols.js) — 테마 토큰만 쓴다(theme.css). 사용자 2026-10-24 */
+
+/* 새 칸이 있으면 옛 머리말 표시(편집기 안 위젯·읽기 화면 표)는 숨긴다 — 원문 보기(Ctrl+E)는 그대로 */
+.page.has-props .cm-lp-props, .page.has-props .preview .frontmatter { display: none; }
+
+.props { margin: 0 0 var(--s4); font-family: var(--font); font-size: var(--fs-ui); color: var(--text); }
+.props:not(.is-empty) { padding-bottom: var(--s3); border-bottom: var(--line-w) solid var(--line); }
+.props button { font: inherit; color: inherit; }
+
+.props-head { display: flex; align-items: center; gap: var(--s3); min-height: var(--row-h); }
+.props-toggle, .props-undo, .props-link { height: calc(var(--btn-h) - var(--s2)); padding: 0 var(--s3); border: 0; border-radius: var(--r); background: transparent; color: var(--text-2); cursor: pointer; }
+.props-toggle:hover, .props-undo:hover, .props-link:hover { background: var(--hover); color: var(--text); }
+.props-count { color: var(--text-3); font-size: var(--fs-small); }
+.props-undo { margin-left: auto; color: var(--acc-ink); font-size: var(--fs-small); }
+.props.is-closed .props-list, .props.is-closed .props-add, .props.is-closed .props-add-row { display: none; }
+
+.props-list { display: flex; flex-direction: column; }
+.props-row { display: grid; grid-template-columns: auto auto minmax(calc(var(--s12) * 2), 30%) minmax(0, 1fr) auto; align-items: center; gap: var(--s2); min-height: var(--row-h); padding: 0 var(--s1); border-radius: var(--r); outline: none; position: relative; }
+.props-row:hover { background: var(--hover); }
+.props-row:focus-visible { box-shadow: inset 0 0 0 var(--focus-w) var(--acc-ink); }
+.props-row.is-selected { background: var(--accent-soft); }
+.props-row.is-dragging { opacity: 0.5; }
+.props-row.drop-before { box-shadow: inset 0 var(--focus-w) 0 var(--acc-ink); }
+.props-row.drop-after { box-shadow: inset 0 calc(var(--focus-w) * -1) 0 var(--acc-ink); }
+
+.props-grip { color: var(--text-3); cursor: grab; padding: 0 var(--s1); user-select: none; opacity: 0; letter-spacing: calc(var(--s1) * -1); }
+.props-row:hover .props-grip, .props-row:focus-within .props-grip, .props-row.is-selected .props-grip { opacity: 1; }
+.props-type, .props-more { width: var(--icon-btn); height: var(--icon-btn); border: 0; border-radius: var(--r); background: transparent; color: var(--text-3); cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
+.props-type:hover, .props-more:hover { background: var(--hover); color: var(--text); }
+.props-more { opacity: 0; }
+.props-row:hover .props-more, .props-row:focus-within .props-more, .props-more:focus-visible { opacity: 1; }
+.props-name { justify-self: stretch; text-align: start; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; height: calc(var(--btn-h) - var(--s2)); padding: 0 var(--s2); border: 0; border-radius: var(--r); background: transparent; color: var(--text-2); cursor: text; }
+.props-name:hover { background: var(--hover); color: var(--text); }
+.props-name-input { width: 100%; }
+.props-val { min-width: 0; }
+.props-raw { color: var(--text-3); font-size: var(--fs-small); }
+
+.props-empty, .props-add { display: inline-flex; align-items: center; height: calc(var(--btn-h) - var(--s2)); padding: 0 var(--s3); border: 0; border-radius: var(--r); background: transparent; color: var(--text-3); cursor: pointer; }
+.props-empty { opacity: 0.7; }
+.props-empty:hover, .props-empty:focus-visible, .props-add:hover, .props-add:focus-visible { opacity: 1; background: var(--hover); color: var(--text); }
+.props-error { display: flex; align-items: center; gap: var(--s3); padding: var(--s2) var(--s3); border-radius: var(--r); background: var(--warn-soft); color: var(--text); font-size: var(--fs-small); }
+
+/* 추가 줄 */
+.props-add-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: var(--s2) var(--s1); }
+.props-add-hint { color: var(--text-3); font-size: var(--fs-small); flex-basis: 100%; padding-left: var(--s6); }
+.props-add-row .props-add-hint:empty, .props-colpop .props-add-hint:empty { display: none; }
+.props-glyph { display: inline-flex; justify-content: center; min-width: var(--icon); color: var(--text-3); }
+.props input.props-add-name, .props-name-input, .props-colpop input.props-add-name { flex: 1 1 calc(var(--s12) * 3); min-width: 0; height: calc(var(--btn-h) - var(--s2)); padding: 0 var(--s2); border: var(--line-w) solid var(--line-strong); border-radius: var(--r); background: var(--bg-input); color: var(--text); font: inherit; }
+.props-add-type { height: calc(var(--btn-h) - var(--s2)); padding: 0 var(--s2); border: var(--line-w) solid var(--line-strong); border-radius: var(--r); background: var(--bg-input); color: var(--text); font: inherit; }
+.props-add-ok, .props-add-cancel { height: calc(var(--btn-h) - var(--s2)); padding: 0 var(--s3); border-radius: var(--r); cursor: pointer; font: inherit; }
+.props-add-ok { border: 0; background: var(--accent); color: var(--on-accent); }
+.props-add-cancel { border: var(--line-w) solid var(--line-strong); background: transparent; color: var(--text-2); }
+.props-add-name:focus-visible, .props-add-type:focus-visible, .props-name-input:focus-visible { outline: var(--focus-w) solid var(--acc-ink); outline-offset: 0; }
+
+/* 값 편집기 */
+.pv { display: flex; align-items: center; gap: var(--s1); min-width: 0; }
+.pv-warn { flex: none; display: inline-flex; align-items: center; justify-content: center; min-width: var(--icon); height: var(--icon); border-radius: var(--r); background: var(--warn-soft); color: var(--warn-text); font-weight: 600; font-size: var(--fs-small); cursor: help; }
+.pv-input { flex: 1 1 auto; min-width: 0; width: 100%; height: calc(var(--btn-h) - var(--s2)); padding: 0 var(--s2); border: var(--line-w) solid transparent; border-radius: var(--r); background: transparent; color: var(--text); font: inherit; }
+.pv-input:hover { border-color: var(--line); }
+.pv-input:focus { border-color: var(--acc-ink); background: var(--bg-input); outline: none; }
+.pv-input::placeholder, .pv-chip-input::placeholder { color: var(--text-3); }
+.pv-date { flex: 0 1 auto; width: auto; color-scheme: light dark; }
+.pv-check { width: var(--icon); height: var(--icon); margin: 0 var(--s2); accent-color: var(--accent); cursor: pointer; }
+.pv-open { border: 0; background: transparent; color: var(--acc-ink); cursor: pointer; border-radius: var(--r); padding: 0 var(--s2); }
+.pv-open:hover { background: var(--hover); }
+.pv-chips { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1); flex: 1 1 auto; min-width: 0; min-height: calc(var(--btn-h) - var(--s2)); padding: var(--s1) var(--s2); border: var(--line-w) solid transparent; border-radius: var(--r); cursor: text; }
+.pv-chips:hover { border-color: var(--line); }
+.pv-chips:focus-within { border-color: var(--acc-ink); background: var(--bg-input); }
+.pv-chip { display: inline-flex; align-items: center; gap: var(--s1); max-width: 100%; padding: 0 var(--s1) 0 var(--s2); border-radius: var(--r-pill); background: var(--hover); color: var(--text); font-size: var(--fs-small); line-height: var(--lh-ui); }
+.pv-chip.pv-tag { background: var(--accent-soft); color: var(--acc-ink); }
+.pv-chip-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pv-chip-text.pv-link { border: 0; background: none; padding: 0; color: var(--acc-ink); cursor: pointer; text-decoration: underline; font: inherit; }
+.pv-chip-x { border: 0; background: transparent; color: var(--text-3); cursor: pointer; border-radius: var(--r-pill); padding: 0 var(--s1); font: inherit; line-height: 1; }
+.pv-chip-x:hover { background: color-mix(in srgb, var(--text) 12%, transparent); color: var(--text); }
+.pv-chip-input { flex: 1 1 calc(var(--s12) * 2); min-width: calc(var(--s12) * 2); border: 0; background: transparent; color: var(--text); font: inherit; outline: none; padding: 0; height: calc(var(--btn-h) - var(--s4)); }
+
+/* 자동 완성 */
+.props-suggest { position: fixed; z-index: 60; max-height: calc(var(--row-h) * 9); overflow: auto; padding: var(--s1); border: var(--line-w) solid var(--line-strong); border-radius: var(--r-md); background: var(--bg-raised); box-shadow: var(--shadow); font-family: var(--font); font-size: var(--fs-ui); color: var(--text); }
+.props-suggest-item { display: flex; align-items: center; gap: var(--s2); min-height: var(--row-h); padding: 0 var(--s2); border-radius: var(--r); cursor: pointer; }
+.props-suggest-item:hover, .props-suggest-item.is-active { background: var(--hover); }
+.props-suggest-item.is-active { box-shadow: inset var(--focus-w) 0 0 var(--acc-ink); }
+.props-suggest-label { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.props-suggest-detail { color: var(--text-3); font-size: var(--fs-small); white-space: nowrap; }
+
+/* 속성 표(인라인 DB): '+' 열·열 창·칸 */
+.props-addcol { min-width: var(--icon-btn); height: var(--icon-btn); border: 0; border-radius: var(--r); background: transparent; color: var(--text-2); cursor: pointer; font: inherit; font-size: var(--fs-body); }
+.props-addcol:hover, .props-addcol:focus-visible { background: var(--hover); color: var(--acc-ink); }
+.props-colpop { width: min(calc(100vw - var(--s12)), calc(var(--menu-w) * 1.5)); }
+.props-colpop-title { color: var(--text-2); font-size: var(--fs-small); font-weight: var(--w-name); }
+.props-colpop-add { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
+.props-colpop .props-add-hint { padding-left: 0; }
+.props-vis { display: flex; flex-direction: column; gap: var(--s1); max-height: calc(var(--row-h) * 7); overflow: auto; }
+.props-vis-item { display: flex; align-items: center; gap: var(--s2); min-height: var(--row-h); padding: 0 var(--s2); border-radius: var(--r); cursor: pointer; }
+.props-vis-item:hover { background: var(--hover); }
+.props-vis-item input { accent-color: var(--accent); }
+.props-colpop-foot { display: flex; gap: var(--s2); justify-content: flex-end; }
+.props-menu-types { display: flex; flex-direction: column; gap: var(--s1); padding: var(--s1) 0; border-top: var(--line-w) solid var(--line); border-bottom: var(--line-w) solid var(--line); }
+.odb-pop-item.is-danger { color: var(--err); }
+.odb-pop-item[aria-current="true"] { color: var(--acc-ink); }
+.props-cell { display: block; min-width: calc(var(--s12) * 2); }
+.props-cell .pv-input, .props-cell .pv-chips { border-color: transparent; }

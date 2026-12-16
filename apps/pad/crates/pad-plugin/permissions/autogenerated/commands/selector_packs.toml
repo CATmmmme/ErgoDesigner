@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-selector-packs"
+description = "Enables the selector_packs command without any pre-configured scope."
+commands.allow = ["selector_packs"]
+
+[[permission]]
+identifier = "deny-selector-packs"
+description = "Denies the selector_packs command without any pre-configured scope."
+commands.deny = ["selector_packs"]

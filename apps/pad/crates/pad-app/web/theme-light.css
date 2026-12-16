@@ -1,0 +1,56 @@
+/* 밝게 — 어둡게(deep.css)와 같은 모양(판 그라데이션·입체 포인트·큰 도형·칸 R)에 판 값만 밝은 쪽으로 바꾼 한 벌 (R0662, 사용자 2026-11-23 "테마도 지금은 어둡게로 두고 밝게 테마를 추가해줘 구분해줘 이제").
+   고르는 자리: 문서 뿌리 data-theme="light"(없거나 dark = 어둡게). 이 블록은 data-theme="light" 일 때만 값을 덮는다 — 어둡게 값은 한 글자도 바꾸지 않는다.
+   값 원본: orca-ui tokens.json deep.light(이름마다 아래 주석), 없는 이름은 color.light. 명암비·어둡게 짝은 orca-ui docs/loop-theme.md '밝게' 절. [AI 제안 — 견본을 사용자에게 보인 뒤 확정]
+   대표색 채움(--acc-hi/mid/lo)과 채움 위 글자(--on-primary)는 어둡게와 같아 여기서 안 바꾼다. 문서 종이(print.css data-paper)·PDF·그림 내보내기는 이 블록과 상관없다(print.html 은 이 파일을 안 불러온다).
+   JS·CSS 에 색 식을 쓰지 않는다 — 대표색을 바꿨을 때의 --acc-ink 값은 Rust 가 넘긴다(둘째 마디). 아래 --acc-ink 는 패드 기본색의 값(mid #ff8f2e × 0.5 = deep.light accent-ink-mix). */
+:root[data-theme="light"] {
+  color-scheme: light;                                  /* 기본 입력·스크롤 막대도 밝게 (app.css 의 dark 를 따라가게) */
+  /* 창 바탕·판 — deep.light win-bg · plate-a · plate-b · plate-mid · plate-edge · float-edge */
+  --bg: #d8dbe1;
+  --plate-a: #ffffff; --plate-b: #edeff3;
+  --plate-mid: #f6f7f9;
+  --plate-edge: rgba(60, 66, 78, .22);
+  --float-edge: rgba(60, 66, 78, .28);
+  /* 그림자·입체 — deep.light float-sh · fill-sh · btn-sh (광택은 채움 위라 흰색 그대로) */
+  --float-sh: 0 8px 24px rgba(20, 24, 36, .22), 0 2px 6px rgba(20, 24, 36, .12);
+  --fill-sh: inset 0 1px 0 rgba(255, 255, 255, .45), 0 1px 2px rgba(20, 24, 36, .28);
+  --btn-sh: inset 0 1px 0 rgba(255, 255, 255, .5), 0 1px 3px rgba(20, 24, 36, .30);
+  /* 미닫이 — deep.light thumb · thumb-sh · track-off · dot-off */
+  --thumb: linear-gradient(to bottom, #ffffff, #e6e8ec);
+  --thumb-sh: 0 1px 2px rgba(20, 24, 36, .35);
+  --track-off: rgba(0, 0, 0, .16);
+  --dot-off: #7a8088;
+  /* 칸 — 어둡게의 흰 알파 칸은 밝게에서 검정 알파: deep.light inner(.035)·field(.05) 를 판 중간색 위 카드·입력 칸에 */
+  --card: color-mix(in srgb, #000 3.5%, var(--plate-mid));
+  --input: color-mix(in srgb, #000 5%, var(--plate-mid));
+  /* 글자·선 — deep.light text · text-muted · text-faint · line */
+  --text: #1e2124; --text-muted: #464c53; --text-faint: #596068;
+  --line: rgba(60, 66, 78, .18);
+  /* 올림·고름·창 단추 올림 — deep.light hover · selected · wc-hover */
+  --hover: rgba(0, 0, 0, .05);
+  --checked: rgba(0, 0, 0, .08);
+  --wc-hover: rgba(0, 0, 0, .06);
+  /* 덮개 — deep.light scrim(elevation.light.scrim 그대로) */
+  --scrim: rgba(0, 0, 0, .47);
+  /* 상태 — deep.light ok · warn · error · *-ink 와 color.light ok-bg · warn-bg · error-bg · current(deep.light 에 없는 current 는 글자에도 쓰여 warn-ink 값) */
+  --ok: #2f7d4f; --warn: #9a6a12; --error: #c4433a;
+  --ok-ink: #2c6b46; --warn-ink: #815b16; --error-ink: #a33c36;
+  --ok-bg: rgba(47, 125, 79, .1); --warn-bg: rgba(203, 145, 47, .14); --error-bg: rgba(196, 67, 58, .1);
+  --current: #815b16;
+  /* 판 틀·메뉴 바닥 — color.light rail · menu · border-strong */
+  --rail: #f3f3f3; --menu: #ffffff; --border-strong: #d1d1d1;
+  /* 포인트 — 판 위 글자·선은 --acc-ink 하나(패드 기본색 #ff8f2e × 0.5). 선·테두리·윤곽(--primary)과 UI 상태 글자는 이것을 따른다. 문서 속 '파랑'(--primary-ink: 식 칸 변수 색·링크·서식 색)은 문서 내용 색이라 color.light primary-ink 그대로 */
+  --acc-ink: #804817;
+  --primary: var(--acc-ink);
+  --primary-ink: #245fca;
+  /* 큰 아이콘 도형 — 불투명도 .24 → .18 (deep.light ghost-opacity). 대표색을 바꾼 도형은 Rust 가 svg 를 넘긴다(둘째 마디) */
+  --ghost-img: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96' opacity='.18'%3E%3Cdefs%3E%3ClinearGradient id='r' x1='.1' y1='0' x2='.9' y2='1'%3E%3Cstop offset='0' stop-color='%23ffba52'/%3E%3Cstop offset='.5' stop-color='%23ff8f2e'/%3E%3Cstop offset='1' stop-color='%23ef602d'/%3E%3C/linearGradient%3E%3C/defs%3E%3Ccircle cx='48' cy='46' r='27' fill='none' stroke='url(%23r)' stroke-width='14'/%3E%3Cg fill='%23ff8f2e' transform='rotate(-13 48 46)'%3E%3Crect x='5' y='34.5' width='86' height='8.5' rx='4.25'/%3E%3Crect x='5' y='50' width='86' height='8.5' rx='4.25'/%3E%3C/g%3E%3C/svg%3E");
+}
+/* 기구 그림(.mf)은 밝은 화면에서 종이 식을 쓰되 윗면·바닥은 판 흰색(창 바탕 회청색이 아니라) */
+/* 대표색 부품(lit)의 몸통·옆면은 종이 식(16%·14%)이면 받침 몸통(검정 9%)과 밝기가 거의 같아(휘도 비 1.04) 갈리지 않는다 — 어둡게의 윗면 > 옆면 > 몸통 순서(52·34·26%)를 밝게로 옮겨 윗면(26%)이 가장 밝고 몸통(40%)이 가장 짙게 한다(1회차 C8). 화면 색만이다: 내보내기 그림은 selector_iso.js 의 PAPER 값을 쓴다 */
+:root[data-theme="light"] .mf { --mf-top: var(--plate-a); --mf-floor: var(--plate-a); --mf-lit-top: color-mix(in srgb, var(--primary) 26%, var(--plate-a)); --mf-lit-body: color-mix(in srgb, var(--primary) 40%, var(--plate-a)); --mf-lit-shade: color-mix(in srgb, var(--primary) 32%, var(--plate-a)); }
+/* 입력칸 안내 글 — 기본 회색(#757575)은 밝은 칸 위 명암비가 모자라 글자 흐림색 한 단계로(deep.light text-faint). 어둡게는 기본 그대로 */
+:root[data-theme="light"] ::placeholder { color: var(--text-faint); opacity: 1; }
+/* 내 선정기·프로젝트 화면 — 어둡게는 창 바탕(--bg) 위에 그대로 서지만 밝게의 창 바탕(회청색 #d8dbe1)은 판보다 한 단 어두워, 그 위 *-bg 로 옅게 칠한 글(경고 띠·통과 칩: warn-ink 3.99:1·ok-ink 4.11:1)이 4.5:1 에 못 미친다.
+   문서 화면(#regions)처럼 판 위에 세워 글자 바탕이 deep.light 가 짝지은 판(plate-a→plate-b)이 되게 한다 */
+:root[data-theme="light"] #mysel-view { background: linear-gradient(to bottom right, var(--plate-a), var(--plate-b)); }

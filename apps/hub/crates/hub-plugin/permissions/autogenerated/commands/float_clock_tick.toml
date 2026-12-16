@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-float-clock-tick"
+description = "Enables the float_clock_tick command without any pre-configured scope."
+commands.allow = ["float_clock_tick"]
+
+[[permission]]
+identifier = "deny-float-clock-tick"
+description = "Denies the float_clock_tick command without any pre-configured scope."
+commands.deny = ["float_clock_tick"]

@@ -1,0 +1,24 @@
+/* 출처: apps/note/web/css/titlebar.css. 탭 줄의 바탕·테마를 그대로 쓴다. */
+.wincontrols {
+  /* 출처: Windows 기본 닫기 색 */
+  --wc-close-bg: #c42b1c;
+  --wc-close-fg: #ffffff;
+  position: fixed; top: 0; right: 0; z-index: var(--layer-window-controls);
+  display: flex; height: var(--section-tap);
+}
+.wc-btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: var(--section-tap); height: 100%; padding: 0; border: 0; border-radius: 0;
+  background: transparent; color: var(--text-muted); cursor: default;
+}
+.wc-btn:hover { background: var(--wc-hover, var(--hover)); color: var(--text); }
+.wc-btn.wc-close:hover, .wc-btn.wc-close:active { background: var(--wc-close-bg); color: var(--wc-close-fg); }
+.wc-glyph { width: calc(var(--section-space) * 1.25); height: calc(var(--section-space) * 1.25); fill: none; stroke: currentColor; stroke-width: 1; shape-rendering: crispEdges; }
+.wc-max .wc-restore-glyph { display: none; }
+:root[data-maximized] .wc-max .wc-max-glyph { display: none; }
+:root[data-maximized] .wc-max .wc-restore-glyph { display: inline; }
+/* 위 줄은 탭 줄뿐이다. 바깥 줄 오른쪽을 비워 .tabrow가 창 단추 밑으로 들어가지 않게 한다. */
+:root[data-frame="tauri"] .topbar { padding-right: calc(var(--section-tap) * 3 + var(--section-space)); }
+/* 창 단추만큼 좁아진 탭 칸 안에 현재 탭을 맞춘다. 긴 이름은 기존 .tt 말줄임을 쓴다. */
+:root[data-frame="tauri"] .tab.on { max-width: min(100%, calc(var(--section-tap) * 6)); }
+@media print { .wincontrols { display: none !important; } }

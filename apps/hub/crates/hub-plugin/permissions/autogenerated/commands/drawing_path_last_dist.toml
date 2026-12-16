@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-drawing-path-last-dist"
+description = "Enables the drawing_path_last_dist command without any pre-configured scope."
+commands.allow = ["drawing_path_last_dist"]
+
+[[permission]]
+identifier = "deny-drawing-path-last-dist"
+description = "Denies the drawing_path_last_dist command without any pre-configured scope."
+commands.deny = ["drawing_path_last_dist"]
