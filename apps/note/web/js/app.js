@@ -683,14 +683,15 @@ function showSide(view) {
     for (const b of shell.querySelectorAll(".side-tabs .ib[data-view]")) b.setAttribute("aria-pressed", String(b.dataset.view === view));
   }
   saveWorkspace();
-  renderSide();
+  renderSide(true);
 }
 
-function renderSide() {
+/** focus: 사용자가 이 칸을 열었다(찾기 입력에 초점). 저장·동기화 뒤 다시 그릴 때는 초점을 옮기지 않는다 */
+function renderSide(focus = false) {
   if (!sideEl) return;
   const v = S.ws.side;
   if (v === "hidden") return renderHiddenPages();
-  if (v === "search") return renderSearch();
+  if (v === "search") return renderSearch(focus);
   if (v === "bookmarks") return renderBookmarks();
   if (v === "sync") return renderSync();
   renderFiles();
@@ -1426,11 +1427,8 @@ function renderBookmarks() {
   sideEl.replaceChildren(toolRow(h("span", { class: "tool-label", text: `책갈피(즐겨찾기) ${list.length}개 · 최근 ${recent.length}개` })), body);
 }
 
-function targetFolder(folder) {
-  if (folder !== undefined) return folder;
-  if (S.view && !isSpecial(S.view.path)) return dirname(S.view.path);
-  return S.settings.newNoteFolder || "";
-}
+/** 폴더를 안 정하고 만든 것의 자리 — 지금 보는 노트의 폴더가 아니라 늘 설정의 '새 노트를 만들 폴더'(비우면 볼트 맨 위) [사용자 2026-12-17] */
+const targetFolder = (folder) => folder ?? (S.settings.newNoteFolder || "");
 
 // 이름 고르기~쓰기를 볼트별로 차례로 — 같은 이름 동시 생성이 같은 빈 경로를 받아 앞 글을 덮지 않게, 이름을 검사한 볼트에만 쓰게
 function createIn(vault, want, text) {
@@ -1652,7 +1650,7 @@ async function movePath(from, to, { quiet = false, record = true } = {}) {
     await refreshFiles();
     await S.vault.remove(MOVE_JOB);
     renderTabs();
-    if (S.view && S.view.path) showTab(S.ws.active, true);
+    if (S.view && S.view.path) { S.view.renamed = true; showTab(S.ws.active, true); }
     if (!quiet) toast(fixed ? `이름을 바꾸고 링크 ${fixed}곳을 고쳤어요.` : "이름을 바꿨어요.", "ok");
     if (record) TS.undo = pushUndo(TS.undo, { kind: dirname(from) === dirname(to) ? "rename" : "move", pairs: [{ from, to }], order: orderBefore });
     saveWorkspace();
@@ -1801,7 +1799,8 @@ async function trashPaths(paths) {
 }
 
 // ---------- 찾기 ----------
-function renderSearch() {
+function renderSearch(focus) {
+  focus ||= !!sideEl.querySelector(".search-input:focus");
   const input = h("input", { class: "input search-input", type: "search", placeholder: "낱말 · \"구절\" · tag:#이름 · path:폴더 · -빼기", value: S.searchQuery, "aria-label": "찾기" });
   const out = h("div", { class: "list" });
   let seq = 0; // 늦게 온 뜻 찾기 답이 새 질문 화면을 덮지 않게
@@ -1857,7 +1856,7 @@ function renderSearch() {
   input.addEventListener("input", debounce(() => run(!composing), 150));
   sideEl.replaceChildren(h("div", { class: "search-box" }, icon("search"), input), h("div", { class: "pane-body" }, out));
   run();
-  setTimeout(() => input.focus(), 0);
+  if (focus) setTimeout(() => input.focus(), 0);
 }
 
 function searchFor(q) { S.searchQuery = q; showSide("search"); }
@@ -2030,6 +2029,10 @@ async function showTabNow(i, force = false) {
   if (i < 0 || i >= S.ws.tabs.length) return;
   if (!force && i === S.ws.active && S.view) return;
   if (S.view && S.view.path) await flushAll();
+  // 이름만 바뀌어 다시 그린다: 제목을 치고 본문으로 온 커서를 새 편집기로 넘긴다. 한글 조합 중이면 그 글자가 끝난 뒤에(편집기를 바꾸면 조합이 깨진다)
+  const was = S.view?.renamed ? S.view.editor : null;
+  for (let n = 0; was?.view.composing && n < 60; n++) await new Promise((r) => setTimeout(r, 50));
+  const caret = was?.view.hasFocus ? { sel: was.view.state.selection.main, editing: was.editing } : null;
   S.ws.active = i;
   const t = S.ws.tabs[i];
   const old = [...viewHost.children]; // 새 화면이 다 차기 전까지 옛 화면을 그대로 둔다(빈 프레임 없이 한 번에 바뀜) — 전이는 넣지 않는다
@@ -2115,6 +2118,12 @@ async function showTabNow(i, force = false) {
           saveImage: imageSaver(t.path),
         });
         syncEditChip(S.view.editor.editing);
+        if (caret) {
+          const ed = S.view.editor, end = ed.view.state.doc.length;
+          if (caret.editing) ed.setEditing(true);
+          ed.view.dispatch({ selection: { anchor: Math.min(caret.sel.anchor, end), head: Math.min(caret.sel.head, end) } });
+          ed.focus();
+        }
       }
       if (md) {
         // 3차 A: 페이지 안 하위 페이지 · 빈 새 페이지의 틀 목록
@@ -2452,7 +2461,7 @@ function docTitle(t) {
     await movePath(t.path, (dirname(t.path) ? dirname(t.path) + "/" : "") + v + (isNote(t.path) ? ".md" : ""));
   };
   title.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && !isImeKeyEvent(e)) { e.preventDefault(); title.blur(); if (S.view && S.view.editor) S.view.editor.focus(); }
+    if ((e.key === "Enter" || (e.key === "Tab" && !e.shiftKey && S.view?.editor)) && !isImeKeyEvent(e)) { e.preventDefault(); title.blur(); if (S.view && S.view.editor) S.view.editor.focus(); }
     if (e.key === "Escape") { title.value = shown(); title.blur(); }
   });
   title.addEventListener("blur", commit);
@@ -2883,7 +2892,7 @@ async function hydrateEmbeds(list, fromPath) {
 
 /** 새 베이스: 지금 폴더의 노트를 표로 보는 노트(```odb 뼈대)를 만들고 읽기로 연다 */
 async function newBase(folder) {
-  const dir = targetFolder(folder);
+  const dir = folder ?? (S.view && !isSpecial(S.view.path) ? dirname(S.view.path) : targetFolder());
   const path = await newNote(dir, "새 베이스", baseSkeleton(dir));
   const i = S.ws.tabs.findIndex((t) => t.path === path);
   if (i >= 0 && S.ws.tabs[i].mode !== "preview") { S.ws.active = i; await setMode("preview"); }

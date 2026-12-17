@@ -495,7 +495,7 @@ const RECENT_DEFAULT: usize = 8;
 
 use crate::pad_docs::{is_pad_doc, kind_of, scan, RECENT_MAX};
 
-/// 패드 폴더 안 문서(`.odpad`·`.odboard`·`.mdproj`)를 최근 수정 순으로 — 패드 탭 빈 화면 안내 카드의 목록. 숨김 폴더(`.ergo` 등)와 바로 가기(심볼릭 링크)는 훑지 않고(`pad_docs::scan`, 폰과 같은 훑기)
+/// 패드 폴더 안 문서(`.odboard`·`.mdproj`)를 최근 수정 순으로 — 패드 탭 빈 화면 안내 카드의 목록. 숨김 폴더(`.ergo` 등)와 바로 가기(심볼릭 링크)는 훑지 않고(`pad_docs::scan`, 폰과 같은 훑기)
 /// 열 때는 `uri` 를 `ergo_open` 에 넘긴다(폴더 안 검사는 거기서 다시 한다). 폴더를 안 정했으면 `folder_set:false`, 폴더가 없어졌으면 오류. 파일 시스템을 부르니 `within` 안에서 부른다.
 pub fn recent_pad_docs(folder: Option<&Path>, limit: usize) -> Result<Value, String> {
     let Some(folder) = folder else { return Ok(json!({ "folder_set": false, "docs": [], "total": 0 })) };
@@ -797,7 +797,7 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
-    /// R0746 가6: 빈 화면 최근 목록 — 최근 수정 순·문서만(.odpad·.mdproj)·숨김 폴더와 바로 가기는 안 훑음·uri 는 폴더 기준 링크·폴더 미설정과 없어진 폴더
+    /// R0746 가6: 빈 화면 최근 목록 — 최근 수정 순·문서만(.odboard·.mdproj)·숨김 폴더와 바로 가기는 안 훑음·uri 는 폴더 기준 링크·폴더 미설정과 없어진 폴더
     #[test]
     fn recent_pad_docs_lists_newest_first_and_skips_hidden_and_links() {
         assert_eq!(recent_pad_docs(None, 8).unwrap()["folder_set"], json!(false));
@@ -811,27 +811,42 @@ mod tests {
             let t = std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000 + secs);
             std::fs::File::options().write(true).open(&p).unwrap().set_modified(t).unwrap();
         };
-        set("오래된.odpad", 10);
-        set("축/새것.odpad", 300);
+        set("오래된.odboard", 10);
+        set("축/새것.odboard", 300);
         set("노드.mdproj", 200);
         set("축/보드.odboard", 100); // 프로젝트 보드도 패드 문서다
         set("보드.odboard.journal", 999); // 저널은 문서가 아니다
         set("메모.md", 999); // 패드 문서가 아니다
-        set(".ergo/숨김.odpad", 999); // 숨김 폴더
+        set(".ergo/숨김.odboard", 999); // 숨김 폴더
+        set("옛.odpad", 999); // 패드가 더 열지 않는 옛 계산서
+        set("축/옛.ODPAD", 999);
         #[cfg(unix)]
         std::os::unix::fs::symlink(f.join("축"), f.join("바로가기")).unwrap(); // 링크는 따라가지 않는다
         let r = recent_pad_docs(Some(f), 8).unwrap();
         let names: Vec<&str> = r["docs"].as_array().unwrap().iter().map(|d| d["name"].as_str().unwrap()).collect();
         assert_eq!(names, ["새것", "노드", "보드", "오래된"]);
         assert_eq!(r["total"], json!(4));
-        assert_eq!(r["docs"][0]["uri"], json!("ergo://pad/%EC%B6%95/%EC%83%88%EA%B2%83.odpad"));
-        assert_eq!(r["docs"][0]["rel"], json!("축/새것.odpad"));
+        assert_eq!(r["docs"][0]["uri"], json!("ergo://pad/%EC%B6%95/%EC%83%88%EA%B2%83.odboard"));
+        assert_eq!(r["docs"][0]["rel"], json!("축/새것.odboard"));
         assert_eq!(r["docs"][1]["kind"], json!("mdproj"));
         assert_eq!(r["docs"][2]["kind"], json!("odboard"));
         assert_eq!(recent_pad_docs(Some(f), 2).unwrap()["docs"].as_array().unwrap().len(), 2, "limit");
         assert_eq!(recent_pad_docs(Some(f), 2).unwrap()["total"], json!(4), "total 은 limit 과 무관");
         assert!(parse(r["docs"][0]["uri"].as_str().unwrap()).is_ok(), "ergo_open 이 읽는다");
         assert_eq!(recent_pad_docs(Some(&f.join("없는폴더")), 8), Err(PAD_FOLDER_MISSING.into()));
+    }
+
+    /// 옛 계산서는 목록에서만 감춘다 — 파일은 그대로 있고, 이미 적힌 링크는 여전히 읽혀 패드의 안내까지 간다
+    #[test]
+    fn regression_old_sheets_are_hidden_from_recents_but_written_links_still_resolve() {
+        let base = tempfile::tempdir().unwrap();
+        let f = base.path();
+        std::fs::write(f.join("옛.odpad"), "{}").unwrap();
+        let r = recent_pad_docs(Some(f), 8).unwrap();
+        assert_eq!((r["docs"].as_array().unwrap().len(), &r["total"]), (0, &json!(0)));
+        let uri = pad_uri_for_file(Some(f), &f.join("옛.odpad").to_string_lossy()).unwrap();
+        let Link::Pad { path, .. } = parse(&uri).unwrap() else { panic!("{uri}") };
+        assert!(resolve_in(f, &[path]).unwrap().is_file());
     }
 
     /// R0746 가7: 노트 나무의 .odpad → 패드 폴더 안이면 링크, 밖·미설정·없어진 폴더·계산서 아님이면 None(노트가 파일 카드를 보임)

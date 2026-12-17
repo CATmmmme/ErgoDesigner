@@ -317,6 +317,11 @@ pub fn all_ids(data: &Value) -> HashSet<String> {
 
 /// id 가 없거나 겹치는 항목에 새 id 를 붙인다(제자리). 붙인 수 — 0 이 아니면 저장해 두어야 한다.
 pub fn ensure_ids(data: &mut Value) -> usize {
+    ensure_ids_with(data, &mut |_, taken| new_item_id(taken))
+}
+
+/// [`ensure_ids`] 의 새 id 를 `make(항목, 이미 쓴 id)` 로 정한다.
+pub fn ensure_ids_with(data: &mut Value, make: &mut dyn FnMut(&Value, &HashSet<String>) -> String) -> usize {
     let mut seen: HashSet<String> = HashSet::new();
     let mut n = 0;
     let shape: Vec<usize> = cats_of(data).iter().map(|c| c.get("items").and_then(Value::as_array).map_or(0, Vec::len)).collect();
@@ -329,7 +334,7 @@ pub fn ensure_ids(data: &mut Value) -> usize {
             };
             if need {
                 let taken: HashSet<String> = seen.union(&all_ids(data)).cloned().collect();
-                let id = new_item_id(&taken);
+                let id = make(&cats_of(data)[ci]["items"][ii], &taken);
                 if let Some(o) = cats_of_mut(data)[ci]["items"][ii].as_object_mut() {
                     o.insert("id".into(), Value::String(id));
                 }

@@ -133,11 +133,12 @@ fn golden_two_confirmations_replace_the_old_folders_and_keep_every_tool() -> Tes
     assert_eq!(folders(&root), ["BOOK", "PARTS"], "옛 폴더 THK·NSK·MISUMI·HANDBOOK 이 없어져야 한다");
     let after = tools_by_pack(&set);
     assert_eq!(after.keys().cloned().collect::<Vec<_>>(), ["BOOK", "PARTS"]);
-    assert_eq!((count(&after, &["PARTS"]), count(&after, &["BOOK"])), (30, 9), "도구 수는 부품 30·설계북 9(옛 BOOK 6 + HANDBOOK 2 + 새 physbook 1, R0716 ②-A2)");
+    assert_eq!((count(&after, &["PARTS"]), count(&after, &["BOOK"])), (31, 9), "도구 수는 부품 31(옛 30 + 새 iko_lmguide)·설계북 9(옛 BOOK 6 + HANDBOOK 2 + 새 physbook 1, R0716 ②-A2)");
     let all = |m: &BTreeMap<String, BTreeSet<String>>| m.values().flatten().cloned().collect::<BTreeSet<_>>();
     let mut after_old_names = all(&after);
     assert!(after_old_names.remove("physbook"), "새 설계북 팩에는 옛 팩에 없던 physbook 이 든다");
-    assert_eq!(all(&before), after_old_names, "대신한 뒤에도 옛 도구 이름이 하나도 빠지지 않았고, 늘어난 것은 physbook 뿐이다");
+    assert!(after_old_names.remove("iko_lmguide"), "새 부품 팩에는 옛 팩에 없던 iko_lmguide 가 든다");
+    assert_eq!(all(&before), after_old_names, "대신한 뒤에도 옛 도구 이름이 하나도 빠지지 않았고, 늘어난 것은 physbook·iko_lmguide 뿐이다");
     assert_eq!(pack_names(&set.scan()), table_without(&["CYL", "MYSEL"]), "안내 표(tool_packs.json)가 지금 깔린 팩(CYL·MYSEL 은 안 넣었다)과 같다");
 
     // 거꾸로: 옛 THK 를 다시 넣으면 '이미 대신함' 으로 거절된다.
@@ -177,6 +178,10 @@ const DOCS: [&str; 3] = [
     "tests/fixtures/docs/merge_thk.odpad",
     "tests/fixtures/docs/merge_book.odpad",
 ];
+
+/// 새 선정기가 내용을 채워 글이 달라진 영역(표본, 영역 id) — 메커니즘북 결과 항목이 23 → 33개가 되고 항목 이름이 바뀌었다.
+/// 겹치는 항목의 숫자는 집 서버에서 견줘 차이가 없었다(2026-12-16). 상태(`ok`)는 그대로 견준다.
+const REWRITTEN: [(&str, &str); 1] = [("tests/fixtures/docs/merge_book.odpad", "mc")];
 
 fn selector_regions(sections: &[Section], out: &mut Vec<(String, String)>) {
     for s in sections {
@@ -263,7 +268,7 @@ fn golden_documents_open_with_the_same_results_before_and_after_the_replacement(
     for (rel, was) in &before {
         let now = &after[rel];
         let ids: BTreeSet<&String> = was.results.keys().chain(now.results.keys()).collect();
-        let diff: Vec<&String> = ids.into_iter().filter(|id| was.results.get(*id) != now.results.get(*id)).collect();
+        let diff: Vec<&String> = ids.into_iter().filter(|id| !REWRITTEN.contains(&(*rel, id.as_str())) && was.results.get(*id) != now.results.get(*id)).collect();
         assert!(diff.is_empty(), "{rel}: 대신하기 전후로 결과가 다른 영역 {diff:?}");
         assert_eq!(was.selectors, now.selectors, "{rel}");
     }
@@ -275,8 +280,10 @@ fn golden_documents_open_with_the_same_results_before_and_after_the_replacement(
 /// CYL 도구 셋(cyl_force·cyl_mass·cyl_load)을 부르는 지어낸 표본.
 const CYL_DOC: &str = "tests/fixtures/docs/merge_cyl.odpad";
 
-/// CYL 이 든 도구(셀렉터 `webapp/tools/packs.json` 의 CYL 팩, 열 개).
-const CYL_TOOLS: [&str; 10] = ["cyl_air", "cyl_buckling", "cyl_cushion", "cyl_force", "cyl_link", "cyl_load", "cyl_mass", "cyl_speed", "cyl_tierod", "cyl_tube"];
+/// CYL 이 든 도구(셀렉터 `webapp/tools/packs.json` 의 CYL 팩, 열두 개).
+const CYL_TOOLS: [&str; 12] = [
+    "cyl_air", "cyl_buckling", "cyl_cushion", "cyl_force", "cyl_link", "cyl_load", "cyl_mass", "cyl_pitch", "cyl_rotation", "cyl_speed", "cyl_tierod", "cyl_tube",
+];
 
 #[test]
 fn golden_cyl_pack_installs_without_confirmation_calculates_and_leaves_the_other_packs_alone() -> TestResult {
@@ -299,7 +306,7 @@ fn golden_cyl_pack_installs_without_confirmation_calculates_and_leaves_the_other
     assert_eq!(done.map_err(|h| format!("CYL 은 확인 없이 들어가야 한다: {h:?}"))?.name, "CYL");
     assert_eq!(folders(&root), ["BOOK", "CYL", "PARTS"], "옛 폴더를 지우지 않고 CYL 폴더만 늘었다");
     let tools_after = tools_by_pack(&set);
-    assert_eq!(tools_after["CYL"], CYL_TOOLS.iter().map(|t| (*t).to_owned()).collect::<BTreeSet<_>>(), "CYL 도구 열 개");
+    assert_eq!(tools_after["CYL"], CYL_TOOLS.iter().map(|t| (*t).to_owned()).collect::<BTreeSet<_>>(), "CYL 도구 열두 개");
     for pack in ["BOOK", "PARTS"] {
         assert_eq!(tools_after[pack], tools_before[pack], "{pack} 팩 도구가 그대로");
     }

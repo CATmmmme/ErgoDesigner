@@ -50,7 +50,7 @@ pub fn device_keys(section: &str) -> Vec<&'static str> {
     if section == "ui" {
         k.extend(["workspace", "width", "height", "x", "y"]); // 탭 배치·창 자리·크기는 PC 마다 다르다
         k.extend(["font_scale", "splits", "columns"]); // 글자 크기·칸 분할·열 폭도 화면 크기에 매인다 — 창 자리·크기와 같은 까닭(R0739 리더 결정, 되돌릴 수 있음)
-        k.push("look"); // DrawBOM 에서 넘어온 PC 의 색(`migrate::split`) — 올리면 원래 ErgoDesigner 를 쓰던 다른 PC 의 색까지 바뀐다
+        k.extend(["look", "theme"]); // DrawBOM 에서 넘어온 PC 의 색(`migrate::split`)과 그 바탕 테마 — 올리면 다른 PC 의 DrawBOM 색까지 바뀐다
     }
     k
 }
@@ -377,6 +377,20 @@ mod tests {
         assert_eq!((&ui["workspace"], &ui["width"], &ui["update_dir"]), (&json!({"v": 1}), &json!(900), &json!("/내/폴더")), "이 PC 에만 두는 키는 그대로");
         assert!(ui.get("x").is_none(), "서버가 준 기기 전용 키는 받지 않는다");
         assert_eq!(get(td.path())["drawing_path"], json!({"excel": "사내.xlsx"}), "다른 섹션은 손대지 않는다(기본값을 채우지도 않는다)");
+    }
+
+    /// DrawBOM 색의 바탕 테마도 그 PC 에만 — 올리지 않고, 다른 PC 의 테마가 내려와도 그대로다
+    #[test]
+    fn regression_the_theme_under_the_look_stays_on_its_pc() {
+        let td = tempfile::tempdir().unwrap();
+        let a = area(td.path(), true, true);
+        let rel = "settings/ui.json";
+        let mac = mac_for(&a, rel);
+        put(td.path(), &json!({"ui": {"theme": {"preset": "cad"}, "layout_presets": [1]}}));
+        let local = a.read(rel).unwrap().unwrap();
+        assert_eq!(a.canonical(rel, &local), json!({"layout_presets": [1]}));
+        assert!(a.write(rel, Some(&mac(&local)), &json!({"layout_presets": [2], "theme": {"preset": "light"}}), &mac).unwrap());
+        assert_eq!(get(td.path())["ui"], json!({"layout_presets": [2], "theme": {"preset": "cad"}}));
     }
 
     /// DrawBOM 에서 넘어온 PC 의 색은 다른 PC 로 가지 않고, 다른 PC 의 설정을 받아도 풀리지 않는다

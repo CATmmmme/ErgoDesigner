@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-conf-split-failed"
+description = "Enables the conf_split_failed command without any pre-configured scope."
+commands.allow = ["conf_split_failed"]
+
+[[permission]]
+identifier = "deny-conf-split-failed"
+description = "Denies the conf_split_failed command without any pre-configured scope."
+commands.deny = ["conf_split_failed"]

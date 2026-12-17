@@ -54,6 +54,15 @@ pub fn fetch(version: &str, o: &CheckOpts) -> Result<PathBuf, String> {
     fetch_at(&GITHUB, version, o)
 }
 
+/// 최신 릴리스에 따로 올린 파일 `name` 을 [`fetch`] 처럼 받는다. 릴리스에 그 파일이 없으면 `None`.
+pub fn fetch_asset(name: &str, o: &CheckOpts) -> Result<Option<PathBuf>, String> {
+    fetch_asset_at(&GITHUB, name, o)
+}
+
+fn fetch_asset_at(net: &Net, name: &str, o: &CheckOpts) -> Result<Option<PathBuf>, String> {
+    latest(net, o)?.iter().find(|a| a.name == name).map(|a| to_temp(net, a, o)).transpose()
+}
+
 fn check_at(net: &Net, o: &CheckOpts) -> CheckResult {
     match latest(net, o) {
         Ok(assets) => judge(&assets, o),
@@ -80,9 +89,14 @@ fn fetch_at(net: &Net, version: &str, o: &CheckOpts) -> Result<PathBuf, String> 
     let pat = UC::zip_pattern(&o.app.pack);
     let asset = latest(net, o)?.into_iter().find(|a| pat.captures(&a.name).is_some_and(|m| &m[1] == version));
     let asset = asset.ok_or("그 사이 GitHub 의 최신 판이 바뀌었습니다. [지금 확인]을 다시 눌러 주세요.")?;
+    to_temp(net, &asset, o)
+}
+
+/// 새 임시 폴더에 받는다 — 실패하면 그 폴더까지 치운다
+fn to_temp(net: &Net, asset: &Asset, o: &CheckOpts) -> Result<PathBuf, String> {
     let dir = UC::new_temp_dir().map_err(|e| format!("임시 폴더를 만들지 못했습니다: {e}"))?;
     let dst = dir.join(&asset.name);
-    match download(net, &asset, &dst, o) {
+    match download(net, asset, &dst, o) {
         Ok(()) => Ok(dst),
         Err(e) => {
             let _ = fs::remove_dir_all(&dir);
@@ -424,5 +438,14 @@ mod tests {
         let p = fetch_at(&net(&base), "0.1.4", &opts("0.1.3")).unwrap();
         assert_eq!((p.file_name().unwrap().to_str().unwrap(), fs::read(&p).unwrap().as_slice()), ("ErgoDesigner-0.1.4.zip", body));
         fs::remove_dir_all(p.parent().unwrap()).unwrap();
+
+        // 따로 올린 파일: 이름이 맞으면 받고, 릴리스에 없으면 오류가 아니라 None(더 묻지 않는다)
+        let (base, h) = serve(|b| vec![release(b, body.len()), reply("200 OK", "", body)]);
+        let p = fetch_asset_at(&net(&base), "ErgoDesigner-0.1.4.zip", &opts("0.1.4")).unwrap().unwrap();
+        assert_eq!((fs::read(&p).unwrap().as_slice(), h.join().unwrap().len()), (body, 2));
+        fs::remove_dir_all(p.parent().unwrap()).unwrap();
+        let (base, h) = serve(|b| vec![release(b, body.len())]);
+        assert_eq!(fetch_asset_at(&net(&base), "ergo-model-blink-v1.zip", &opts("0.1.4")), Ok(None));
+        assert_eq!((h.join().unwrap().len(), dirs()), (1, before));
     }
 }

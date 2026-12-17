@@ -4,7 +4,7 @@
 //! 큰 아이콘 도형 svg 다시 칠하기. (창·트레이 아이콘 다시 칠하기는 허브 단독판과 함께 걷었다 — R0748, 2026-12-12. 호스트 앱 아이콘은 ErgoDesigner 것이다.)
 //! 테마(어둡게·밝게)도 같은 색 파일의 자기 줄 `hub.theme=` 이고(R0697 — 자기 줄 → 옛 공용 `theme=` 줄 → 어둡게로 읽고, 쓰기는 자기 줄만) 같은 길로 간다 — 색 파일을 한 번만 읽고(`read_file_from`), 알림 하나(`appcolor:changed`)에 색과 테마를 함께 실어 모든 창(주 창·떠 있는 창·도구 창)이 문서 뿌리에 반영한다.
 //! 색은 **색 파일에만** 둔다 — 파이썬 판의 형식을 이어받은 `%APPDATA%\ErgoHub\settings.json` 과 `cmd.rs` `ui_set` 의 허용 키에는 넣지 않는다.
-//! 설정 `ui.look` 이 `drawbom` 이면(DrawBOM 에서 온 사용자) 색 파일 대신 그 사용자의 DrawBOM 색([`Payload::vars`])을 얹는다. 허브에서 테마·대표색을 고르면 그 표시만 지우고 허브 모양으로 돌아간다.
+//! 설정 `ui.look` 이 `drawbom` 이면(DrawBOM 에서 온 사용자) 색 파일 대신 그 사용자의 DrawBOM 색([`Payload::vars`])을 얹는다. 허브에서 테마·대표색을 고르면 그 표시만 지우고 허브 모양으로 돌아가며, 넘어온 PC 에서는 [DrawBOM 색] 으로 다시 켠다(`ui.theme` 은 허브가 고치지 않아 같은 색이다).
 //! 기본색(줄이 없거나 기본 mid 와 같음)이면 식을 쓰지 않고 원래 색·원래 글·원래 아이콘이다 — 기본 모양은 한 픽셀도 안 바뀐다.
 
 use std::path::PathBuf;
@@ -12,6 +12,7 @@ use std::sync::{Mutex, MutexGuard};
 use std::time::SystemTime;
 
 use drawbom_core::drawbom_theme::{css_vars, resolve};
+use drawbom_core::migrate::split::MARKER_FILE;
 use drawbom_core::settings;
 use serde::Serialize;
 use serde_json::{Map, Value};
@@ -21,6 +22,8 @@ use crate::app_colors::{accent_for, app_index, default_accent, default_path, ink
 
 /// 색 파일의 이 앱 열쇠(약속: note·pad·viewer·hub·launcher)
 const APP: &str = "hub";
+/// 설정 `ui.look` 의 값이자 화면이 테마 자리에 보내는 이름 — DrawBOM 색
+const LOOK: &str = "drawbom";
 /// 색이 바뀌었다고 모든 창에 알리는 이벤트 — payload 는 [`Payload`]
 pub const EVENT: &str = "appcolor:changed";
 /// 앱 화면이 테마를 바꾸는 데 성공하면 앱 전체에 보내는 알림(`{ "app": "hub", "theme": "dark"|"light" }`). 이 플러그인을 탭으로 품은 호스트(ErgoDesigner)가 들어 다른 탭에도 같은 테마를 입힌다 —
@@ -64,6 +67,8 @@ pub struct Payload {
     /// DrawBOM 색으로 보일 때만 — 화면이 문서 뿌리에 그대로 얹을 CSS 변수(`{"--bg": "#rrggbb", …}`). 이때 `theme` 은 그 색의 밝기다
     #[serde(skip_serializing_if = "Option::is_none")]
     pub vars: Option<Map<String, Value>>,
+    /// DrawBOM 에서 넘어온 PC 인가 — 화면은 이때만 [DrawBOM 색] 을 보인다
+    pub drawbom: bool,
 }
 
 /// 색 상태 — 파일 자리·이 앱의 색·마지막으로 읽은 파일 수정 시각. 자리는 만들 때 넣는다(시험은 임시 폴더, 앱은 [`default_path`] — 한 곳).
@@ -122,7 +127,7 @@ impl Colors {
     /// `ui.look` 이 `drawbom` 일 때만 그 사용자의 DrawBOM 색(`resolve` 결과). 값을 낼 때마다 설정을 읽어 늘 지금 값이다
     fn look(&self) -> Option<Value> {
         let ui = settings::get_section("ui", Some(self.settings.as_deref()?));
-        (ui["look"] == "drawbom").then(|| resolve(&ui, &Value::Null))
+        (ui["look"] == LOOK).then(|| resolve(&ui, &Value::Null))
     }
 
     /// 사용자가 허브에서 테마·대표색을 골랐다 — `ui.look` 만 지운다(없으면 설정 파일을 쓰지 않는다)
@@ -139,6 +144,17 @@ impl Colors {
         settings::modify(drop_look, Some(p)).map(drop).map_err(|e| format!("설정을 저장하지 못했습니다 — {e}"))
     }
 
+    /// DrawBOM 에서 넘어온 PC 인가 — 복사가 설정 파일 옆에 남긴 표식(볼트로 옮겨도 따라간다)
+    fn from_drawbom(&self) -> bool {
+        self.settings.as_ref().is_some_and(|p| p.with_file_name(MARKER_FILE).is_file())
+    }
+
+    /// DrawBOM 색으로 돌아간다 — `ui.look` 만 다시 적는다
+    fn use_look(&self) -> Result<(), String> {
+        let Some(p) = self.settings.as_deref().filter(|_| self.from_drawbom()) else { return Err("DrawBOM 에서 넘어온 PC 가 아닙니다".to_string()) };
+        settings::update_section("ui", &serde_json::json!({ "look": LOOK }), Some(p)).map(drop).map_err(|e| format!("설정을 저장하지 못했습니다 — {e}"))
+    }
+
     pub fn payload(&self) -> Payload {
         let look = self.look();
         let (d, mut x, mut theme, mut is_default) = (default_accent(APP), self.accent(), self.theme, self.is_default());
@@ -152,7 +168,7 @@ impl Colors {
         let icon_svg = if is_default { GHOST_SVG.to_string() } else { repaint(GHOST_SVG, &[(d.acc_hi, x.acc_hi), (d.b, x.b), (d.acc_lo, x.acc_lo)]) };
         let icon_svg = if theme == Theme::Light { icon_svg.replacen(GHOST_OPACITY_DARK, GHOST_OPACITY_LIGHT, 1) } else { icon_svg };
         let swatches = SWATCHES.iter().zip(SWATCH_NAMES).map(|(c, name)| Swatch { hex: to_hex(*c), name }).collect();
-        Payload { theme: theme_name(theme), ink: to_hex(ink_on_light(x.b)), swatches, is_default, a: to_hex(x.a), b: to_hex(x.b), c: to_hex(x.c), hi: to_hex(x.hi), dk: to_hex(x.dk), acc_hi: to_hex(x.acc_hi), acc_lo: to_hex(x.acc_lo), icon_svg, vars: look.as_ref().map(css_vars) }
+        Payload { theme: theme_name(theme), ink: to_hex(ink_on_light(x.b)), swatches, is_default, a: to_hex(x.a), b: to_hex(x.b), c: to_hex(x.c), hi: to_hex(x.hi), dk: to_hex(x.dk), acc_hi: to_hex(x.acc_hi), acc_lo: to_hex(x.acc_lo), icon_svg, vars: look.as_ref().map(css_vars), drawbom: look.is_some() || self.from_drawbom() }
     }
 
     /// 파일 수정 시각이 바뀌었으면 다시 읽는다(색과 테마를 한 번에) — 앱이 쓰는 색 묶음이나 테마가 달라졌으면 true(창이 초점을 받을 때 부른다. 매 프레임·타이머로 읽지 않는다)
@@ -279,17 +295,22 @@ pub fn app_colors(state: State<ColorState>) -> Payload {
     state.lock().payload()
 }
 
-/// 테마를 바꾼다(`"dark"` | `"light"`, 모르는 값은 오류 글) — 색 파일의 `theme` 줄만 고친다. 성공하면 새 값을 돌려주고 모든 창이 따라간다.
+/// 테마를 바꾼다(`"dark"` | `"light"`, 모르는 값은 오류 글) — 색 파일의 `theme` 줄만 고친다. `"drawbom"` 은 DrawBOM 색으로 돌아간다(허브만 — 다른 탭의 테마는 그대로). 성공하면 새 값을 돌려주고 모든 창이 따라간다.
 #[tauri::command(async)]
 pub fn app_theme_set(app: AppHandle, state: State<ColorState>, theme: String) -> Result<Payload, String> {
-    let theme = parse_theme(&theme)?;
+    let theme = (theme != LOOK).then(|| parse_theme(&theme)).transpose()?;
     let payload = {
         let mut c = state.lock();
-        c.set_theme(theme)?;
+        match theme {
+            Some(t) => c.set_theme(t)?,
+            None => c.use_look()?,
+        }
         c.payload()
     };
     announce(&app, &payload);
-    let _ = app.emit(THEME_SET_EVENT, serde_json::json!({ "app": APP, "theme": theme_name(theme) }));
+    if let Some(t) = theme {
+        let _ = app.emit(THEME_SET_EVENT, serde_json::json!({ "app": APP, "theme": theme_name(t) }));
+    }
     Ok(payload)
 }
 
@@ -615,6 +636,37 @@ mod tests {
         let before = fs::read(c.settings.as_ref().unwrap()).unwrap();
         c.set_theme(Theme::Light).unwrap();
         assert_eq!(fs::read(c.settings.as_ref().unwrap()).unwrap(), before);
+    }
+
+    /// 넘어온 PC: 다른 색을 골랐다가 돌아오면 처음과 같은 값이고, 바뀌는 설정은 이 PC 에만 두는 `ui.look` 하나다
+    #[test]
+    fn golden_returning_to_the_look_gives_the_first_colors() {
+        let tmp = temp_path("look-back");
+        fs::write(tmp.0.join(MARKER_FILE), "{}").unwrap();
+        let ui = serde_json::json!({ "look": "drawbom", "theme": { "preset": "cad", "gen": 2, "colors": { "accent": "#d9480f" } } });
+        let mut c = with_ui(&tmp, ui);
+        let first = c.payload();
+        for pick in [|c: &mut Colors| c.set_theme(Theme::Light), |c: &mut Colors| c.set(Some("#ff5c8a")), |c: &mut Colors| c.set(None)] {
+            pick(&mut c).unwrap();
+            let (left, mut before) = (c.payload(), saved(&c));
+            assert!(left.vars.is_none() && left.drawbom && before["ui"].get("look").is_none());
+            c.use_look().unwrap();
+            let now = c.payload();
+            assert_eq!((&now.vars, now.theme, &now.b, &now.icon_svg), (&first.vars, first.theme, &first.b, &first.icon_svg));
+            before["ui"]["look"] = LOOK.into();
+            assert_eq!(saved(&c), before);
+        }
+        assert!(drawbom_core::todosync::hubarea::device_keys("ui").contains(&"look"));
+    }
+
+    #[test]
+    fn edge_a_pc_that_did_not_come_from_drawbom_has_no_look_to_choose() {
+        let tmp = temp_path("look-none");
+        let c = with_ui(&tmp, serde_json::json!({ "theme": { "preset": "cad" } }));
+        let before = fs::read(c.settings.as_ref().unwrap()).unwrap();
+        assert!(!c.payload().drawbom && c.use_look().is_err());
+        assert_eq!(fs::read(c.settings.as_ref().unwrap()).unwrap(), before);
+        assert!(!Colors::load(Some(tmp.path())).payload().drawbom);
     }
 
     #[test]

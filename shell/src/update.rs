@@ -9,7 +9,11 @@
 //! - 허브 탭 안의 허브 자기 업데이트(`plugin:hub|update_*`, `hub:owner`)는 탭에 권한을 안 줘서 계속 막힌다 — 통합 앱이 하나로 업데이트한다.
 //! - 업데이트·종료 때 노트·패드·허브 탭의 저장 안 된 것을 먼저 본다(`tray::prepare_tabs` — 탭은 저장만 하고 하던 일은 멈추지 않는다) — 남았으면 그 탭을 보이고 업데이트하지 않는다.
 //!   탭의 마무리 훅(색인 취소 등)을 부르는 확정(`tray::finish_tabs`)은 교체 스크립트를 띄우기 직전 한 번뿐이다 — 풀기·검증이 실패해도 색인이 그대로다.
-use crate::{report::Store, tabs, tray};
+use crate::{
+    embed::{self, ModelFetch},
+    report::Store,
+    tabs, tray,
+};
 use drawbom_core::{
     appinfo::{self, AppProfile},
     settings, update as U, update_check as UC, update_github as UG, update_mark as M,
@@ -163,10 +167,15 @@ pub fn state_json() -> Value {
         }
     }
     json!({
-        "app": APP_NAME, "version": VERSION, "folder": st, "last_text": UC::last_text(&st.update_last),
+        "app": APP_NAME, "version": VERSION, "folder": st, "last_text": last_text(&st),
         "install": { "ok": inst.ok, "reason": inst.reason }, "notice": notice,
         "pending": PENDING.lock().unwrap().clone(),
     })
+}
+
+/// '마지막 확인' 줄 — 다른 판이 적은 것(업데이트 전의 "새 판 있음" 등, 옛 기록에는 `current` 가 없다)은 지금 판에 맞지 않아 안 보인다
+fn last_text(st: &UC::FolderState) -> String {
+    UC::last_text(if st.update_last["current"] == VERSION { &st.update_last } else { &Value::Null })
 }
 
 /// 설정 칸 바꾸기 — 허용 키만, 형이 맞아야 한다(`update_last` 는 확인 결과로만 적는다)
@@ -191,7 +200,7 @@ pub fn update_set(values: Value) -> Result<Value, String> {
     if !st.update_dir.trim().is_empty() && PENDING.lock().unwrap().as_ref().is_some_and(|p| p["path"].as_str().is_some_and(from_github)) {
         set_found(None);
     }
-    Ok(json!({ "folder": st, "last_text": UC::last_text(&st.update_last) }))
+    Ok(json!({ "folder": st, "last_text": last_text(&st) }))
 }
 
 /// 새 판의 `path` 가 폴더의 파일이 아니라 GitHub 에서 받을 주소인가
@@ -228,10 +237,12 @@ fn check_with(manual: bool, github: impl FnOnce(&UC::CheckOpts) -> UC::CheckResu
         set_found(None);
         res = fail("확인하는 사이 업데이트 확인 폴더가 바뀌었습니다. [지금 확인]을 다시 눌러 주세요.");
     }
-    if let Err(e) = save_settings(&[("update_last", UC::last_record(&res, None))]) {
+    let mut last = UC::last_record(&res, None);
+    last["current"] = json!(VERSION);
+    if let Err(e) = save_settings(&[("update_last", last)]) {
         eprintln!("[ErgoDesigner] 마지막 확인을 적지 못했습니다: {e}");
     }
-    json!({ "result": res, "last_text": UC::last_text(&folder_state().update_last) })
+    json!({ "result": res, "last_text": last_text(&folder_state()) })
 }
 
 /// 막대 설정 탭의 점 표시를 켜는 것: 확인에서 찾은 새 판 `{version, path}`(설정 탭을 다시 열어도 단추가 남게) 또는 시작 때 안 알린 업데이트 결과가 있다는 표식 `{notice: true}`
@@ -273,16 +284,50 @@ fn badge(app: &AppHandle) {
 }
 
 /// 시작 때 한 번 — 설정이 켜져 있으면 확인하고, 새 판이 있거나 안 알린 결과가 있으면 막대에 표시한다. 확인 실패는 '마지막 확인' 줄에만 남는다. 막대가 뜬 뒤 따로 스레드에서 부른다.
+/// GitHub 를 쓰는 설치는 그 뒤에 모델도 채운다(이미 최신 판이어도) — 실패하면 적기만 하고 다음에 켤 때 다시 본다.
 pub fn startup_check(app: &AppHandle) {
-    let st = folder_state();
-    if st.update_on_start {
-        check(false);
-    }
+    let checked = folder_state().update_on_start.then(|| check(false));
     let unreported = M::read_result(&update_root().join(M::RESULT_NAME)).is_some();
     if unreported && PENDING.lock().unwrap().is_none() {
         *PENDING.lock().unwrap() = Some(json!({ "notice": true }));
     }
     badge(app);
+    if checked.is_some_and(|r| may_fill_model(&r)) {
+        let inst = install();
+        if inst.ok {
+            note_model(app, fill_model(Path::new(&inst.install_dir)));
+        }
+    }
+}
+
+/// 자동 확인 `checked` 뒤에 모델을 받아도 되는가 — 확인 폴더가 비었고 GitHub 에 닿았을 때만(못 읽은 설정·끊긴 인터넷은 `error`). 확인하는 사이 바꾼 설정도 본다
+fn may_fill_model(checked: &Value) -> bool {
+    let st = folder_state();
+    checked["result"]["status"] != "error" && st.update_on_start && st.update_dir.trim().is_empty()
+}
+
+/// 뜻으로 찾기 모델이 없거나 틀릴 때만 GitHub 의 최신 릴리스에서 받아 놓는다. 받은 폴더는 끝나면 지운다
+fn fill_model(install_dir: &Path) -> Result<ModelFetch, String> {
+    // 시작 때 받는 사이 [업데이트]를 누르면 기다리지 않는다 — 업데이트가 막히지 않게
+    static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let Ok(_one) = ONE_AT_A_TIME.try_lock() else { return Err("이미 받는 중입니다".into()) };
+    let mut got = None;
+    embed::ensure_model_by(install_dir, |name| {
+        got = UG::fetch_asset(name, &UC::CheckOpts::new(VERSION, profile()))?.map(LocalZip);
+        Ok(got.as_ref().map(|z| z.0.clone()))
+    })
+}
+
+/// 모델 놓기 결과를 적는다 — 실패해도 알림은 띄우지 않는다
+fn note_model(app: &AppHandle, r: Result<ModelFetch, String>) {
+    let note = match r {
+        Ok(r) => format!("{r:?}"),
+        Err(e) => {
+            eprintln!("[ErgoDesigner] 모델 자산을 놓지 못했습니다: {e}");
+            format!("실패: {e}")
+        }
+    };
+    app.state::<Store>().push("shell", "update_model", json!({ "result": note }));
 }
 
 /// 폴더나 GitHub 의 새 판 zip 을 받아 검증하고 교체 스크립트를 띄운 뒤 앱을 끝낸다(`version` 이 빈 글이면 판 일치는 안 본다 — 시험 `--smoke-update`).
@@ -315,16 +360,10 @@ fn apply_inner(app: &AppHandle, path: &str, version: &str) -> Result<(), String>
         None
     };
     let src = got.as_ref().map_or(Path::new(path), |z| &z.0);
-    // 뜻으로 찾기 모델: 업데이트만 받은 설치에는 models\blink-v1 이 없다 — 업데이트 zip 옆 자산 zip 으로 채운다(GitHub 에서 받은 zip 옆에는 없다). 수 초 걸리는 일이라 **저장 확인보다 앞에서** 끝낸다
+    // 뜻으로 찾기 모델: 업데이트만 받은 설치에는 models\blink-v1 이 없다 — 업데이트 zip 옆 자산 zip 이나 GitHub 릴리스의 것으로 채운다. 오래 걸리는 일이라 **저장 확인보다 앞에서** 끝낸다
     // (저장 확인 뒤에 두면 그 사이에 쓴 글이 확인 밖에 남는다). 없거나 맞지 않으면 적고 넘어간다 — 업데이트는 막지 않는다.
-    let note = match crate::embed::ensure_model_from(src, Path::new(&inst.install_dir)) {
-        Ok(r) => format!("{r:?}"),
-        Err(e) => {
-            eprintln!("[ErgoDesigner] 모델 자산을 놓지 못했습니다: {e}");
-            format!("실패: {e}")
-        }
-    };
-    app.state::<Store>().push("shell", "update_model", json!({ "result": note }));
+    let dir = Path::new(&inst.install_dir);
+    note_model(app, if got.is_some() { fill_model(dir) } else { embed::ensure_model_from(src, dir) });
     // 노트에 저장 안 된 글이 있으면 풀기 전에 멈춘다 — 풀기는 수십 MB 라 오래 걸릴 수 있다. 풀고 난 뒤 건네기 직전에 한 번 더 본다.
     // (둘 다 '준비' 뿐이라 탭이 저장만 한다 — 업데이트가 중간에 실패해도 색인·쓰던 글 칸은 그대로다. 마무리 훅은 스크립트를 띄우기 직전에 한 번)
     ensure_saved(app)?;
@@ -531,7 +570,44 @@ mod tests {
     fn regression_the_download_comes_before_the_first_save_check() {
         let src = include_str!("update.rs");
         let body = &src[src.find("fn apply_inner(").unwrap()..];
-        assert!(body.find("UG::fetch(").unwrap() < body.find("ensure_saved(app)?").unwrap());
+        for far in ["UG::fetch(", "fill_model("] {
+            assert!(body.find(far).unwrap() < body.find("ensure_saved(app)?").unwrap(), "{far}");
+        }
+    }
+
+    /// 모델은 자동 확인이 켜져 있고 확인 폴더가 비었고 GitHub 에 닿았을 때만 받는다(이미 최신 판이어도)
+    #[test]
+    fn edge_the_model_is_filled_only_after_a_github_check() {
+        let _g = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        let d = fresh_state_dir("model");
+        for (status, want) in [("latest", true), ("new", true), ("none", true), ("error", false)] {
+            let r = check_with(false, |_| github_says(status, "", "", ""));
+            assert_eq!(may_fill_model(&r), want, "{status}");
+        }
+        let ok = json!({ "result": { "status": "latest" } });
+        save_settings(&[("update_on_start", json!(false))]).unwrap();
+        assert!(!may_fill_model(&ok), "자동 확인이 꺼졌다");
+        save_settings(&[("update_on_start", json!(true)), ("update_dir", json!("/x"))]).unwrap();
+        assert!(!may_fill_model(&ok), "확인 폴더를 쓴다");
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// 업데이트로 판이 바뀌면 옛 판이 적은 '마지막 확인'은 안 보이고(설정 파일의 다른 칸은 그대로), 지금 판의 확인은 보인다
+    #[test]
+    fn regression_the_last_check_of_another_version_is_not_shown() {
+        let _g = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        let d = fresh_state_dir("last");
+        let none = UC::last_text(&Value::Null);
+        for current in [json!("0.0.1"), Value::Null] {
+            save_settings(&[("update_skip", json!("9.9.8")), ("update_last", json!({ "t": "2026-12-01T09:00:00", "status": "new", "message": "새 판 있음", "version": VERSION, "current": current }))]).unwrap();
+            assert_eq!(state_json()["last_text"], json!(none));
+            assert_eq!(update_set(json!({ "update_on_start": true })).unwrap()["last_text"], json!(none));
+        }
+        let r = check_with(false, |_| github_says("latest", "", "", "지금이 최신 판입니다"));
+        assert!(r["last_text"].as_str().unwrap().ends_with("— 지금이 최신 판입니다"), "{r}");
+        assert_eq!(state_json()["last_text"], r["last_text"]);
+        assert_eq!(folder_state().update_skip, "9.9.8");
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     fn github_says(status: &str, version: &str, path: &str, message: &str) -> UC::CheckResult {

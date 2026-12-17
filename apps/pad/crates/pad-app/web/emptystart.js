@@ -19,7 +19,7 @@
   }
   const FOLDER_UNSET_MSG = "패드 폴더를 아직 정하지 않았어요 — 디자이너 설정 탭에서 한 볼트를 고르면 볼트 패드 폴더의 판이 여기 보여요.";
   const NONE_MSG = "패드 폴더에 판이 아직 없어요.";
-  // 껍데기는 .odpad 도 섞어 주므로(최근순) 넉넉히 받아(껍데기 상한 30, shell/src/pad_docs.rs RECENT_MAX) .odboard 만 거른 뒤 8개를 보인다 — 8개만 받으면 옛 계산서에 밀려 판이 줄어 보인다.
+  // 껍데기는 옛 .mdproj 도 섞어 주므로(최근순) 넉넉히 받아(껍데기 상한 30, shell/src/pad_docs.rs RECENT_MAX) .odboard 만 거른 뒤 8개를 보인다 — 8개만 받으면 옛 계산서에 밀려 판이 줄어 보인다.
   const RECENT_ASK = 30;
   const SHOWN_MAX = 8;
 

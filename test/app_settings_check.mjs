@@ -137,6 +137,13 @@ const hubD = () => ({
   const bad = { ...io, invoke: async () => { throw new Error("코어 거절"); } };
   assert.match((await hubApply(D, "label_px", 3, bad)).text, /코어 거절/);
   ok("hub: every row maps to the existing core command, clamps and refuses wrong shapes");
+  const look = (accent) => hubSettings({ ...D, accent }, { ready: true, mobile: false }).rows.find((r) => r.id === "drawbom_look");
+  assert.equal(look({ b: "#9b5cff", drawbom: false }), undefined, "넘어오지 않은 PC 에는 줄이 없다");
+  assert.equal(look({ b: "#9b5cff", drawbom: true }).value, ""); assert.equal(look({ b: "#3a85c2", drawbom: true, vars: {} }).value, "drawbom", "지금 DrawBOM 색이면 골라진 모습");
+  const themed = { ...io, setTheme: async (v) => calls.push(["theme", v]) };
+  assert.equal(await hubApply(D, "drawbom_look", "drawbom", themed), null); assert.deepEqual(calls.pop(), ["theme", "drawbom"]);
+  assert.equal((await hubApply(D, "drawbom_look", "dark", themed)).level, "error"); assert.deepEqual(calls, []);
+  ok("edge_ hub: the DrawBOM look row shows only on a PC that came from DrawBOM and sends only that look");
 }
 
 // 결함 찾기 1회차 1: 짝이 되는 값은 쓰기 직전 코어에서 다시 읽는다 — 설정 탭의 D 가 낡아도(가져오기·다른 창이 바꾼 뒤) 바뀐 값을 덮지 않는다

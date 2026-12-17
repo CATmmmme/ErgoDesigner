@@ -1,6 +1,6 @@
 // 시작 — 서버(Rust)에서 상태를 받아 화면을 세운다. 켤 때 빈 바탕이 번쩍이지 않게: 창은 숨겨 둔 채 첫 화면을 그린 뒤 app_show 로 보이고,
 // 첫 화면이 몇 프레임 돈 다음 app_started 로 '정상 시작' 표식을 남긴다(업데이트 교체 스크립트가 읽는다, 설계도 3절).
-import { $, frames } from "./dom.js";
+import { $, frames, h } from "./dom.js";
 import { act, invoke, listen } from "./api.js";
 import { S, onChange } from "./state.js";
 import { buildHead, installFullscreenKey, syncHead, syncWindow } from "./head.js";
@@ -32,6 +32,7 @@ async function forwardDrop(p) {
 import { initFloat, initFloatActions, openHubLink } from "./float/main.js";
 import { installErgoLink } from "./ergolink.js";   // ErgoDesigner 안 `ergo://hub/…` 링크(R0726) — 일찍 세워 대기열에 쌓고 부팅이 끝나면 처리
 import { initConf, takeDrop } from "./conf/index.js";
+import { btn } from "./conf/kit.js";
 
 const ergoLink = installErgoLink();   // `window.__ergoLink` — 껍데기가 탭 '준비'(머리 줄이 그려진 때) 직후에 보낼 수 있어 부팅보다 먼저 세운다
 
@@ -98,8 +99,22 @@ async function boot() {
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") invoke("todosync_wake").catch(() => {}); });
 }
 
+/** 첫 복사가 실패해 안 열린 화면의 [DrawBOM 자료 없이 시작] — 고른 것을 이 PC 에 적기만 한다. 빈 허브는 다음에 켤 때부터다(탭 안에는 앱 다시 시작이 없다) */
+function emptyStartRow() {
+  const note = h("p", { role: "status" });
+  const go = btn("DrawBOM 자료 없이 시작", async () => {
+    go.disabled = true;
+    try {
+      await invoke("conf_start_empty");
+      note.textContent = "ErgoDesigner 를 완전히 끝냈다가(알림 영역 아이콘 우클릭 → 종료) 다시 켜면 빈 허브로 시작합니다. DrawBOM 자료는 나중에 설정의 [DrawBOM 자료 가져오기] 로 합칠 수 있습니다.";
+    } catch (e) { note.textContent = String(e); go.disabled = false; }
+  });
+  return h("div", null, h("p", null, go), note);
+}
+
 boot().catch(async (e) => {
   document.body.textContent = `시작하지 못했습니다 — ${e}`;
-  document.body.style.padding = "24px";
+  Object.assign(document.body.style, { padding: "24px", boxSizing: "border-box", overflow: "auto", whiteSpace: "pre-line" });   // 까닭이 여러 줄이다 — 낮은 창에서도 아래 단추에 닿게
+  try { if (await invoke("conf_split_failed")) document.body.append(emptyStartRow()); } catch { /* 물어볼 수 없으면 까닭만 보인다 */ }
   try { await invoke("app_show"); } catch { /* 창이 안 뜨면 앱 쪽 안전장치(5초)가 보인다 */ }
 });

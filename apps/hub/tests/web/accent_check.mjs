@@ -2,7 +2,7 @@
 // ③ 설정 [창·알림] 의 '대표색' 한 줄(견본·자유 색·기본값·어두운 색 거절)과 ④ 앱이 보내는 `appcolor:changed` 를 본다.
 // ⑤ 그 바로 위 '테마' 한 줄(어둡게·밝게 — 눌림·바로 반영·실패 글)과 시작 때 밝게로 저장돼 있는 채로 열림, 밖에서 테마가 바뀌었을 때(초점을 받은 앱의 알림 = 흉내 명령) 따라옴, 브라우저만일 때 조용히 어둡게로 남는지를 본다. 진짜 식·색 파일·창·트레이 아이콘은 Rust 시험(`crates/hub-plugin/src/accent.rs`)과 윈도 실기가 본다.
 // ⑥ 1회차 결함 H1(읽는 도중 바뀐 테마를 알림이 이김 — 본 창·떠 있는 창)·H2(떼어 둔 설정 쪽이 계속 따라가고 리스너는 쪽을 없앨 때만 떨어짐).
-// ⑦ DrawBOM 에서 온 사용자(`vars` 가 실려 옴): 변수가 그대로 얹히고, 허브에서 테마·대표색을 고르면 흔적 없이 떼어지며, 설정의 단추·견본이 눌린 것으로 보이지 않는지. 안 실려 오면 뿌리에 아무것도 안 얹힘.
+// ⑦ DrawBOM 에서 온 사용자(`vars` 가 실려 옴): 변수가 그대로 얹히고, 허브에서 테마·대표색을 고르면 흔적 없이 떼어지며, 설정에서 [DrawBOM 색] 만 눌린 것으로 보이고 다시 누르면 처음 색인지. 안 실려 오면 뿌리에 아무것도 안 얹힘.
 // 사용: node tests/web/accent_check.mjs <크롬 경로> <캡처 폴더>
 import { launch, fixture } from "./harness.mjs";
 
@@ -216,13 +216,18 @@ try {
       const bad = await laid(name);
       check(`golden_ ${name}: 받은 변수 ${Object.keys(look.vars).length}개가 그대로 얹히고 밝기·큰 아이콘도 그 색`, !bad.length && (await root(A)) === (look.theme === "light" ? "light" : null) && (await paneBg(A)).includes(look.vars["--acc-mid"].slice(1)), bad.join());
     }
+    await T.open();
+    await settings();
+    check("edge_ DrawBOM 에서 넘어오지 않은 PC 에는 [DrawBOM 색] 이 없음", (await A.texts(".set-theme")).join() === "어둡게,밝게", (await A.texts(".set-theme")).join());
     const picks = [["어둡게", () => A.clickText(".set-theme", "어둡게")], ["밝게", () => A.clickText(".set-theme", "밝게")], ["기본값", () => A.clickText(".set-win .btn", "기본값")]];
     for (const [name, pick] of picks) {
       await T.open("?look=light");
       await settings();
-      check(`edge_ DrawBOM 색일 때 테마 단추·견본이 눌린 것으로 보이지 않음(${name} 앞)`, (await pressed()) === 0 && (await A.ev("document.querySelector('.set-win input.set-color').value")) === LOOKS.light.vars["--acc-mid"]);
+      check(`edge_ DrawBOM 색일 때 [DrawBOM 색] 만 눌린 것으로 보임(${name} 앞)`, (await pressed()) === 1 && (await A.texts(".set-theme[aria-pressed=true]")).join() === "DrawBOM 색" && (await A.ev("document.querySelector('.set-win input.set-color').value")) === LOOKS.light.vars["--acc-mid"]);
       await pick(); await sleep(300);
       check(`edge_ [${name}] 을 고르면 흔적 없이 허브 모양(뿌리 style 이 처음과 같음)·눌림이 돌아옴`, (await style()) === plain && (await root(A)) === (name === "밝게" ? "light" : null) && (await pressed()) >= 2, await style());
+      await A.clickText(".set-theme", "DrawBOM 색"); await sleep(300);
+      check(`golden_ [${name}] 뒤 [DrawBOM 색] 을 누르면 처음 색 그대로·그 단추만 눌림`, !(await laid("light")).length && (await root(A)) === "light" && (await pressed()) === 1 && (await A.ev("window.__accTheme.slice(-1)[0]")) === "drawbom" && (await A.texts(".set-status")).join("").includes("DrawBOM 색으로 바꿨습니다"));
     }
     await T.open("?look=cad");
     await A.ev("window.__accOutside('light'), true");

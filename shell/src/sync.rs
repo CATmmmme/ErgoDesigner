@@ -137,6 +137,10 @@ fn paths(app: &AppHandle) -> Result<Paths, String> {
     if !real_run() {
         return Err("시험 실행에서는 동기화를 쓰지 않아요.".into());
     }
+    if ergo_hub_plugin::startup_error().is_some() {
+        // 아래 `Paths::current` 가 허브 자리를 만든다 — 첫 복사가 실패한 실행에서 쓰면 다음 실행이 복사를 건너뛴다
+        return Err("허브 자료를 준비하지 못해 이번 실행은 동기화를 쉬어요. 까닭은 허브 탭에 있어요.".into());
+    }
     #[cfg(mobile)]
     state_dir_ready(std::env::var_os(PHONE_STATE_ENV))?;
     let mut p = Paths::current().map_err(|e| e.msg)?;
@@ -894,7 +898,7 @@ mod tests {
         }
     }
 
-    /// 폰의 허브 플러그인 명령은 **허용 목록 방식**이다 — `hub:default` 의 명령 146개 중 폰 허브 화면(할 일·설정·라벨·프리셋·작업 공간)이 실제로 쓰는 아래 49개만 열려 있고, 나머지는 모두 `phone.json` 의 `hub:deny-*` 여야 한다.
+    /// 폰의 허브 플러그인 명령은 **허용 목록 방식**이다 — `hub:default` 의 명령 148개 중 폰 허브 화면(할 일·설정·라벨·프리셋·작업 공간)이 실제로 쓰는 아래 49개만 열려 있고, 나머지는 모두 `phone.json` 의 `hub:deny-*` 여야 한다.
     /// 막힌 쪽은 파일 경로를 받는 데스크톱 도구(`shell_open`·`shortcuts_*`·`drawing_*`·`conf_export/import/location` 등)와 허브 자체 옛 동기화의 연결·끊기·삭제 확정(`todosync_*` — 폰은 껍데기의 `sync_*` 로만 맞춘다)이다.
     /// 허브 명령이 새로 생기면 이 시험이 깨져 폰에 열지 막을지 정하게 한다(결함 찾기 1·2회차 — 허용 목록을 거꾸로 두면 새 명령이 말없이 열리는 것을 막는다).
     #[test]

@@ -57,6 +57,8 @@
     "hub:deny-conf-location-plan",
     "hub:deny-conf-location-state",
     "hub:deny-conf-location-use",
+    "hub:deny-conf-split-failed",
+    "hub:deny-conf-start-empty",
     "hub:deny-dialog-folder",
     "hub:deny-dialog-open-file",
     "hub:deny-dialog-save-file",

@@ -64,7 +64,7 @@ export async function setAccent(hex) {
   return p;
 }
 
-/** 테마를 바꾼다(`"dark"` | `"light"`). 성공하면 이 창에 바로 얹고 새 값을 돌려준다 — 앱이 다른 창에도 알린다. 실패는 오류 글로 던진다 */
+/** 테마를 바꾼다(`"dark"` | `"light"` | `"drawbom"` = DrawBOM 색으로 돌아가기). 성공하면 이 창에 바로 얹고 새 값을 돌려준다 — 앱이 다른 창에도 알린다. 실패는 오류 글로 던진다 */
 export async function setTheme(theme) {
   const p = await invoke("app_theme_set", { theme });
   applyAccent(p);

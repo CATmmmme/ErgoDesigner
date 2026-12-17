@@ -3,7 +3,7 @@
 import { invoke } from "./api.js";
 import { S } from "./state.js";
 import { embedded } from "./host.js";
-import { CHANGED, accentNow, readAccent, setAccent } from "./accent.js";
+import { CHANGED, accentNow, readAccent, setAccent, setTheme } from "./accent.js";
 import { hubApply, hubSettings } from "./shellrows.js";
 import { toggleFullscreen } from "./head.js";
 import { openSettingsWindow } from "./conf/win.js";
@@ -36,7 +36,7 @@ if (embedded) {
   const apply = async (id, value) => {
     let n = null;
     try {
-      n = await hubApply(D, id, value, { invoke, setAccent, openConf: (page) => openSettingsWindow(page), fullscreen: () => toggleFullscreen() });
+      n = await hubApply(D, id, value, { invoke, setAccent, setTheme, openConf: (page) => openSettingsWindow(page), fullscreen: () => toggleFullscreen() });
     } catch (e) { n = { text: String((e && e.message) || e), level: "error" }; }
     if (n) notice = { ...n, seq: ++seq };
     await loadSettings(); // 저장한 값을 코어에서 다시 읽어 알린다(거절된 값은 옛 값으로 돌아온다)

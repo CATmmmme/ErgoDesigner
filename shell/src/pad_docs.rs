@@ -35,7 +35,7 @@ pub fn kind_of(rel: &str) -> &'static str {
     }
 }
 
-/// 폴더 안 패드 문서(`.odpad`·`.odboard`·`.mdproj`)를 (수정 시각, 경로) 로 — 최근 순(같으면 경로 순). 숨김 폴더(`.ergo` 등)와 바로 가기(심볼릭 링크)는 훑지 않는다.
+/// 폴더 안 패드 문서(`.odboard`·`.mdproj`)를 (수정 시각, 경로) 로 — 최근 순(같으면 경로 순). 패드가 더 열지 않는 옛 계산서 `.odpad`·숨김 폴더(`.ergo` 등)와 바로 가기(심볼릭 링크)는 훑지 않는다.
 pub fn scan(folder: &Path) -> Vec<(SystemTime, PathBuf)> {
     let mut found: Vec<(SystemTime, PathBuf)> = Vec::new();
     let mut stack = vec![(folder.to_path_buf(), 0usize)];
@@ -54,7 +54,7 @@ pub fn scan(folder: &Path) -> Vec<(SystemTime, PathBuf)> {
                 if depth < SCAN_DEPTH {
                     stack.push((e.path(), depth + 1));
                 }
-            } else if ft.is_file() && is_pad_doc(n) {
+            } else if ft.is_file() && is_pad_doc(n) && kind_of(n) != "odpad" {
                 if let Ok(m) = e.metadata().and_then(|m| m.modified()) {
                     found.push((m, e.path()));
                 }

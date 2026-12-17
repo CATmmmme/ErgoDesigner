@@ -43,6 +43,8 @@ permissions = [
   "allow-conf-location-state",
   "allow-conf-location-use",
   "allow-conf-migration",
+  "allow-conf-split-failed",
+  "allow-conf-start-empty",
   "allow-conf-tools",
   "allow-conf-window-set",
   "allow-conf-window-state",
