@@ -44,6 +44,8 @@
 - `allow-conf-location-state`
 - `allow-conf-location-use`
 - `allow-conf-migration`
+- `allow-conf-split-failed`
+- `allow-conf-start-empty`
 - `allow-conf-tools`
 - `allow-conf-window-set`
 - `allow-conf-window-state`
@@ -1222,6 +1224,58 @@ Enables the conf_restart command without any pre-configured scope.
 <td>
 
 Denies the conf_restart command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`ergo-hub-plugin:allow-conf-split-failed`
+
+</td>
+<td>
+
+Enables the conf_split_failed command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`ergo-hub-plugin:deny-conf-split-failed`
+
+</td>
+<td>
+
+Denies the conf_split_failed command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`ergo-hub-plugin:allow-conf-start-empty`
+
+</td>
+<td>
+
+Enables the conf_start_empty command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`ergo-hub-plugin:deny-conf-start-empty`
+
+</td>
+<td>
+
+Denies the conf_start_empty command without any pre-configured scope.
 
 </td>
 </tr>

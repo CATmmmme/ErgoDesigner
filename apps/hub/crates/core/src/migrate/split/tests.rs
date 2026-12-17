@@ -13,22 +13,22 @@ use super::*;
 use crate::migrate::location;
 use crate::testutil::EnvGuard;
 
-struct Env {
-    g: EnvGuard,
+pub(crate) struct Env {
+    pub(crate) g: EnvGuard,
     td: TempDir,
     appdata: PathBuf,
 }
 
 impl Env {
-    fn old(&self) -> PathBuf {
+    pub(crate) fn old(&self) -> PathBuf {
         self.appdata.join("DrawBOM")
     }
-    fn now(&self) -> PathBuf {
+    pub(crate) fn now(&self) -> PathBuf {
         self.appdata.join("ErgoHub")
     }
 }
 
-fn env() -> Env {
+pub(crate) fn env() -> Env {
     let td = tempfile::Builder::new().prefix("hub_split_").tempdir().unwrap();
     let appdata = td.path().join("AppData");
     fs::create_dir_all(&appdata).unwrap();
@@ -44,14 +44,14 @@ fn env() -> Env {
     Env { g, td, appdata }
 }
 
-fn put(root: &Path, rel: &str, text: &str) {
+pub(crate) fn put(root: &Path, rel: &str, text: &str) {
     let p = root.join(rel);
     fs::create_dir_all(p.parent().unwrap()).unwrap();
     fs::write(p, text).unwrap();
 }
 
 /// 폴더 안 모든 것의 (이름 → 내용 해시 대신 내용·수정 시각) — 건드렸는지 가리는 사진. 폴더도 이름만 남긴다
-fn snap(root: &Path) -> BTreeMap<String, (Option<Vec<u8>>, Option<SystemTime>)> {
+pub(crate) fn snap(root: &Path) -> BTreeMap<String, (Option<Vec<u8>>, Option<SystemTime>)> {
     fn walk(root: &Path, d: &Path, out: &mut BTreeMap<String, (Option<Vec<u8>>, Option<SystemTime>)>) {
         let Ok(rd) = fs::read_dir(d) else { return };
         for e in rd.flatten() {
@@ -98,7 +98,7 @@ fn make_old(old: &Path) {
     put(old, "data/x.tmp", "t");
 }
 
-fn json_of(p: &Path) -> Value {
+pub(crate) fn json_of(p: &Path) -> Value {
     serde_json::from_str(&fs::read_to_string(p).unwrap()).unwrap()
 }
 
@@ -155,7 +155,7 @@ fn copies_when_only_old_place_exists() {
     assert!(m["time"].as_str().unwrap().len() == 19, "{m}");
     assert!(m["location_json"].is_null());
     // 임시 자리는 남지 않고, 옛 자리는 한 바이트·수정 시각도 안 바뀐다
-    assert!(!tmp_of(&e.now()).exists());
+    assert!(!tmp_of(&e.now(), TMP_SUFFIX).exists());
     assert_eq!(snap(&e.old()), before);
     // 두 번째 실행은 아무것도 안 한다(새 자리가 이미 있음)
     let again = snap(&e.now());
@@ -173,7 +173,7 @@ fn leaves_alone_when_both_exist() {
     assert_eq!(run_if_needed().unwrap(), Err(Skip::Already));
     assert_eq!(snap(&e.old()), old_before);
     assert_eq!(snap(&e.now()), new_before); // 표식도 임시 자리도 없다
-    assert!(!tmp_of(&e.now()).exists());
+    assert!(!tmp_of(&e.now(), TMP_SUFFIX).exists());
 }
 
 #[test]
@@ -215,7 +215,7 @@ fn failure_in_the_middle_leaves_no_half_copy_and_retries_next_time() {
     assert!(err.contains("복사하지 못했습니다") && err.contains("다른 프로그램이 쓰는 중") && err.contains("DrawBOM 의 자료는 그대로"), "{err}");
     assert!(err.contains("빈 자리로 시작하지 않으려고"), "{err}");
     assert!(!e.now().exists(), "반쪽 새 자리가 생기면 안 된다");
-    assert!(!tmp_of(&e.now()).exists(), "임시 자리도 치운다");
+    assert!(!tmp_of(&e.now(), TMP_SUFFIX).exists(), "임시 자리도 치운다");
     assert_eq!(snap(&e.old()), before);
     // 다음 실행에 처음부터 다시
     let rep = run_if_needed().unwrap().unwrap();
@@ -235,17 +235,17 @@ fn size_mismatch_after_copy_is_a_failure() {
     };
     let err = run_plan_with(&plan, &half).unwrap_err();
     assert!(err.contains("복사 검증 실패"), "{err}");
-    assert!(!e.now().exists() && !tmp_of(&e.now()).exists());
+    assert!(!e.now().exists() && !tmp_of(&e.now(), TMP_SUFFIX).exists());
 }
 
 #[test]
 fn stale_copy_leftover_is_cleared() {
     let e = env();
     make_old(&e.old());
-    put(&tmp_of(&e.now()), "settings.json", "지난번 반쪽");
-    put(&tmp_of(&e.now()), "남은파일.txt", "x");
+    put(&tmp_of(&e.now(), TMP_SUFFIX), "settings.json", "지난번 반쪽");
+    put(&tmp_of(&e.now(), TMP_SUFFIX), "남은파일.txt", "x");
     run_if_needed().unwrap().unwrap();
-    assert!(!tmp_of(&e.now()).exists());
+    assert!(!tmp_of(&e.now(), TMP_SUFFIX).exists());
     assert!(!e.now().join("남은파일.txt").exists());
     assert_only_look_added(&e.now(), &e.old());
 }
@@ -282,18 +282,38 @@ fn location_json_pointing_elsewhere_copies_that_folder_and_does_not_carry_the_po
     paths::reset_location_cache();
 }
 
+/// DrawBOM 이 정한 저장 위치에 닿지 않으면 기본 자리의 옛 사본을 복사하지 않고 실패로 끝낸다(기본 자리에 자료가 없어도). 닿으면 다음 실행에 그 폴더를 복사한다
 #[test]
-fn unreachable_location_json_copies_the_default_place_like_drawbom_would_use() {
+fn regression_an_unreachable_location_json_fails_instead_of_copying_the_stale_default() {
     let e = env();
     let gone = e.td.path().join("사라진 폴더");
-    put(&e.old(), "settings.json", r#"{"where": "기본 자리"}"#);
-    put(&e.old(), "location.json", &format!("{{\"user_root\": {}}}", serde_json::to_string(gone.to_str().unwrap()).unwrap()));
+    put(&e.old(), "location.json", &json!({"user_root": &gone}).to_string());
+    for with_data in [false, true] {
+        if with_data {
+            put(&e.old(), "settings.json", r#"{"where": "기본 자리"}"#);
+        }
+        let before = snap(&e.old());
+        let err = run_if_needed().unwrap_err();
+        assert!(err.contains(gone.to_str().unwrap()) && err.contains("DrawBOM 설정에서 저장 위치를 바꾸세요"), "{err}");
+        assert!(!e.now().exists() && !tmp_of(&e.now(), TMP_SUFFIX).exists());
+        assert_eq!(snap(&e.old()), before);
+    }
+    put(&gone, "settings.json", r#"{"where": "지정한 폴더"}"#);
+    assert!(run_if_needed().unwrap().unwrap().location_used);
+    assert_only_look_added(&e.now(), &gone);
+    paths::reset_location_cache();
+}
+
+/// 새 자리에 자료가 있으면 저장 위치에 닿지 않아도 그 자료로 시작하고, 지정이 기본 자리 자신이면 보통처럼 복사한다
+#[test]
+fn edge_location_json_does_not_matter_with_hub_data_or_when_it_names_the_default() {
+    let e = env();
+    put(&e.old(), "settings.json", "{}");
+    put(&e.old(), "location.json", &json!({"user_root": e.old()}).to_string());
     let rep = run_if_needed().unwrap().unwrap();
-    assert!(!rep.location_used);
-    assert_eq!(rep.location_json.as_deref(), gone.to_str());
-    assert_only_look_added(&e.now(), &e.old());
-    assert!(!e.now().join("location.json").exists());
-    assert!(rep.notice_text().contains("닿지 않아"));
+    assert!(!rep.location_used && !rep.notice_text().contains("저장 위치"), "{}", rep.notice_text());
+    put(&e.old(), "location.json", &json!({"user_root": e.td.path().join("사라진 폴더")}).to_string());
+    assert_eq!(run_if_needed().unwrap(), Err(Skip::Already));
     paths::reset_location_cache();
 }
 
@@ -451,4 +471,89 @@ fn golden_the_copied_settings_gain_only_the_look() {
     );
     assert_eq!(names(&e.now()), vec!["settings.json".to_string(), MARKER_FILE.into()]);
     assert_eq!(snap(&e.old()), before);
+}
+
+/// 복사가 실패한 실행에서 다른 코드가 허브 자리에 빈 폴더를 만들어도, 저장 위치에 닿으면 다음 실행이 복사한다
+#[test]
+fn regression_empty_folders_left_by_a_failed_run_do_not_block_the_copy() {
+    let e = env();
+    let gone = e.td.path().join("사라진 폴더");
+    put(&e.old(), "location.json", &json!({"user_root": &gone}).to_string());
+    assert!(run_if_needed().is_err());
+    paths::user_path("data/todo/tasks/t1.json").unwrap();
+    paths::user_path("data/shortcuts.json").unwrap();
+    assert!(e.now().join("data/todo/tasks").is_dir());
+    assert!(run_if_needed().is_err(), "아직 닿지 않으면 또 실패한다");
+    put(&gone, "settings.json", "{}");
+    put(&gone, "data/todo/board.json", "{}");
+    assert!(run_if_needed().unwrap().unwrap().location_used);
+    assert_eq!(names(&e.now()), vec!["data/todo/board.json".to_string(), "settings.json".into(), MARKER_FILE.into()]);
+    assert!(!e.now().join("data/todo/tasks").exists());
+}
+
+/// 빈 폴더 사이에 파일이 하나라도 있으면(0바이트여도) 허브 자료로 보고 아무것도 지우지 않는다
+#[test]
+fn edge_one_file_among_empty_folders_means_already() {
+    let e = env();
+    make_old(&e.old());
+    fs::create_dir_all(e.now().join("data/todo/tasks")).unwrap();
+    put(&e.now(), "data/z/깊은/빈 파일", "");
+    let before = snap(&e.now());
+    assert_eq!(run_if_needed().unwrap(), Err(Skip::Already));
+    assert_eq!(snap(&e.now()), before);
+    assert!(remove_empty_dirs(&e.now()).is_err());
+    assert!(e.now().join("data/z/깊은/빈 파일").is_file());
+}
+
+/// 저장 위치 폴더가 다른 사용자의 것이면 DrawBOM 처럼 기본 자리를 쓴다
+#[test]
+fn regression_another_users_location_copies_the_default_place() {
+    let mut e = env();
+    make_old(&e.old());
+    let shared = e.td.path().join("공유 자료");
+    put(&shared, "settings.json", r#"{"where": "다른 사용자"}"#);
+    e.g.set("USERNAME", Some("다른사용자"));
+    owner::claim(&shared).unwrap();
+    e.g.set("USERNAME", Some("가짜사용자"));
+    put(&e.old(), "location.json", &json!({"user_root": &shared}).to_string());
+    let before = snap(&shared);
+    let rep = run_if_needed().unwrap().unwrap();
+    assert!(!rep.location_used && !rep.notice_text().contains("저장 위치"), "{}", rep.notice_text());
+    assert_only_look_added(&e.now(), &e.old());
+    assert_eq!(snap(&shared), before);
+}
+
+/// [DrawBOM 자료 없이 시작]: 고르는 것만으로 허브 자리가 생기지 않고, 그 뒤로는 자료에 닿아도 복사하지 않는다. 가져오기로 합치면 보통 허브가 된다
+#[test]
+fn golden_starting_without_drawbom_data_lasts_until_the_import() {
+    let e = env();
+    let gone = e.td.path().join("사라진 폴더");
+    put(&e.old(), "location.json", &json!({"user_root": &gone}).to_string());
+    let err = run_if_needed().unwrap_err();
+    assert!(err.contains("[DrawBOM 자료 없이 시작]"), "{err}");
+    choose_empty().unwrap();
+    assert_eq!(run_if_needed().unwrap(), Err(Skip::Declined));
+    put(&gone, "data/todo/tasks/d1.json", r#"{"id": "d1", "title": "시험 할 일"}"#);
+    assert_eq!(run_if_needed().unwrap(), Err(Skip::Declined));
+    assert!(!e.now().exists());
+    put(&e.now(), "settings.json", "{}"); // 빈 허브로 쓰기 시작
+    assert_eq!(run_if_needed().unwrap(), Err(Skip::Declined));
+    crate::migrate::import::request().unwrap();
+    assert_eq!(crate::migrate::import::run_if_requested().unwrap().unwrap().level, "ok");
+    assert!(e.now().join("data/todo/tasks/d1.json").is_file());
+    assert_eq!(run_if_needed().unwrap(), Err(Skip::Already));
+}
+
+/// 고른 기록이 깨졌거나 다른 허브 자리의 것이면 보통처럼 복사한다
+#[test]
+fn edge_a_broken_or_foreign_choice_is_ignored() {
+    let e = env();
+    make_old(&e.old());
+    let f = empty_file();
+    put(f.parent().unwrap(), "start_without_drawbom.json", "깨짐");
+    assert!(!is_empty_chosen(&e.now()));
+    put(f.parent().unwrap(), "start_without_drawbom.json", &json!({"root": e.td.path().join("다른 자리")}).to_string());
+    assert!(run_if_needed().unwrap().is_ok());
+    forget_empty(&e.now());
+    assert!(f.is_file());
 }

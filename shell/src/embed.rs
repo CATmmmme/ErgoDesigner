@@ -145,10 +145,10 @@ pub fn load_model(dirs: &[PathBuf]) -> Result<Arc<dyn Encoder>, String> {
     // 화면에는 짧은 말만(사용자 폴더 경로를 안 보인다) — 자세한 까닭은 표준 오류에만 적는다
     if why.is_empty() {
         eprintln!("[ErgoDesigner] 뜻으로 찾기 모델 없음 — 본 곳: {}", dirs.iter().map(|d| d.display().to_string()).collect::<Vec<_>>().join(" · "));
-        Err("뜻으로 찾기 모델이 없어요 — 다음 업데이트 때 받아요".into())
+        Err("뜻으로 찾기 모델이 없어요 — 앱을 켤 때나 업데이트할 때 받아요".into())
     } else {
         eprintln!("[ErgoDesigner] 뜻으로 찾기 모델을 쓸 수 없음 — {}", why.join(" / "));
-        Err("뜻으로 찾기 모델이 맞지 않아요 — 다음 업데이트 때 다시 받아요".into())
+        Err("뜻으로 찾기 모델이 맞지 않아요 — 앱을 켤 때나 업데이트할 때 다시 받아요".into())
     }
 }
 
@@ -175,7 +175,7 @@ pub enum ModelFetch {
     Present,
     /// 새로 놓았다
     Placed,
-    /// 받을 자산이 업데이트 zip 옆에 없다 — 다음 업데이트 때 다시 본다
+    /// 받을 자산이 없다(업데이트 zip 옆·GitHub 릴리스) — 다음에 다시 본다
     NoAsset,
     /// 설치기가 깐 설치 폴더가 아니다(표지 파일이 없다) — 아무것도 놓지 않았다
     NotInstalled,
@@ -183,13 +183,26 @@ pub enum ModelFetch {
 
 /// 자기 업데이트가 부른다: `models\blink-v1` 이 없거나 해시가 다를 때만, 업데이트 zip(`update_zip`)과 같은 폴더의 모델 zip 을 읽어
 /// 풀어 낸 세 파일의 크기·sha256 을 맞춰 본 뒤 자리에 놓는다. 어느 단계든 어긋나면 아무것도 바꾸지 않고 오류(업데이트 자체는 막지 않는다 — 부르는 쪽이 적고 넘어간다).
-/// 모델은 인터넷에서 받지 않는다 — 업데이트 확인 폴더(`update_dir`)에서 읽기만 한다. 자산은 릴리스 때 리더가 업데이트 zip 옆에 둔다.
+/// 확인 폴더(`update_dir`)를 쓰는 설치의 길 — 폴더는 읽기만 한다. 자산은 릴리스 때 리더가 업데이트 zip 옆에 둔다. GitHub 를 쓰는 설치는 [`ensure_model_by`].
 pub fn ensure_model_from(update_zip: &Path, install_dir: &Path) -> Result<ModelFetch, String> {
     let Some(name) = manifest_asset_name() else { return Err("embed-model.json 에 모델 자산(asset)이 없어요".into()) };
     ensure_model_with(update_zip, install_dir, &manifest_files(), &name)
 }
 
+/// [`ensure_model_from`] 과 같되 모델 zip 을 `find(자산 이름)` 이 가져온다 — 모델이 없거나 틀릴 때만 부른다. `None` 이면 자산이 없는 것.
+pub fn ensure_model_by(install_dir: &Path, find: impl FnOnce(&str) -> Result<Option<PathBuf>, String>) -> Result<ModelFetch, String> {
+    let name = manifest_asset_name().ok_or("embed-model.json 에 모델 자산(asset)이 없어요")?;
+    place_model(install_dir, &manifest_files(), &name, || find(&name))
+}
+
 fn ensure_model_with(update_zip: &Path, install_dir: &Path, files: &[FileSpec], asset_name: &str) -> Result<ModelFetch, String> {
+    place_model(install_dir, files, asset_name, || {
+        let path = update_zip.parent().ok_or("업데이트 zip 의 폴더를 못 찾았어요")?.join(asset_name);
+        Ok(path.is_file().then_some(path))
+    })
+}
+
+fn place_model(install_dir: &Path, files: &[FileSpec], asset_name: &str, find: impl FnOnce() -> Result<Option<PathBuf>, String>) -> Result<ModelFetch, String> {
     let target = install_model_dir(install_dir).ok_or("설치 폴더의 윗 폴더를 못 찾았어요")?;
     let parent = target.parent().ok_or("모델 자리의 윗 폴더가 없어요")?;
     let root = parent.parent().ok_or("설치 폴더의 윗 폴더를 못 찾았어요")?;
@@ -199,10 +212,7 @@ fn ensure_model_with(update_zip: &Path, install_dir: &Path, files: &[FileSpec], 
     if read_verified_with(&target, files.to_vec()).is_ok() {
         return Ok(ModelFetch::Present);
     }
-    let path = update_zip.parent().ok_or("업데이트 zip 의 폴더를 못 찾았어요")?.join(asset_name);
-    if !path.is_file() {
-        return Ok(ModelFetch::NoAsset);
-    }
+    let Some(path) = find()? else { return Ok(ModelFetch::NoAsset) };
     // 크기는 풀어 낸 파일 합에 조금 더한 값까지만 받는다(이미 압축된 가중치라 zip 은 그보다 크지 않다) — 엉뚱한 큰 파일을 읽지 않게
     let len = std::fs::metadata(&path).map_err(|e| format!("{asset_name} 를 못 읽었어요: {e}"))?.len();
     let cap = files.iter().map(|f| f.bytes).sum::<u64>() + 4 * 1024 * 1024;
@@ -1515,6 +1525,27 @@ mod tests {
         assert!(!target.exists() && !target.parent().unwrap().exists(), "models 폴더도 만들지 않는다");
     }
 
+    /// GitHub 길: 모델이 없거나 틀릴 때만 받으러 가고, 받은 것이 명세와 다르면 버린다. 릴리스에 없으면 조용히 NoAsset
+    #[test]
+    fn edge_the_model_is_fetched_only_when_missing_or_wrong() {
+        let t = tempfile::tempdir().unwrap();
+        let (_, install, updates, target) = fake_install(t.path(), true);
+        let (specs, name) = fake_asset(&updates, true, None);
+        let zip = updates.join(&name);
+        assert_eq!(place_model(&install, &specs, &name, || Ok(None)), Ok(ModelFetch::NoAsset));
+        assert_eq!(place_model(&install, &specs, &name, || Err("끊김".into())), Err("끊김".into()));
+        assert!(place_model(&install, &specs, &name, || Ok(Some(zip.clone()))).unwrap_err().contains("sha256"));
+        assert!(!target.exists());
+        fake_asset(&updates, false, None);
+        assert_eq!(place_model(&install, &specs, &name, || Ok(Some(zip.clone()))), Ok(ModelFetch::Placed));
+        assert_eq!(place_model(&install, &specs, &name, || panic!("맞는 모델이 있는데 받으러 갔다")), Ok(ModelFetch::Present));
+        std::fs::write(target.join("config.json"), b"broken").unwrap();
+        assert_eq!(place_model(&install, &specs, &name, || Ok(Some(zip.clone()))), Ok(ModelFetch::Placed));
+        let bare = tempfile::tempdir().unwrap();
+        let (_, install, _, _) = fake_install(bare.path(), false);
+        assert_eq!(place_model(&install, &specs, &name, || panic!("설치기가 깐 곳이 아닌데 받으러 갔다")), Ok(ModelFetch::NotInstalled));
+    }
+
     #[test]
     fn a_bad_model_asset_changes_nothing_and_leaves_no_temp_folder() {
         let t = tempfile::tempdir().unwrap();
@@ -1563,7 +1594,7 @@ mod tests {
     fn a_missing_or_tampered_model_folder_is_refused_with_a_reason() {
         let t = tempfile::tempdir().unwrap();
         let err = load_model(&[t.path().join("없음")]).err().unwrap();
-        assert_eq!(err, "뜻으로 찾기 모델이 없어요 — 다음 업데이트 때 받아요");
+        assert_eq!(err, "뜻으로 찾기 모델이 없어요 — 앱을 켤 때나 업데이트할 때 받아요");
         // 파일이 있어도 크기·해시가 다르면 올리지 않는다
         for f in manifest_files() {
             std::fs::write(t.path().join(&f.name), b"x").unwrap();

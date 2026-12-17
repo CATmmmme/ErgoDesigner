@@ -32,7 +32,7 @@ const settingsMock = (vault, apps) => `window.__calls=[];window.__ergo={report()
  prefs_set:{theme:'dark',tray_close:true,tray_icon:true,tab_note:true,tab_pad:true,...(a&&{[a.key]:a.value})},
  app_settings_state:{apps:${apps || "[{id:'note',title:'노트',open:false,state:null},{id:'pad',title:'패드',open:false,state:null},{id:'hub',title:'허브',open:false,state:null}]"}},
  pad_folder_state:{effective:${vault ? "'/v/패드'" : "'/p'"},saved:null,vault:${vault ? "'/v'" : "null"},forced:false,exists:true},
- sync_state:{configured:false},palette_run:null,update_check:{result:window.__upd,last_text:'마지막 확인 — 시험'}};return c in R?Promise.resolve(R[c]):Promise.resolve(null)}};try{localStorage.clear()}catch{}`;
+ drawbom_import_state:window.__db,drawbom_import_request:{available:true,requested:true},sync_state:{configured:false},palette_run:null,update_check:{result:window.__upd,last_text:'마지막 확인 — 시험'}};return c in R?Promise.resolve(R[c]):Promise.resolve(null)}};try{localStorage.clear()}catch{}`;
 // 눈에 보이는 구역(hidden 속성도, 갈래 숨김 클래스도 아닌 것)
 const vis = `[...document.querySelectorAll('section')].filter((s) => getComputedStyle(s).display !== 'none').map((s) => s.id || s.className)`;
 const click = (cat) => A.ev(`document.querySelector('#set-cats [data-cat=${cat}]').click()`).then(() => sleep(100));
@@ -69,6 +69,10 @@ try {
     await A.ev(`document.getElementById('tab-pad').click()`); await sleep(150);
     assert.deepEqual(await A.ev(`window.__calls.filter((c) => c[0] === 'prefs_set').map((c) => c[1])`), [{ key: "tab_pad", value: false }]);
     assert.deepEqual(await boxes(), [true, false]);
+    // regression_: 노트 줄 바로 아래에 동기화도 멈춘다는 안내가 보이고 칸의 설명으로 이어진다
+    const help = await A.ev(`(() => { const p = document.getElementById(document.getElementById('tab-note').getAttribute('aria-describedby')); return { text: p.textContent, shown: p.offsetHeight > 0, after: p.previousElementSibling.contains(document.getElementById('tab-note')) }; })()`);
+    assert.match(help.text, /동기화도 멈춰요/);
+    assert.deepEqual([help.shown, help.after], [true, true]);
   }
   // R0746 나2 2단계) 앱별 설정 줄 — 안 열린 앱은 까닭만(값을 못 본 채 보내지 않는다), 준비된 앱은 줄이 그려지고 바꾼 순간에만 값이 간다
   {
@@ -195,6 +199,27 @@ try {
     assert.deepEqual(await check({ status: "new", version: "9.9.9", path: url, message: "새 판 9.9.9 가 있습니다", ignored: [] }), { found: true, last: "마지막 확인 — 시험", busy: false });
     await A.ev(`document.getElementById('apply').click()`); await sleep(100);
     assert.deepEqual(await A.ev(`window.__calls.find(([c]) => c === 'update_apply')[1]`), { path: url, version: "9.9.9" });
+  }
+  // golden_·edge_: DrawBOM 자료 가져오기 — 자료가 없으면 구역이 없고, 있으면 확인을 받은 뒤에만 예약한다. 예약한 뒤·자료가 없어진 뒤에는 까닭이 보이고 못 누른다
+  {
+    const open = async (db) => { await page("tabs/settings.html", `window.__db=${JSON.stringify(db)};` + settingsMock(false)); await click("data"); };
+    const look = () => A.ev(`(() => { const $ = (id) => document.getElementById(id); return { on: !$('drawbom-import').disabled, ask: !$('drawbom-ask').hidden, note: $('drawbom-note').textContent, sent: window.__calls.filter(([c]) => c === 'drawbom_import_request').length }; })()`);
+    const press = async (id) => { await A.ev(`document.getElementById('${id}').click()`); await sleep(100); return look(); };
+    await open({ available: false, requested: false, text: null, time: null });
+    assert.ok(!(await A.ev(vis)).includes("drawbom-section"));
+    await open({ available: true, requested: false, text: null, time: null });
+    assert.ok((await A.ev(vis)).includes("drawbom-section"));
+    assert.deepEqual(await press("drawbom-import"), { on: true, ask: true, note: "", sent: 0 });
+    assert.deepEqual(await press("drawbom-no"), { on: true, ask: false, note: "", sent: 0 });
+    await press("drawbom-import");
+    assert.deepEqual(await press("drawbom-yes"), { on: false, ask: false, note: "다음에 켤 때 가져와요.", sent: 1 });
+    await open({ available: false, requested: false, text: "합쳤습니다", time: "어제" });
+    assert.deepEqual(await look(), { on: false, ask: false, note: "이 PC 에 DrawBOM 자료가 없어요. 지난 결과(어제): 합쳤습니다", sent: 0 });
+    await open({ available: false, away: true, requested: false, text: null, time: null });
+    assert.ok((await A.ev(vis)).includes("drawbom-section"));
+    assert.deepEqual(await look(), { on: false, ask: false, note: "DrawBOM 저장 위치에 지금 닿지 않아요.", sent: 0 });
+    await open({ available: true, requested: true, moved: true, text: "미뤘습니다", time: "어제" });
+    assert.deepEqual(await look(), { on: true, ask: false, note: "지난 결과(어제): 미뤘습니다", sent: 0 });
   }
   console.log("shell_web_check: 통과");
 } finally { A.close(); proc.kill(); server.close(); }

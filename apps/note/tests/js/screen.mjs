@@ -706,9 +706,10 @@ try {
     await shot("p3a-home.png");
     await click(".home-view .home-today");
     check("3차A: 오늘 페이지(YYYY-MM-DD)", await waitFor(`${S3}.view && /^(.*\\/)?\\d{4}-\\d{2}-\\d{2}\\.md$/.test(${S3}.view.path)`));
+    await waitFor(`${S3}.vault.readText(".odyssey/workspace.json").then((x) => { const w = JSON.parse(x); return w.tabs[w.active].path === ${S3}.view.path; })`, 4000); // 배치가 적힌 뒤에 새로 고친다(전에는 저장보다 빠를 때만 홈이 떠 시험이 흔들렸다)
     await page("Page.reload");
     const back3 = await waitFor(`document.querySelector(".shell") || document.querySelector(".start")`, 10000);
-    if (back3 && (await count(".shell"))) check("3차A: 다시 열면 홈 화면", await waitFor(`document.querySelector(".home-view .home-card")`));
+    if (back3 && (await count(".shell"))) check("3차A: 다시 열면 지난번 보던 탭(R0714), 홈 탭은 맨 앞에", await waitFor(`${S3}.view && /\\d{4}-\\d{2}-\\d{2}\\.md$/.test(${S3}.view.path) && ${S3}.ws.tabs[0].path === "::home"`));
     else console.log("참고: 새로 고침 뒤 브라우저 안 볼트가 자동으로 다시 열리지 않아 '다시 열면 홈' 은 건너뜀");
   }
 
@@ -2082,11 +2083,13 @@ try {
     await ev(`(() => { const i = document.querySelector(".dialog input"); i.value = "라라"; return true; })()`);
     await click(".dialog .btn.primary");
     check("순서: 이름을 바꿔도 그 자리 그대로", await seqIs("다른,나,다,라라,가,안"), await seq());
-    // 8) 새 페이지는 지금 페이지 바로 아래
+    // 8) Ctrl+N 은 지금 폴더가 아니라 볼트 맨 위(사용자 2026-12-17), 우클릭 '새 노트'는 누른 페이지 바로 아래
     await ev(`window.__odyssey.openFile(${JSON.stringify(P("나"))})`);
     await waitFor(`${ST}.view && ${ST}.view.path === ${JSON.stringify(P("나"))}`, 3000);
     await key("n", { ctrl: true });
-    check("순서: 새 페이지는 지금 페이지 바로 아래", await seqIs("다른,나,제목 없음,다,라라,가,안"), await seq());
+    check("순서: Ctrl+N 새 노트는 볼트 맨 위, 폴더 순서는 그대로", await waitFor(`/^제목 없음[^/]*$/.test(${ST}.view.path)`, 3000) && await seqIs("다른,나,다,라라,가,안"), `${await ev(`${ST}.view.path`)} ${await seq()}`);
+    await ev(`(() => { const r = document.querySelector('${row(P("나"))}'); const b = r.getBoundingClientRect(); r.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: b.left + 10, clientY: b.top + 5 })); [...document.querySelectorAll(".menu button")].find((x) => x.textContent.trim() === "새 노트").click(); })()`);
+    check("순서: 우클릭 '새 노트'는 누른 페이지 바로 아래", await seqIs("다른,나,제목 없음,다,라라,가,안"), await seq());
     await shot("order-manual.png");
     // 9) 다시 열어도 유지(새로 고침 → 같은 볼트)
     const keep = await seq();
@@ -2979,6 +2982,8 @@ try {
 
     const BGQ = "document.documentElement";
     let bgProbeN = 0;
+    // 새 화면이 뜰 때까지 — 표시가 없으면 아직 안 넘어간 옛 화면을 보고 지나가 다음 누르기가 사라진다
+    const reloaded = async () => { await ev(`window.__before = true`); await page("Page.reload", {}); return waitFor(`!window.__before && document.querySelector(".shell .doc-title, .start")`, 8000); };
     const openSet = async () => { await click('.side-foot .ib[aria-label="설정"]'); return waitFor(`document.querySelector(".dialog .set-card")`, 3000); };
     const closeSet = async (save) => {
       if (save) await ev(`[...document.querySelectorAll(".dialog .btn")].find((b) => b.textContent === "저장").click()`);
@@ -3138,16 +3143,14 @@ try {
     // 새로 고침 뒤에도 카드 바탕 기억, 옛 키(odyssey.bg·odyssey.skin)는 읽지도 지우지도 않는다
     const OLD_BG = JSON.stringify({ v: 3, s1: 50, s2: 7, on: false, card: 5 });
     await ev(`(localStorage.setItem("odyssey.bg", ${JSON.stringify(OLD_BG)}), localStorage.setItem("odyssey.skin", "base"), true)`);
-    await page("Page.reload", {});
-    await waitFor(`document.querySelector(".shell .doc-title, .start")`, 8000);
+    await reloaded();
     await sleep(500);
     check("딥: 새로 고침 뒤에도 카드 바탕 30% 기억", (await prop("--bgimg-card")) === "30%", await prop("--bgimg-card"));
     check("딥: 옛 키(odyssey.bg·odyssey.skin)가 있어도 번짐·기본 테마·옛 카드 값(5)을 안 쓴다·지우지도 않는다", (await count(".app-bg")) === 0 && (await ev(`${BGQ}.dataset.skin`)) === undefined && (await prop("--bg")) === "#0c0d11" && (await ev(`localStorage.getItem("odyssey.bg")`)) === OLD_BG && (await ev(`localStorage.getItem("odyssey.skin")`)) === "base");
     await openSet(); await setRange("card", 22); await closeSet(true);
     check("딥: 설정을 저장해도 옛 키는 그대로", (await ev(`localStorage.getItem("odyssey.bg")`)) === OLD_BG && (await ev(`localStorage.getItem("odyssey.skin")`)) === "base" && (await ev(`localStorage.getItem("odyssey.card")`)) === "22");
     await ev(`(localStorage.removeItem("odyssey.card"), localStorage.removeItem("odyssey.bg"), localStorage.removeItem("odyssey.skin"), true)`);
-    await page("Page.reload", {});
-    await waitFor(`document.querySelector(".shell .doc-title, .start")`, 8000);
+    await reloaded();
     await sleep(300);
 
 

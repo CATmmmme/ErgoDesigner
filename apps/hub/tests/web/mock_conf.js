@@ -5,7 +5,7 @@
   const M = window.__mock;
   const clone = M.clone;
   const C = window.__conf = {
-    running: "2.0.0",
+    running: "2.0.0", splitFailed: new URLSearchParams(location.search).has("splitfail"), startEmpty: 0, startEmptyFail: "",
     install: { ok: true, reason: "", install_dir: "C:/앱/ErgoHub", exe: "C:/앱/ErgoHub/ergo-hub.exe", dev: false },
     rollback: { ok: true, reason: "", install_dir: "C:/앱/ErgoHub", exe: "C:/앱/ErgoHub/ergo-hub.exe", backup: "C:/앱/ErgoHub.bak_20261027-090000", version: "1.43.2", stamp: "20261027-090000", backups: [{}, {}] },
     folder: { update_dir: "", update_on_start: true, update_skip: "", update_last: {}, update_ask_off: false },
@@ -15,6 +15,8 @@
   const lastText = () => (C.folder.update_last.t ? `마지막 확인 ${C.folder.update_last.t.slice(0, 16).replace("T", " ")} — ${C.folder.update_last.message || ""}` : "아직 확인하지 않았습니다");
   const rbLine = () => (C.rollback.ok ? `${C.rollback.version}(2026-10-27 09:00 백업)으로 되돌립니다 — 그 전 판 백업 1개 더 있음.` : C.rollback.reason);
   const H = M.handlers;
+  const q = new URLSearchParams(location.search);
+  if (q.has("startfail")) H.app_info = () => { throw q.get("startfail"); };   // 시작 실패 화면(글 = 까닭)
   Object.assign(H, {
     update_state: () => clone({ running: C.running, title: "ErgoHub 업데이트", busy: C.busy, install: C.install, rollback: C.rollback, rollback_line: rbLine(), folder: C.folder, last_text: lastText() }),
     update_drop: ({ files }) => clone(C.drops[files[0]] || { kind: "none" }),
@@ -81,6 +83,8 @@
     },
     feedback_startup: () => { C.fb.startups++; return { hint: C.fb.hintOn, text: "개선 요청은 메뉴 줄 맨 오른쪽 [개선 요청 쓰기]에서 보낼 수 있습니다" }; },
     feedback_hint_done: () => { C.fb.hintDone++; return null; },
+    conf_split_failed: () => !!C.splitFailed,
+    conf_start_empty: () => { C.startEmpty++; if (C.startEmptyFail) throw C.startEmptyFail; return null; },
     conf_migration: () => { const n = C.migration; C.migration = null; return n; },
     conf_tools: () => clone({ tools: TOOLS.map(([key, label, what, options]) => ({ key, label, what, options })), modes: MODES }),
     conf_export_name: ({ tools }) => `ErgoHub설정_${tools.length === TOOLS.length ? "전체" : tools.length === 1 ? labelOf(tools[0]).replace(/\s/g, "") : `도구${tools.length}개`}_20261122.zip`,

@@ -102,10 +102,10 @@ pub fn drawbom_root() -> PathBuf {
 }
 
 /// 옛 DrawBOM 이 지금 실제로 쓰는 자료 자리 — `drawbom_root()/location.json` 이 가리키는 폴더가 닿고 다른 사용자 표시가 아니면 그 폴더, 아니면 `drawbom_root()`.
-/// 두 번째 값은 `location.json` 이 적고 있는 폴더(비었으면 None). 파이썬 판과 같은 판정(`resolve_under`). 만들지 않는다(소유 표시를 새로 남기지 않는다).
-pub fn drawbom_effective_root() -> (PathBuf, Option<String>) {
+/// 두 번째 값은 `location.json` 이 적고 있는 폴더(비었으면 None), 세 번째는 그 폴더에 닿지 않아 물러났나(다른 사용자 표시는 아님). 파이썬 판과 같은 판정(`resolve_under`). 만들지 않는다(소유 표시를 새로 남기지 않는다).
+pub fn drawbom_effective_root() -> (PathBuf, Option<String>, bool) {
     let r = resolve_under(&drawbom_root(), false);
-    (r.root, r.chosen)
+    (r.root, r.chosen, r.away)
 }
 
 /// 옛 시연판 자리 — 설치 폴더 안 `DrawBOM_data`(만들지 않는다)
@@ -229,6 +229,8 @@ struct Resolved {
     root: PathBuf,
     warn: String,
     chosen: Option<String>,
+    /// 고른 폴더에 닿지 않았다
+    away: bool,
 }
 
 /// `default` 폴더의 `location.json` 이 가리키는 자리를 정한다 — 닿지 않거나 다른 사용자 표시면 `default` 로 돌아가고 경고를 남긴다.
@@ -236,10 +238,12 @@ struct Resolved {
 fn resolve_under(default: &Path, claim: bool) -> Resolved {
     let mut root = default.to_path_buf();
     let mut warn = String::new();
+    let mut away = false;
     let chosen = read_location_at(&default.join(LOCATION_FILE));
     if !chosen.is_empty() {
         let chosen_path = PathBuf::from(&chosen);
         if !dir_reachable(&chosen_path, LOCATION_TIMEOUT) {
+            away = true;
             warn = format!("지정한 저장 위치에 접근할 수 없어 기본 자리를 임시로 씁니다: {} (기본: {})", chosen, default.display());
         } else {
             let st = owner::check(&chosen_path);
@@ -253,7 +257,7 @@ fn resolve_under(default: &Path, claim: bool) -> Resolved {
             }
         }
     }
-    Resolved { root, warn, chosen: if chosen.is_empty() { None } else { Some(chosen) } }
+    Resolved { root, warn, chosen: if chosen.is_empty() { None } else { Some(chosen) }, away }
 }
 
 /// 허브가 쓰던 옛 사용자 자리(ErgoDesigner 가 한 볼트로 모으기 전, R0739) — `%APPDATA%\ErgoHub` 또는 `location.json` 이 가리키는 닿는 폴더. **읽기만** 한다:
@@ -634,7 +638,7 @@ mod tests {
         assert_eq!(default_root(), appdata.join("ErgoHub"));
         assert_eq!(local_root(), td.path().join("Local").join("ErgoHub"));
         assert_eq!(drawbom_root(), appdata.join("DrawBOM"));
-        assert_eq!(drawbom_effective_root(), (appdata.join("DrawBOM"), None));
+        assert_eq!(drawbom_effective_root(), (appdata.join("DrawBOM"), None, false));
         assert_eq!(user_root().unwrap(), appdata.join("ErgoHub"));
         assert!(!appdata.join("DrawBOM").exists(), "옛 자리는 만들지 않는다");
         assert_eq!((PORTABLE_DATA, DRAWBOM_PORTABLE_DATA), ("ErgoHub_data", "DrawBOM_data"));

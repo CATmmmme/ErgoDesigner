@@ -68,7 +68,7 @@ const T30: Duration = Duration::from_secs(30);
 const T3: Duration = Duration::from_secs(3);
 
 /// 탭이 부를 수 있는지 보는 명령들. 허용 여부는 ACL 거절 글("not allowed")이 있나로만 가른다 — 허용된 명령이 인자 오류로 실패하는 것은 허용이다.
-const PROBES: [&str; 57] = [
+const PROBES: [&str; 58] = [
     "shell_tabs",
     "shell_switch_tab",
     "shell_status",
@@ -92,6 +92,7 @@ const PROBES: [&str; 57] = [
     "vault_use_note",
     "vault_report",
     "vault_current",
+    "drawbom_import_state", // 예약(`drawbom_import_request`)은 인자 없이 불러도 몸체가 돌아 여기 넣지 않는다
     "ergo_settings_import",
     "ergo_settings_set",
     "sync_state",
@@ -1307,7 +1308,7 @@ pub fn run(app: AppHandle, opts: Opts, t_main: Instant) {
             "tab-hub" => &["plugin:hub|app_info", "plugin:hub|float_actions_take", "plugin:hub|float_tab_front", "plugin:hub|float_can_open", "plugin:hub|float_tab_list", "plugin:hub|float_toolbox_open", "plugin:hub|float_tab_open", "plugin:hub|float_tab_forget", "plugin:hub|float_flush_all", "plugin:hub|float_task_edit", "plugin:hub|float_clock_set_on", "plugin:hub|float_meeting_open", "ergo_open", "ergo_link_of", "ergo_sense_doc"],
             // 자기 업데이트 명령(껍데기 update_*)은 설정 탭만(R0714 3차)
             // 패드 폴더 설정(`pad_folder_*`)도 설정 탭만(src/pad_folder.rs) — 시험은 아래 `set_probing` 으로 [고르기]·[지우기] 가 대화 상자도 변경도 없이 돌아오게 해 둔다
-            "tab-settings" => &["update_state", "pad_folder_state", "pad_folder_pick", "pad_folder_clear", "vault_state", "vault_pick", "vault_clear", "vault_use_note", "sync_state", "sync_connect", "sync_set", "prefs_state", "prefs_set", "app_settings_state", "app_settings_open", "app_setting_set", "palette_run"], // 앱별 설정 한 틀 셋(R0746 나2 2단계: 인자 없이 부르면 몸체 앞에서 거절) · 설정 탭 [화면·창] 두 줄(R0746 가5)·디자이너 동기화(R0739 4b)·한 볼트 설정(R0739)도 설정 탭만(나머지 sync_* 셋은 인자 없이 불러 몸체가 돌기 때문에 표에 넣지 않는다 — 권한 파일은 시험 `sync_commands_are_registered_everywhere` 가 본다) — [고르기]·[지우기] 는 set_probing 으로 아무것도 안 바꾼다
+            "tab-settings" => &["update_state", "pad_folder_state", "pad_folder_pick", "pad_folder_clear", "vault_state", "vault_pick", "vault_clear", "vault_use_note", "drawbom_import_state", "sync_state", "sync_connect", "sync_set", "prefs_state", "prefs_set", "app_settings_state", "app_settings_open", "app_setting_set", "palette_run"], // 앱별 설정 한 틀 셋(R0746 나2 2단계: 인자 없이 부르면 몸체 앞에서 거절) · 설정 탭 [화면·창] 두 줄(R0746 가5)·디자이너 동기화(R0739 4b)·한 볼트 설정(R0739)도 설정 탭만(나머지 sync_* 셋은 인자 없이 불러 몸체가 돌기 때문에 표에 넣지 않는다 — 권한 파일은 시험 `sync_commands_are_registered_everywhere` 가 본다) — [고르기]·[지우기] 는 set_probing 으로 아무것도 안 바꾼다
             // 한 곳에서 찾기(R0726 3단계): 찾기 명령 둘은 찾기 탭만, 결과 열기(`ergo_open`)도 받는다. 링크 복사·미리보기·다른 껍데기 명령은 없다(사내 결과가 PC 밖으로 나가는 길을 두지 않는다). 인자 없이 불러 인자 오류로 끝나는 것이 '허용'(`ergo_search_back` 은 찾기 탭이 안 보이는 때라 아무것도 안 한다)
             "tab-search" => &["ergo_open", "ergo_search", "ergo_search_back"],
             // 명령 팔레트(R0746 나3): 목록 읽기·알린 명령 고르기·Esc — 다른 껍데기 명령은 없다

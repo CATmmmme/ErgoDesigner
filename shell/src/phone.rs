@@ -110,7 +110,7 @@ fn vault_report() -> String {
 
 // ---- 패드 문서 -----------------------------------------------------------------------------------
 
-/// 패드 폴더 안 문서(`.odpad`·`.odboard`·`.mdproj`)를 최근 수정 순으로 — 데스크톱 `links::recent_pad_docs` 와 같은 훑기(`pad_docs::scan`)·같은 답 꼴 `{folder_set, docs:[{name, rel, uri, modified, kind}], total}`.
+/// 패드 폴더 안 문서(`.odboard`·`.mdproj`)를 최근 수정 순으로 — 데스크톱 `links::recent_pad_docs` 와 같은 훑기(`pad_docs::scan`)·같은 답 꼴 `{folder_set, docs:[{name, rel, uri, modified, kind}], total}`.
 /// 폴더가 아직 없으면(첫 저장 전) 빈 목록.
 pub fn recent_pad_docs(folder: &Path, limit: usize) -> Value {
     let found = pad_docs::scan(folder);

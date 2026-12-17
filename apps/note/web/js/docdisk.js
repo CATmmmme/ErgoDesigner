@@ -130,11 +130,9 @@ export function openSession({ vault, id, docs, index, ui, timers, lib }) {
     }
     const tried = new Map();
     // 저장 도중 새로 입력한 판도 처리한다. 같은 판의 지속 실패는 무한 반복하지 않는다.
-    while (!hold) {
-      const paths = [...docs].filter(([p, d]) => d.dirty && (!tried.has(p) || tried.get(p) !== d.text));
-      if (!paths.length) break;
-      for (const [p, d] of paths) { tried.set(p, d.text); await save(p, { force }); }
-    }
+    const fresh = () => (hold ? [] : [...docs].filter(([p, d]) => d.dirty && (!tried.has(p) || tried.get(p) !== d.text)));
+    const saveFresh = async () => { for (let paths; (paths = fresh()).length;) for (const [p, d] of paths) { tried.set(p, d.text); await save(p, { force }); } };
+    await saveFresh();
     await Promise.all(mine());
     // 저장하는 사이 알려진 바깥 변경(보류)은 닫기 전에 마저 읽어 푼다
     for (let i = 0; i < 3 && !hold && [...docs.values()].some((d) => d.hold && !d.hold.busy); i++) {
@@ -143,7 +141,9 @@ export function openSession({ vault, id, docs, index, ui, timers, lib }) {
       for (const [p, d] of [...docs]) if (d.dirty) await save(p, { force });
       await Promise.all(mine());
     }
-    const layoutSaved = await ui.flushLayout();
+    let layoutSaved = await ui.flushLayout();
+    // 배치를 쓰는 사이 친 글도 마저 저장한다 — 저장 실패로 잘못 보고 확인 창을 띄우던 것(새 노트 제목을 치고 바로 본문을 칠 때)
+    while (layoutSaved && fresh().length) { await saveFresh(); layoutSaved = await ui.flushLayout(); }
     return layoutSaved && ![...docs.values()].some((d) => d.dirty);
   }
 

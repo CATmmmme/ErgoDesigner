@@ -7,7 +7,7 @@ import { mountAppSettings } from "../ui/appsettings.js";
 import { mountSync } from "../ui/syncpanel.js";
 const $ = (id) => document.getElementById(id);
 const invoke = (cmd, args) => window.__ergo.invoke(cmd, args);
-let found = null; // {version, path}
+let found = null; // {version, path, same} — same: 지금과 같은 판(다시 설치)
 const progress = (text) => { $("status").textContent = text || ""; };
 /** 끝난 일의 알림 — 진행 줄은 비우고 토스트로 알린다. level: info|ok|error */
 const tell = (text, level = "info") => { progress(""); toast(text, { level }); };
@@ -17,7 +17,12 @@ const sync = mountSync({ $, invoke, tell, progress });
 function showFound(f) {
   found = f && f.version ? f : null;
   $("found").hidden = !found;
-  if (found) $("found-text").textContent = `새 판 ${found.version} 가 있습니다 — 업데이트하면 앱이 잠시 꺼졌다가 새 판으로 다시 열립니다. 노트에 저장 안 된 글이 있으면 업데이트하지 않습니다.`;
+  if (!found) return;
+  $("found-text").textContent = found.same
+    ? `지금 쓰는 판(${found.version})이 가장 높은 판입니다 — 다시 설치하면 앱이 잠시 꺼졌다가 다시 열립니다. 노트에 저장 안 된 글이 있으면 설치하지 않습니다.`
+    : `새 판 ${found.version} 가 있습니다 — 업데이트하면 앱이 잠시 꺼졌다가 새 판으로 다시 열립니다. 노트에 저장 안 된 글이 있으면 업데이트하지 않습니다.`;
+  $("apply").textContent = found.same ? "다시 설치" : "업데이트";
+  $("skip").hidden = !!found.same;
 }
 
 function render(st) {
@@ -38,7 +43,7 @@ function render(st) {
   showFound(st.pending);
 }
 
-async function refresh() { render(await invoke("update_state")); await refreshVault(); await refreshPrefs(); await refreshPad(); await sync.refresh(); await refreshApps(); }
+async function refresh() { render(await invoke("update_state")); await refreshVault(); await refreshPrefs(); await refreshPad(); await sync.refresh(); await refreshApps(); refreshDrawbom().catch(() => {}); /* 기다리지 않는다 — DrawBOM 폴더가 느릴 수 있다 */ }
 
 // 한 볼트(R0739, src/vault.rs) — 정한 볼트(saved)와 쓰는 볼트(active)가 다르면 '다음에 켤 때 적용'이다. 복사 기록·경고·노트가 연 다른 볼트로 바꾸기를 보인다.
 const AREA = { hub: "허브", "pad-data": "패드 자료", "pad-docs": "패드 문서", "settings-designer": "디자이너 설정", "settings-note": "노트 설정", "settings-pad": "패드 설정" };
@@ -75,6 +80,25 @@ $("vault-clear").addEventListener("click", async () => {
 });
 $("vault-switch").addEventListener("click", async () => {
   try { renderVault(await invoke("vault_use_note")); await refreshPad(); tell("노트가 연 볼트로 바꿨습니다 — 다음에 켤 때 적용돼요", "ok"); } catch (e) { tell(String(e), "error"); }
+});
+
+// DrawBOM 자료 가져오기(허브 core migrate/import.rs) — 누르면 예약만 하고, 합치기는 다음에 켤 때 허브가 자료를 읽기 전에 한다. DrawBOM 자료도 지난 결과도 없으면 구역을 감춘다. 예약한 뒤 허브 자리가 바뀌었으면(moved) 다시 눌러 지금 자리로 예약한다.
+function renderDrawbom(st) {
+  const why = st?.requested && !st.moved ? "다음에 켤 때 가져와요." : st?.available ? "" : st?.away ? "DrawBOM 저장 위치에 지금 닿지 않아요." : "이 PC 에 DrawBOM 자료가 없어요.";
+  $("drawbom-section").hidden = !(st?.available || st?.away || st?.requested || st?.text);
+  $("drawbom-import").disabled = !!why;
+  $("drawbom-ask").hidden = true;
+  const text = [why, st?.text && `지난 결과(${st.time}): ${st.text}`].filter(Boolean).join(" ");
+  $("drawbom-note").hidden = !text;
+  $("drawbom-note").textContent = text;
+}
+async function refreshDrawbom() { renderDrawbom(await invoke("drawbom_import_state")); }
+$("drawbom-import").addEventListener("click", () => { $("drawbom-ask").hidden = false; $("drawbom-yes").focus(); });
+$("drawbom-no").addEventListener("click", () => { $("drawbom-ask").hidden = true; $("drawbom-import").focus(); });
+$("drawbom-yes").addEventListener("click", async () => {
+  $("drawbom-yes").disabled = true;
+  try { renderDrawbom(await invoke("drawbom_import_request")); tell("다음에 켤 때 DrawBOM 자료를 가져와요", "ok"); } catch (e) { tell(String(e), "error"); }
+  $("drawbom-yes").disabled = false;
 });
 
 // 화면·창(R0746 가5, src/prefs.rs) — 패드 설명 줄은 앱별 설정 한 틀(아래 '앱별 설정')로 갔다. 테마는 공유 색 파일, 'X 누르면 트레이로'는 허브 설정 ui.tray_close 한 칸(허브 [창·알림]과 같은 값), 노트·패드 탭 보이기는 이 PC 의 shell-state.json(막대에는 바로, 만들지 않는 것은 다음 시작부터).
@@ -142,7 +166,7 @@ $("check").addEventListener("click", async () => {
     const res = r.result;
     const ignored = res.ignored && res.ignored.length ? ` (무시한 zip ${res.ignored.length}개: ${res.ignored.map((x) => x[0]).join(", ")})` : "";
     tell(res.message + ignored, res.status === "error" ? "error" : res.status === "new" ? "ok" : "info");
-    showFound(res.status === "new" || res.status === "same" ? { version: res.version, path: res.path } : null);
+    showFound(res.status === "new" || res.status === "same" ? { version: res.version, path: res.path, same: res.status === "same" } : null);
     $("last").textContent = r.last_text || $("last").textContent;
   } catch (e) { tell(String(e), "error"); }
   $("check").disabled = false;
@@ -151,7 +175,7 @@ $("apply").addEventListener("click", async () => {
   if (!found) return;
   $("apply").disabled = true;
   progress(found.path.startsWith("https://") ? "인터넷에서 받아 검증하는 중… (몇 분 걸릴 수 있습니다)" : "받아서 검증하는 중… (수십 초 걸릴 수 있습니다)");
-  try { await invoke("update_apply", { path: found.path, version: found.version }); tell("앱이 곧 꺼졌다가 새 판으로 다시 열립니다…"); }
+  try { await invoke("update_apply", { path: found.path, version: found.version }); tell("앱이 곧 꺼졌다가 다시 열립니다…"); }
   catch (e) { tell(String(e), "error"); $("apply").disabled = false; }
 });
 $("skip").addEventListener("click", async () => {

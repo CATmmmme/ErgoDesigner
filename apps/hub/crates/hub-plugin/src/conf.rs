@@ -371,6 +371,8 @@ pub fn update_folder_of(path: String) -> String {
 
 /// 시작 때 이전한 결과 알림(화면이 한 번 가져간다)
 static MIGRATION: Mutex<Option<M::Notice>> = Mutex::new(None);
+/// 이번 실행의 첫 복사가 실패했나
+static SPLIT_FAILED: AtomicBool = AtomicBool::new(false);
 
 /// 자료를 읽거나 쓰기 전에 한 번 — ① 처음이면 DrawBOM 자료를 허브 전용 자리로 복사한다(R0688). 실패하면 빈 자리로 시작하지 않는다
 /// ② 첫 실행이면 옛 MDesign 자료·바로가기를 옮긴다(시연판은 안 옮김). 설정을 읽는 `AppState::load()` 보다 먼저 돌아야 옮긴 값이 첫 화면에 보인다.
@@ -382,7 +384,15 @@ pub fn startup_data() -> Result<Result<(), M::split::Skip>, String> {
         // 자료를 읽거나 쓰기 전에 — 처음이면 DrawBOM 자료를 허브 전용 자리로 복사해 온다(R0688). 실패하면 빈 자리로 시작하지 않는다
         let split = split_from_drawbom()?;
         #[cfg(desktop)]
-        migrate_old_mdesign();
+        {
+            // 설정 탭에서 예약한 DrawBOM 자료 합치기 — 지난번에 끊긴 흔적을 못 되돌리면 시작하지 않는다
+            if let Some(n) = M::import::run_if_requested()? {
+                if let Ok(mut g) = MIGRATION.lock() {
+                    *g = Some(n);
+                }
+            }
+            migrate_old_mdesign();
+        }
         Ok(split)
     })
     .clone()
@@ -406,11 +416,27 @@ fn migrate_old_mdesign() {
 
 /// 첫 실행이면 옛 DrawBOM 의 자료를 허브 전용 자리로 복사한다(`migrate::split`, 설계도 2절). 복사했으면 상태줄 알림을 남긴다. 실패는 한국어 글 — 새 자리는 생기지 않는다.
 pub fn split_from_drawbom() -> Result<Result<(), M::split::Skip>, String> {
-    Ok(M::split::run_if_needed()?.map(|rep| {
+    let res = M::split::run_if_needed().inspect_err(|_| SPLIT_FAILED.store(true, Ordering::SeqCst))?;
+    Ok(res.map(|rep| {
         if let Ok(mut g) = MIGRATION.lock() {
             *g = Some(M::Notice { kind: "status".into(), level: "ok".into(), text: rep.notice_text() });
         }
     }))
+}
+
+/// 첫 복사가 실패해 허브가 안 열렸나 — 실패 화면이 [DrawBOM 자료 없이 시작] 을 보일지 정한다(합치기를 못 되돌린 실패에는 안 보인다)
+#[tauri::command]
+pub fn conf_split_failed() -> bool {
+    SPLIT_FAILED.load(Ordering::SeqCst)
+}
+
+/// [DrawBOM 자료 없이 시작] — 다음에 켤 때부터 첫 복사 없이 빈 허브로 시작한다
+#[tauri::command(async)] // DrawBOM 저장 위치(네트워크일 수 있다)를 본다
+pub fn conf_start_empty() -> Result<(), String> {
+    if !conf_split_failed() {
+        return Err("첫 복사가 실패했을 때만 쓸 수 있습니다".into());
+    }
+    M::split::choose_empty()
 }
 
 /// 시작 때 옛 자료를 옮겼으면 알림 `{kind:"modal"|"status", level, text}`, 아니면 null — 한 번만 돌려준다
@@ -799,6 +825,8 @@ pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static 
         feedback_startup,
         feedback_hint_done,
         conf_migration,
+        conf_split_failed,
+        conf_start_empty,
         conf_tools,
         conf_export_name,
         conf_export,

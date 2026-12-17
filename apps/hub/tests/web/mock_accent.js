@@ -11,10 +11,11 @@
   let color = location.search.includes("pink") ? PINK : DEFAULT; // ?pink = 이미 분홍으로 저장돼 있는 채로 시작
   let theme = location.search.includes("theme=light") ? "light" : "dark";
   let look = (window.__looks || {})[new URLSearchParams(location.search).get("look")] || null; // ?look=cad = 설정 ui.look 이 켜진 채로 시작(값은 tests/fixtures/drawbom_look.json)
+  const moved = look; // DrawBOM 에서 넘어온 PC 의 색 — 있으면 앱이 `drawbom: true` 로 알린다
   const cur = () => {
-    if (!look) return { ...color, theme };
+    if (!look) return { ...color, theme, drawbom: !!moved };
     const v = look.vars, [hi, b, lo] = [v["--acc-hi"], v["--acc-mid"], v["--acc-lo"]];
-    return { ...color, theme: look.theme, is_default: false, b, acc_hi: hi, acc_lo: lo, icon_svg: SVG(hi, b, lo).replace(".24", look.theme === "light" ? ".18" : ".24"), vars: v };
+    return { ...color, theme: look.theme, is_default: false, b, acc_hi: hi, acc_lo: lo, icon_svg: SVG(hi, b, lo).replace(".24", look.theme === "light" ? ".18" : ".24"), vars: v, drawbom: true };
   };
   window.__acc = [];
   window.__accTheme = [];
@@ -33,6 +34,7 @@
   }
   M.handlers.app_theme_set = ({ theme: t }) => {
     window.__accTheme.push(t);
+    if (t === "drawbom" && moved) { look = moved; return cur(); }
     if (t !== "dark" && t !== "light") throw `모르는 테마입니다(${t}) — dark 또는 light`;
     if (location.search.includes("themefail")) throw "색 파일을 쓰지 못했습니다 — 모의 실패";
     theme = t;

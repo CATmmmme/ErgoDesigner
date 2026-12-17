@@ -72,10 +72,10 @@ impl Options {
     }
 }
 
-/// 자료를 준비하지 못한 까닭(탭 안에서 `app_info` 가 그대로 돌려준다)
+/// 자료를 준비하지 못한 까닭(탭 안에서 `app_info` 가 그대로 돌려준다). 이 실행은 허브 자리에 쓰지 않는다 — 파일이 생기면 다음 실행이 첫 복사를 건너뛴다
 static STARTUP_ERROR: OnceLock<String> = OnceLock::new();
 
-pub(crate) fn startup_error() -> Option<String> {
+pub fn startup_error() -> Option<String> {
     STARTUP_ERROR.get().cloned()
 }
 

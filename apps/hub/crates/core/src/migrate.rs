@@ -18,6 +18,7 @@
 //! 옮기지 않은 것(원본과 다른 점): DrawBOM_filer 전용 `migrate_drawing_index`·`needs_drawing_index_migration`(이 판은 DrawBOM 하나다).
 //! 첫 이전은 filer 가 남긴 표식(`migrated_drawing_index_from_mdesign.json`)이 있으면 옛 규칙을 다시 덮지 않는 규칙만 그대로 지킨다.
 
+pub mod import;
 pub mod location;
 pub mod split;
 

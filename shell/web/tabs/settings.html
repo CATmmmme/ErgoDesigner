@@ -24,6 +24,16 @@
     <p id="vault-warn" class="note bad" hidden></p>
     <p class="row"><button id="vault-switch" type="button" hidden></button></p>
   </section>
+  <section id="drawbom-section" aria-labelledby="drawbom-h" data-cat="data" hidden>
+    <h2 id="drawbom-h">DrawBOM 자료</h2>
+    <p class="muted">DrawBOM 의 할 일·메모·일정·회의·바로가기를 허브에 합쳐요. DrawBOM 자료는 그대로 둬요.</p>
+    <p class="row"><button id="drawbom-import" type="button">DrawBOM 자료 가져오기</button></p>
+    <div id="drawbom-ask" class="note" hidden>
+      <p>다음에 켤 때 허브 자료를 백업하고 합쳐요. 허브에 있던 것은 그대로 두고, 설정은 허브에서 바꾸지 않은 것만 DrawBOM 값으로 채워요.</p>
+      <p class="row"><button id="drawbom-yes" type="button" class="primary">가져오기</button><button id="drawbom-no" type="button">취소</button></p>
+    </div>
+    <p id="drawbom-note" class="muted" role="status" hidden></p>
+  </section>
   <section aria-labelledby="look-h" data-cat="look">
     <h2 id="look-h">화면·창</h2>
     <fieldset class="areas" role="radiogroup" aria-labelledby="theme-l">
@@ -33,7 +43,8 @@
     </fieldset>
     <label class="check"><input id="tray-close" type="checkbox"> 창의 X 를 누르면 끝내지 않고 트레이로 보내기</label>
     <p id="tray-note" class="muted" hidden>지금은 트레이 아이콘을 올리지 못해서 X 를 누르면 바로 끝나요.</p>
-    <label class="check"><input id="tab-note" type="checkbox"> 노트 탭 보이기</label>
+    <label class="check"><input id="tab-note" type="checkbox" aria-describedby="tab-note-help"> 노트 탭 보이기</label>
+    <p id="tab-note-help" class="muted">노트를 끄면 다음에 켤 때부터 노트 파일 동기화도 멈춰요.</p>
     <label class="check"><input id="tab-pad" type="checkbox"> 패드 탭 보이기</label>
   </section>
   <div class="app-holder" id="app-note" data-app="note"></div>

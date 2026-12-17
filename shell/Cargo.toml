@@ -1,6 +1,6 @@
 [package]
 name = "ergo-designer"
-version = "0.1.3"
+version = "0.1.4"
 description = "ErgoDesigner 껍데기 — 창 하나에 탭마다 웹뷰(탭 방식 A)"
 edition = "2021"
 publish = false

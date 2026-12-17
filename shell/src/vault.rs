@@ -12,6 +12,7 @@
 //!   볼트가 없으면(처음) 옛 자리를 그대로 쓴다. 자료가 사라져 보이는 일이 없게.
 //! - 시험 인자 `--hub-data` 는 허브를, `--pad-data` 는 패드 자료를 볼트로 옮기지 않는다(진짜 자료·시험 자료 분리). `--vault-dir <폴더>` 는 저장값보다 앞선 시험용 볼트(저장·바꾸기 거절).
 //! - 노트가 연 PC 폴더 볼트를 `vault_report` 로 알리면 볼트가 아직 없을 때 그 폴더가 볼트가 된다(노트의 마지막 볼트를 그대로 올린다 — 동기화 등록이 따라온다). 다르면 설정 탭이 바꾸자고 권한다.
+//!   허브 자료를 준비하지 못한 실행(DrawBOM 첫 복사 실패 등)에서는 정하지 않고 미룬다([`takes_note_folder`]).
 //! - OneDrive·네트워크 폴더는 막지 않고 경고만 한다.
 use crate::vault_record::{record_path, unix_now, write_record, RECORD_LOCK};
 pub use crate::vault_record::{read_record, record_import, record_put, same_path, try_read_record, ERGO_DIR, FROM_SYNC};
@@ -744,6 +745,11 @@ pub fn vault_use_note(app: AppHandle) -> Result<Value, String> {
     Ok(state_json(&app))
 }
 
+/// 노트가 연 폴더를 묻지 않고 볼트로 정하나 — 볼트가 아직 없을 때만. 허브 자료를 준비하지 못한 실행(`hub_failed`)이면 미룬다: 볼트가 정해지면 다음 실행이 DrawBOM 첫 복사를 건너뛴다 [사용자 2026-12-17]
+fn takes_note_folder(saved: Option<&Path>, active: Option<&Path>, forced: bool, hub_failed: bool, p: &Path) -> bool {
+    saved.is_none() && active.is_none() && !forced && !hub_failed && p.is_absolute() && p.is_dir()
+}
+
 /// 노트가 PC 폴더 볼트를 열었음을 알린다. 볼트가 아직 없으면 그 폴더가 볼트가 된다(다음에 켤 때 적용). 알림으로 보일 한 줄(없으면 빈 글)을 돌려준다.
 #[tauri::command]
 pub fn vault_report(app: AppHandle, path: String, name: String) -> Result<String, String> {
@@ -754,7 +760,7 @@ pub fn vault_report(app: AppHandle, path: String, name: String) -> Result<String
     let p = PathBuf::from(&path);
     *v.note.lock().unwrap_or_else(|e| e.into_inner()) = Some((p.clone(), name));
     let mut say = Vec::new();
-    if v.saved().is_none() && !v.forced && v.active.is_none() && p.is_absolute() && p.is_dir() {
+    if takes_note_folder(v.saved().as_deref(), v.active.as_deref(), v.forced, ergo_hub_plugin::startup_error().is_some(), &p) {
         commit(&app, Some(p.clone()))?;
         say.push(format!("이 폴더를 디자이너의 한 볼트로 삼았어요 — 다음에 켤 때 패드·허브 자료를 여기로 모아요(옛 자리는 지우지 않고 복사만 해요).{}", location_warning(&p).map(|w| format!(" {w}")).unwrap_or_default()));
     } else if v.saved().or_else(|| v.active.clone()).is_some_and(|s| same_path(&s, &p)) {
@@ -1008,6 +1014,26 @@ mod tests {
         assert!(location_warning(Path::new(r"\\서버\공유\볼트")).unwrap().contains("네트워크"));
         assert!(location_warning(Path::new("/home/나/노트")).is_none());
         assert!(location_warning(Path::new(r"D:\볼트")).is_none());
+    }
+
+    #[test]
+    fn golden_the_folder_opened_in_the_note_becomes_the_vault() {
+        let t = tempfile::tempdir().unwrap();
+        assert!(takes_note_folder(None, None, false, false, t.path()));
+    }
+
+    #[test]
+    fn regression_a_failed_first_copy_puts_off_the_vault() {
+        let t = tempfile::tempdir().unwrap();
+        assert!(!takes_note_folder(None, None, false, true, t.path()), "다음 실행이 첫 복사를 다시 해야 한다");
+    }
+
+    #[test]
+    fn edge_a_chosen_vault_or_a_missing_folder_is_left_alone() {
+        let t = tempfile::tempdir().unwrap();
+        let d = t.path();
+        assert!(!takes_note_folder(Some(d), None, false, false, d) && !takes_note_folder(None, Some(d), false, false, d));
+        assert!(!takes_note_folder(None, None, true, false, d) && !takes_note_folder(None, None, false, false, &d.join("없음")));
     }
 
     #[test]

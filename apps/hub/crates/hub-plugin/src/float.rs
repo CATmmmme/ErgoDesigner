@@ -601,6 +601,10 @@ pub fn float_flush_done(win: WebviewWindow, fs: State<FloatState>, id: u64, erro
 // ---- 앱 시작 복원·[플로팅 모두 끄기]·[플로팅 다시 띄우기](원본 머리 줄 [플로팅] 1.8.0)
 
 fn control_path() -> Result<std::path::PathBuf, String> {
+    // 트레이의 [플로팅 모두 끄기]·[다시 띄우기] 도 이 길로 허브 자리에 쓴다
+    if let Some(why) = crate::startup_error() {
+        return Err(format!("허브 자료를 준비하지 못했습니다: {why}"));
+    }
     control::control_path().map_err(|e| format!("자료 폴더를 열지 못했습니다 — {e}"))
 }
 

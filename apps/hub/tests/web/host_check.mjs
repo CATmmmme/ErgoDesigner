@@ -140,6 +140,30 @@ try {
   check("저장 위치(볼트가 정함): 안내 한 줄 + 지금 위치만, 고르기·옮기기 입구가 없음", /자리는 디자이너 볼트가 정해요/.test(forced.text) && !forced.btns.some((b) => /고르기|기본 자리|옮기기|쓰기/.test(b)) && forced.btns.includes("지금 위치 열기"), JSON.stringify(forced));
   await A.shot("host-embedded-location-forced");
   check("설정 창 남은 쪽에 'ErgoLauncher' 문구가 없음(R0746 가1)", launcherLeft.length === 0, launcherLeft.join());
+
+  // ───────── 4. 첫 복사가 실패해 안 열린 화면 — [DrawBOM 자료 없이 시작]
+  const failScreen = async (query) => {
+    await A.send("Page.navigate", { url: `${T.base}?startfail=${encodeURIComponent("복사하지 못했습니다 — 까닭\n\n둘째 줄")}${query}` });
+    await A.waitFor("document.body && document.body.textContent.includes('시작하지 못했습니다')", 8000);
+    await sleep(300);
+  };
+  const seen = () => ev("({ text: document.body.innerText, btns: [...document.querySelectorAll('button')].map((b) => b.textContent), off: document.querySelector('button')?.disabled, asked: window.__conf.startEmpty })");
+  await failScreen("&splitfail");
+  const first = await seen();
+  check("golden_ 실패 화면: 까닭이 줄을 나눠 보이고 그 아래 [DrawBOM 자료 없이 시작] 하나", /까닭\n+둘째 줄/.test(first.text) && first.btns.join() === "DrawBOM 자료 없이 시작" && first.asked === 0, JSON.stringify(first));
+  await A.shot("host-start-failed");
+  await ev("window.__conf.startEmptyFail = '고른 것을 적지 못했습니다'");
+  await A.clickText("button", "DrawBOM 자료 없이 시작"); await sleep(200);
+  const bad1 = await seen();
+  check("edge_ 적지 못하면 까닭을 보이고 다시 누를 수 있음", bad1.text.includes("고른 것을 적지 못했습니다") && bad1.off === false && !bad1.text.includes("빈 허브로"), JSON.stringify(bad1));
+  await ev("window.__conf.startEmptyFail = ''");
+  await A.clickText("button", "DrawBOM 자료 없이 시작"); await sleep(200);
+  const done = await seen();
+  check("golden_ 누르면 적고, 다시 켜는 법과 나중에 합치는 길을 알림", done.asked === 2 && done.off === true && /완전히 끝냈다가.*다시 켜면 빈 허브로/.test(done.text) && done.text.includes("[DrawBOM 자료 가져오기]"), JSON.stringify(done));
+  await A.shot("host-start-empty-chosen");
+  await failScreen("");
+  const other = await seen();
+  check("regression_ 첫 복사 실패가 아닌 까닭이면 단추가 없음", other.btns.length === 0 && other.text.includes("둘째 줄"), JSON.stringify(other));
 } catch (e) {
   check("시험 중 예외 없음", false, e.stack || e);
   try { await A.shot("host-error"); } catch { /* 무시 */ }

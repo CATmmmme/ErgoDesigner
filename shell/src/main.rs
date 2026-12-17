@@ -286,6 +286,8 @@ fn main() {
             vault::vault_use_note,
             vault::vault_report,
             vault::vault_current,
+            drawbom_switch::drawbom_import_state,
+            drawbom_switch::drawbom_import_request,
             vault_settings::ergo_settings_import,
             vault_settings::ergo_settings_set,
             sync::sync_state,

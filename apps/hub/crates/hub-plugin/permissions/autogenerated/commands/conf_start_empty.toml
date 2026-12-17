@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-conf-start-empty"
+description = "Enables the conf_start_empty command without any pre-configured scope."
+commands.allow = ["conf_start_empty"]
+
+[[permission]]
+identifier = "deny-conf-start-empty"
+description = "Denies the conf_start_empty command without any pre-configured scope."
+commands.deny = ["conf_start_empty"]

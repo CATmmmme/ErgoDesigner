@@ -102,15 +102,20 @@ fn clean(c: &Value) -> Option<Value> {
     Some(json!({ "id": id, "title": title, "key": text(c, "key") }))
 }
 
-/// 팔레트 탭이 읽는다: 갈 수 있는 탭(찾기·팔레트 제외)과 앱이 알린 명령
+/// 팔레트 탭이 읽는다: 갈 수 있는 탭(찾기·팔레트·꺼 둔 탭 제외)과 앱이 알린 명령
 #[tauri::command]
 pub fn palette_state(app: AppHandle) -> Value {
-    let shell = app.state::<Shell>();
-    let tabs: Vec<Value> = shell.tabs.iter().filter(|t| !tabs::is_panel(&t.id)).map(|t| json!({ "id": t.id, "title": t.title })).collect();
     let lists = LISTS.lock().unwrap_or_else(|e| e.into_inner());
+    listing(&app.state::<Shell>().tabs, &app.state::<crate::state::Persist>().tabs_off(), lists.as_ref())
+}
+
+/// 팔레트에 보일 것(순수) — 꺼 둔 탭(`off`)은 탭 이동도, 그 탭이 알린 명령도 뺀다
+fn listing(all: &[tabs::Tab], off: &[String], lists: Option<&HashMap<String, Vec<Value>>>) -> Value {
+    let on = || all.iter().filter(|t| !off.contains(&t.id));
+    let tabs: Vec<Value> = on().filter(|t| !tabs::is_panel(&t.id)).map(|t| json!({ "id": t.id, "title": t.title })).collect();
     let mut commands = vec![];
-    for t in shell.tabs.iter().filter(|t| ["note", "pad", "hub"].contains(&t.id.as_str())) {
-        for c in lists.as_ref().and_then(|m| m.get(&t.id)).into_iter().flatten() {
+    for t in on().filter(|t| ["note", "pad", "hub"].contains(&t.id.as_str())) {
+        for c in lists.and_then(|m| m.get(&t.id)).into_iter().flatten() {
             commands.push(json!({ "app": t.id, "app_title": t.title, "id": c["id"], "title": c["title"], "key": c["key"] }));
         }
     }
@@ -190,6 +195,23 @@ mod tests {
         assert_eq!(pad.len(), 2);
         assert_eq!(pad[0], json!({ "id": "new", "title": "새 문서", "key": "Ctrl+N" }));
         assert_eq!(pad[1]["title"].as_str().unwrap().chars().count(), MAX_TEXT);
+    }
+
+    /// 꺼 둔 탭은 이동 줄도, 그 탭이 열렸을 때 알린 명령도 안 보인다. 다른 탭은 그대로이고 다시 켜면 돌아온다
+    #[test]
+    fn golden_off_tabs_and_their_commands_are_not_listed() {
+        let conf: Value = serde_json::from_str(include_str!("../tabs.json")).unwrap();
+        let all: Vec<tabs::Tab> = serde_json::from_value(conf["tabs"].clone()).unwrap();
+        let lists: HashMap<String, Vec<Value>> = ["note", "pad", "hub"].map(|t| (t.to_owned(), vec![json!({ "id": "new", "title": "새로" })])).into();
+        let seen = |off: &[&str]| {
+            let v = listing(&all, &off.iter().map(|s| s.to_string()).collect::<Vec<_>>(), Some(&lists));
+            let ids = |list: &str, key: &str| v[list].as_array().unwrap().iter().map(|x| x[key].as_str().unwrap().to_owned()).collect::<Vec<_>>().join(" ");
+            (ids("tabs", "id"), ids("commands", "app"))
+        };
+        let want = |tabs: &str, apps: &str| (tabs.to_owned(), apps.to_owned());
+        assert_eq!(seen(&[]), want("note pad hub settings", "note pad hub"));
+        assert_eq!(seen(&["pad"]), want("note hub settings", "note hub"));
+        assert_eq!(seen(&["note", "pad"]), want("hub settings", "hub"));
     }
 
     /// 결함 찾기 5·13: 설정 문은 목록이 비었어도 탭을 옮기고 기다린다, 알린 적 없는 다른 명령은 거절, 기다리던 명령은 설정 명령이 올 때만 꺼내고 다른 탭으로 가면 버린다
