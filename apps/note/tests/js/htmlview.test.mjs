@@ -42,9 +42,6 @@ test("CSP: 본체 style-src 'self'·script-src·connect-src 는 그대로, frame
   assert.match(conf, /connect-src 'self' ipc: http:\/\/ipc\.localhost;/);
   assert.match(conf, /frame-src blob: http:\/\/asset\.localhost ergohtml: http:\/\/ergohtml\.localhost;/);
   assert.doesNotMatch(conf.replace("'wasm-unsafe-eval'", ""), /unsafe|\*/);
-  // 웹판 서버는 틀을 계속 막는다(그려 보기는 설치형만)
-  assert.match(read("sync_server.py"), /frame-src 'none'/);
-  assert.match(read("server/src/format.rs"), /frame-src 'none'/);
 });
 
 test("Rust 연결: 전용 주소 등록·토큰 명령 등록·읽기 전용 범위 확인(vault_root)", () => {

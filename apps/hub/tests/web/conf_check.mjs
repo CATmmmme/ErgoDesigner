@@ -200,11 +200,11 @@ const setVal = (sel, v, evt = "change") => ev(`(() => { const e = document.query
 const chkLabel = (text) => A.clickText(".dialog label.chk", text);
 const isChecked = (text) => ev(`(() => { const l = [...document.querySelectorAll('.dialog label.chk')].find((x) => x.textContent.includes(${JSON.stringify(text)})); return l ? l.querySelector('input').checked : null; })()`);
 const dialogCount = () => ev(`document.querySelectorAll('.dialog').length`);
-const PAGES_ORDER = ["내보내기·가져오기", "저장 위치", "업데이트", "창·알림", "시계", "태그", "할 일 동기화"];
+const PAGES_ORDER = ["내보내기·가져오기", "저장 위치", "업데이트", "창·알림", "시계", "태그"];
 
 await fresh();
 await openSet();
-check("설정 창: 왼쪽 쪽 목록이 원본 순서(내보내기·가져오기·저장 위치·업데이트·창·알림·시계·태그 + 할 일 동기화 R0688, 딥 테마 R0645 로 [테마] 쪽 뺌)", JSON.stringify(await ev(`[...document.querySelectorAll('.set-nav-i')].map((b) => b.textContent)`)) === JSON.stringify(PAGES_ORDER));
+check("설정 창: 왼쪽 쪽 목록이 원본 순서(내보내기·가져오기·저장 위치·업데이트·창·알림·시계·태그, 딥 테마 R0645 로 [테마] 쪽 뺌)", JSON.stringify(await ev(`[...document.querySelectorAll('.set-nav-i')].map((b) => b.textContent)`)) === JSON.stringify(PAGES_ORDER));
 check("처음 쪽은 [내보내기·가져오기] · 배경 조절 없음 · 값을 안 바꿨으면 단추는 [닫기] 하나", (await ev(`!document.querySelector('.bg-settings') && document.querySelector('.set-nav-i[aria-current="page"]').textContent === '내보내기·가져오기'`)) && JSON.stringify(await dialogBtns()) === JSON.stringify(["닫기"]), JSON.stringify(await dialogBtns()));
 await auditDialog("설정 창 첫 쪽"); await A.shot("conf-07-settings-first");
 await nav("업데이트"); await nav("내보내기·가져오기");
@@ -649,57 +649,6 @@ const dropOnTool = (files) => ev(`window.__emit('tauri://drag-drop', { paths: ${
   await ev(`window.__emit('tauri://drag-drop', { paths: ['C:/받은/ErgoHub-2.1.0.zip'], position: { x: ${Math.round(r.left + r.width / 2)}, y: ${Math.round(r.top + r.height / 2)} } })`); await sleep(400);
   check("끌어놓기 차례: BOM 검사 탭이 앞에 있어도 업데이트 zip 은 확인 창만(도구 경고 없음)", /업데이트합니다/.test(await dialogText()) && !/화면에서 쓸 수 없습니다/.test(await status()), await status());
   await press("취소"); await sleep(150);
-}
-
-// ════════════════════════════════════════════════════════════════════════
-//  할 일 동기화 쪽의 멈춤 상태(R0688 고침 — 자료 폴더 바뀜·한꺼번에 사라짐) — 안내·풀 길·확인 단추가 맞게 그려지는지
-// ════════════════════════════════════════════════════════════════════════
-{
-  const SYNC_OK = `{ configured: true, url: "https://server.example.ts.net:8792", auto: true, name: "사무실 PC", folder_changed: false, last: `;
-  const paneBtns = () => ev(`[...document.querySelectorAll('.set-pane button')].map((b) => b.textContent.trim())`);
-  await fresh();
-  await ev(`window.__conf.sync = ${SYNC_OK}{ at: 1795500000000, ok: false, halt: "mass_delete", error: "이 PC 에서 할 일 12개 중 12개가 한꺼번에 사라져 동기화를 멈췄어요.", report: {} } }`);
-  await openSet("sync");
-  const t1 = await paneText();
-  check("멈춤(한꺼번에 사라짐): 안내와 [지운 것이 맞아요 — 올리기] 단추가 보이고 '다시 연결' 안내는 없음", (await paneBtns()).includes("지운 것이 맞아요 — 올리기") && /한꺼번에 사라져/.test(t1) && !/다시 연결해 주세요/.test(t1), (await paneBtns()).join("|") + " / " + t1.slice(0, 200));
-  await auditDialog("할 일 동기화 — 한꺼번에 사라져 멈춤"); await A.shot("conf-sync-halt-mass-delete");
-  await A.clickText(".set-pane button", "지운 것이 맞아요 — 올리기"); await sleep(300);
-  check("[지운 것이 맞아요 — 올리기]: 명령이 한 번 불리고 멈춤 안내·단추가 사라짐", (await conf(`C.syncCalls.filter((c) => c[0] === 'confirm_deletes').length`)) === 1 && !(await paneBtns()).includes("지운 것이 맞아요 — 올리기") && !/한꺼번에 사라져/.test(await paneText()), (await paneBtns()).join("|"));
-  await esc(); await sleep(150);
-
-  await fresh();
-  await ev(`window.__conf.sync = { configured: true, url: "https://server.example.ts.net:8792", auto: true, name: "사무실 PC", folder_changed: true, last: { at: 1795500000000, ok: false, halt: "folder", error: "할 일 자료 폴더가 바뀌었어요", report: {} } }`);
-  await openSet("sync");
-  const t2 = await paneText();
-  check("멈춤(자료 폴더 바뀜): 풀 길 둘(저절로 이어짐·연결 끊고 다시 연결)을 알리고 확인 단추는 없음", /할 일 자료 폴더가 바뀌었어요/.test(t2) && /저절로 이어집니다/.test(t2) && /연결 끊기/.test(t2) && !(await paneBtns()).includes("지운 것이 맞아요 — 올리기"), t2.slice(0, 260));
-  check("멈춤(자료 폴더 바뀜): 다시 연결하는 길에는 '(충돌 …)' 사본이 생길 수 있다고 알림", /\(충돌 …\)/.test(t2) && /그사이 다른 기기에서 고친 할 일/.test(t2), t2.slice(0, 400));
-  await auditDialog("할 일 동기화 — 자료 폴더 바뀜 멈춤"); await A.shot("conf-sync-halt-folder");
-  await esc(); await sleep(150);
-
-  // 동기화가 길게 도는 동안 자동 동기화 스위치는 5초 뒤 실패한다(Rust 쪽 Busy) — 체크 상자를 원래 값으로 되돌리고 까닭을 보여 준다(R0688 2회차 고침 5)
-  await fresh();
-  await ev(`window.__conf.sync = ${SYNC_OK}{ at: 1795500000000, ok: true, halt: "", report: {} } }`);
-  await ev(`window.__conf.autoFail = "이미 동기화 중이에요. 끝난 뒤 다시 해 주세요."`);
-  await openSet("sync");
-  const box = () => ev(`document.querySelector('.set-pane .chk input').checked`);
-  check("자동 동기화 스위치: 처음엔 켜짐", (await box()) === true);
-  await ev(`document.querySelector('.set-pane .chk input').click()`); await sleep(300);
-  check("자동 동기화 스위치: 바꾸기가 실패하면 체크 상자가 원래 값(켜짐)으로 돌아오고 까닭이 보임", (await box()) === true && /이미 동기화 중이에요/.test(await paneText()) && /설정은 그대로/.test(await paneText()), `${await box()} / ${(await paneText()).slice(-200)}`);
-  await ev(`window.__conf.autoFail = ""`);
-  await ev(`document.querySelector('.set-pane .chk input').click()`); await sleep(300);
-  check("자동 동기화 스위치: 성공하면 바뀐 값이 남음", (await box()) === false && (await conf(`C.sync.auto`)) === false, String(await box()));
-  await esc(); await sleep(150);
-
-  // 앱이 다시 앞에 오면(visibilitychange) 앱 쪽에 한 번 맞추라고 알린다(검토 12)
-  await fresh();
-  const w0 = await ev(`window.__calls.filter((c) => c === 'todosync_wake').length`);
-  await ev(`document.dispatchEvent(new Event('visibilitychange'))`); await sleep(150);
-  check("앱이 다시 앞에 오면 todosync_wake 를 부름", (await ev(`window.__calls.filter((c) => c === 'todosync_wake').length`)) === w0 + 1, String(w0));
-  await fresh();
-  await ev(`window.__conf.sync = ${SYNC_OK}{ at: 1795500000000, ok: true, halt: "", report: {} } }`);
-  await openSet("sync");
-  check("동기화 쪽 안내: 단일 파일(보드 설정)의 진 쪽은 conflicts 폴더에 남는다고 알림", /conflicts 폴더/.test(await paneText()), (await paneText()).slice(0, 200));
-  await esc(); await sleep(150);
 }
 
 await T.finish();

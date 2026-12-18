@@ -32,7 +32,7 @@ export async function loadTypes() {
   loading = p;
   return p;
 }
-/** 다른 기기에서 동기화로 바뀌었을 수 있으니 다시 읽게(볼트를 바꿀 때도) */
+/** 바깥에서 바뀌었을 수 있으니 다시 읽게(볼트를 바꿀 때도) */
 export function forgetTypes() { cache = null; loading = null; gen++; }
 export const typesNow = () => (cache ? cache.types : {});
 

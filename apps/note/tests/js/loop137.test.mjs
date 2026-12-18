@@ -5,7 +5,6 @@ import { test, run, web, srcFn, srcCut } from "./harness.mjs";
 globalThis.document ??= { addEventListener() {} }; globalThis.window ??= { addEventListener() {} }; // fileview.js(decodeText)가 불러오는 ui.js 용
 const { decodeText } = await import(web("fileview.js"));
 const { mergeText } = await import(web("merge3.js"));
-const { conflictName, copyNamed, isBig } = await import(web("sync.js"));
 const { attachSession } = await import("./appsession.mjs");
 const src = (m) => readFileSync(new URL(web(m)), "utf8").replace(/\r\n/g, "\n");
 const app = src("app.js");
@@ -17,7 +16,7 @@ const tick = () => new Promise((r) => setTimeout(r, 0));
 const withSession = (S, toasts) => {
   const none = () => {};
   attachSession(S, cut(app, "const liveIndex = ", "function onDocChange"), { S, debounce: (f) => f, renderRight: none, HOME_PATH: "home.md", showTab: none, paneShowAll: none, toast: (m) => toasts.push(m), paneDocSync: none, paneMarkDirty: none, updateStatus: none,
-    scheduleAutoSync: none, afterNoteSaved: none, addSnapshot: async () => {}, renderSide: none, flushWorkspace: async () => true, mergeText, isBig, copyNamed, decodeText });
+    afterNoteSaved: none, addSnapshot: async () => {}, renderSide: none, flushWorkspace: async () => true, mergeText, decodeText });
 };
 
 // ---------- 1. 바깥 바뀜 다시 읽기가 기다리는 사이 친 본문을 덮지 않는다 ----------
@@ -41,29 +40,6 @@ test("1: reloadDoc — 읽는 사이 입력하면 새 입력 유지, 읽기 실�
     assert.equal(S.docs.get("n.md"), d);
     assert.equal(d.text, "NEW INPUT");
     assert.equal(d.dirty, true);
-  }
-});
-
-// ---------- 2. 옛 볼트 동기화 결과를 새 볼트 탭·문서에 쓰지 않는다 ----------
-test("2: syncNow — A 동기화가 B 로 바꾼 뒤 끝나도 B 탭·저장 안 된 문서 유지, 401 도 B 동기화 안 끔", async () => {
-  const { SyncError } = await import(web("sync.js"));
-  for (const outcome of ["ok", "401"]) {
-    let done, bad;
-    const S = { vault: "A", meta: { id: "t" }, sync: { sync: () => new Promise((r, j) => { done = r; bad = j; }) }, ws: { side: "files", tabs: [] }, docs: new Map(), index: { files: new Map() } };
-    withSession(S, []); // S.vault 를 바꾸면 옛 세션이 닫힌다(pullHook·hold 가 쓴다)
-    const c = { S, SyncError, WrongPasswordError: class extends Error {}, updateStatus() {}, flushAll: async () => {}, refreshFiles: async () => {}, reloadDoc: async () => {},
-      refreshEmbedsOf() {}, renderTabs() {}, renderFiles() {}, renderSync() {}, toast() {}, clearInterval() {} };
-    const sync = new Function("c", "with(c){" + fn("syncNow") + fn("pullHook") + ";return syncNow}")(c);
-    const p = sync(true);
-    await tick();
-    const bSync = { sync: async () => {} };
-    S.vault = "B"; S.sync = bSync; S.ws.tabs = [{ path: "same.md" }]; S.docs.set("same.md", { text: "B UNSAVED", dirty: true });
-    if (outcome === "ok") done({ pulled: [], merged: [], removed: ["same.md"], conflicts: [], undecryptable: [], skipped: [], pushed: [], deletedRemote: [] });
-    else bad(new SyncError("unauthorized", 401));
-    await p;
-    assert.equal(S.ws.tabs.length, 1);
-    assert.equal(S.docs.get("same.md")?.text, "B UNSAVED");
-    assert.equal(S.sync, bSync);
   }
 });
 
@@ -95,7 +71,7 @@ test("4: saveEditedImage — 원본 검사 사이 볼트를 바꿔도 B 에 쓰�
   const vault = (k, stat) => ({ stat, mkdir: async () => {}, read: async () => new Uint8Array([k === "A" ? 64 : 66]), write: async (p, b) => writes[k].push([p, ...b]) });
   const A = vault("A", () => new Promise((r) => { done = r; }));
   const S = { vault: A };
-  const c = { S, basename: (p) => p, uniquePath: async (v, p) => p, editedName: (p) => p, toast() {}, refreshFiles: async () => {}, scheduleAutoSync() {} };
+  const c = { S, basename: (p) => p, uniquePath: async (v, p) => p, editedName: (p) => p, toast() {}, refreshFiles: async () => {} };
   const save = new Function("c", "with(c){" + fn("saveEditedImage") + ";return saveEditedImage}")(c);
   const p = save("a.png", new Uint8Array([65]), { overwrite: true }, { mtime: 1, vault: A });
   S.vault = vault("B", async () => ({ mtime: 2 }));

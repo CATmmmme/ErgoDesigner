@@ -20,7 +20,7 @@ export const OWNER_COMMANDS = ["conf_restart"];
  *  본 화면은 이벤트를 직접 내보내지 않는다(`core:event:allow-emit` 없음) — `float:ws`·`float:action` 은 Rust 가 낸다 */
 export const TAB_FLOAT = ["float_clock_set_on", "float_meeting_open", "float_actions_take", "float_toolbox_open", "float_can_open", "float_tab_open", "float_tab_front", "float_tab_forget", "float_tab_list", "float_task_edit", "float_flush_all"];
 
-/** ErgoDesigner 같은 껍데기 안의 탭인가 — 껍데기가 모든 웹뷰에 `window.__ergo` 를 넣는다. 안드로이드·단독판·브라우저 시험은 false */
+/** ErgoDesigner 같은 껍데기 안의 탭인가 — 껍데기가 모든 웹뷰에 `window.__ergo` 를 넣는다. 단독판·브라우저 시험은 false */
 export const embedded = typeof window !== "undefined" && !!window.__ergo;
 
 export const isHost = (cmd) => HOST_COMMANDS.includes(cmd);

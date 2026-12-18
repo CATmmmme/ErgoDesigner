@@ -157,7 +157,7 @@ export async function openTaskDialog(app, { tid = null, defaults = {}, find = ""
     { text: "저장", pri: true, onClick: () => save() },
     { text: "취소", onClick: (c) => c() },
   ];
-  if (!isNew && o.linked && !app.mobile) buttons.push({ text: "회의 보기", onClick: (c) => { c(); app.gotoMeeting(o.meeting_id); } });
+  if (!isNew && o.linked) buttons.push({ text: "회의 보기", onClick: (c) => { c(); app.gotoMeeting(o.meeting_id); } });
   if (!isNew) buttons.push({ text: "휴지통으로", onClick: async (c) => { c(); await app.run("delete_task", { tid: base.id }); } });
 
   const row = (...kids) => h("div", { class: "td-row" }, ...kids);
@@ -171,8 +171,7 @@ export async function openTaskDialog(app, { tid = null, defaults = {}, find = ""
     row(lab("시작일", start), calBtn("start", "시작일"), lab("마감일", due), calBtn("due", "마감일")),
     row(lab("반복", rep), lab("간격", every), repHint, h("span", { class: "td-grow" }), h("span", { class: "td-lab-t", text: "색상" }), labBtn),
     repMonth,
-    // 폰 판은 알람이 울리지 않는다(떠 있는 창·알림이 없음, R0688) — 칸은 숨기되 값은 그대로 두어 저장해도 PC 에서 정한 알람이 지워지지 않는다
-    (() => { const r = row(h("label", { class: "chk" }, alarmOn, h("span", { text: "알람" })), lab("날짜", adate), lab("시간", atime), alarmHint); r.hidden = !!app.mobile; return r; })(),
+    row(h("label", { class: "chk" }, alarmOn, h("span", { text: "알람" })), lab("날짜", adate), lab("시간", atime), alarmHint),
     picker.el,
     h("div", { class: "faint td-hint", text: DATE_HINT }), msg, conflict);
   const m = modal({ title: isNew ? "새 할 일" : "할 일 편집", body, buttons, wide: true, cls: "td-task-dlg", onCancel: (c) => c(), onClose: () => { app.busy = Math.max(0, app.busy - 1); if (window.__ergoPicked) delete window.__ergoPicked; } });

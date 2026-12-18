@@ -7,9 +7,7 @@
 use ergo_common::app_colors::{self, Theme};
 use serde_json::{json, Value};
 use std::path::PathBuf;
-#[cfg(desktop)]
 use std::{sync::Mutex, time::SystemTime};
-#[cfg(desktop)]
 use tauri::{AppHandle, Manager};
 
 /// 색 파일에서 이 껍데기의 줄 이름
@@ -82,12 +80,10 @@ pub fn read_look() -> Look {
     path().map_or_else(Look::default, |p| look_from(&app_colors::read_file_from(&p)))
 }
 
-/// 마지막으로 반영한 색 파일 수정 시각 — 창이 초점을 받을 때 바뀌었는지 보는 데 쓴다. (데스크톱만 — 폰은 `phone.rs` 가 자기 방식으로 본다)
-#[cfg(desktop)]
+/// 마지막으로 반영한 색 파일 수정 시각 — 창이 초점을 받을 때 바뀌었는지 보는 데 쓴다.
 #[derive(Default)]
 pub struct ColorState(Mutex<Option<SystemTime>>);
 
-#[cfg(desktop)]
 impl ColorState {
     /// 지금 시각을 기록한다. 지난번과 다르면 true(= 다시 읽어야 한다).
     fn changed(&self, now: Option<SystemTime>) -> bool {
@@ -102,7 +98,6 @@ impl ColorState {
 }
 
 /// 창이 초점을 받을 때 — 색 파일이 바뀌었으면 다시 읽어 껍데기 자체 화면에 입힌다. 시험 `--theme`(고정) 중이면 파일을 보지 않는다.
-#[cfg(desktop)]
 pub fn on_focus(app: &AppHandle) {
     let Some(st) = app.try_state::<ColorState>() else { return };
     if app.state::<crate::tabs::Shell>().look_pinned() || !st.changed(path().and_then(|p| app_colors::modified_of(&p))) {

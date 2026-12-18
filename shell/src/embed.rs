@@ -93,20 +93,6 @@ fn check_file(spec: &FileSpec, shown: &str, bytes: &[u8]) -> Result<(), String> 
     Ok(())
 }
 
-/// 이미 읽은 바이트 셋(이름 → 바이트)이 매니페스트와 맞는지 보고 모델을 올린다 — 폴더가 아닌 곳(안드로이드 APK 자산, R0748)에서 읽은 바이트용. 확인과 적재가 같은 바이트를 쓴다.
-#[cfg_attr(not(mobile), allow(dead_code))] // 폰(안드로이드)만 부른다
-pub fn load_model_from_files(mut files: HashMap<String, Vec<u8>>) -> Result<Arc<dyn Encoder>, String> {
-    let specs = manifest_files();
-    if specs.is_empty() {
-        return Err("embed-model.json 을 읽지 못했어요".into());
-    }
-    for s in &specs {
-        let bytes = files.get(&s.name).ok_or_else(|| format!("{} 가 없어요", s.name))?;
-        check_file(s, &s.name, bytes)?;
-    }
-    build_blink(&mut files)
-}
-
 fn build_blink(f: &mut HashMap<String, Vec<u8>>) -> Result<Arc<dyn Encoder>, String> {
     let (tok, model, cfg) = (f.remove("tokenizer.json"), f.remove("model.safetensors"), f.remove("config.json"));
     let (Some(tok), Some(model), Some(cfg)) = (tok, model, cfg) else { return Err("embed-model.json 의 파일 이름이 tokenizer.json·model.safetensors·config.json 이 아니에요".into()) };
@@ -808,6 +794,7 @@ impl Embedder {
     }
 
     /// 질문과 가까운 문서 상위 `k` — 문서마다 가장 가까운 덩이 하나. 코사인(둘 다 길이 1)이 큰 순.
+    #[cfg(test)] // 앱은 앱 지정 `query_app` 만 부른다
     pub fn query(&self, enc: &dyn Encoder, q: &str, k: usize) -> Vec<Hit> {
         self.query_app(enc, q, k, None)
     }

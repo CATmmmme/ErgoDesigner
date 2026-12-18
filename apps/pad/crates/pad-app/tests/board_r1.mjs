@@ -331,15 +331,6 @@ await run(11, '찾기 상자와 탭', async (s) => {
   check('[11] 탭을 바꾸면 찾기 상자가 닫힘', !(await s.ev(`!!document.querySelector('.bd-pop')`)));
 });
 
-// [12] 9 — 폰은 판을 보기만 한다: '새 판…'·'＋ 새 판' 없음
-await run(12, '폰 새 판 숨김', async (s) => {
-  await s.newBoard('A');
-  await s.ev(`window.__ergo = Object.assign(window.__ergo || {}, { phone: true }); true`);
-  await s.newBoard('B'); // 판을 다시 그리면 메뉴 항목이 폰 여부를 따라 맞춰진다(5단계: 스위치 없음)
-  await s.until('판', `!!document.querySelector('#regions.bd-on')`);
-  check('[12] 메뉴의 새 판… 숨김', await s.ev(`document.querySelector('#board-new').hidden`));
-});
-
 // 보드 1단계 결함 찾기 2회차 재현(repro/nudge.mjs c-delete · inline_math.mjs · mech_handoff.mjs 를 옮김)
 // [13] 2회차 2 — 화살표로 옮기고 0.5초 안에 Delete: 옮기기가 지우기보다 먼저 기록에 든다(되돌리면 옮긴 자리로 돌아옴)
 await run(13, '화살표 옮기고 곧바로 지우기', async (s) => {

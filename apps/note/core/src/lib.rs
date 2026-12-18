@@ -12,14 +12,10 @@ pub mod layered;
 pub mod merge3;
 pub mod notes;
 pub mod propyaml;
-pub mod scrypt;
 pub mod yaml;
 
 mod jsstr;
 mod unicode_tables;
-
-#[cfg(feature = "aead")]
-pub mod crypto;
 
 
 // ---------- 글 경계 부호화 ----------

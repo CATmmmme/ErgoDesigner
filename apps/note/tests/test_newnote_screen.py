@@ -10,7 +10,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
-from tests.server_backend import make_backend  # noqa: E402
+from tests.static_server import make_backend  # noqa: E402
 from tests.test_screen import EDGE, NODE  # noqa: E402
 
 

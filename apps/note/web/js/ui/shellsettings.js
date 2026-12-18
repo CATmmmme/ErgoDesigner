@@ -4,7 +4,7 @@
 // 실시간 미리보기·틀 폴더·새 노트 폴더·숨긴 폴더 보이기는 볼트 `.odyssey/app.json`(S.settings), 대표색은 색 파일(공유). 열쇠 이름은 바꾸지 않았다.
 // 준비되기 전(booting·loading·start)에는 줄이 없고 값도 받지 않는다 — 읽지 못한 값을 기본값으로 덮어쓰는 길이 없다. 볼트 설정 영역이 보류(hold)면 NOTE_KEYS 두 줄만 끈다(R0743: 이번 실행은 그 영역을 건드리지 않는다).
 
-export const HOLD_WHY = "볼트의 노트 설정 파일을 아직 못 읽어서 이번에는 건드리지 않아요 — 동기화가 끝난 뒤 다시 시작하면 여기서 바꿀 수 있어요.";
+export const HOLD_WHY = "볼트의 노트 설정 파일을 아직 못 읽어서 이번에는 건드리지 않아요 — 읽을 수 있게 된 뒤 다시 시작하면 여기서 바꿀 수 있어요.";
 export const LOST_WHY = "볼트의 노트 설정 파일(.odyssey/app.json)을 읽지 못해 기본값으로 보여요 — 덮어쓰지 않으려고 바꿀 수 없게 했어요. 파일을 확인한 뒤 볼트를 다시 여세요.";
 const WAIT = { booting: "노트가 시작하는 중이에요…", loading: "노트가 볼트를 읽는 중이에요…", start: "먼저 볼트를 여세요 — 노트 설정은 볼트마다 있어요." };
 
@@ -25,9 +25,8 @@ export function noteSettings(env) {
     { id: "tpl", group: "파일·폴더", name: "틀 폴더", desc: "새 페이지 틀 목록에 나오는 폴더(볼트 안 경로). 입력을 마치면 바로 저장돼요.", type: "text", value: s.templateFolder ?? env.tplDefault, placeholder: env.tplDefault, ...lost },
     { id: "newfolder", group: "파일·폴더", name: "새 노트를 만들 폴더", desc: "비우면 볼트 맨 위(볼트 안 경로).", type: "text", value: s.newNoteFolder || "", placeholder: "비우면 볼트 맨 위", ...lost },
     { id: "hidden", group: "파일·폴더", name: "숨긴 폴더 보이기", desc: ".odyssey·.trash 를 탐색기에 보여요.", type: "switch", value: !!s.showHidden, ...lost },
-    // 아직 한 틀로 옮기지 못한 것의 문 — 그래프 기본값(무리 목록·거르기 입력이 있는 폼)과 정보·라이선스, 노트 자체 동기화 칸
+    // 아직 한 틀로 옮기지 못한 것의 문 — 그래프 기본값(무리 목록·거르기 입력이 있는 폼)과 정보·라이선스
     { id: "graph", group: "더 보기", name: "그래프 기본값·정보·라이선스", desc: "그래프 기본값은 조건·색 목록이 있는 긴 폼이라 노트 안 창으로 열어요. 정보·라이선스·저작권도 거기 있어요.", type: "action", label: "노트에서 열기…" },
-    { id: "syncpane", group: "더 보기", name: "노트 동기화", desc: "서버 연결과 기기 목록은 노트의 동기화 칸에서 다뤄요(디자이너 자료 동기화는 설정의 [동기화]).", type: "action", label: "동기화 칸 열기" },
   );
   return { ready: true, rows };
 }
@@ -35,7 +34,7 @@ export function noteSettings(env) {
 const err = (text) => ({ text, level: "error" });
 
 /**
- * 값 하나를 바로 저장·반영한다. env 의 쓰기 손잡이: setCard(n|null)·setRaw(on)·setLive(on)·setAccent(hex|null)(async)·save()(async, 실패하면 던짐)·norm(path)·openGraph()·openSync()·after()(화면 새로 그리기).
+ * 값 하나를 바로 저장·반영한다. env 의 쓰기 손잡이: setCard(n|null)·setRaw(on)·setLive(on)·setAccent(hex|null)(async)·save()(async, 실패하면 던짐)·norm(path)·openGraph()·after()(화면 새로 그리기).
  * 돌려줌: 알릴 말 {text, level}|null — 성공은 null(바뀐 값은 앱이 다시 알린다).
  */
 export async function applyNote(env, id, value) {
@@ -89,10 +88,6 @@ export async function applyNote(env, id, value) {
     case "graph":
       if (value !== true) return err("열기 값이 아니에요.");
       env.openGraph();
-      return null;
-    case "syncpane":
-      if (value !== true) return err("열기 값이 아니에요.");
-      env.openSync();
       return null;
     default:
       return err("바꿀 수 없는 설정이에요.");

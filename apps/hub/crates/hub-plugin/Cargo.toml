@@ -1,7 +1,7 @@
 [package]
 name = "ergo-hub-plugin"
 version.workspace = true # 앱 판(`CARGO_PKG_VERSION`)은 업데이트 비교·화면 표시에 쓰이므로 작업공간 판 하나(2.0.0)를 그대로 따른다
-description = "ErgoHub 백엔드 플러그인(plugin:hub) — 작업 공간·도구 일곱·설정·할 일 동기화·앱 대표색 명령. ErgoDesigner 허브 탭(데스크톱·폰)이 싣는다(R0714, 허브 단독판은 R0748 로 걷음)"
+description = "ErgoHub 백엔드 플러그인(plugin:hub) — 작업 공간·도구 일곱·설정·앱 대표색 명령. ErgoDesigner 허브 탭이 싣는다(R0714, 허브 단독판은 R0748 로 걷음)"
 edition.workspace = true
 publish = false
 # 권한 파일을 앱 빌드(tauri-build)가 찾으려면 links 가 필요하다. 이름은 tauri-plugin-<플러그인 이름>.

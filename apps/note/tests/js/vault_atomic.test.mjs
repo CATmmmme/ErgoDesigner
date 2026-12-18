@@ -1,5 +1,5 @@
 // 설치형 본문 저장(R0468): 같은 폴더 임시 파일 → 바꿔치기. 가짜 plugin-fs 로 단계마다 끊기·잠금·디스크 부족·연속 저장을 넣고
-// 대상 파일은 늘 옛 판 아니면 새 판인지(중간 상태 없음), 남은 임시·목록·동기화 제외를 본다. 실제 강제 종료는 bench 쪽(HANDOFF R0468).
+// 대상 파일은 늘 옛 판 아니면 새 판인지(중간 상태 없음), 남은 임시·목록 제외를 본다. 실제 강제 종료는 bench 쪽(HANDOFF R0468).
 import assert from "node:assert/strict";
 import { test, run, web } from "./harness.mjs";
 
@@ -51,7 +51,6 @@ globalThis.window = {
 };
 const { TauriVault } = await import(web("vault-tauri.js"));
 const { isTempName } = await import(web("vaultfs.js"));
-const { syncIgnored } = await import(web("sync.js"));
 const v = new TauriVault({ id: "t", path: "D:\\v" });
 const T = "D:\\v\\폴더\\노트.md", OLD = "옛 판", NEW = "새 판";
 const reset = () => { files.clear(); persisted.clear(); files.set(T, new TextEncoder().encode(OLD)); persisted.set(T, files.get(T)); Object.assign(inject, { dead: false, writeFail: null, renameLocks: 0, crashAt: null, syncFail: null, log: [] }); };
@@ -121,16 +120,6 @@ test("앞 저장이 실패해도 다음 저장은 함", async () => {
   assert.equal(target(), "2");
 });
 
-test("볼트 열기: 하루 지난 큰 파일 받기 조각만 지움(받는 중일 수 있는 새 조각·다른 파일·.odtmp 는 둠)", async () => {
-  reset();
-  const L = "D:\\v\\.odyssey\\local\\", tmp = "D:\\v\\.노트.md.123e4567-e89b-12d3-a456-426614174000.odtmp";
-  for (const n of ["part-old", "part-new", "base.json"]) files.set(L + n, new Uint8Array(1));
-  files.set(tmp, new Uint8Array(1));
-  mtimes.set(L + "part-new", Date.now());
-  await v.open();
-  assert.deepEqual([...files.keys()].sort(), [T, tmp, L + "base.json", L + "part-new"].sort());
-});
-
 test("남은 임시 정리: 대상과 바이트가 같은 .odtmp 만 지움(다른 내용·크기 같아도 다른 바이트는 둠, 긴 이름은 앞 80자)", async () => {
   reset(); files.clear();
   const enc = (s) => new TextEncoder().encode(s), u = (n) => `123e4567-e89b-12d3-a456-42661417400${n}`;
@@ -149,10 +138,10 @@ test("남은 임시 정리: 대상과 바이트가 같은 .odtmp 만 지움(다�
   assert.deepEqual([...files.keys()].filter((p) => p.endsWith(".odtmp")).map((p) => p.slice(-7, -6)).sort(), ["2", "3", "4"]);
 });
 
-test("임시 이름은 목록·동기화에서 빠짐(보통 점 파일은 그대로)", () => {
+test("임시 이름은 목록에서 빠짐(보통 점 파일은 그대로)", () => {
   const t = "폴더/.노트.md.123e4567-e89b-12d3-a456-426614174000.odtmp";
-  assert.ok(isTempName(t) && syncIgnored(t));
-  assert.ok(!isTempName("폴더/.노트.md") && !syncIgnored("폴더/.노트.md") && !isTempName("a.odtmp"));
+  assert.ok(isTempName(t));
+  assert.ok(!isTempName("폴더/.노트.md") && !isTempName("a.odtmp"));
 });
 
 test("복구는 원자 저장 경로 사용·옛 대상과 임시본 모두 휴지통, 다시 정리해도 휴지통 보존", async () => {
@@ -189,26 +178,6 @@ test("복구 앞에 진행 중인 저장이 있으면 끝난 뒤 다시 검사�
   assert.equal(await vault.readText(tmp), NEW);
 });
 
-for (const size of [0, 5 * 1024 * 1024]) test(`조각 저장 ${size}: 조각 → sync → rename, 전원 모형에서도 새 바이트`, async () => {
-  reset(); const bytes = new Uint8Array(size).fill(73);
-  await v.writeChunks("폴더/노트.md", (async function* () { for (let i = 0; i < size; i += 1024 * 1024) yield bytes.slice(i, i + 1024 * 1024); })());
-  assert.deepEqual(files.get(T), bytes); assert.deepEqual(persisted.get(T), bytes);
-  const log = inject.log.map((x) => x[0]); assert.deepEqual(log.slice(-2), ["sync", "rename"]); assert.ok(log.slice(0, -2).every((x) => x === "write"));
-});
-test("조각 저장 sync 실패면 기존 대상 보존, rename 없음", async () => {
-  reset(); inject.syncFail = "내려쓰기 실패";
-  await assert.rejects(v.writeChunks("폴더/노트.md", [new Uint8Array([1, 2])]), /내려쓰기/);
-  assert.equal(target(), OLD); assert.ok(!inject.log.some((x) => x[0] === "rename"));
-});
-test("큰 충돌 사본 _copyBig도 sync 후 rename, sync 실패는 대상 보존", async () => {
-  reset(); const { SyncClient } = await import(web("sync.js"));
-  const c = new SyncClient({ vault: v });
-  const bytes = new Uint8Array(5 * 1024 * 1024).fill(19); files.set("D:\\v\\big", bytes);
-  await c._copyBig("big", "copy", bytes.length);
-  assert.deepEqual(persisted.get("D:\\v\\copy"), bytes);
-  inject.syncFail = "내려쓰기 실패";
-  await assert.rejects(c._copyBig("big", "폴더/노트.md", bytes.length), /내려쓰기/); assert.equal(target(), OLD);
-});
 test("볼트 경로 잇기: 윈도 볼트는 \\, 리눅스 볼트는 /", () => {
   assert.equal(v._abs("폴더/노트.md"), T);
   assert.equal(new TauriVault({ id: "u", path: "\\\\서버\\공유\\" })._abs("가/나.md"), "\\\\서버\\공유\\가\\나.md");

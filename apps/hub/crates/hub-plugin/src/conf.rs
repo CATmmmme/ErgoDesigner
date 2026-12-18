@@ -336,10 +336,6 @@ pub fn update_folder_set(state: State<AppState>, values: Value) -> Result<Value,
 /// 시작 때 — '업데이트 확인 폴더 지정' 창을 띄울지, 시작 확인을 할지(원본 `startup_ask`·`startup_check`)
 #[tauri::command]
 pub fn update_startup() -> Value {
-    // 안드로이드는 업데이트 흐름이 없다(zip 교체 스크립트는 윈도 전용 — 앱 갱신은 설치 파일로) — 폴더 지정 창도 시작 확인도 띄우지 않는다(R0688)
-    if cfg!(mobile) {
-        return json!({"ask": false, "check": false, "smoke_zip": ""});
-    }
     let st = folder_state();
     let smoke = std::env::var(U::SMOKE_ENV).unwrap_or_default();
     json!({
@@ -383,7 +379,6 @@ pub fn startup_data() -> Result<Result<(), M::split::Skip>, String> {
     DONE.get_or_init(|| {
         // 자료를 읽거나 쓰기 전에 — 처음이면 DrawBOM 자료를 허브 전용 자리로 복사해 온다(R0688). 실패하면 빈 자리로 시작하지 않는다
         let split = split_from_drawbom()?;
-        #[cfg(desktop)]
         {
             // 설정 탭에서 예약한 DrawBOM 자료 합치기 — 지난번에 끊긴 흔적을 못 되돌리면 시작하지 않는다
             if let Some(n) = M::import::run_if_requested()? {
@@ -399,7 +394,6 @@ pub fn startup_data() -> Result<Result<(), M::split::Skip>, String> {
 }
 
 /// 첫 실행이면 옛 MDesign 자료를 옮기고 알림을 남긴다(시연판은 안 옮김) — 데스크톱만
-#[cfg(desktop)]
 fn migrate_old_mdesign() {
     let res = M::run_migration_if_needed();
     if res.is_none() {
@@ -742,8 +736,7 @@ pub fn conf_location_move(app: AppHandle, path: String) -> Result<Value, String>
         Err(e) => return Ok(json!({"ok": false, "kind": "error", "text": format!("옮기지 못했습니다(위치는 그대로): {e}")})),
     };
     LOC::set_location(Some(&dst)).map_err(|e| format!("복사했지만 위치를 저장하지 못했습니다: {e}"))?;
-    let note = if r.note.is_empty() { String::new() } else { format!("\n{}", r.note) };
-    Ok(json!({"ok": true, "text": format!("옮겼습니다 — 파일 {}개 · {}바이트(실측, 크기 검증함). 지금 자리의 파일은 그대로 남아 있습니다.\n다시 시작하면 새 위치를 씁니다.{note}", r.files, r.bytes)}))
+    Ok(json!({"ok": true, "text": format!("옮겼습니다 — 파일 {}개 · {}바이트(실측, 크기 검증함). 지금 자리의 파일은 그대로 남아 있습니다.\n다시 시작하면 새 위치를 씁니다.", r.files, r.bytes)}))
 }
 
 // ════════════════════════════════════════════════════════════════════════

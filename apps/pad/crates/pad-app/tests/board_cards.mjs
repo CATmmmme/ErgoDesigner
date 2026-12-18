@@ -119,7 +119,7 @@ const HELPERS = `window.__t = {
   // a 가 문서 순서로 b 보다 앞인가(둘 다 보일 때만 참·거짓, 아니면 null)
   before: (root, a, b) => { const x = root.querySelector(a), y = root.querySelector(b); return x?.checkVisibility() && y?.checkVisibility() ? !!(x.compareDocumentPosition(y) & 4) && x.getBoundingClientRect().top <= y.getBoundingClientRect().top : null; },
 }; true`;
-async function open(summary, { phone = false, w = 1900, h = 1300 } = {}) {
+async function open(summary, { w = 1900, h = 1300 } = {}) {
   const bridge = fakeBridge(summary);
   const server = await startServer(WEB, bridge);
   const { targetId } = await browser.cdp('Target.createTarget', { url: 'about:blank' });
@@ -127,10 +127,10 @@ async function open(summary, { phone = false, w = 1900, h = 1300 } = {}) {
   await c.connect(wsUrl.replace(/\/devtools\/browser\/.*/, `/devtools/page/${targetId}`));
   await c.cdp('Page.enable');
   await c.cdp('Runtime.enable');
-  await c.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: phone });
-  await c.cdp('Page.addScriptToEvaluateOnNewDocument', { source: SHIM + (phone ? '; window.__ergo = { phone: true, invoke: async () => null };' : '') });
+  await c.cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false });
+  await c.cdp('Page.addScriptToEvaluateOnNewDocument', { source: SHIM });
   await c.cdp('Page.navigate', { url: server.url });
-  await c.until('판 열림', phone ? `!!document.querySelector('.pl-card')` : `!!document.querySelector('#regions.bd-on') && document.querySelectorAll('.bd-card').length === ${summary.board.nodes.length}`);
+  await c.until('판 열림', `!!document.querySelector('#regions.bd-on') && document.querySelectorAll('.bd-card').length === ${summary.board.nodes.length}`);
   await c.evaluate(HELPERS);
   await sleep(500); // 처음 맞춰 보기·후보 받기
   const mouse = (type, x, y, buttons = 1) => c.cdp('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' && !buttons ? 'none' : 'left', buttons, clickCount: 1 });
@@ -276,13 +276,6 @@ const okResize = (r, dx, dy) => r.ops === 1 && near(r.after.w, r.before.w + dx) 
   console.log(`  화면 밖에서 영역을 비웠는가 = ${away}`);
   check('edge: 화면 밖에 나갔다 온 부품 카드 — 조건 → 후보 표 → 결과', await p.ev(one) === true && await p.ev(`__t.before(__t.card('po'), '.wb-ev', '.bd-ptable') && __t.before(__t.card('po'), '.bd-ptable', '.sel-res')`) === true);
   check('예외 0', p.errors().length === 0, p.errors());
-  await p.close();
-}
-{ // 휴대폰 목록
-  const p = await open(full(), { phone: true, w: 360, h: 780 });
-  await p.until('후보 표', `!!document.querySelector('.pl-card[data-card="po"] .bd-ptable')`).catch(() => {});
-  check('golden: 휴대폰 — 저장된 입력이 후보 표보다 앞', await p.ev(`__t.before(document.querySelector('.pl-card[data-card="po"]'), '.pl-inputs', '.bd-ptable')`) === true);
-  check('golden: 휴대폰 — 저장된 입력이 선정 결과보다 앞', await p.ev(`__t.before(document.querySelector('.pl-card[data-card="so"]'), '.pl-inputs', '.sel-res')`) === true);
   await p.close();
 }
 { // 작업대(크게 여는 화면): 넓을 때 왼쪽 → 가운데, 문서 순서도 조건이 앞

@@ -6,7 +6,7 @@
 
 const WAIT = "허브가 아직 준비되지 않았어요 — 화면이 다 그려지면 설정이 떠요.";
 
-/** env: {ready, mobile}. 돌려줌 {ready, why?, rows} */
+/** env: {ready}. 돌려줌 {ready, why?, rows} */
 export function hubSettings(D, env) {
   if (!env.ready || !D || !D.win || !D.clock) return { ready: false, why: WAIT };
   const { win, clock } = D;

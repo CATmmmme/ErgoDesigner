@@ -5,9 +5,6 @@
 //! 앱 밖: 창 아이콘(`Window::set_icon`)과 자기 트레이 아이콘(`TrayIcon::set_icon`)을 층 파일로 합친 RGBA 로 바꾼다. 기본색이면 원래 아이콘 그대로.
 //! 경로를 받는 함수(`view_at`·`set_at`)가 본체이고 명령은 기본 경로를 얹은 얇은 겉이다 — 시험은 임시 폴더 경로를 넣는다.
 
-// 창 아이콘·트레이 칠하기는 데스크톱 몫 — 모바일에선 층 파일 도우미가 안 쓰인다(R0748)
-#![cfg_attr(mobile, allow(dead_code, unused_variables))]
-
 use crate::app_colors::{self, Accent, ColorFile, Rgb, Theme};
 use serde_json::{Value, json};
 use std::{path::{Path, PathBuf}, sync::Mutex, time::SystemTime};
@@ -194,7 +191,6 @@ fn apply_icons(app: &AppHandle, mid: Option<Rgb>) {
     if app.try_state::<Options>().is_some_and(|o| !o.own_icons) {
         return;
     }
-    #[cfg(desktop)] // 창 아이콘은 모바일에 없다
     if let Some(window) = app.get_webview_window("main")
         && let Some(icon) = icon_for(WINDOW_LAYERS, mid).or_else(|| original_icon(app))
     {

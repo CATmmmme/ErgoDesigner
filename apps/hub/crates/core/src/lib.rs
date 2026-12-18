@@ -22,9 +22,6 @@ pub mod workspace;
 // 도구별 규칙(W2~W7) — 도구마다 `tools/<키>/` 폴더 하나
 pub mod tools;
 
-// 할 일 동기화(R0688) — 동기화 서버와 할 일 자료 폴더를 맞춘다(종단간 암호)
-pub mod todosync;
-
 // W9 설정·업데이트 — 원본 drawbom/core/<같은 이름>.py
 pub mod update;
 pub mod update_check;

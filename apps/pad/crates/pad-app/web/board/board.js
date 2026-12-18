@@ -71,7 +71,7 @@
     statusEl.setAttribute("role", "status");
     const zoomBox = el("div", "bd-zooms");
     zoomBox.append(zoomOut, zoomText, zoomIn, fitBtn);
-    // 보드 4단계(설계서 6절): '내보내기(근거 포함)' — 누르면 읽는 순서 번호가 카드에 붙고 형식 상자가 열린다. 폰은 판을 보기만 한다(6단계).
+    // 보드 4단계(설계서 6절): '내보내기(근거 포함)' — 누르면 읽는 순서 번호가 카드에 붙고 형식 상자가 열린다.
     const expBtn = btn("bd-btn bd-expbtn", "내보내기(근거 포함)", "판을 읽는 순서로 내보내기 — 카드 번호가 글의 차례입니다", () => setExportOpen(!previewOn));
     expBtn.setAttribute("aria-haspopup", "true");
     expBtn.setAttribute("aria-expanded", "false");
@@ -827,7 +827,6 @@
       host.classList.add("bd-on");
       host.setAttribute("aria-label", "판");
       order = Array.isArray(readingOrder) ? readingOrder : [];
-      expBtn.hidden = ctx.phone?.() === true;
       host.replaceChildren(top, lib, pane, expPanel);
       ctx.library?.mount(lib);
       world.append(wires);

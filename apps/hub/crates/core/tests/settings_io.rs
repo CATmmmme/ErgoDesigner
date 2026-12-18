@@ -637,14 +637,43 @@ fn manifest_shape_matches_original() {
     assert!(String::from_utf8(sec).unwrap().contains("\"last_export_dir\": \"C:/가짜/out\""));
 }
 
-// ── 할 일 동기화 폴더 표식(R0688 2회차 고침 2) ──
+// ── 옛 동기화(0.1.4 까지)가 설정 파일에 남긴 값 — 새 판은 읽지 않되 오류 없이 지나가고 지우지도 않는다 ──
 
-/// 내보내기는 표식 파일을 싣지 않는다 — 가져온 PC 가 다른 폴더의 표식을 받아 이 폴더를 그 연결의 폴더로 오인하지 않게
+/// 동기화 값이 남은 설정 파일을 읽어도 오류·보정 문구가 없고, 다른 섹션을 고쳐 저장해도 남은 값은 그대로다(새 판은 쓰는 곳이 없을 뿐)
+#[test]
+fn leftover_sync_values_in_settings_cause_no_error_and_are_kept() {
+    let e = Env::new();
+    let p = e.root().join(settings::SETTINGS_FILE);
+    fs::create_dir_all(p.parent().unwrap()).unwrap();
+    let mut data = settings::defaults();
+    data["sync"] = json!({"url": "https://sync.example", "device": "집 PC", "auto": true, "areas": {"hub_todo": true, "note": true}});
+    data["ui"]["sync_auto"] = json!(true);
+    settings::save(&data, Some(&p)).unwrap();
+
+    let (loaded, err) = settings::load_ex(Some(&p), true).expect("남은 동기화 값이 있어도 읽힌다");
+    assert_eq!(err, "", "보정·경고 문구가 없다");
+    assert_eq!(loaded["sync"]["device"], "집 PC");
+    assert_eq!(loaded["ui"]["sync_auto"], true);
+    assert_eq!(settings::get_section("ui", Some(&p))["sync_auto"], true, "섹션 읽기도 남은 값을 지우지 않는다");
+
+    // 새 판이 다른 섹션을 고쳐 저장해도 남은 값은 그대로
+    let mut next = loaded.clone();
+    next["ui"]["font_scale"] = json!(1.25);
+    settings::save(&next, Some(&p)).unwrap();
+    let again = settings::load(Some(&p));
+    assert_eq!(again["ui"]["font_scale"], 1.25);
+    assert_eq!(again["sync"], data["sync"], "옛 동기화 값은 지우지 않는다");
+    assert_eq!(again["ui"]["sync_auto"], true);
+}
+
+// ── 옛 할 일 동기화(0.1.4 까지)의 폴더 표식 — 새 판은 읽지 않는다 ──
+
+/// 내보내기는 표식 파일을 싣지 않는다 — 남아 있는 옛 표식이 다른 PC 로 퍼지지 않게
 #[test]
 fn export_leaves_out_the_todo_sync_folder_mark() {
     let e = Env::new();
     e.fill_a();
-    let mark = drawbom_core::todosync::state::FOLDER_MARK;
+    let mark = drawbom_core::paths::LEGACY_SYNC_FOLDER_MARK;
     fs::write(e.root().join("data/todo").join(mark), "abc123\n").unwrap();
     let z = e.tmp().join("out").join("설정.zip");
     sio::export_zip(&z, None, &no_opts(), None).unwrap();
@@ -658,7 +687,7 @@ fn export_leaves_out_the_todo_sync_folder_mark() {
 fn import_ignores_a_folder_mark_inside_an_old_bundle() {
     let e = Env::new();
     e.fill_a();
-    let mark = drawbom_core::todosync::state::FOLDER_MARK;
+    let mark = drawbom_core::paths::LEGACY_SYNC_FOLDER_MARK;
     let z = e.tmp().join("out").join("설정.zip");
     sio::export_zip(&z, None, &no_opts(), None).unwrap();
     // 옛 묶음 흉내 — 표식 항목을 더해 다시 묶는다

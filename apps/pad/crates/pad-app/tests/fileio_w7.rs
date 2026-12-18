@@ -330,34 +330,20 @@ fn golden_csv_menu_passes_the_dialog_absolute_path_inside_the_doc_folder_and_ref
     Ok(())
 }
 
-// R0748 폰 SAF 결함 찾기 4·5·8: 폰 가져오기가 쓰는 세 물음 — 문서 폴더(하위 폴더 문서면 그 폴더·저장 안 한 문서는 오류), 저장 인정 여부, 저장 안 한 편집이 있는 열린 파일.
+// 하위 폴더 문서의 csv 가져오기: 그 문서의 폴더 안 파일만 받는다(루트의 파일은 '문서 폴더 밖' 거절). 폰 가져오기 도우미(R0748)는 R0752 로 걷었다.
 #[test]
-fn phone_import_helpers_know_the_doc_folder_the_approval_and_unsaved_edits() -> TestResult {
-    let root = dir("phone_helpers")?;
+fn csv_import_accepts_only_files_inside_the_sub_folder_doc_folder() -> TestResult {
+    let root = dir("sub_folder_csv")?;
     let sub = root.join("프로젝트");
     fs::create_dir_all(&sub)?;
     let path = sub.join("a.odpad");
     fs::write(&path, doc_text(&[("m", "m := 1")]))?;
     let mut docs = Docs::default();
     let id = docs.open(&path)?["id"].as_str().ok_or("id 없음")?.to_owned();
-    assert!(!docs.has_unsaved_edits_at(&path), "방금 연 문서는 깨끗하다");
-    // 하위 폴더 문서: csv 는 그 문서의 폴더로 복사해야 표 가져오기가 받아 준다(루트에 복사하면 '문서 폴더 밖' 거절)
-    assert_eq!(docs.doc_folder(&id, "표를 넣으려면")?, sub);
     fs::write(root.join("t.csv"), "길이\n1\n")?;
-    assert!(docs.csv_to_table(&id, root.join("t.csv").to_str().ok_or("경로")?, None).is_err(), "루트에 복사한 csv 는 하위 폴더 문서에서 거절된다");
+    assert!(docs.csv_to_table(&id, root.join("t.csv").to_str().ok_or("경로")?, None).is_err(), "루트의 csv 는 하위 폴더 문서에서 거절된다");
     fs::write(sub.join("t.csv"), "길이\n1\n")?;
-    assert!(docs.csv_to_table(&id, sub.join("t.csv").to_str().ok_or("경로")?, None)?.to_string().contains("table"), "문서 폴더로 복사한 csv 는 된다");
-    // 저장 안 한 문서는 폴더를 모른다 — 복사 전에 거절하는 근거
-    let fresh = docs.new_doc()?["id"].as_str().ok_or("id 없음")?.to_owned();
-    assert!(docs.doc_folder(&fresh, "표를 넣으려면").unwrap_err().starts_with("표를 넣으려면"));
-    // 저장 인정: 저장 대화상자가 고른 경로만
-    let out = pad_app::Resolved::from(root.join("o.md").to_str().ok_or("경로")?);
-    assert!(!docs.save_approved(&out));
-    docs.approve_picked(Some(root.join("o.md")), "md", true)?;
-    assert!(docs.save_approved(&out));
-    // 저장 안 한 편집이 있는 열린 파일만 '바쁨'(위 표 넣기가 이미 편집이다) — 다른 파일은 아니다
-    assert!(docs.has_unsaved_edits_at(&path), "표를 넣은 뒤");
-    assert!(!docs.has_unsaved_edits_at(&root.join("other.odpad")), "다른 파일");
+    assert!(docs.csv_to_table(&id, sub.join("t.csv").to_str().ok_or("경로")?, None)?.to_string().contains("table"), "문서 폴더 안의 csv 는 된다");
     Ok(())
 }
 

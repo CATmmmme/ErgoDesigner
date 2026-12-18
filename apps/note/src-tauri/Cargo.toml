@@ -5,27 +5,22 @@ description = "ErgoNote 설치형"
 edition = "2021"
 publish = false
 
-# 안드로이드(R0688): 앱 본체는 라이브러리 — 모바일은 cdylib(.so)로 불러 쓰고, 실행 파일(main.rs)은 rlib 로 이어 쓴다
+# 앱 본체는 라이브러리(lib.rs) — 실행 파일(main.rs)이 이어 쓴다
 [lib]
 name = "ergo_note_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]
 tauri-build = { version = "=2.7.4", features = [] }
 
 [dependencies]
-tauri = { version = "=2.12.5", features = ["protocol-asset"] } # 큰 영상 Range 읽기(R0453, http-range 크레이트 하나 더 받음). 트레이는 아래 데스크톱 절
-# 파일·대화·http 플러그인은 노트 플러그인(register)이 올리지만, 앱 빌드(tauri-build)는 직접 의존한 crate 의 권한 이름만 찾아서(capabilities/ 가 fs:·dialog:·http: 를 부름) 여기에도 적는다. fs 는 open_folder_allow 가 FsExt 로 범위도 더한다
+tauri = { version = "=2.12.5", features = ["protocol-asset", "tray-icon"] } # 큰 영상 Range 읽기(R0453, http-range 크레이트 하나 더 받음) · 트레이(사용자 2026-10-25)
+# 파일·대화 플러그인은 노트 플러그인(register)이 올리지만, 앱 빌드(tauri-build)는 직접 의존한 crate 의 권한 이름만 찾아서(capabilities/ 가 fs:·dialog: 를 부름) 여기에도 적는다. fs 는 open_folder_allow 가 FsExt 로 범위도 더한다
 tauri-plugin-fs = { version = "=2.7.1", features = ["watch"] }
 tauri-plugin-dialog = "=2.8.3"
-tauri-plugin-http = "=2.8.3"
-ergo-note-plugin = { path = "../crates/ergo-note-plugin" } # 볼트·.html 보기·앱 대표색·동기화 서버 허용(plugin:note) — ErgoDesigner 노트 탭과 같은 crate(R0714)
+ergo-note-plugin = { path = "../crates/ergo-note-plugin" } # 볼트·.html 보기·앱 대표색(plugin:note) — ErgoDesigner 노트 탭과 같은 crate(R0714)
 ergo-common = { path = "../../../orca-ui/crates/ergo-common" } # 단독판 시작 맨 앞에서 ErgoDesigner 가 켜져 있으면 그쪽 노트 탭으로 넘긴다(designer::defer_to_running, R0714) — orca-ui 공용 crate
 serde_json = "1"
 
-# 데스크톱 전용(R0688): 두 플러그인은 안드로이드·iOS 에서 소스가 통째로 빠진다(`#![cfg(not(any(target_os = "android", target_os = "ios")))]`), 트레이는 데스크톱 기능
-[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
-tauri = { version = "=2.12.5", features = ["protocol-asset", "tray-icon"] } # 트레이(사용자 2026-10-25)
 tauri-plugin-window-state = "=2.5.0"
 tauri-plugin-single-instance = "=2.5.5" # 노트는 한 개만(사용자 2026-11-10), 패드와 같은 판
 
@@ -34,7 +29,6 @@ tauri-plugin-single-instance = "=2.5.5" # 노트는 한 개만(사용자 2026-11
 sha2 = "=0.10.9" # webview2_loader.rs(윈도 전용)만 쓴다 — 도우미(agent.rs)를 걷으면서 리눅스 빌드에서는 안 쓰게 됨(R0657)
 windows-sys = { version = "=0.61.2", default-features = false, features = ["Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_LibraryLoader", "Win32_UI_WindowsAndMessaging"] }
 
-# 윈도 GNU 의 디버그 빌드는 라이브러리를 cdylib 로도 이어 붙이다 내보낼 기호가 65,535 를 넘어 멈춘다(실측: opt-level 0 → "export ordinal too large: 126057", opt-level 1·fast·release 는 통과). 안드로이드(R0688)가 cdylib 을 요구해서 생긴 일이라 dev 도 1 로 둔다
 [features]
 html-probe = [] # examples/html_probe.rs 를 켜는 스위치 — 이 예제는 scripts/html_probe.sh 가 만드는 tools/probe/tauri.conf.json 이 있어야 빌드된다(R0690)
 

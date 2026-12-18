@@ -1,5 +1,5 @@
 // ErgoDesigner 허브 탭(`window.__ergo` 가 있는 화면) 안의 도구 모음 새 창·탭 새 창 시험(R0748) — float_check.mjs 가 단독판 본 창 쪽을 보고, 여기는 같은 단추·메뉴가 탭 안에서도 그려지고 눌리는지,
-// 껍데기가 끝낼 때(저장 → 확정 두 단계) 새 창 탭의 저장이 같은 두 단계로 가는지, 폰(`?mobile`)에서는 아무것도 안 걸리는지 본다. 진짜 창·권한(capability)은 여기서 못 본다 — 권한 목록은 host_check.mjs 가 화면 쪽과 대조하고, 창 자체는 윈도 실기.
+// 껍데기가 끝낼 때(저장 → 확정 두 단계) 새 창 탭의 저장이 같은 두 단계로 가는지 본다. 진짜 창·권한(capability)은 여기서 못 본다 — 권한 목록은 host_check.mjs 가 화면 쪽과 대조하고, 창 자체는 윈도 실기.
 // 사용: node tests/web/float_embedded_check.mjs <크롬 경로> <캡처 폴더>
 import { launch, NOTICE } from "./harness.mjs";
 import { sleep } from "./cdp.mjs";
@@ -125,13 +125,6 @@ try {
   check("그 부탁을 허브 탭이 이벤트로 내보내지 않는다", (await ev("window.__emitted.length")) === 0, await ev("JSON.stringify(window.__emitted)"));
   await ev("window.__ergoLink({ kind: 'meeting', id: 'M1' })"); await sleep(400);
   check("회의·일정·메모 링크는 새 창에서 열어 달라고 알림(실패 글 아님)", (await ev(NOTICE)).includes("새 창") && (await ev("import('/vendor/toast.js').then((m) => m.toastHistory().at(-1)?.level ?? '')")) === "warn", await ev(NOTICE));
-  });
-
-  // ───────── 5. 폰(탭 안 + mobile): 새 창 길이 아예 없다
-  await sec('5', async () => {  await open("?mobile");
-  await ev("window.__calls.length = 0");
-  check("폰: initFloat 이 돌지 않는다(float_* 부름·float:ws 내보내기 없음)", (await ev("window.__calls.filter((c) => c.startsWith('float_') && c !== 'float_actions_take').length")) === 0 && !(await ev("(window.__emitted || []).some((e) => e.name === 'float:ws')")));
-
   });
 
   // ───────── 6. 결함 찾기 1회차 — 열기 전 확인(7)·닫기 저장 실패(3)·새로 읽은 뒤 복원(5)·찾기 전달(8)·기다림 한계(6)

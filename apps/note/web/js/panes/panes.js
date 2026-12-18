@@ -16,7 +16,7 @@ const BLANK_TAB = "::new"; // app.js NEW_TAB(새 탭 화면)
 let H = null; // 앱 고리
 let root = null; // 나무
 let focused = null; // 초점 칸 id
-const RT = new Map(); // 칸 id → {el, bar, tabsEl, hostEl, drop, rightBtn, inkBtn, view, activeTab}
+const RT = new Map(); // 칸 id → {el, bar, tabsEl, hostEl, drop, rightBtn, view, activeTab}
 let looseView = null; // 칸이 아직 없을 때의 S.view
 let panesEl = null;
 let layoutDirty = false;
@@ -177,9 +177,6 @@ function makeLeafEl(id) {
   RT.set(id, r);
   r.tabsEl = h("div", { class: "tabs", role: "tablist" });
   r.rightBtn = ib("panel-right", "오른쪽 칸 접기·펴기", () => H.toggleRight());
-  // 필기 칸 넣기(S펜, 사용자 2026-12-01): 펜·터치 기기(안드로이드)에서만 있다(H.inkNew 가 없으면 단추 없음). 이 단추는 초점을 옮기지 않는다 — 단추가 오른쪽 위 칸에만 있어서, 다른 칸에서 눌러도 마지막으로 초점이 있던 칸에 넣는다(옛 결함 찾기 N2)
-  r.inkBtn = H.inkNew ? ib("rename", "필기 칸 넣기 (S펜)", () => H.inkNew(), { data: { act: "ink" } }) : null;
-  const onEdgeBtn = (e) => e.target instanceof Node && r.inkBtn && r.inkBtn.contains(e.target);
   r.bar = h("div", { class: "tabbar", tabindex: "-1", data: { pane: id } }, r.tabsEl,
     ib("plus", "새 탭 (Ctrl+T)", () => { focusPane(id); H.newTab(); }),
     h("span", { class: "grow drag-gap" }),
@@ -187,8 +184,8 @@ function makeLeafEl(id) {
   r.hostEl = h("div", { class: "view-host" });
   r.drop = h("div", { class: "pane-drop", "aria-hidden": "true" });
   r.el = h("div", { class: "pane-leaf" + (id === focused ? " focused" : ""), data: { pane: id } }, r.bar, r.hostEl, r.drop);
-  r.el.addEventListener("pointerdown", (e) => { if (!onEdgeBtn(e)) focusPane(id); }, true);
-  r.el.addEventListener("focusin", (e) => { if (!onEdgeBtn(e)) focusPane(id, false); });
+  r.el.addEventListener("pointerdown", () => focusPane(id), true);
+  r.el.addEventListener("focusin", () => focusPane(id, false));
   // 사용자 2026-10-24 'delete로 지우기': 칸 머리(탭 줄 빈 곳·단추)나 빈 칸(새 탭 화면)에 초점이 있으면 Delete = 칸 닫기(탭은 옆 칸으로)
   r.el.addEventListener("keydown", (e) => {
     if (e.key !== "Delete" || e.defaultPrevented || isImeKeyEvent(e) || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
@@ -379,8 +376,8 @@ function renderLeafTabs(id, topRight) {
     if (t === r.activeTab) actEl = el;
     r.tabsEl.append(el);
   }
-  if (topRight && r.rightBtn.parentNode !== r.bar) { if (r.inkBtn) r.bar.append(r.inkBtn); r.bar.append(r.rightBtn); }
-  else if (!topRight && r.rightBtn.parentNode) { r.rightBtn.remove(); if (r.inkBtn) r.inkBtn.remove(); }
+  if (topRight && r.rightBtn.parentNode !== r.bar) r.bar.append(r.rightBtn);
+  else if (!topRight && r.rightBtn.parentNode) r.rightBtn.remove();
   if (actEl) actEl.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 

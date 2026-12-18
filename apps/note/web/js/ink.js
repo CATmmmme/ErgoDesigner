@@ -1,42 +1,26 @@
-// S펜 필기 칸의 순수 부분(사용자 2026-12-01 "안드로이드 버전은 갤럭시탭s9의 펜 필기도 가능하게 해줘" · "필압지원 다양한 펜"):
-// 획 자료 모형·펜별 획 모양 계산·SVG 쓰기/읽기·지우개·되돌리기 기록. 화면(DOM)은 ui/inkpad.js — 여기는 화면·볼트를 모른다(node 로 시험).
+// S펜 필기 칸 그림 읽기(사용자 2026-12-01 "안드로이드 버전은 갤럭시탭s9의 펜 필기도 가능하게 해줘"): 필기 칸 쓰기·지우개·되돌리기는 안드로이드와 함께 R0752 로 걷었고,
+// 이미 노트에 끼워진 `필기-….svg` 를 화면용 SVG 로 다시 그려 보여 주는 읽기 부분(획 모양 계산·SVG 쓰기/읽기·어둡게 색 보정)만 남겼다. 화면·볼트를 모른다(node 로 시험).
 //
 // 저장 형식: 볼트 첨부 폴더의 `필기-YYYYMMDD-HHmmss.svg` 한 파일. 눈에 보이는 그림은 획마다 채운 <path>(펜 종류마다 모양이 달라도 어느 앱에서나 그림으로 보임)이고,
 // 다시 고칠 획 자료(점 x·y·필압·기울기, 펜·색·굵기)는 같은 파일 <metadata id="ergo-ink-data"> 안 JSON 이다. 이어 쓰기는 이 JSON 만 읽는다 — path 는 읽지 않고 다시 만든다.
-// 좌표는 폭 1000 짜리 가상 칸(BOARD_W) 기준이라 화면 크기·페이지 폭이 달라도 같은 모양이다.
+// 좌표는 폭 1000 짜리 가상 칸 기준이라 화면 크기·페이지 폭이 달라도 같은 모양이다.
 //
 // 획 모양 계산은 직접 짰다(perfect-freehand 같은 의존성 없음 — 펜 다섯 종·SVG 쓰기에 필요한 건 '점마다 반지름 + 양쪽 가장자리 + 둥근 끝' 뿐이라 100줄 남짓).
 
-export const BOARD_W = 1000;
-export const DEFAULT_H = 600;
-export const MAX_H = 8000;
-export const GROW_H = 400; // '칸 늘리기' 한 번에 늘리는 높이
+const MAX_H = 8000;
 export const MIN_R = 0.35; // 가장 가는 곳 반지름(가상 좌표) — 너무 얇아져 끊겨 보이지 않게
-export const SIZES = [2.5, 4.5, 9]; // 가늘게·보통·굵게(가상 좌표 기준 굵기. 폭 360px 화면에서 약 0.9·1.6·3.2px)
-export const COLORS = ["#111111", "#1f5fd1", "#d93025", "#1e8e3e"]; // 검정·파랑·빨강·초록(고르기는 화면의 색 단추)
-export const HL_COLORS = ["#f2c200", "#5fc800", "#ff4fb0", "#1fb0f0"]; // 형광펜 기본 네 가지(노랑·연두·분홍·하늘) — 밝기가 가운데쯤이라 어둡게 테마 반전 보정 뒤에도 비쳐 보인다
-export const HL_OPACITY = 0.35;
+const HL_OPACITY = 0.35;
 
 /** 펜 종류. width(필압 0~1, 기울기 0~1) → 굵기 배수. 필압이 없는 입력은 0.5 로 저장돼 배수가 1 이 된다 */
 export const PENS = {
-  ball:     { label: "볼펜",   hint: "필압을 약하게 반영", pressure: (p) => 0.8 + 0.4 * p, tilt: 0, taper: 0, round: 1 },
-  fountain: { label: "붓펜",   hint: "필압을 크게 반영 · 끝이 가늘어짐", pressure: (p) => 0.25 + 1.5 * p, tilt: 0.5, taper: 1, round: 1 },
-  pencil:   { label: "연필",   hint: "약간 거친 질감 · 기울이면 넓어짐", pressure: (p) => 0.7 + 0.6 * p, tilt: 1.2, taper: 0, round: 1, rough: 0.14, alpha: 0.82 },
-  hl:       { label: "형광펜", hint: "반투명 · 글씨 뒤에 깔림 · 필압 없음", pressure: () => 1, tilt: 0, taper: 0, round: 0, mul: 4, back: true },
+  ball:     { pressure: (p) => 0.8 + 0.4 * p, tilt: 0, taper: 0, round: 1 },
+  fountain: { pressure: (p) => 0.25 + 1.5 * p, tilt: 0.5, taper: 1, round: 1 },
+  pencil:   { pressure: (p) => 0.7 + 0.6 * p, tilt: 1.2, taper: 0, round: 1, rough: 0.14, alpha: 0.82 },
+  hl:       { pressure: () => 1, tilt: 0, taper: 0, round: 0, mul: 4, back: true },
 };
-export const PEN_IDS = Object.keys(PENS);
-export const ERASERS = { stroke: "획 지우개", part: "부분 지우개" };
 
-const r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100;
 const num = (v, lo, hi) => typeof v === "number" && Number.isFinite(v) && v >= lo && v <= hi;
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
-
-/** 점 하나 [x,y,필압(,tiltX,tiltY)] — 저장 자릿수로 맞춘다(왕복이 같도록 기록할 때부터 이 자릿수). 기울기는 정수 도(°) */
-export function makePoint(x, y, pressure, tiltX, tiltY) {
-  const p = [r1(x), r1(y), r2(clamp(pressure > 0 ? pressure : 0.5, 0, 1))];
-  if (tiltX || tiltY) p.push(Math.round(clamp(tiltX || 0, -90, 90)), Math.round(clamp(tiltY || 0, -90, 90)));
-  return p;
-}
 
 // ---------- 획 모양 ----------
 
@@ -126,8 +110,6 @@ const esc = (s) => s.replace(/[&<>]/g, (c) => XML[c]);
 const unesc = (s) => s.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
 const META = "ergo-ink-data";
 
-export function emptyDoc(h = DEFAULT_H) { return { w: BOARD_W, h, strokes: [] }; }
-
 /**
  * 어둡게 테마에서 보이는 색: 어두운 색(검정·진한 파랑 …)은 같은 색상으로 밝게 올리고, 밝은 색·형광펜은 그대로 둔다. 밝게 테마는 그대로.
  * 저장하는 SVG 는 이 보정을 안 쓴다(흰 종이 기준 원래 색) — 화면에 보일 때(그리는 판·노트에 끼운 그림)만.
@@ -162,7 +144,7 @@ export function inkToSvg(doc, { dark = false } = {}) {
 }
 
 const COLOR_RE = /^#[0-9a-fA-F]{6}$/;
-export const LIMITS = { strokes: 20000, points: 3000000, bytes: 40 * 1024 * 1024 };
+const LIMITS = { strokes: 20000, points: 3000000, bytes: 40 * 1024 * 1024 };
 
 /** SVG 글 → 필기 문서. 필기 칸 파일이 아니거나 모양이 틀리면 null(믿지 않는 입력 — 값은 하나하나 검사하고 SVG 마크업은 화면에 넣지 않는다) */
 export function svgToInk(text) {
@@ -191,76 +173,4 @@ export function svgToInk(text) {
 export function sniffInk(bytes) {
   const head = new TextDecoder("utf-8").decode(bytes.subarray ? bytes.subarray(0, 2048) : bytes);
   return head.includes('data-ergo-ink="1"');
-}
-
-// ---------- 지우개 ----------
-
-const segDist = (px, py, ax, ay, bx, by) => {
-  const dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy;
-  const t = l2 ? clamp(((px - ax) * dx + (py - ay) * dy) / l2, 0, 1) : 0;
-  return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
-};
-
-/** 이 획이 (x,y) 반지름 r 안에 닿나(획 굵기 절반 포함) */
-export function hitStroke(st, x, y, r) {
-  const slack = r + (st.s * (PENS[st.t].mul || 1)) / 2;
-  const p = st.p;
-  if (p.length === 1) return Math.hypot(p[0][0] - x, p[0][1] - y) <= slack;
-  for (let i = 1; i < p.length; i++) if (segDist(x, y, p[i - 1][0], p[i - 1][1], p[i][0], p[i][1]) <= slack) return true;
-  return false;
-}
-
-/** 획 지우개: 닿은 획을 통째로 뺀 새 배열(닿은 게 없으면 같은 배열) */
-export function eraseWhole(strokes, x, y, r) {
-  const keep = strokes.filter((st) => !hitStroke(st, x, y, r));
-  return keep.length === strokes.length ? strokes : keep;
-}
-
-/** 긴 선분에 중간 점을 넣어(필압·기울기도 이어서) 부분 지우개가 선분 가운데를 자를 수 있게 한다 */
-function densify(p, step) {
-  const out = [p[0]];
-  for (let i = 1; i < p.length; i++) {
-    const a = p[i - 1], b = p[i], d = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.floor(d / step);
-    for (let j = 1; j <= k; j++) {
-      const t = j / (k + 1), q = [r1(a[0] + (b[0] - a[0]) * t), r1(a[1] + (b[1] - a[1]) * t), r2(a[2] + (b[2] - a[2]) * t)];
-      if (a.length === 5 && b.length === 5) q.push(Math.round(a[3] + (b[3] - a[3]) * t), Math.round(a[4] + (b[4] - a[4]) * t));
-      out.push(q);
-    }
-    out.push(b);
-  }
-  return out;
-}
-
-/** 부분 지우개: 반지름 r 안의 점을 빼 획을 둘로 가른다(양쪽 조각은 같은 펜·색·굵기). 닿은 게 없으면 같은 배열 */
-export function erasePart(strokes, x, y, r) {
-  let changed = false;
-  const out = [];
-  for (const st of strokes) {
-    if (!hitStroke(st, x, y, r)) { out.push(st); continue; }
-    changed = true;
-    const pts = densify(st.p, Math.max(1, r / 2));
-    let run = [];
-    const flush = () => { if (run.length) out.push({ t: st.t, c: st.c, s: st.s, p: run }); run = []; };
-    for (const pt of pts) { if (Math.hypot(pt[0] - x, pt[1] - y) <= r) flush(); else run.push(pt); }
-    flush();
-  }
-  return changed ? out : strokes;
-}
-
-// ---------- 되돌리기 ----------
-
-/** 획 배열 상태 기록(획은 한 번 만들면 바꾸지 않아 상태끼리 획 객체를 같이 쓴다). 되돌리기·다시 하기 */
-export class InkHistory {
-  constructor(strokes, max = 200) { this.max = max; this.past = []; this.future = []; this.cur = strokes; }
-  push(next) { if (next === this.cur) return; this.past.push(this.cur); if (this.past.length > this.max) this.past.shift(); this.cur = next; this.future = []; }
-  undo() { if (!this.past.length) return null; this.future.push(this.cur); this.cur = this.past.pop(); return this.cur; }
-  redo() { if (!this.future.length) return null; this.past.push(this.cur); this.cur = this.future.pop(); return this.cur; }
-  get canUndo() { return this.past.length > 0; }
-  get canRedo() { return this.future.length > 0; }
-}
-
-/** 필기 파일 이름: 필기-YYYYMMDD-HHmmss.svg */
-export function inkName(date = new Date()) {
-  const z = (n, w = 2) => String(n).padStart(w, "0");
-  return `필기-${z(date.getFullYear(), 4)}${z(date.getMonth() + 1)}${z(date.getDate())}-${z(date.getHours())}${z(date.getMinutes())}${z(date.getSeconds())}.svg`;
 }

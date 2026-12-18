@@ -1,5 +1,5 @@
-// 즐겨찾기·최근(SPEC 5절). 즐겨찾기 = 1차 책갈피와 같은 목록 — `.odyssey/app.json` 의 `bookmarks`(기기끼리 동기화),
-// 최근 = `.odyssey/workspace.json` 의 `recent`(이 기기만, 동기화 안 함). 순수 함수만(node 시험).
+// 즐겨찾기·최근(SPEC 5절). 즐겨찾기 = 1차 책갈피와 같은 목록 — `.odyssey/app.json` 의 `bookmarks`,
+// 최근 = `.odyssey/workspace.json` 의 `recent`(이 기기만). 순수 함수만(node 시험).
 export const FAVORITES_FILE = ".odyssey/app.json";
 export const FAVORITES_KEY = "bookmarks"; // 1차 책갈피 키 그대로 — 옛 볼트도 그대로 읽힌다
 export const RECENT_FILE = ".odyssey/workspace.json";

@@ -1,11 +1,10 @@
 // 설치형 트레이(사용자 2026-10-25 "트레이아이콘 기능도 추가해줘"). 트레이 아이콘·메뉴는 Rust(src-tauri/src/main.rs)가 만들고,
-// 창 닫기(X·Alt+F4)는 Rust 가 막고 "app-close" 를, 트레이 메뉴는 "tray-sync"·"tray-quit" 를 이 창에 보낸다.
+// 창 닫기(X·Alt+F4)는 Rust 가 막고 "app-close" 를, 트레이 메뉴는 "tray-quit" 를 이 창에 보낸다.
 //  - 닫기 = 저장 밀어 넣기 → (처음 한 번만) "트레이에서 계속 돌아요" 안내 → 창 숨기기
 //  - 끝내기 = 저장 밀어 넣기 → 저장 안 된 글이 남으면 끝내지 않고 창을 보여 준다 → Rust app_quit
 //  - 저장 대기 중에 창을 다시 보이라는 요청(트레이 열기·왼쪽 클릭·두 번째 실행 → Rust "app-activate")이 오면 늦게 끝난 숨기기·끝내기가 그 요청을 뒤집지 않는다(hooks.cancelled)
 // 웹(브라우저) 판에서는 아무것도 하지 않는다.
 
-import { isAndroidApp } from "./mobile.js";
 import { embedded, hostAvailable } from "../host.js";
 
 export const TOLD_KEY = "odyssey.tray.told";
@@ -38,11 +37,10 @@ export function initShellQuit(w, app) {
   return true;
 }
 
-/** Tauri 일 때만 이벤트를 잇는다. app: {flush, dirty, sync, notify, warn}. 이었으면 { tooltip(text) } */
+/** Tauri 일 때만 이벤트를 잇는다. app: {flush, dirty, notify, warn}. 이었으면 true */
 export function initTray(w, app) {
   const t = w && w.__TAURI__;
   if (!t || !t.event || !t.window || !t.core) return null;
-  if (isAndroidApp(w)) return null; // 안드로이드(R0688): 트레이·닫기 가로채기가 없다 — Rust 도 이 명령들을 안 만든다
   if (!hostAvailable(w)) return null; // ErgoDesigner 탭 안(R0714): 창·트레이는 껍데기가 맡는다
   const win = t.window.getCurrentWindow();
   const store = w.localStorage;
@@ -64,12 +62,7 @@ export function initTray(w, app) {
     t.event.listen("app-close", onClose),
     t.event.listen("tray-quit", () => { t.core.invoke("tray_quit_ack").catch(() => {}); return onQuit(); }), // 듣고 있다고 Rust 에 알린다 — 안 알리면 Rust 가 정한 시간 뒤 창을 보인다
   ];
-  listening.push(t.event.listen("tray-sync", () => app.sync()));
   // 듣기 전에 온 끝내기를 이어받는다: 귀를 단 뒤 Rust 에 물어 답 없는 끝내기가 있었으면 지금 처리한다
   Promise.all(listening).then(() => t.core.invoke("tray_quit_ack")).then((pending) => { if (pending) onQuit(); }).catch(() => {});
-  let last = null;
-  return {
-    /** 트레이 툴팁(동기화 진행). 같은 글이면 다시 보내지 않는다 */
-    tooltip(text) { if (text === last) return; last = text; t.core.invoke("tray_tooltip", { text }).catch(() => {}); },
-  };
+  return true;
 }

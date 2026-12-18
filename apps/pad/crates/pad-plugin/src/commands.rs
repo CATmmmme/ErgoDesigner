@@ -2,7 +2,7 @@
 //! 논리는 `pad_app`(창 없이 시험) 에 있고 여기는 Tauri 명령 겉(상태 꺼내기·대화상자·창 열기)만 둔다. 하나뿐인 것(트레이·끝내기·단일 실행)은 단독판 실행 파일 몫이라 여기 없다.
 //! 대화상자는 웹뷰가 아니라 여기서 열고, 고른 경로만 `Docs` 가 인정 경로로 받는다(웹뷰에 dialog·fs 권한이 없다).
 //! `Window` 는 부른 웹뷰가 속한 창이다 — 단독판에서는 주 창, ErgoDesigner 에서는 탭 웹뷰가 담긴 껍데기 창(대화상자 부모·`doc-trust-changed` 알림용).
-use crate::{LaunchArgs, Options, books::Books, print, saf};
+use crate::{LaunchArgs, Options, books::Books, print};
 use pad_app::{CancelFlag, Docs, Extras, ExtrasPlan, IncludeStep, PackHost, PackImport, PrintWaits, Resolved, Shared, mysel::MySel, scenes::SceneReader, with_scene_images};
 use pad_sel::pack::Consent;
 use serde_json::{Value, json};
@@ -10,157 +10,19 @@ use std::path::PathBuf;
 use tauri::{AppHandle, Emitter, Manager, State, Window};
 use tauri_plugin_dialog::{DialogExt, FileDialogBuilder, FilePath, MessageDialogButtons, MessageDialogKind};
 
-/// 대화상자의 부모 창 — 안드로이드(모바일)의 대화상자에는 부모 창 개념이 없다(`set_parent` 가 데스크톱 전용).
+/// 대화상자의 부모 창(`set_parent`)
 fn with_parent(dialog: FileDialogBuilder<tauri::Wry>, window: &Window) -> FileDialogBuilder<tauri::Wry> {
-    #[cfg(desktop)]
-    {
-        dialog.set_parent(window)
-    }
-    #[cfg(mobile)]
-    {
-        let _ = window;
-        dialog
-    }
+    dialog.set_parent(window)
 }
 
-/// 대화상자가 고른 파일 → 경로(저장 대화상자·데스크톱). 안드로이드 시스템 창은 경로가 아니라 `content://` 주소를 주므로 경로로 못 바꾼다 —
-/// 폰에서 파일 앱의 파일을 읽는 길은 `picked_open`(복사해 들임), 쓰는 길은 `doc_export` 의 `phone_deliver`(만든 뒤 고른 자리에 씀)다(R0748 폰 2단계).
+/// 대화상자가 고른 파일 → 경로
 fn to_path(f: FilePath) -> Result<PathBuf, String> {
-    f.into_path().map_err(|e| if cfg!(mobile) { "이 기기 파일 앱의 주소는 경로로 쓸 수 없어요".to_string() } else { e.to_string() })
+    f.into_path().map_err(|e| e.to_string())
 }
 
-/// 가져온 파일을 둘 곳 — 문서는 볼트 `패드` 폴더(`None` 이면 그 폴더를 못 정한 것), 그 밖(그림·표·팩)은 앱 임시 폴더.
-enum Place {
-    Vault(Option<PathBuf>),
-    Stage,
-}
-
-/// 열기 대화상자가 고른 파일 → 읽을 경로(`path`)와 사용자에게 알릴 말(`notice`).
-struct Picked {
-    path: PathBuf,
-    notice: Option<String>,
-}
-
-/// 열기 대화상자가 고른 파일 → 읽을 경로. 경로가 오면 그대로, 안드로이드 시스템 창의 `content://` 는 `saf::import` 가 앱 폴더로 복사해 들이고 그 경로를 준다
-/// (`exts` 밖 종류·크기 상한 초과는 거절). 주소는 여기서 한 번 쓰이고 웹으로 나가지 않는다.
-/// 같은 내용이 이미 있어 그 문서를 연 것이면 알림을 단다. 단, 그 문서가 열려 있고 저장 안 한 편집이 있으면 같은 문서로 보지 않고 새 사본으로 들인다(`saf::import` 의 `busy`).
-fn picked_open(window: &Window, state: &Shared, options: &Options, f: FilePath, exts: &[&str], place: Place) -> Result<Picked, String> {
-    match f {
-        FilePath::Path(p) => Ok(Picked { path: p, notice: None }),
-        FilePath::Url(u) if u.scheme() == "file" => u.to_file_path().map(|path| Picked { path, notice: None }).map_err(|()| format!("{u}: 파일 경로로 바꿀 수 없습니다")),
-        FilePath::Url(u) => {
-            let saf = options.saf.ok_or("이 기기 파일 앱의 파일은 열 수 없어요")?;
-            let dest = match &place {
-                Place::Vault(Some(dir)) => saf::Dest::Vault(dir),
-                Place::Vault(None) => return Err("문서 폴더를 정하지 못했어요".to_string()),
-                Place::Stage => saf::Dest::Stage,
-            };
-            let busy = |p: &std::path::Path| state.lock().is_ok_and(|d| d.has_unsaved_edits_at(p));
-            let got = saf::import(window.app_handle(), saf, u.as_str(), exts, dest, &busy)?;
-            let notice = got.reused.then(|| format!("이미 있는 '{}' 을 열었어요", got.name));
-            Ok(Picked { path: got.path, notice })
-        }
-    }
-}
-
-/// 폰: 시스템 저장 창을 먼저 열지 않는 저장 대화상자(dxf·표·내 선정기·PDF 등 — 만드는 길이 아직 없다)는 막고 안내만 한다.
-/// 안드로이드 시스템 저장 창(`ACTION_CREATE_DOCUMENT`)은 고르는 순간 **0바이트 파일을 먼저 만들고** 주소만 주므로, 뒤에서 거절해도 빈 파일이 파일 앱에 남는다(R0748 결함 찾기 1회차 4).
-/// 그래서 문서 내보내기(`EXPORT_EXTS`)는 파일을 다 만든 뒤에 창을 띄우고(`phone_deliver`), 그 밖은 창을 띄우기 전에 막는다. 순수 함수로 둬서 데스크톱 시험이 두 갈래를 다 본다.
-fn save_dialog_block(mobile: bool) -> Result<(), String> {
-    if mobile {
-        Err("폰에서는 아직 이 저장 창을 쓸 수 없어요(준비 중) — 문서는 탭 메뉴 '내보내기'(Word·LaTeX·Markdown·웹 문서·묶음)로 파일 앱에 저장할 수 있어요".to_string())
-    } else {
-        Ok(())
-    }
-}
-
-/// 안드로이드: 새 문서의 저장 경로 — 시스템 저장 창 대신 앱 안 문서 폴더(`Options::save_dir`, 한 볼트의 `패드`)에 이름을 붙여 바로 정한다. 같은 이름이 있으면 `이름 2`·`이름 3`…
-/// 배포용 사본(`protected`)은 이름이 `계산서 (배포용)` 으로 시작해 원본과 갈린다(데스크톱은 사용자가 고르는 이름이라 따로 관례가 없다).
-#[cfg(any(mobile, test))]
-fn free_doc_path(dir: &std::path::Path, protected: bool) -> PathBuf {
-    let stem = if protected { "계산서 (배포용)" } else { "계산서" };
-    let name = |n: u32| if n == 1 { format!("{stem}.odpad") } else { format!("{stem} {n}.odpad") };
-    (1..).map(|n| dir.join(name(n))).find(|p| !p.exists()).unwrap_or_else(|| dir.join(name(1)))
-}
-
-/// 폰 확인창에 답을 기다리는 한도 — 이 안에 답이 없거나 창이 사라지면(안드로이드는 액티비티가 다시 만들어지면 창이 콜백 없이 사라진다) 취소로 본다.
-#[cfg(mobile)]
-const CONFIRM_WAIT: std::time::Duration = std::time::Duration::from_secs(60);
-/// 취소·시간 초과 뒤 새 확인창을 막는 시간 — 뚫린 화면이 창을 연달아 띄워 사용자를 지치게 하지 못하게(`shell/src/sync.rs` 의 `PROMPT_REST` 와 같은 꼴).
-#[cfg(any(mobile, test))]
-const CONFIRM_REST: std::time::Duration = std::time::Duration::from_secs(3);
-
-/// 확인창 단일 비행: 한 번에 하나만 띄우고, 승낙이 아닌 끝(취소·시간 초과·사라짐) 뒤에는 `CONFIRM_REST` 동안 새로 띄우지 않는다.
-#[cfg(any(mobile, test))]
-#[derive(Default)]
-struct ConfirmGate {
-    open: bool,
-    rest_until: Option<std::time::Instant>,
-}
-
-#[cfg(any(mobile, test))]
-impl ConfirmGate {
-    fn enter(&mut self, now: std::time::Instant) -> Result<(), String> {
-        if self.open {
-            return Err("다른 확인창이 떠 있어요 — 그 창에 먼저 답해 주세요.".into());
-        }
-        if self.rest_until.is_some_and(|t| now < t) {
-            return Err("방금 취소했어요 — 잠시 뒤에 다시 눌러 주세요.".into());
-        }
-        self.open = true;
-        Ok(())
-    }
-    fn leave(&mut self, now: std::time::Instant, yes: bool) {
-        self.open = false;
-        if !yes {
-            self.rest_until = Some(now + CONFIRM_REST);
-        }
-    }
-}
-
-#[cfg(mobile)]
-static CONFIRM_GATE: std::sync::Mutex<ConfirmGate> = std::sync::Mutex::new(ConfirmGate { open: false, rest_until: None });
-
-/// 폰: 기기 확인창을 띄우고 답을 기다린다(블로킹 작업 풀에서 부른다). 콜백으로 받아 채널에서 `CONFIRM_WAIT` 만 기다리므로 창이 사라져도 취소(`false`)로 돌아온다.
-/// 이미 떠 있거나 방금 취소한 뒤면 창을 띄우지 않고 오류를 돌려준다.
-#[cfg(mobile)]
-fn confirm_phone(window: &Window, title: &str, text: String, ok: &str) -> Result<bool, String> {
-    CONFIRM_GATE.lock().map_err(|_| "확인창 잠금 실패".to_string())?.enter(std::time::Instant::now())?;
-    let (tx, rx) = std::sync::mpsc::channel();
-    window.dialog().message(text).title(title).kind(MessageDialogKind::Warning).buttons(MessageDialogButtons::OkCancelCustom(ok.to_string(), "취소".into())).show(move |yes| {
-        let _ = tx.send(yes);
-    });
-    let answer = wait_answer(&rx, CONFIRM_WAIT);
-    if let Ok(mut g) = CONFIRM_GATE.lock() {
-        g.leave(std::time::Instant::now(), answer == Ok(true));
-    }
-    answer
-}
-
-/// 확인창의 답을 `wait` 까지 기다린다. 시간이 지났거나 창이 답 없이 사라졌으면 취소로 끝내되 **사실대로 오류 글로** 알린다 — 조용히 취소하면 화면에 남은 창을 뒤늦게 눌러도 아무 일도 안 일어나는 까닭을 사용자가 모른다.
-/// (안드로이드 대화상자 플러그인은 떠 있는 창을 밖에서 닫는 길이 없다 — 남은 창은 눌러도 적용되지 않으니 닫으라고 알린다.)
-#[cfg(any(mobile, test))]
-fn wait_answer(rx: &std::sync::mpsc::Receiver<bool>, wait: std::time::Duration) -> Result<bool, String> {
-    use std::sync::mpsc::RecvTimeoutError::{Disconnected, Timeout};
-    rx.recv_timeout(wait).map_err(|e| match e {
-        Timeout => "시간이 지나 취소했어요 — 화면에 남은 확인창은 이제 눌러도 적용되지 않으니 닫고 처음부터 다시 해 주세요.".to_string(),
-        Disconnected => "확인창이 사라져 취소했어요 — 다시 해 주세요.".to_string(),
-    })
-}
-
-/// 확인창 한 번(경고 모양, 단추 둘). 폰은 `confirm_phone`(콜백 + 시간 한도 + 단일 비행)을 일꾼 풀에서 돌려 기다리고, 데스크톱은 그대로 `blocking_show` 다 —
-/// 폰에서 `blocking_show` 는 창이 사라지면(액티비티 재생성) 영영 안 돌아오고 같은 창을 겹쳐 띄울 수 있다(R0748 결함 찾기 2회차 5).
+/// 확인창 한 번(경고 모양, 단추 둘). 취소는 `false`.
 async fn confirm(window: &Window, title: &str, text: String, ok: &str) -> Result<bool, String> {
-    if cfg!(mobile) {
-        let (win, title, ok) = (window.clone(), title.to_string(), ok.to_string());
-        return tauri::async_runtime::spawn_blocking(move || confirm_phone(&win, &title, text, &ok)).await.map_err(|e| format!("확인창을 기다리다 멈췄어요: {e}"))?;
-    }
     Ok(window.dialog().message(text).title(title).kind(MessageDialogKind::Warning).buttons(MessageDialogButtons::OkCancelCustom(ok.to_string(), "취소".into())).blocking_show())
-}
-
-#[cfg(not(mobile))]
-fn confirm_phone(_window: &Window, _title: &str, _text: String, _ok: &str) -> Result<bool, String> {
-    Err("폰 전용 확인창이에요".to_string())
 }
 
 pub fn with_docs<T>(state: &Shared, f: impl FnOnce(&mut Docs) -> Result<T, String>) -> Result<T, String> {
@@ -181,57 +43,31 @@ pub fn approve(state: &Shared, file: Option<FilePath>, ext: &str, saving: bool) 
     with_docs(state, |d| d.approve_picked(picked, ext, saving))
 }
 
-/// 판 열기 대화상자(`.odboard` 만 — 옛 `.odpad`·`.mdproj` 는 5단계부터 열지 않아 목록에 없고, 폰에서는 복사해 들이기 전에 확장자로 거절한다). 취소는 null. 응답은 경로 글, 폰에서 알릴 말이 있으면(이미 있는 같은 내용 문서를 열었을 때) `{path, notice}`.
+/// 판 열기 대화상자(`.odboard` 만 — 옛 `.odpad`·`.mdproj` 는 5단계부터 열지 않아 목록에 없다). 취소는 null. 응답은 경로 글.
 #[tauri::command]
-pub async fn dialog_open_doc(window: Window, state: State<'_, Shared>, options: State<'_, Options>) -> Result<Option<Value>, String> {
+pub async fn dialog_open_doc(window: Window, state: State<'_, Shared>) -> Result<Option<String>, String> {
     let file = with_parent(window.dialog().file(), &window).add_filter("ErgoPad 판", &["odboard"]).blocking_pick_file();
-    // 폰: 파일 앱에서 고른 문서는 `<볼트>/패드/` 로 복사해 들인다(같은 내용이 이미 있으면 그 문서를 연다)
-    let vault = (options.save_dir)(window.app_handle());
-    // 판(`.odboard`)만 받는다 — 옛 `.odpad`·`.mdproj` 는 열지 않으니(5단계) 폰에서 복사해 들이기 전에 확장자로 거절한다(복사한 뒤 열기 거절이 나면 거절된 파일이 문서 폴더에 남는다, 결함 찾기 1회차 9).
-    let picked = file.map(|f| picked_open(&window, &state, &options, f, &["odboard"], Place::Vault(vault))).transpose()?;
-    let notice = picked.as_ref().and_then(|p| p.notice.clone());
-    let path = with_docs(&state, |d| d.approve_picked_any(picked.map(|p| p.path), &["odboard"], false))?;
-    Ok(path.map(|path| match notice {
-        Some(notice) => json!({ "path": path, "notice": notice }),
-        None => json!(path),
-    }))
+    let picked = file.map(to_path).transpose()?;
+    with_docs(&state, |d| d.approve_picked_any(picked, &["odboard"], false))
 }
 
 /// 문서 저장 대화상자(새 문서의 첫 저장·다른 이름 저장). 호스트가 `Options::save_dir` 를 주면(한 볼트 `<볼트>/패드`, R0739) 그 폴더에서 연다. 취소는 null.
 #[tauri::command]
-pub async fn dialog_save_doc(window: Window, state: State<'_, Shared>, options: State<'_, crate::Options>, protected: Option<bool>, board: Option<bool>) -> Result<Option<String>, String> {
-    // 판(`board`)은 `.odboard` 하나만 받고 확장자가 없으면 그것을 덧붙인다(보드 설계서 7.1 1단계 '새 판'). 폰은 판을 보기만 하므로(6단계, 보드 설계서 16절) 새 판은 만들지 않는다.
-    #[cfg(mobile)]
-    {
-        if board == Some(true) {
-            return Err("폰에서는 판을 아직 만들 수 없어요".to_string());
-        }
-        let dir = (options.save_dir)(window.app_handle()).ok_or("문서 폴더를 정하지 못했어요")?;
-        std::fs::create_dir_all(&dir).map_err(|e| format!("문서 폴더를 만들지 못했어요: {e}"))?;
-        let path = free_doc_path(&dir, protected == Some(true));
-        with_docs(&state, |d| d.approve_picked(Some(path), "odpad", true))
+pub async fn dialog_save_doc(window: Window, state: State<'_, Shared>, options: State<'_, crate::Options>, board: Option<bool>) -> Result<Option<String>, String> {
+    // 판(`board`)은 `.odboard` 하나만 받고 확장자가 없으면 그것을 덧붙인다(보드 설계서 7.1 1단계 '새 판').
+    let exts: &[&str] = if board == Some(true) { &["odboard"] } else { &["odpad", "odboard"] };
+    let mut dialog = with_parent(window.dialog().file(), &window).add_filter(if board == Some(true) { "ErgoPad 보드" } else { "ErgoPad 문서·보드" }, exts);
+    if let Some(dir) = (options.save_dir)(window.app_handle()).filter(|d| d.is_dir()) {
+        dialog = dialog.set_directory(dir);
     }
-    #[cfg(desktop)]
-    {
-        let _ = protected; // 배포용 사본의 이름 표시는 폰만 — 데스크톱은 사용자가 이름을 고른다
-        let exts: &[&str] = if board == Some(true) { &["odboard"] } else { &["odpad", "odboard"] };
-        let mut dialog = with_parent(window.dialog().file(), &window).add_filter(if board == Some(true) { "ErgoPad 보드" } else { "ErgoPad 문서·보드" }, exts);
-        if let Some(dir) = (options.save_dir)(window.app_handle()).filter(|d| d.is_dir()) {
-            dialog = dialog.set_directory(dir);
-        }
-        let file = dialog.blocking_save_file();
-        let picked = file.map(|f| to_path(f)).transpose()?;
-        with_docs(&state, |d| d.approve_picked_any(picked, exts, true)) // 고른 이름이 목록에 없으면 첫 확장자(문서 `.odpad`·판 `.odboard`)를 덧붙인다
-    }
+    let file = dialog.blocking_save_file();
+    let picked = file.map(to_path).transpose()?;
+    with_docs(&state, |d| d.approve_picked_any(picked, exts, true)) // 고른 이름이 목록에 없으면 첫 확장자(문서 `.odpad`·판 `.odboard`)를 덧붙인다
 }
 
 /// PDF 저장 대화상자: 기본 위치·이름은 문서 경로의 .pdf. 취소는 null.
 #[tauri::command]
 pub async fn dialog_save_pdf(window: Window, state: State<'_, Shared>, id: String) -> Result<Option<String>, String> {
-    if cfg!(mobile) {
-        // PDF 를 만드는 길(WebView2 PrintToPdf)이 안드로이드에는 없다 — 시스템 저장 창을 열면 빈 파일만 남으니 열지 않는다(R0748 폰 2단계 조사)
-        return Err("폰에서는 PDF 를 아직 만들 수 없어요(윈도에서만) — Word·Markdown·웹 문서로 내보내 주세요".to_string());
-    }
     let default = with_docs(&state, |d| Ok(d.pdf_default(&id)))?;
     let mut dialog = with_parent(window.dialog().file(), &window).add_filter("PDF", &["pdf"]);
     if let Some(path) = default {
@@ -247,66 +83,15 @@ pub async fn dialog_save_pdf(window: Window, state: State<'_, Shared>, id: Strin
 
 /// 확장자 목록을 받는 열기·저장 대화상자(P2-C1, 그림·표 가져오기 등). 경로 범위 규칙은 위 둘과 같다 — 고른 경로만 인정 경로가 된다. 취소는 null.
 #[tauri::command]
-pub async fn dialog_pick(window: Window, state: State<'_, Shared>, options: State<'_, Options>, filter: String, exts: Vec<String>, saving: bool, id: Option<String>) -> Result<Option<String>, String> {
+pub async fn dialog_pick(window: Window, state: State<'_, Shared>, filter: String, exts: Vec<String>, saving: bool) -> Result<Option<String>, String> {
     if exts.is_empty() || exts.iter().any(|e| e.is_empty() || !e.chars().all(|c| c.is_ascii_alphanumeric())) {
         return Err("확장자 목록은 점 없는 영숫자 이름이어야 합니다".into());
     }
     let list: Vec<&str> = exts.iter().map(String::as_str).collect();
-    if saving && cfg!(mobile) {
-        return phone_stage_save(&window, &state, &options, &list);
-    }
-    // 폰: csv·xlsx 를 표로 여는 길은 그 문서의 폴더 안 파일만 받는다(문서 폴더 밖은 거절) — 그 둘은 **그 문서의 폴더**로 복사해 들이고(하위 폴더 문서면 그 폴더),
-    // 그 밖(그림·dxf·내 선정기 등)은 임시 폴더에 둔다. 저장 안 한 문서는 창을 띄우기 전에 거절한다 — 복사해 두고 거절하면 같은 파일이 쌓인다(R0748 결함 찾기 4).
-    let table = cfg!(mobile) && !saving && list.iter().any(|e| matches!(*e, "csv" | "xlsx"));
-    let place = if table {
-        let id = id.as_deref().ok_or("어느 문서에 넣을지 알 수 없어요")?;
-        Place::Vault(Some(with_docs(&state, |d| d.doc_folder(id, "표를 넣으려면"))?))
-    } else {
-        Place::Stage
-    };
     let dialog = with_parent(window.dialog().file(), &window).add_filter(filter, &list);
     let file = if saving { dialog.blocking_save_file() } else { dialog.blocking_pick_file() };
-    let picked = file.map(|f| if saving { to_path(f) } else { picked_open(&window, &state, &options, f, &list, place).map(|p| p.path) }).transpose()?;
+    let picked = file.map(to_path).transpose()?;
     with_docs(&state, |d| d.approve_picked_any(picked, &list, saving))
-}
-
-/// 폰: 내보내기 형식(`saf::EXPORT_EXTS`)의 '저장 대화상자' — 시스템 창은 열지 않고 앱 임시 폴더의 새 자리를 인정 경로로 돌려준다. `doc_export` 가 거기에 만든 뒤 `phone_deliver` 가 저장 창을 띄워 옮긴다.
-/// 그 밖의 형식(dxf·xlsx·csv·내 선정기 등)은 옮겨 주는 쪽이 없어 `save_dialog_block` 이 막는다. 동시에 열어 둘 수 있는 자리 수에는 상한이 있다(`saf::MAX_EXPORT_STAGES`) — 넘으면 `new_stage` 가 가장 오래된 안 쓰는 자리를 버리고 새로 준다.
-fn phone_stage_save(window: &Window, state: &Shared, options: &Options, exts: &[&str]) -> Result<Option<String>, String> {
-    let ext = match exts {
-        [e] if options.saf.is_some() && saf::EXPORT_EXTS.contains(e) => *e,
-        _ => return save_dialog_block(true).map(|()| None),
-    };
-    let path = saf::new_stage(window.app_handle(), saf::Stage::Export, &format!("계산서.{ext}"))?;
-    let approved = with_docs(state, |d| d.approve_picked_any(Some(path.clone()), &[ext], true));
-    if approved.is_err() {
-        saf::drop_stage(window.app_handle(), &path); // 인정을 못 받은 자리는 바로 치운다
-    }
-    approved
-}
-
-/// 폰 내보내기의 두 번째 걸음: 방금 `export_doc_with` 가 임시 폴더에 만든 `staged` 를 시스템 저장 창(`ACTION_CREATE_DOCUMENT`)이 고른 자리에 쓴다.
-/// 창은 파일이 다 된 뒤에 띄우므로 만들기가 실패하면 창이 열리지 않고, 사용자가 취소하면 `{"cancelled": true}` 를 돌려줄 뿐 파일 앱에 아무것도 남지 않는다.
-/// 쓰다 실패했을 때 창이 방금 만든 빈 파일만 지우고 기존 파일은 지우지 않는다(`saf::deliver`). 주소는 여기서 한 번 쓰고 웹으로 나가지 않는다.
-/// md·html 은 그림을 `<이름>.assets/` 폴더로 상대 참조하는데 파일 하나만 나가므로 그림이 빠진다 — 그림이 있으면 사실대로 알리고 묶음(.odpadz)을 권한다.
-/// (이미지를 data URI 로 박는 길은 택하지 않았다: 파일이 그림 크기만큼 부풀고 마크다운 편집기마다 받아 주는 길이가 달라서다. 묶음은 그림까지 담는다. docx 는 그림 자리에 글만 쓴다 — `pad-file` 내보내기가 그렇다.)
-fn phone_deliver(window: &Window, state: &Shared, options: &Options, id: &str, format: &str, staged: &std::path::Path, mut done: Value) -> Result<Value, String> {
-    let saf = options.saf.ok_or("이 기기 파일 앱에는 저장할 수 없어요")?;
-    let stem = with_docs(state, |d| Ok(d.pdf_default(id)))?.and_then(|p| p.file_stem().map(|s| s.to_string_lossy().into_owned())).unwrap_or_else(|| "계산서".to_string());
-    let name = format!("{stem}.{format}");
-    let file = window.dialog().file().add_filter(format!(".{format}"), &[format]).set_file_name(&name).blocking_save_file();
-    let Some(file) = file else { return Ok(json!({ "cancelled": true })) };
-    let FilePath::Url(url) = file else { return Err("고른 저장 자리를 쓸 수 없어요".to_string()) };
-    let left = if matches!(format, "md" | "html") { saf::assets_left_behind(staged) } else { 0 };
-    done["path"] = json!(saf::deliver(saf, url.as_str(), &name, staged, saf::now_ms())?);
-    if left > 0 {
-        let more = format!("그림 {left}개는 파일 하나에 담을 수 없어 빠졌어요 — 그림까지 보관하려면 묶음(.odpadz)으로 내보내 주세요");
-        done["notice"] = json!(match done["notice"].as_str() {
-            Some(old) => format!("{old} · {more}"),
-            None => more,
-        });
-    }
-    Ok(done)
 }
 
 #[tauri::command(async)]
@@ -345,7 +130,7 @@ pub fn doc_new(state: State<Shared>, board: Option<bool>) -> Result<Value, Strin
     with_docs(&state, |d| if board == Some(true) { d.new_board() } else { d.new_doc() })
 }
 
-/// 열린 판의 파일이 바깥(다른 기기의 동기화)에서 바뀌었으면 저장 안 한 편집이 없을 때만 다시 읽는다(보드 설계서 4.3·7.2). 답은 `Docs::board_check`.
+/// 열린 판의 파일이 바깥에서 바뀌었으면 저장 안 한 편집이 없을 때만 다시 읽는다(보드 설계서 4.3·7.2). 답은 `Docs::board_check`.
 #[tauri::command(async)]
 pub fn doc_board_check(state: State<Shared>, id: String) -> Result<Value, String> {
     with_docs(&state, |d| d.board_check(&id))
@@ -392,14 +177,6 @@ pub fn files_sync(state: State<Shared>, id: String) -> Result<Value, String> {
 #[tauri::command]
 pub async fn files_approve_write(window: Window, state: State<'_, Shared>, id: String, path: String) -> Result<Option<String>, String> {
     let (target, _) = with_docs(&state, |d| d.write_target_of(&id, &path))?;
-    if cfg!(mobile) {
-        // 폰: 쓸 파일은 앱 안 문서 폴더에 있고(가져온 문서도 거기로 복사된다) 식이 되풀이해 다시 쓴다 — 시스템 저장 창이 고른 `content://` 는 되풀이 쓰기에 맞지 않아(주소를 오래 쥐지 않는다)
-        // 데스크톱 저장 창이 하던 '이 파일에 써도 좋다'는 사용자 확인을 앱 확인창으로 대신하고, 승인은 같은 대상 경로로 넣는다.
-        let name = target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        // 콜백으로 받고 시간 한도를 둔다 — 창이 사라져도(액티비티 재생성) 취소로 돌아온다. 한 번에 하나만 띄운다(`confirm`→`confirm_phone`).
-        let yes = confirm(&window, "파일 쓰기 허락", format!("이 문서가 앱 안 문서 폴더의 '{name}' 파일에 쓰려고 해요. 허락할까요?"), "허락").await?;
-        return if yes { with_docs(&state, |d| d.approve_write(&id, &path, Some(target))) } else { Ok(None) };
-    }
     let ext = target.extension().map(|e| e.to_string_lossy().into_owned()).unwrap_or_default();
     let mut dialog = with_parent(window.dialog().file(), &window).add_filter("쓸 파일", &[ext.as_str()]);
     if let Some(dir) = target.parent() {
@@ -408,7 +185,7 @@ pub async fn files_approve_write(window: Window, state: State<'_, Shared>, id: S
     if let Some(name) = target.file_name() {
         dialog = dialog.set_file_name(name.to_string_lossy());
     }
-    let picked = dialog.blocking_save_file().map(|f| to_path(f)).transpose()?;
+    let picked = dialog.blocking_save_file().map(to_path).transpose()?;
     with_docs(&state, |d| d.approve_write(&id, &path, picked))
 }
 
@@ -426,31 +203,12 @@ fn card_at(card: Option<&Value>) -> Option<(i64, i64)> {
 
 /// 문서 내보내기(W7-8): `format` = docx·tex·md·html·odpadz·odboardz(저장된 문서 + 자산 묶음). 저장 대화상자(`dialog_pick`, saving)가 고른 경로만 받고 문서는 바뀌지 않는다. 응답 `{path, format, bytes, skipped}`.
 #[tauri::command(async)]
-pub fn doc_export(window: Window, state: State<Shared>, options: State<Options>, id: String, format: String, path: String, explain: Option<bool>) -> Result<Value, String> {
-    // 폰: 경로는 `dialog_pick` 이 내준 내보내기 임시 자리뿐이고 저장 인정까지 받은 것만 — 만든 뒤 `phone_deliver` 가 시스템 저장 창이 고른 자리로 옮긴다.
-    // 임시 칸은 이 호출이 끝나면 늘 지우되, 인정 확인을 **통과한 뒤에만** 지운다(승인 안 된 경로로 남의 임시 파일을 지우지 못하게, R0748 결함 찾기 5).
-    let staged = if cfg!(mobile) {
-        let p = PathBuf::from(&path);
-        if options.saf.is_none() || !saf::is_export_stage(window.app_handle(), &p) {
-            return Err("폰에서는 저장 창이 알려 준 자리로만 내보낼 수 있어요".to_string());
-        }
-        if !with_docs(&state, |d| Ok(d.save_approved(&Resolved::from(&path))))? {
-            return Err("저장 창이 알려 준 자리가 아니라 거절했어요".to_string());
-        }
-        saf::claim_stage(window.app_handle(), &p); // 이 칸은 이제 쓰는 중 — 자리가 모자라도 버려지지 않는다
-        Some(p)
-    } else {
-        None
-    };
+pub fn doc_export(state: State<Shared>, id: String, format: String, path: String, explain: Option<bool>) -> Result<Value, String> {
     let path = Resolved::from(&path);
     // md·html·docx·tex 만 호환 절·후보 목록을 싣는다(묶음 odpadz·odboardz 는 문서 파일 그대로) — 엔진은 잠금 밖에서 부른다.
     // `explain`(R0749): 팩 결과 설명(AI 제안·가정·출처·사유 글)을 싣는가 — 없으면 싣는다(기본 보임). 거짓이면 그리는 단계에서만 뺀다.
     let extras = if matches!(format.as_str(), "odpadz" | "odboardz") { Ok(Extras::default()) } else { extras_for(&state, &id) };
-    let done = extras.and_then(|e| with_docs(&state, |d| d.export_doc_with(&id, &format, path, &e.with_explain(explain.unwrap_or(true)))));
-    let Some(staged) = staged else { return done };
-    let result = done.and_then(|done| phone_deliver(&window, &state, &options, &id, &format, &staged, done));
-    saf::drop_stage(window.app_handle(), &staged);
-    result
+    extras.and_then(|e| with_docs(&state, |d| d.export_doc_with(&id, &format, path, &e.with_explain(explain.unwrap_or(true)))))
 }
 
 /// xlsx 를 표로 열기(P6b): 문서 폴더 아래 xlsx 한 시트(`sheet` 없으면 첫 시트)로 새 표 영역을 넣는다. 응답 `notice` 에 수식 칸 수.
@@ -763,17 +521,13 @@ pub fn selector_mech_info(scenes: State<SceneReader>) -> Value {
 /// 사용자 확인이 필요하면(처음 보는 개인 키의 믿음, 낮은 판, 옛 팩 대신하기) 이 안에서 확인 창을 띄우고 허락하면 이어 간다.
 /// 응답: `{installed: {name, title, version, tools, replaced, superseded}}` 또는 `{notice: 글}`.
 #[tauri::command]
-pub async fn pack_import(window: Window, state: State<'_, Shared>, host: State<'_, PackHost>, options: State<'_, Options>) -> Result<Option<Value>, String> {
+pub async fn pack_import(window: Window, state: State<'_, Shared>, host: State<'_, PackHost>) -> Result<Option<Value>, String> {
     let file = with_parent(window.dialog().file(), &window).add_filter("ErgoPad 팩", &["odpack"]).blocking_pick_file();
-    let Some(path) = file.map(|f| picked_open(&window, &state, &options, f, &["odpack"], Place::Stage).map(|p| p.path)).transpose()? else { return Ok(None) };
-    let done = pack_import_asked(&window, &state, &host, &path).await;
-    if options.saf.is_some() {
-        saf::drop_stage(window.app_handle(), &path); // 폰: 파일 앱에서 복사해 온 임시 사본은 읽고 나면 바로 지운다(데스크톱은 사용자가 고른 파일이라 부르지 않는다)
-    }
-    done
+    let Some(path) = file.map(to_path).transpose()? else { return Ok(None) };
+    pack_import_asked(&window, &state, &host, &path).await
 }
 
-/// `pack_import` 의 확인·설치 되풀이(임시 사본을 지우기 전까지).
+/// `pack_import` 의 확인·설치 되풀이.
 async fn pack_import_asked(window: &Window, state: &Shared, host: &PackHost, path: &std::path::Path) -> Result<Option<Value>, String> {
     let mut consent = Consent::default();
     for _ in 0..4 {
@@ -940,63 +694,4 @@ pub fn doc_take_pending(state: State<Shared>, launch: State<LaunchArgs>) -> Resu
     let args = &launch.0;
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     with_docs(&state, |d| Ok(d.take_pending(args, &cwd)))
-}
-
-#[cfg(test)]
-mod phone_tests {
-    use super::*;
-
-    #[test]
-    fn mobile_blocks_save_dialogs_before_they_open() {
-        assert!(save_dialog_block(true).unwrap_err().contains("폰에서는"));
-        assert!(save_dialog_block(true).unwrap_err().contains("내보내기")); // 되는 길(문서 내보내기)을 안내한다
-        assert!(save_dialog_block(false).is_ok());
-    }
-
-    #[test]
-    fn phone_doc_names_are_numbered_and_protected_copies_are_marked() {
-        let dir = std::env::temp_dir().join(format!("ergo-pad-phone-names-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        struct Clean(PathBuf);
-        impl Drop for Clean {
-            fn drop(&mut self) {
-                let _ = std::fs::remove_dir_all(&self.0);
-            }
-        }
-        let _clean = Clean(dir.clone());
-        assert_eq!(free_doc_path(&dir, false), dir.join("계산서.odpad"));
-        std::fs::write(dir.join("계산서.odpad"), b"x").unwrap();
-        assert_eq!(free_doc_path(&dir, false), dir.join("계산서 2.odpad"));
-        // 배포용 사본은 원본 이름과 겹치지 않고 표시가 붙는다
-        assert_eq!(free_doc_path(&dir, true), dir.join("계산서 (배포용).odpad"));
-        std::fs::write(dir.join("계산서 (배포용).odpad"), b"x").unwrap();
-        assert_eq!(free_doc_path(&dir, true), dir.join("계산서 (배포용) 2.odpad"));
-    }
-
-    #[test]
-    fn a_confirm_that_times_out_or_vanishes_ends_as_a_visible_error_not_a_silent_cancel() {
-        use std::{sync::mpsc, time::Duration};
-        let (tx, rx) = mpsc::channel();
-        assert!(wait_answer(&rx, Duration::from_millis(20)).unwrap_err().contains("시간이 지나 취소했어요"));
-        tx.send(true).unwrap();
-        assert_eq!(wait_answer(&rx, Duration::from_millis(20)), Ok(true));
-        tx.send(false).unwrap();
-        assert_eq!(wait_answer(&rx, Duration::from_millis(20)), Ok(false));
-        drop(tx); // 답 없이 창(과 콜백)이 사라짐
-        assert!(wait_answer(&rx, Duration::from_millis(20)).unwrap_err().contains("사라져"));
-    }
-
-    #[test]
-    fn the_confirm_gate_allows_one_window_and_rests_after_a_non_yes() {
-        use std::time::{Duration, Instant};
-        let t0 = Instant::now();
-        let mut g = ConfirmGate::default();
-        g.enter(t0).unwrap();
-        assert!(g.enter(t0).unwrap_err().contains("떠 있어요"), "떠 있는 동안 새 창 없음");
-        g.leave(t0, false);
-        assert!(g.enter(t0 + CONFIRM_REST - Duration::from_millis(1)).unwrap_err().contains("방금 취소"), "취소 뒤 쉼");
-        g.enter(t0 + CONFIRM_REST).unwrap();
-        g.leave(t0 + CONFIRM_REST, true);
-        g.enter(t0 + CONFIRM_REST).unwrap(); // 승낙 뒤에는 바로 가능
-    }
 }

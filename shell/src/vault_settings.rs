@@ -10,14 +10,14 @@
 //! 허브 설정은 1단계가 이미 `.ergo/hub/settings` 로 옮겼다(허브 자료 폴더 안) — 여기서 다시 하지 않는다.
 //!
 //! **PC 에 남기는 것**(까닭): 볼트 위치(`vault_dir`·`vault_auto`)와 `settings.json` 전부(`update_on_start`·업데이트 확인 폴더·건너뛴 판·마지막 결과·옛 패드 폴더 — 볼트를 찾는 열쇠·이 PC 의 경로·상태, 허브와 같게) ·
-//! 창 자리·크기·최대화(`shell-state.json` 의 `window` — 이 화면·모니터에 묶임, 4b `device_keys` 와 같은 기준) · 동기화 `config.json`·`secret.json`·`state.json`(이 기기의 연결·열쇠) ·
+//! 창 자리·크기·최대화(`shell-state.json` 의 `window` — 이 화면·모니터에 묶임) ·
 //! 패드 `ui-state.json`(열린 문서의 PC 경로·인정 경로)·`trusted.json`·팩·믿는 키·저널(보안·이 PC 경로) ·
 //! 노트 `odyssey.lastVault`(이 PC 저장소의 볼트 id)·`odyssey.settings.cat`·`odyssey.tray.told`(이 화면에서 본 것) · 웹뷰 저장소 자체·업데이트 풀기 폴더·로그·캐시(R0740 `models/` 포함).
 //!
 //! **웹 쪽(노트·패드)** — 볼트가 원본이다. 둘은 설정을 localStorage 에 동기로 읽으므로 코드를 고치지 않고 껍데기가 웹뷰를 만들 때 시작 스크립트(`settings_init.js`)를 넣는다. 스크립트는 영역마다 세 갈래 중 하나로 돈다([`WebState::mode`]):
 //!  · `first` — `migrated.json` 에 그 영역 기록이 없다(첫 옮기기): 볼트에 있는 칸은 볼트 값으로 localStorage 를 채우고, 볼트에 없는 칸은 이 PC 값을 볼트로 **한 번** 복사한다(파일이 없거나 깨졌어도 같다 — 깨진 파일은 `<이름>.broken-<시각>` 으로 옆에 둔다).
 //!  · `sync` — 기록이 있고 파일을 읽었다: 볼트가 이긴다. 볼트에 있는 칸은 이 PC 에 채우고, **볼트에 없는 칸은 이 PC 에서도 지운다**(다른 PC 의 '기본값'이 퍼지게). 이 PC 에서 바뀐 칸만 칸별 `set`·`remove` 로 볼트에 쓴다 — 통째로 맞추지 않는다.
-//!  · `hold` — 기록은 있는데 파일이 없거나(동기화 폴더가 아직 안 내려받음 등)·깨졌거나·못 읽었다: 이번 실행은 이 영역을 건드리지 않는다. 이 PC 값 그대로, 볼트에 새로 쓰지 않고, 바뀐 칸만 대기 목록에 쌓는다(로그 한 줄만, 화면 안내 없음).
+//!  · `hold` — 기록은 있는데 파일이 없거나(드라이브 동기화 폴더가 아직 안 내려받음 등)·깨졌거나·못 읽었다: 이번 실행은 이 영역을 건드리지 않는다. 이 PC 값 그대로, 볼트에 새로 쓰지 않고, 바뀐 칸만 대기 목록에 쌓는다(로그 한 줄만, 화면 안내 없음).
 //! 쓰기에 실패한 칸은 대기 목록(localStorage `__ergoSettingsPending:<영역>` = 칸 → 값|null)에 남기고 다음 시작 때 **그 칸만** 다시 보낸다 — 다른 칸은 건드리지 않고, 대기 칸은 볼트 값보다 대기 값이 먼저다.
 //! 볼트 폴더(`.ergo`)가 없으면 아무것도 만들지 않는다.
 //! 한계: 단독 앱·옛 판으로 되돌리면 그 사이 볼트로만 간 설정은 옛 자리에 없다(옛 자리는 복사만 해서 그 시점 값이 남아 있을 뿐). 같은 볼트를 쓰는 두 번째 PC 는 기록이 이미 있어 첫 옮기기를 하지 않는다 — 그 PC 의 옛 설정은 볼트 값으로 바뀐다(볼트가 원본).
@@ -25,27 +25,20 @@
 //! **색 파일**: `vault::apply` 가 `ERGO_COLORS_DIR` 를 걸어 껍데기·노트·패드·허브가 `<볼트>/.ergo/settings/app-colors.txt` 를 같이 쓴다. 첫 복사가 실패하면 환경 값을 걸지 않는다(다음 실행에 다시 복사). 볼트를 해제하거나 바꿀 때는 볼트 색 파일을 이 PC 옛 자리로도 한 번 써 둔다([`mirror_colors_to_pc`]).
 //! 실행 중 볼트 폴더가 사라지면 환경 값을 풀어 이 PC 옛 자리로 돌린다(`vault::watch_colors` — orca-ui `write_to` 가 폴더를 되살리지 못하게).
 
-#[cfg(not(mobile))]
 use crate::vault::{self, ERGO_DIR};
-// 폰(R0739 4e)은 `vault.rs`(데스크톱 볼트 상태)가 없다 — 기록·경로 같음만 있는 `vault_record` 를 같은 이름으로 쓴다
-#[cfg(mobile)]
-use crate::vault_record::{self as vault, ERGO_DIR};
 use serde_json::{json, Map, Value};
 use std::{
     fs, io,
     path::{Path, PathBuf},
     sync::Mutex,
 };
-#[cfg(not(mobile))]
 use tauri::{AppHandle, Manager, Webview};
-#[cfg(mobile)]
-use tauri::AppHandle;
 
 /// 볼트 안 설정 폴더 이름(`<볼트>/.ergo/settings/`)
 pub const DIR: &str = "settings";
-/// 노트·패드가 볼트로 옮기는 localStorage 칸(흰 목록)과 칸 하나의 바이트 상한 — **동기화 엔진의 `settings/` 영역과 한 벌**이다(R0746 나5 결함 찾기 1회차: 세 곳에 따로 있던 목록이 어긋났다).
+/// 노트·패드가 볼트로 옮기는 localStorage 칸(흰 목록)과 칸 하나의 바이트 상한(`vault_record`)
 /// 노트 [`NOTE_KEYS`] = 카드 바탕 진하기·원문 수정·내보내기 용지·필기 도구, 패드 [`PAD_KEYS`] = 카드 바탕 진하기·작업대 옆 판 고정·팩 결과 설명 보이기(R0749, "0" = 숨김, 없음 = 보임)
-pub use drawbom_core::todosync::settingsarea::{MAX_VALUE, NOTE_KEYS, PAD_KEYS};
+pub use crate::vault_record::{MAX_VALUE, NOTE_KEYS, PAD_KEYS};
 
 /// 껍데기 설정 파일(`designer.json`) 자리 — 볼트를 쓰는 실행에서만(`vault::apply` 가 건다)
 static DESIGNER: Mutex<Option<PathBuf>> = Mutex::new(None);
@@ -74,9 +67,8 @@ pub fn keys_of(area: &str) -> Option<&'static [&'static str]> {
 
 // ---- 파일 읽기·쓰기(순수) -------------------------------------------------------------------------------------------------
 
-/// 파일 읽기·쓰기·잠금은 동기화 엔진의 `settings/` 영역(`todosync::settingsarea`)과 **같은 것**을 쓴다(R0746 나5) — 앱의 칸 쓰기와 맞춤의 쓰기가 같은 잠금 안에서 읽고-고치고-쓰고,
-/// 둘 다 임시 파일(이름이 겹치지 않음) → 이름 바꾸기로 바꾼다. 볼트 폴더(`.ergo`)가 없으면 아무것도 만들지 않는다
-pub use drawbom_core::todosync::settingsarea::{lock, read_state, write_object, FileState};
+/// 파일 읽기·쓰기·잠금(`vault_record`) — 칸 쓰기는 같은 잠금 안에서 읽고-고치고-쓰고, 임시 파일(이름이 겹치지 않음) → 이름 바꾸기로 바꾼다. 볼트 폴더(`.ergo`)가 없으면 아무것도 만들지 않는다
+pub use crate::vault_record::{lock, read_state, write_object, FileState};
 
 /// 깨진 파일은 지우지 않고 `<이름>.broken-<시각>` 으로 옆에 둔다 — 새로 쓰기 전에
 fn set_aside(path: &Path) -> io::Result<PathBuf> {
@@ -158,7 +150,7 @@ pub fn designer_values_at(path: &Path) -> Map<String, Value> {
 /// 볼트의 껍데기 설정 몇 칸을 바꿔 쓴다(다른 칸은 그대로). **값이 그대로면 파일을 쓰지 않는다**(끝낼 때마다 다시 쓰지 않게). 깨졌으면 옆으로 치우고 새로 쓴다. 볼트 폴더가 없으면 아무것도 만들지 않고 Err
 pub fn designer_put_at(path: &Path, updates: &[(&str, Value)]) -> Result<(), String> {
     let _one = lock();
-    // 다른 영역과 같게(3회차 4번): 기록이 있는데 파일이 없거나 깨졌으면(동기화 폴더가 아직 안 내려받음 등) 새로 만들지 않는다 — 기록을 못 읽어도 쓰지 않는다. `<볼트>/.ergo/settings/designer.json` 꼴일 때만 본다
+    // 다른 영역과 같게(3회차 4번): 기록이 있는데 파일이 없거나 깨졌으면(드라이브 동기화 폴더가 아직 안 내려받음 등) 새로 만들지 않는다 — 기록을 못 읽어도 쓰지 않는다. `<볼트>/.ergo/settings/designer.json` 꼴일 때만 본다
     if let Some(vault) = path.parent().and_then(Path::parent).and_then(Path::parent) {
         match recorded_of(vault, &record_name("designer")) {
             None => return Err("복사 기록(migrated.json)을 읽지 못해 쓰지 않았어요".into()),
@@ -196,30 +188,30 @@ pub struct WebState {
     pub values: Map<String, Value>,
 }
 
-/// 그 영역의 복사 기록 — 없음 · 탭이 가져옴(`Imported`) · **동기화 엔진이 파일을 만들며 남긴 것**(`Engine`, `from: "sync"` — 탭의 첫 가져오기는 아직이다)
+/// 그 영역의 복사 기록 — 없음 · 탭이 가져옴(`Imported`) · **옛 판의 동기화가 파일을 만들며 남긴 것**(`OldSync`, `from: "sync"` — 탭의 첫 가져오기는 아직이다. 이 판은 더 남기지 않고 이미 남은 기록만 읽는다)
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Rec {
     Absent,
     Imported,
-    Engine,
+    OldSync,
 }
 
 impl Rec {
-    /// 기록이 있나 — 파일이 없을 때 새로 만들지 않는 보호는 엔진이 남긴 기록에도 건다
+    /// 기록이 있나 — 파일이 없을 때 새로 만들지 않는 보호는 옛 동기화가 남긴 기록에도 건다
     fn any(self) -> bool {
         self != Rec::Absent
     }
 }
 
 /// 파일 상태와 '그 영역 기록'으로 갈래를 정한다 — 탭이 가져온 기록이 있는데 파일을 못 쓰는 상태면 `hold`(볼트에 새로 쓰지 않는다), 기록이 없으면 첫 옮기기(`first`, 못 읽는 경우만 `hold`).
-/// **엔진이 만든 기록은 파일이 읽히면 '기록 없음' 처럼 첫 옮기기**(이 기기에만 있는 칸이 볼트로 올라가고, 볼트 값이 이 기기 화면 값을 지우지 않게 — 2회차 r2a_1), 파일이 없거나 깨졌으면 `hold`.
+/// **옛 동기화가 만든 기록은 파일이 읽히면 '기록 없음' 처럼 첫 옮기기**(이 기기에만 있는 칸이 볼트로 올라가고, 볼트 값이 이 기기 화면 값을 지우지 않게 — 2회차 r2a_1), 파일이 없거나 깨졌으면 `hold`.
 /// `recorded` 가 None 이면 기록(`migrated.json`) 자체를 못 읽었다(잠금·전송 중 잘림·깨짐) — 모르는 것은 건드리지 않는다: `hold`(3회차 2번)
 fn mode_of(recorded: Option<Rec>, file: &str) -> &'static str {
     match (recorded, file) {
         (None, _) => "hold",
         (Some(Rec::Imported), "ok") => "sync",
         (Some(Rec::Absent), "unreadable") => "hold",
-        (Some(Rec::Absent), _) | (Some(Rec::Engine), "ok") => "first",
+        (Some(Rec::Absent), _) | (Some(Rec::OldSync), "ok") => "first",
         (Some(_), _) => "hold",
     }
 }
@@ -229,7 +221,7 @@ fn recorded_of(vault: &Path, name: &str) -> Option<Rec> {
     let rec = vault::try_read_record(vault).ok()?;
     Some(match rec.get(name) {
         None => Rec::Absent,
-        Some(e) if e.get("from").and_then(Value::as_str) == Some(vault::FROM_SYNC) => Rec::Engine,
+        Some(e) if e.get("from").and_then(Value::as_str) == Some(vault::FROM_SYNC) => Rec::OldSync,
         Some(_) => Rec::Imported,
     })
 }
@@ -255,23 +247,6 @@ fn note_open(held: &mut Vec<&'static str>, area: &'static str, mode: &str) {
     }
 }
 
-/// 동기화(`todosync::settingsarea`)가 이번 실행에서 볼트 설정 파일을 바꾼 영역(`note`·`pad`·`colors`) — 노트·패드 탭은 시작 때 한 번 읽으므로 '다시 시작하면 적용'을 막대가 알린다(R0746 나5).
-/// 색은 앱이 창을 다시 볼 때 스스로 다시 읽으므로 알림 대상이 아니다. 라이브 적용은 하지 않는다 — 앱의 칸 쓰기와 겹쳐 칸을 잃을 수 있어서(연동.md 26절)
-static ARRIVED: Mutex<Vec<&'static str>> = Mutex::new(Vec::new());
-
-pub fn note_arrived(name: &str) {
-    let Some(name) = ["note", "pad"].into_iter().find(|n| *n == name) else { return };
-    let mut a = ARRIVED.lock().unwrap_or_else(|e| e.into_inner());
-    if !a.contains(&name) {
-        a.push(name);
-    }
-}
-
-/// 동기화가 바꿔 놓아 다시 시작해야 적용되는 영역(보류 영역 `held_areas` 와는 따로 센다)
-pub fn settings_arrived() -> Vec<&'static str> {
-    ARRIVED.lock().unwrap_or_else(|e| e.into_inner()).clone()
-}
-
 /// 보류 중인 영역과, 그중 볼트 파일이 이제 읽혀 '다시 시작하면 적용되는' 영역 — 막대 상태 점이 알린다(R0743 신호). `(영역, 파일이 내려왔나)`
 pub fn held_areas(vault: &Path) -> Vec<(&'static str, bool)> {
     held_report(&HELD_NOW.lock().unwrap_or_else(|e| e.into_inner()), vault)
@@ -293,8 +268,8 @@ pub fn import_web(vault: &Path, area: &str, values: &Map<String, Value>) -> Resu
     match recorded_of(vault, &name) {
         None => return Err("복사 기록(migrated.json)을 읽지 못해 쓰지 않았어요".into()),
         Some(Rec::Absent) => {}
-        // 엔진이 만든 파일(기록 `from: "sync"`)은 읽히는 동안 탭의 첫 가져오기를 거친다 — 이 기기에만 있는 칸이 볼트로 올라간다. 없거나 깨졌으면 쓰지 않는다
-        Some(Rec::Engine) if matches!(read_state(&path), FileState::Ok(_)) => {}
+        // 옛 동기화가 만든 파일(기록 `from: "sync"`)은 읽히는 동안 탭의 첫 가져오기를 거친다 — 이 기기에만 있는 칸이 볼트로 올라간다. 없거나 깨졌으면 쓰지 않는다
+        Some(Rec::OldSync) if matches!(read_state(&path), FileState::Ok(_)) => {}
         Some(_) => return Ok(("skipped-recorded", lenient(&path).map(|m| string_values(&m, keys)).unwrap_or_default())),
     }
     let (mut m, fresh) = load_for_write(&path)?;
@@ -326,7 +301,7 @@ pub fn import_web(vault: &Path, area: &str, values: &Map<String, Value>) -> Resu
 }
 
 /// 칸 하나를 쓴다(값이 None 이면 지움) — 이 PC 에서 바뀐 칸만 볼트로 가는 유일한 길. 못 읽으면 Err.
-/// **기록이 있는데 파일이 없거나 깨졌으면 쓰지 않고 Err**(동기화 폴더가 아직 안 내려받았을 수 있다 — 옛 값으로 파일을 새로 만들지 않는다). 기록이 없을 때만 파일을 새로 만들고(첫 옮기기가 비어 있던 경우), 깨졌으면 옆으로 치우고 새로 쓴다
+/// **기록이 있는데 파일이 없거나 깨졌으면 쓰지 않고 Err**(드라이브 동기화 폴더가 아직 안 내려받았을 수 있다 — 옛 값으로 파일을 새로 만들지 않는다). 기록이 없을 때만 파일을 새로 만들고(첫 옮기기가 비어 있던 경우), 깨졌으면 옆으로 치우고 새로 쓴다
 pub fn set_web(vault: &Path, area: &str, key: &str, value: Option<&str>) -> Result<(), String> {
     let keys = keys_of(area).ok_or("모르는 설정 영역이에요")?;
     if !keys.contains(&key) {
@@ -396,7 +371,6 @@ pub fn release_colors_env_if_gone(vault: &Path) -> bool {
 
 // ---- 껍데기 명령·시작 스크립트 -------------------------------------------------------------------------------------------------
 
-#[cfg(not(mobile))]
 /// 부른 웹뷰가 그 영역의 탭인가(노트 탭은 `note`, 패드 탭은 `pad` 만) — 다른 탭의 설정을 못 건드리게
 fn caller_ok(webview: &Webview, area: &str) -> Result<(), String> {
     if keys_of(area).is_some() && webview.label() == crate::tabs::tab_label(area) {
@@ -406,14 +380,12 @@ fn caller_ok(webview: &Webview, area: &str) -> Result<(), String> {
     }
 }
 
-#[cfg(not(mobile))]
 fn root_of(app: &AppHandle) -> Result<PathBuf, String> {
     app.state::<vault::Vault>().active_dir().ok_or_else(|| "쓰는 볼트가 없어요".to_string())
 }
 
 /// 노트·패드 탭 시작 스크립트가 **첫 옮기기**(그 영역 기록이 없을 때, `mode: "first"`)에만 부른다 — 지금 localStorage 값 중 볼트에 없는 칸을 볼트로 복사한다. 기록이 있으면 아무것도 쓰지 않는다.
 /// 파일을 읽고 쓰는 일이라 주 스레드를 막지 않게 별도 스레드에서 한다(async 명령). 답: `{status, values}`
-#[cfg(not(mobile))]
 #[tauri::command]
 pub async fn ergo_settings_import(app: AppHandle, webview: Webview, area: String, values: Map<String, Value>) -> Result<Value, String> {
     caller_ok(&webview, &area)?;
@@ -433,7 +405,6 @@ pub async fn ergo_settings_import(app: AppHandle, webview: Webview, area: String
 
 /// 노트·패드 탭이 설정 칸 하나를 바꿀 때(`setItem`·`removeItem` 을 가로채)와 앞서 못 보낸 칸(대기 목록)을 다시 보낼 때 부른다. `value` 가 null 이면 지운다.
 /// 실패하면 오류를 돌려주고(웹이 그 칸만 대기 목록에 남긴다) 설정 탭에 한 번 알린다
-#[cfg(not(mobile))]
 #[tauri::command]
 pub async fn ergo_settings_set(app: AppHandle, webview: Webview, area: String, key: String, value: Option<String>) -> Result<(), String> {
     caller_ok(&webview, &area)?;
@@ -443,7 +414,6 @@ pub async fn ergo_settings_set(app: AppHandle, webview: Webview, area: String, k
 }
 
 /// 웹뷰를 만들 때 붙일 시작 스크립트 — 볼트를 쓰는 실행의 노트·패드 탭에만(아니면 None: 옛 자리 그대로)
-#[cfg(not(mobile))]
 pub fn init_script(app: &AppHandle, tab_id: &str) -> Option<String> {
     let root = app.state::<vault::Vault>().active_dir()?;
     let before = HELD_NOW.lock().unwrap_or_else(|e| e.into_inner()).clone();
@@ -466,47 +436,10 @@ fn cfg_for(root: &Path, tab_id: &str) -> Option<Value> {
         note_open(&mut HELD_NOW.lock().unwrap_or_else(|e| e.into_inner()), a, st.mode);
     }
     if st.mode == "hold" {
-        // 화면 안내는 없다 — 기록은 있는데 볼트 파일을 못 쓰는 상태(또는 기록 자체를 못 읽음)(동기화 폴더가 아직 안 내려받았을 수 있다). 이번 실행은 이 PC 값 그대로 두고 바뀐 칸만 대기 목록에 쌓는다
+        // 화면 안내는 없다 — 기록은 있는데 볼트 파일을 못 쓰는 상태(또는 기록 자체를 못 읽음)(드라이브 동기화 폴더가 아직 안 내려받았을 수 있다). 이번 실행은 이 PC 값 그대로 두고 바뀐 칸만 대기 목록에 쌓는다
         eprintln!("[ErgoDesigner] {tab_id} 설정: 볼트 파일({}) 또는 복사 기록을 쓸 수 없는 상태라 이번 실행은 건드리지 않아요 — 바뀐 칸만 모아 두었다가 다음에 보내요", st.file);
     }
     Some(json!({ "area": tab_id, "keys": keys_of(tab_id)?, "file": st.file, "mode": st.mode, "values": st.values }))
-}
-
-// ---- 폰(R0739 4e) ----------------------------------------------------------------------------------------------------------------
-// 폰은 앱 화면이 한 웹뷰 안 iframe 이라 시작 스크립트 하나를 모든 프레임에 붙이고(`initialization_script_for_all_frames`) 스크립트가 프레임 경로(`/note/`·`/pad/`)로 영역을 고른다(`settings_init.js` 의 `frames`).
-// 볼트는 앱 전용 폴더의 한 볼트 하나(`phone::vault_dir`). 부른 iframe 이 어느 앱인지는 Rust 가 알 수 없어(조사 B1) 영역 이름이 알려진 것인지만 본다 — 쓰는 곳은 그 영역의 칸 목록뿐(`keys_of`)이고 폰 한 볼트의 `.ergo/settings/` 안이다.
-
-/// 두 영역의 시작 스크립트 하나 — 볼트를 읽을 수 없거나 영역이 없으면 None(옛 자리 그대로). 값은 앱을 켤 때 한 번 읽는다(그 뒤 동기화가 받은 값은 다음에 켤 때 적용)
-#[cfg(mobile)]
-pub fn phone_init_script(root: &Path) -> Option<String> {
-    let frames: Map<String, Value> = ["note", "pad"].into_iter().filter_map(|a| cfg_for(root, a).map(|c| (a.to_string(), c))).collect();
-    if frames.is_empty() {
-        return None;
-    }
-    Some(include_str!("settings_init.js").replace("__ERGO_SETTINGS__", &json!({ "frames": frames, "nonce": start_nonce() }).to_string()))
-}
-
-/// 이 앱 켜짐의 표식 — 프로세스마다 다르다(`settings_init.js` 가 같은 켜짐에서 웹뷰만 새로 만들어졌을 때 볼트 값을 다시 채우지 않게). 앱을 새로 켜면 달라져 볼트 값을 다시 채운다
-#[cfg(mobile)]
-fn start_nonce() -> String {
-    use std::time::{SystemTime, UNIX_EPOCH};
-    format!("{}-{}", std::process::id(), SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos()))
-}
-
-/// 폰: 노트·패드 iframe 의 첫 옮기기(`settings_init.js` 가 부른다) — 데스크톱 `ergo_settings_import` 와 같은 답 `{status, values}`
-#[cfg(mobile)]
-#[tauri::command(async)]
-pub fn ergo_settings_import(app: AppHandle, area: String, values: Map<String, Value>) -> Result<Value, String> {
-    let root = crate::phone::vault_dir(&app)?;
-    import_web(&root, &area, &values).map(|(status, vals)| json!({ "status": status, "values": vals }))
-}
-
-/// 폰: 설정 칸 하나를 볼트에 쓴다(값이 null 이면 지운다) — 데스크톱 `ergo_settings_set` 과 같다. 실패하면 오류를 돌려주고 웹이 그 칸만 대기 목록에 남긴다
-#[cfg(mobile)]
-#[tauri::command(async)]
-pub fn ergo_settings_set(app: AppHandle, area: String, key: String, value: Option<String>) -> Result<(), String> {
-    let root = crate::phone::vault_dir(&app)?;
-    set_web(&root, &area, &key, value.as_deref())
 }
 
 #[cfg(test)]
@@ -650,7 +583,7 @@ mod tests {
         assert!(set_web(&vault, "note", "odyssey.pad.explain", Some("0")).is_err());
     }
 
-    /// 결함 3(R0743 2회차 `late`): 기록은 있는데 영역 파일이 없거나 깨졌으면(동기화 폴더가 아직 안 내려받음 등) 이번 실행은 그 영역을 건드리지 않는다 — 갈래 hold, 파일을 새로 만들지도 옆으로 치우지도 않는다
+    /// 결함 3(R0743 2회차 `late`): 기록은 있는데 영역 파일이 없거나 깨졌으면(드라이브 동기화 폴더가 아직 안 내려받음 등) 이번 실행은 그 영역을 건드리지 않는다 — 갈래 hold, 파일을 새로 만들지도 옆으로 치우지도 않는다
     #[test]
     fn a_recorded_area_whose_file_is_missing_or_broken_is_held_and_never_recreated() {
         let vault = tmp("late");
@@ -709,12 +642,12 @@ mod tests {
 
     #[test]
     fn the_mode_follows_the_record_and_the_file_state() {
-        use Rec::{Absent, Engine, Imported};
+        use Rec::{Absent, OldSync, Imported};
         for (recorded, file, want) in [
             (Some(Absent), "missing", "first"), (Some(Absent), "ok", "first"), (Some(Absent), "broken", "first"), (Some(Absent), "unreadable", "hold"),
             (Some(Imported), "ok", "sync"), (Some(Imported), "missing", "hold"), (Some(Imported), "broken", "hold"), (Some(Imported), "unreadable", "hold"),
-            // 엔진이 만든 기록: 읽히는 파일은 이 탭의 첫 가져오기가 남았다, 없거나 깨졌으면 새로 만들지 않는다
-            (Some(Engine), "ok", "first"), (Some(Engine), "missing", "hold"), (Some(Engine), "broken", "hold"), (Some(Engine), "unreadable", "hold"),
+            // 옛 동기화가 만든 기록: 읽히는 파일은 이 탭의 첫 가져오기가 남았다, 없거나 깨졌으면 새로 만들지 않는다
+            (Some(OldSync), "ok", "first"), (Some(OldSync), "missing", "hold"), (Some(OldSync), "broken", "hold"), (Some(OldSync), "unreadable", "hold"),
             (None, "ok", "hold"), (None, "missing", "hold"),
         ] {
             assert_eq!(mode_of(recorded, file), want, "recorded={recorded:?} file={file}");
@@ -852,36 +785,8 @@ mod tests {
         let js = script_for(&vault, "pad").unwrap();
         assert!(js.contains("\"area\":\"pad\"") && js.contains("\"file\":\"ok\"") && js.contains("\"mode\":\"sync\"") && js.contains("\"padWbDock\":\"1\"") && !js.contains("__ERGO_SETTINGS__"));
     }
-    /// R0746 결함 찾기 1회차: 동기화가 올리고 받는 색 칸의 뜻이 앱의 읽기(`ergo_common::app_colors::read_file_from`)와 같다 — 마지막 줄이 이기고, 모르는 테마 값은 어둡게(그 줄도 앞 줄을 덮는다), 깨진 색 줄은 건너뛴다
-    #[test]
-    fn synced_color_cells_mean_what_the_app_reads() {
-        use drawbom_core::todosync::settingsarea::color_map;
-        use ergo_common::app_colors::{app_index, read_file_from, Theme, APPS, THEME_KEY, THEME_SUFFIX};
-        let texts = [
-            "# ergo app colors v1\nnote.theme=light\nnote.theme=sepia\npad.theme= LIGHT \ntheme=Light\nviewer.theme=dark\nhub=#00ff00\nhub=#zzzzzz\nlauncher=#ABCDEF\n",
-            "theme=light\npad.theme=bogus\nnote.theme=dark\nnote.theme=light\n",
-            "theme=dark\ntheme=light\n",
-            "\u{feff}hub.theme=\nnote=#2f86ff\nnote=#2F86F\n",
-        ];
-        let dir = tmp("colors-meaning");
-        for (n, text) in texts.iter().enumerate() {
-            let path = dir.join(format!("c{n}.txt"));
-            fs::write(&path, text).unwrap();
-            let app = read_file_from(&path);
-            let cells = color_map(text.trim_start_matches('\u{feff}'));
-            for name in APPS {
-                // 동기화 칸에서 되짚은 테마: 자기 줄 → 옛 공용 줄 → 어둡게
-                let line = |k: &str| cells.get(k).and_then(Value::as_str).map(|v| if v == "light" { Theme::Light } else { Theme::Dark });
-                let from_cells = line(&format!("{name}{THEME_SUFFIX}")).or_else(|| line(THEME_KEY)).unwrap_or_default();
-                assert_eq!(from_cells, app.theme_of(name), "{name} 테마, 글 {n}");
-                let rgb = app.colors[app_index(name).unwrap()].map(ergo_common::app_colors::to_hex);
-                assert_eq!(cells.get(name).and_then(Value::as_str).map(str::to_string), rgb, "{name} 색, 글 {n}");
-            }
-        }
-    }
-
-    /// 2회차 r2a_1: 엔진이 만든 파일(기록 `from: "sync"`)도 그 탭의 첫 가져오기를 거친다 — 이 기기에만 있는 칸이 볼트로 올라가고, 서버 값이 있는 칸은 볼트가 이긴다.
-    /// 첫 가져오기를 마치면 기록이 탭의 것으로 바뀌어(`from: "localStorage"`) 그 뒤에는 건너뛴다. 엔진이 만든 파일이 없어졌으면 가져오기도 새로 만들지 않는다
+    /// 2회차 r2a_1: 옛 동기화가 만든 파일(기록 `from: "sync"`)도 그 탭의 첫 가져오기를 거친다 — 이 기기에만 있는 칸이 볼트로 올라가고, 파일에 값이 있는 칸은 볼트가 이긴다.
+    /// 첫 가져오기를 마치면 기록이 탭의 것으로 바뀌어(`from: "localStorage"`) 그 뒤에는 건너뛴다. 옛 동기화가 만든 파일이 없어졌으면 가져오기도 새로 만들지 않는다
     #[test]
     fn a_file_the_engine_made_still_gets_the_tabs_first_import() {
         let vault = tmp("engine-rec");
@@ -889,14 +794,14 @@ mod tests {
         fs::create_dir_all(file.parent().unwrap()).unwrap();
         write_object(&file, &obj(&[("odyssey.card", "40")])).unwrap();
         vault::record_put(&vault, "settings-note", json!({"status": "copied", "from": vault::FROM_SYNC, "files": 1}));
-        assert_eq!(web_state(&vault, "note").unwrap().mode, "first", "읽히는 파일 + 엔진 기록 = 첫 가져오기가 남음");
+        assert_eq!(web_state(&vault, "note").unwrap().mode, "first", "읽히는 파일 + 옛 동기화 기록 = 첫 가져오기가 남음");
         let (st, vals) = import_web(&vault, "note", &obj(&[("odyssey.card", "1"), ("odyssey.rawEdit", "1")])).unwrap();
         assert_eq!(st, "skipped-exists");
         assert_eq!((vals["odyssey.card"].clone(), vals["odyssey.rawEdit"].clone()), (json!("40"), json!("1")), "서버 값 칸은 볼트가, 이 기기에만 있는 칸은 올라간다");
         assert_eq!(vault::read_record(&vault)["settings-note"]["from"], json!("localStorage"));
         assert_eq!(web_state(&vault, "note").unwrap().mode, "sync");
         assert_eq!(import_web(&vault, "note", &obj(&[("odyssey.exportPaper", "A3")])).unwrap().0, "skipped-recorded", "한 번 가져왔으면 건너뜀");
-        // 엔진이 만든 기록 + 파일 없음 → 가져오기도 새로 만들지 않는다(기록 보호)
+        // 옛 동기화 기록 + 파일 없음 → 가져오기도 새로 만들지 않는다(기록 보호)
         let gone = tmp("engine-rec-gone");
         vault::record_put(&gone, "settings-pad", json!({"status": "copied", "from": vault::FROM_SYNC}));
         assert_eq!(web_state(&gone, "pad").unwrap().mode, "hold");
@@ -905,7 +810,7 @@ mod tests {
         assert!(set_web(&gone, "pad", "padWbDock", Some("1")).is_err());
     }
 
-    /// 칸 하나의 상한은 바이트 4 KiB — 앱의 칸 쓰기·첫 가져오기가 엔진과 같은 상한을 쓴다
+    /// 칸 하나의 상한은 바이트 4 KiB — 앱의 칸 쓰기·첫 가져오기가 같은 상한을 쓴다
     #[test]
     fn the_app_write_cap_is_the_engines_four_kib_in_bytes() {
         let vault = tmp("cap");

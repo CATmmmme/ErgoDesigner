@@ -210,7 +210,7 @@ export function createEditor(parent, opts) {
   return {
     view,
     getText: () => view.state.doc.toString(),
-    /** 바깥에서 글이 바뀌었을 때(동기화·이름 바꾸기) — 커서는 가능한 한 그 자리 */
+    /** 바깥에서 글이 바뀌었을 때(이름 바꾸기 등) — 커서는 가능한 한 그 자리 */
     setText(text) {
       const cur = view.state.doc.toString();
       if (cur === text) return;

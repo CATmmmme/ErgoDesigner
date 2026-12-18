@@ -15,11 +15,11 @@ const { matches, nextCat, mountSettingsNav, CAT_KEY, OFF } = await import("../sh
 const note = await import("../apps/note/web/js/ui/settingsview.js");
 
 // 규칙이 노트 틀과 같다
-for (const q of ["", "볼트", "  볼트  폴더 ", "없는말", "SYNC"]) {
+for (const q of ["", "볼트", "  볼트  폴더 ", "없는말", "FONT"]) {
   assert.equal(matches("한 볼트 폴더 하나", "자료", q), note.rowMatches({ name: "한 볼트 폴더 하나" }, "자료", q), `찾기 '${q}'`);
 }
-assert.ok(matches("동기화 서버", "동기화", "동기"));
-assert.ok(matches("서버", "동기화", "동기화 서버"), "갈래 이름도 찾는다");
+assert.ok(matches("글꼴 크기", "화면", "글꼴"));
+assert.ok(matches("크기", "화면", "화면 크기"), "갈래 이름도 찾는다");
 const ids = ["a", "b", "c"];
 for (const k of ["ArrowDown", "ArrowUp", "Home", "End", "x"]) for (const cur of ids) assert.equal(nextCat(ids, cur, k), note.nextCat(ids, cur, k), `${cur} ${k}`);
 
@@ -27,11 +27,11 @@ for (const k of ["ArrowDown", "ArrowUp", "Home", "End", "x"]) for (const cur of 
 const nav = new El(), search = new El(), empty = new El();
 empty.hidden = true;
 const mk = (cat, text) => Object.assign(new El(), { textContent: text, cat });
-const secs = [mk("data", "한 볼트 폴더"), mk("sync", "서버 주소 암호"), mk("sync", "자동 동기화"), mk("apps", "노트 설정 열기")];
+const secs = [mk("data", "한 볼트 폴더"), mk("look", "카드 진하기"), mk("look", "글꼴 크기"), mk("apps", "노트 설정 열기")];
 const saved = [];
-const m = mountSettingsNav({ cats: [{ id: "data", label: "자료" }, { id: "sync", label: "동기화" }, { id: "apps", label: "앱 설정" }], sections: secs.map((el) => ({ cat: el.cat, el })), nav, search, empty, store: { setItem: (k, v) => saved.push([k, v]) }, start: "sync" });
+const m = mountSettingsNav({ cats: [{ id: "data", label: "자료" }, { id: "look", label: "화면" }, { id: "apps", label: "앱 설정" }], sections: secs.map((el) => ({ cat: el.cat, el })), nav, search, empty, store: { setItem: (k, v) => saved.push([k, v]) }, start: "look" });
 const shown = () => secs.filter((s) => !s.cls.has(OFF) && !s.hidden).map((s) => s.textContent);
-assert.deepEqual(shown(), ["서버 주소 암호", "자동 동기화"], "처음 갈래 = 기억한 갈래");
+assert.deepEqual(shown(), ["카드 진하기", "글꼴 크기"], "처음 갈래 = 기억한 갈래");
 assert.equal(nav.children.length, 3);
 nav.children[0].listeners.click();
 assert.deepEqual(shown(), ["한 볼트 폴더"]);

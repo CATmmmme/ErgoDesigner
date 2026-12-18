@@ -42,7 +42,7 @@ test("golden: 메뉴 항목 하나, 누르면 열기 대화상자(xlsx) → xlsx
   assert.equal(item.attrs.role, "menuitem");
   assert.equal(item.children[0].textContent, "xlsx 를 표로…");
   await item.click();
-  assert.deepEqual(t.calls, [["dialog_pick", { filter: "Excel 통합 문서(xlsx)", exts: ["xlsx"], saving: false, id: "d1" }], ["xlsx_to_table", { path: "/d/a/in.xlsx" }]]);
+  assert.deepEqual(t.calls, [["dialog_pick", { filter: "Excel 통합 문서(xlsx)", exts: ["xlsx"], saving: false }], ["xlsx_to_table", { path: "/d/a/in.xlsx" }]]);
   assert.deepEqual(t.said, [["수식 칸 2개는 값으로 가져옴", false]]);
 });
 
@@ -112,7 +112,7 @@ test("golden: csv 메뉴 항목은 xlsx 항목 옆에 하나, 누르면 열기 �
   assert.equal(item.attrs.role, "menuitem");
   assert.equal(item.children[0].textContent, "csv 를 표로…");
   await item.click();
-  assert.deepEqual(t.calls, [["dialog_pick", { filter: "CSV 파일(csv)", exts: ["csv"], saving: false, id: "d1" }], ["csv_to_table", { path: "/d/a/in.csv" }]]);
+  assert.deepEqual(t.calls, [["dialog_pick", { filter: "CSV 파일(csv)", exts: ["csv"], saving: false }], ["csv_to_table", { path: "/d/a/in.csv" }]]);
 });
 
 test("edge: csv 대화상자 취소는 명령 없음, 명령이 실패하면 오류 알림", async () => {

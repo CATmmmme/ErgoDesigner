@@ -71,7 +71,7 @@ export function mountNoteProps(page, o) {
     update(next, true);
   }
   /** 글 바꾸기 한 번(되돌리기 기록) — fn(text) → 새 글. 실패하면 알리고 false */
-  /** 다른 칸에서 바뀐 본문(미리보기 칸은 동기화를 못 받는다) 위에서 고치도록 최신 글로 */
+  /** 다른 칸에서 바뀐 본문(미리보기 칸은 바뀐 글을 못 받는다) 위에서 고치도록 최신 글로 */
   function refresh() {
     const cur = o.latest?.();
     if (typeof cur === "string" && cur !== text) update(cur);

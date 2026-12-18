@@ -6,7 +6,6 @@
 //  - 단추 밑에 깔린 머리 줄(탭 줄·오른쪽 칸 머리)은 .wc-under 로 오른쪽을 비워 겹치지 않게 한다.
 // 웹(브라우저) 판에서는 아무것도 하지 않는다(window.__TAURI__.window 가 있을 때만). 모양은 css/titlebar.css.
 
-import { isAndroidApp } from "./mobile.js";
 import { embedded } from "../host.js";
 
 export const DRAG_ATTR = "data-tauri-drag-region";
@@ -19,7 +18,6 @@ export const HEAD_SEL = ".tabbar, .pane-head";
 export function frameApi(w) {
   const t = w && w.__TAURI__;
   if (t && embedded(w)) return null; // ErgoDesigner 탭 안(R0714): 창 틀·제목 줄은 껍데기가 맡는다 — 창 단추를 그리지 않는다
-  if (t && isAndroidApp(w)) return null; // 안드로이드(R0688): 창 틀이 없고 시스템이 창을 맡는다 — 최소화·최대화·닫기 단추를 그리지 않는다
   return t && t.window && typeof t.window.getCurrentWindow === "function" ? t.window : null;
 }
 

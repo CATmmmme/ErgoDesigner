@@ -240,22 +240,18 @@ function say(text, level) {
 // 빈 화면 안내 카드(R0746 가6): 열린 계산서·프로젝트·내 선정기가 없을 때만. 시작 때 탭 복원·대기열이 끝나기 전(startDone 전)에는 깜빡이지 않게 안 보인다.
 let startDone = false;
 let emptyHold = false; // 탭을 닫고 이웃 탭으로 넘어가는 사이(결함 찾기 1회차 5번) — 카드가 한 번 번쩍이지 않게
-const emptyStart = $("empty-start") && window.padEmptyStart?.create({ document, invoke: window.__ergo ? (cmd, args) => window.__ergo.invoke(cmd, args) : null, newBoard: () => $("new").click(), phone: () => window.__ergo?.phone === true, open: () => $("open").click(), book: () => wbOpenBook(), say }, $("empty-start"));
+const emptyStart = $("empty-start") && window.padEmptyStart?.create({ document, invoke: window.__ergo ? (cmd, args) => window.__ergo.invoke(cmd, args) : null, newBoard: () => $("new").click(), open: () => $("open").click(), book: () => wbOpenBook(), say }, $("empty-start"));
 
-const viewOnlyBoard = () => window.__ergo?.phone === true && !!current?.board; // 폰에서 연 판은 보기만(보드 설계서 16절) — 고치는 길은 이것으로 닫는다
 function paintHeader() {
   const c = current;
   emptyStart?.sync(startDone && !emptyHold && !c && !myselOn);
   const name = c ? c.path || "(저장 안 한 새 계산서)" : "";
   frame?.track(myselOn ? { id: MYSEL_ID, path: null, title: "내 선정기", dirty: false, kind: "mysel" } : c && { id: c.id, path: c.path, title: c.title, dirty: c.dirty });
-  const viewOnly = viewOnlyBoard(); // 고치는 단추를 끈다
-  $("save").disabled = !c || viewOnly;
+  $("save").disabled = !c;
   $("close").disabled = !(c || myselOn);
   for (const m of addMenu) $(m.id).disabled = !(m.enabled ? m.enabled(c) : c) || !!c?.board; // 판은 라이브러리로 카드를 넣는다
   $("pdf").disabled = !c || printing;
-  $("docopts-open").disabled = !c || !padDocOpts || viewOnly;
-  $("styles-open").disabled = viewOnly;
-  $("add-open").disabled = viewOnly;
+  $("docopts-open").disabled = !c || !padDocOpts;
   // 용지 방향(문서마다 저장): 화면 편집 폭(app.css #regions[data-orient])과 띠 단추의 이름이 문서의 방향을 따른다.
   const landscape = !!c && c.page?.orientation === "landscape";
   $("page").disabled = !c || !!c.board;
@@ -1490,7 +1486,7 @@ function show(summary) {
     board: asBoard ? summary.board : null, // 판 화면이면 판 JSON — 편집 응답의 board 로 바뀐다
     boardOrder: asBoard ? summary.board_order ?? [] : null, // 내보내기 읽는 순서의 카드 id들(Rust board::card_order) — 미리 보기 번호
   };
-  if (asBoard) { paintBoardNew(); boardUI.mount(current, summary.board, current.boardOrder); } // 행 요소를 카드 몸에 붙인다(조각에서 옮겨 간다)
+  if (asBoard) boardUI.mount(current, summary.board, current.boardOrder); // 행 요소를 카드 몸에 붙인다(조각에서 옮겨 간다)
   retired.delete(summary.id); // 저장·PDF 가 끝나면 닫으려던 문서를 다시 열었다(Rust 가 같은 id 를 돌려줌) — 닫지 않는다
   leaveMysel();
   nameRows(current);
@@ -1500,9 +1496,7 @@ function show(summary) {
   virtual?.sync();
   sweep3d(); // 떠난 문서의 도식을 놓는다
   const warns = summary.warnings || [];
-  const noPack = phoneOnly() && current.board ? warns.filter((w) => /팩이 필요합니다/.test(w)) : []; // 폰은 팩이 없는 것이 보통 — 영역마다 '가져오세요' 를 띄우지 않고 한 줄로(6단계)
-  say(warns.filter((w) => !noPack.includes(w)).join("\n"), "warn");
-  if (noPack.length) say("이 폰에는 선정기 팩이 없어 편람·부품·선정기 카드는 저장된 값만 보입니다", "info");
+  say(warns.join("\n"), "warn");
   void readIncludes(current);
   void fileIO?.sync(current);
   if (prev && prev.id !== summary.id && !frame?.has(prev.id)) retire(prev.id); // 탭에 남은 문서는 닫지 않는다(되돌리기 기록·저널 그대로)
@@ -1705,7 +1699,6 @@ const session = window.padBoardSession.create({
   current: () => current, boardUI: () => boardUI, frame: () => frame, fileIO: () => fileIO, questions: () => questions, busy,
   invoke, say, toolOf, show, hold: (id) => hold(id), release: (id) => release(id), paintHeader, flush, pending: (row) => pending(row),
   patch, arrange, paintSel, dim, settleJump,
-  readOnly: viewOnlyBoard,
 });
 const { enqueue, rust, edit, boardAuto, boardStatus, boardSaveSoon, boardSaveNow, flushBoard, boardPoll } = session;
 
@@ -1833,15 +1826,12 @@ const boardLibrary = window.padBoardLibrary?.create({
   worldAt: (x, y) => boardUI?.worldAt(x, y) ?? null,
   focusBoard: () => document.querySelector(".bd-view")?.focus({ preventScroll: true }),
 });
-// 폰은 판을 보기만 한다(6단계, 설계서 16절): 폰이면 같은 영역 행을 카드 목록(board/phone_list.js)에 붙이고, 판 하나가 떠 있는 동안은 그 화면이 계속 맡는다(mount → unmount 짝).
-const phoneOnly = () => window.__ergo?.phone === true;
 if (window.padBoard && window.padBoardModel) {
-  const deskBoard = window.padBoard.create({
+  boardUI = window.padBoard.create({
     document, host: $("regions"), library: boardLibrary, say,
     edit: (op) => edit(op),
     onView: () => virtual?.sync(),
     toolTitle: (id) => toolOf(id)?.title ?? null,
-    phone: () => window.__ergo?.phone === true, // 폰은 판을 보기만 한다 — 새 판을 만들지 않는다(사용자 결정)
     // 보드 4단계: '내보내기(근거 포함)' — 형식 하나를 골랐다. PDF 는 PDF 단추와 같은 길, 나머지는 탭 메뉴 내보내기와 같은 길(저장 대화상자 → doc_export).
     exportAs: (format) => run(() => (format === "pdf" ? exportPdf() : exportDocAs(current?.id, format))),
     onPending: () => boardStatus(),
@@ -1855,24 +1845,10 @@ if (window.padBoard && window.padBoardModel) {
     insertRef: (t, text) => insertRef(t, text),
     focusLine: (id) => focusLine(id),
   });
-  const phoneBoard = window.padBoardPhone?.create({
-    document, host: $("regions"),
-    onView: () => virtual?.sync(),
-    toolTitle: (id) => toolOf(id)?.title ?? null,
-    repaint: (id) => { const row = current?.rows.get(id); if (row?.mode === "sel" && row.materialized !== false) paintSel(row); },
-    invoke: (cmd, args) => invoke(cmd, args),
-    tool: (id) => toolOf(id),
-  });
-  const pickBoard = () => [phoneBoard, deskBoard].find((b) => b?.active) ?? (phoneBoard && phoneOnly() ? phoneBoard : deskBoard);
-  boardUI = new Proxy(deskBoard, { get: (_, key) => { const b = pickBoard(), v = b[key]; return typeof v === "function" ? v.bind(b) : v; } });
   setInterval(() => void boardPoll(), BOARD_POLL_MS);
 }
-// '새 판…' 은 ＋ 메뉴(#add-pop)의 항목 — 띠의 새 문서 단추(#new)와 같은 일이다. 폰은 판을 보기만 한다(사용자 결정, 결함 찾기 1회차 9).
+// '새 판…' 은 ＋ 메뉴(#add-pop)의 항목 — 띠의 새 문서 단추(#new)와 같은 일이다.
 const boardNew = window.padBoard && document.getElementById("add-pop")?.append ? mk("button", "mi") : null;
-// 폰은 판을 만들지 않는다 — 새 판 메뉴 항목·띠의 새 판 단추(Ctrl+N 도 같은 단추)·빈 화면 카드의 [새 판]을 숨긴다(결함 찾기 1회차 9). 판을 그릴 때마다 맞춘다.
-const paintBoardNew = () => { if (boardNew) boardNew.hidden = phoneOnly(); $("new").hidden = phoneOnly(); };
-paintBoardNew();
-document.body?.toggleAttribute?.("data-phone", phoneOnly()); // 띠의 새 판 단추는 frame.js 의 넘침 배치가 hidden 을 다시 쓰므로(실제 폰에서 다시 보임, 에뮬레이터 실측) 폰 표시를 CSS 로도 건다(phone_list.css)
 if (boardNew) {
   boardNew.id = "board-new";
   boardNew.setAttribute("role", "menuitem");
@@ -1881,7 +1857,6 @@ if (boardNew) {
   boardNew.append(mk("span", "lb", "새 판…"));
   boardNew.onclick = () => run(newBoard);
   $("add-pop").append(boardNew);
-  paintBoardNew();
 }
 // 라이브러리 폴더 열기(W7-9 LB4) — lib() 가 읽는 표 CSV 를 넣는 폴더. 없으면 Rust 가 만들고 탐색기로 연다. 실패는 글로 알린다(옛 template.js 의 항목을 5단계에서 옮김).
 const libraryOpen = document.getElementById("add-pop")?.append ? mk("button", "mi") : null;
@@ -2010,7 +1985,7 @@ function focusRegion(id) {
 }
 // sense(R0747): ErgoDesigner 탭 안에서만(껍데기 `ergo_sense_doc`) — 단독판·모델 없음·오류는 null 이라 뜻 줄이 안 보인다
 const senseDoc = typeof window.__ergo?.invoke === "function" ? async (q, units) => { const r = await window.__ergo.invoke("ergo_sense_doc", { q, units, limit: 20 }); return r && r.status === "ok" && Array.isArray(r.hits) ? r.hits : null; } : null;
-findUI = window.padFind?.create({ document, getRegions: searchableRegions, flush, apply: edit, reveal: (id) => window.padRevealRegion(id), focusRegion, say, sense: senseDoc, readOnly: () => viewOnlyBoard() });
+findUI = window.padFind?.create({ document, getRegions: searchableRegions, flush, apply: edit, reveal: (id) => window.padRevealRegion(id), focusRegion, say, sense: senseDoc });
 // 영역 메모·태그(x5): 영역 밑 띠와 대화상자. 저장은 기존 편집 대기열의 set_metadata op 하나(되돌리기·다시 하기·저널은 Rust 몫).
 // 띠는 nameRows 가 부르는 sync 가 그린다. 본문 해석(canonOf)은 메모와 무관해 getRegions 는 View 와 이름만 준다.
 memoUI = window.padMemo?.create({
@@ -2045,12 +2020,10 @@ document.addEventListener("keydown", (e) => {
     e.preventDefault(); e.stopPropagation(); openDocumentPanel(() => findUI?.open());
   } else if (mod && e.altKey && !e.shiftKey && key === "y") { // [AI 제안] X4 Ctrl+Alt+Y 스타일 관리자(메뉴를 숨겨도)
     e.preventDefault(); e.stopPropagation();
-    if (viewOnlyBoard()) say("보기만이라 고칠 수 없습니다", "info"); // 폰 판(6단계): 고치는 대화상자는 열지 않는다
-    else openDocumentPanel(openStyles);
+    openDocumentPanel(openStyles);
   } else if (mod && e.altKey && !e.shiftKey && key === "d") { // [AI 제안] Ctrl+Alt+D 문서 설정
     e.preventDefault(); e.stopPropagation();
-    if (viewOnlyBoard()) say("보기만이라 고칠 수 없습니다", "info");
-    else openDocumentPanel(openDocOpts);
+    openDocumentPanel(openDocOpts);
   }
 }, true);
 
@@ -2381,15 +2354,15 @@ const wbCtx = () => ({
 });
 const wbReady = (what) => (current ? true : (say(`문서를 연 뒤에 ${what}`, true), false));
 function wbOpenParts(returnFocus) {
-  if (!window.padWbParts || viewOnlyBoard() || !wbReady("부품을 넣을 수 있습니다")) return;
+  if (!window.padWbParts || !wbReady("부품을 넣을 수 있습니다")) return;
   window.padWbParts.openParts(wbCtx(), { returnFocus: returnFocus || $("add-open") });
 }
 function wbOpenBook(returnFocus, region = null) {
-  if (!window.padWbBook || (region && viewOnlyBoard())) return; // 설계북은 문서 없이도 연다(R0746 가6) — 넣기·적용만 문서가 있어야 하고 판이 알아서 끈다
+  if (!window.padWbBook) return; // 설계북은 문서 없이도 연다(R0746 가6) — 넣기·적용만 문서가 있어야 하고 판이 알아서 끈다
   window.padWbBook.open(wbCtx(), { returnFocus: returnFocus || $("add-open"), start: region ? { region } : null });
 }
 function wbOpenWorkbench(id, returnFocus) {
-  if (!window.padWbParts || !current || viewOnlyBoard()) return;
+  if (!window.padWbParts || !current) return;
   window.padWbParts.openWorkbench(wbCtx(), id, { returnFocus: returnFocus || current.rows.get(id)?.el || null });
 }
 $("parts-open").onclick = () => run(() => wbOpenParts());
@@ -2617,7 +2590,6 @@ async function writeDoc(id, known, picked, board = false) {
 }
 
 async function saveDoc() {
-  if (viewOnlyBoard()) return false;
   const doc = current; // 확정을 기다리는 사이 탭이 바뀌어도 누른 문서를 저장한다
   if (!doc || !(await flush())) return false; // 입력 중인 글을 먼저 확정해 Rust 에 닿게 한다(Ctrl+S 는 포커스를 옮기지 않는다)
   // 대화상자를 기다리는 동안 current 가 바뀔 수 있어 먼저 붙잡는다.
@@ -2658,7 +2630,6 @@ async function exportDocAs(tabId, wanted) {
     const path = await invoke("dialog_pick", { filter: EXPORT_FORMATS[format], exts: [format], saving: true });
     if (!path) return;
     const r = await invoke("doc_export", { id, format, path, ...(explainOn() ? {} : { explain: false }) }); // 팩 결과 설명 숨김(R0749)이면 내보내기도 따른다 — 기본(보임)은 인수가 없다
-    if (r?.cancelled) return; // 폰: 파일 앱 저장 창에서 취소 — 파일은 만들어지지 않았다(알릴 것 없음)
     const skipped = r.skipped?.length ? ` (옮기지 못한 영역 ${r.skipped.length}개는 안내 글로 남김)` : "";
     say(`${EXPORT_FORMATS[format]}로 내보냈습니다: ${r.path}${skipped}${r.notice ? ` — ${r.notice}` : ""}`, r.notice ? true : "ok");
   } finally {
@@ -2675,7 +2646,6 @@ async function leave() {
     if (current !== c) continue;
     if (!c || !c.dirty) return true;
     // 판은 저장 질문을 하지 않는다(자동 저장, 결함 찾기 1회차 7): 바로 저장하고, 못 했을 때만(바깥 변경·파일 없어짐·저장 자리 없음) 아래 질문으로 간다.
-    if (c.board && window.__ergo?.phone === true) return true; // 폰 판은 저장하지 않는다(보기만) — 복구한 편집이 남은 판을 떠날 때 못 하는 저장 질문을 하지 않는다
     if (c.board && (await boardSaveNow(c)) && current === c && !c.dirty) return true;
     if (current !== c) continue;
     if (discarded && discarded.doc === c && discarded.rev === c.rev) return true; // 이 이동에서 이미 버림으로 답했고 그 뒤 변경이 없다
@@ -2699,7 +2669,6 @@ async function askRecover(q) {
   if (!(await away())) return; // 질문 중 앞 문서가 바뀌었으면 먼저 그것을 묻는다(저널은 그대로)
   const result = await invoke(choice === "복구" ? "doc_recover" : "doc_discard", { journal: q.journal });
   if (result) await arrive(result);
-  if (choice === "복구" && result && phoneOnly()) say("폰은 판을 저장하지 않습니다 — 복구한 편집은 이 폰에서 저장되지 않고 저널에 남습니다", "info"); // 폰은 보기만(6단계, 설계서 16절)
 }
 
 // 열기가 돌려준 것은 문서 요약이거나 복구 질문이다.
@@ -2723,7 +2692,6 @@ window.padInclude?.connect(includeHost);
 
 $("new").onclick = () =>
   run(async () => {
-    if (phoneOnly()) return; // 폰 판 화면은 읽기 전용(6단계) — Ctrl+N 도 여기로 온다
     if (await away()) show(await invoke("doc_new", { board: true })); // 5단계: 새 문서 = 새 판(저장 자리는 Ctrl+S 가 묻는다 — 판 머리 줄의 '＋ 새 판' 은 바로 묻는다)
   });
 

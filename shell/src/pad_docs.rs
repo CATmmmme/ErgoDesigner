@@ -1,4 +1,4 @@
-//! 패드 문서 목록의 공용 몫(데스크톱 `links::recent_pad_docs` 와 폰 `phone::recent_pad_docs` 가 같은 훑기·같은 글자 규칙을 쓴다, R0748 결함 찾기 1회차).
+//! 패드 문서 목록의 몫(`links::recent_pad_docs` 가 쓰는 훑기·글자 규칙).
 //! 폴더 훑기·문서 확장자·링크 글자 규칙·폴더 안 경로 검사만 — 답의 꼴(`uri`·`rel`)은 부르는 쪽이 만든다.
 use percent_encoding::{utf8_percent_encode, AsciiSet, NON_ALPHANUMERIC};
 use std::path::{Component, Path, PathBuf};
@@ -65,33 +65,9 @@ pub fn scan(folder: &Path) -> Vec<(SystemTime, PathBuf)> {
     found
 }
 
-#[allow(dead_code)] // 폰(`phone_open_pad`)만 쓴다 — 데스크톱 bin 은 같은 파일을 컴파일만 한다
-/// 앱(웹)이 준 상대 경로 `rel` 을 `folder` 안 경로로 — `..`·절대 경로·빈 글자는 거절(폴더 밖을 못 열게)
-pub fn inside_folder(folder: &Path, rel: &str) -> Result<PathBuf, String> {
-    let r = Path::new(rel);
-    if rel.is_empty() || r.is_absolute() || r.components().any(|c| !matches!(c, Component::Normal(_))) {
-        return Err("패드 폴더 안의 문서만 열 수 있어요".into());
-    }
-    Ok(folder.join(r))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn inside_folder_rejects_escapes() {
-        let f = Path::new("/v/패드");
-        assert_eq!(inside_folder(f, "a/b.odpad").unwrap(), Path::new("/v/패드/a/b.odpad"));
-        for bad in ["", "/etc/passwd", "../x.odpad", "a/../../x", "./a", "C:/x"] {
-            // `C:/x` 는 윈도에서는 절대 경로라 거절하고, 리눅스(안드로이드)에서는 폴더 안의 평범한 이름이라 폴더 밖이 아니다
-            if bad == "C:/x" && !cfg!(windows) {
-                assert!(inside_folder(f, bad).unwrap().starts_with(f));
-            } else {
-                assert!(inside_folder(f, bad).is_err(), "{bad}");
-            }
-        }
-    }
 
     #[test]
     fn project_boards_count_as_pad_documents() {

@@ -16,11 +16,10 @@ button.primary { color: var(--on-primary); background: var(--primary); border-co
 #status { color: var(--text-muted); }
 code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
 [hidden], .cat-off { display: none !important; }
-/* 동기화 구역(R0739 4b) — 입력칸은 한 줄에 하나(폰 폭 360px 에서도 넘치지 않게) */
+/* 입력칸은 한 줄에 하나(폭 360px 에서도 넘치지 않게) */
 .field > input { display: block; width: 100%; box-sizing: border-box; margin-top: 4px; }
 fieldset.areas { border: 1px solid var(--plate-edge); border-radius: var(--r-card); margin: 10px 0; padding: 6px 12px 8px; }
 fieldset.areas legend { color: var(--text-muted); padding: 0 6px; }
-#sync-server, #sync-device { overflow-wrap: anywhere; }
 /* 갈래·찾기 틀(R0746 나2) — 왼쪽 갈래, 위 찾기. 좁으면(폰 폭 360px) 갈래가 위 한 줄로 */
 .set-top { display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 8px; }
 .set-top h1 { margin: 0; }

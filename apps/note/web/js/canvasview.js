@@ -64,7 +64,7 @@ export class CanvasView {
     this.save(); this.render();
   }
   save() { this.opts.onChange(serializeCanvas(this.doc)); }
-  /** 바깥(동기화)에서 파일이 바뀌었을 때 */
+  /** 바깥에서 파일이 바뀌었을 때 */
   setText(text) {
     try {
       const next = parseCanvas(text);

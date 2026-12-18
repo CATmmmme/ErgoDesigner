@@ -144,14 +144,3 @@ test('옛 .odpad 가 최근순 앞을 채워도 판 8개를 보인다(8개만 �
   assert.ok(items.every((b) => /\.odboard$/.test(b.title)));
   assert.match(t.es.note.textContent, /최근 8개만 보여요/);
 });
-
-test('폰이면 [새 판] 을 숨기고 열기·설계북은 그대로 둔다(폰은 판을 보기만 한다)', async () => {
-  const t = setup();
-  await t.es.sync(true);
-  assert.notEqual(t.es.card.find((e) => e.id === 'es-new')[0].hidden, true, '데스크톱은 보인다');
-  const es2 = E.create({ document: makeDoc(), invoke: async () => null, newBoard() {}, open() {}, book() {}, say() {}, phone: () => true }, new El('div'));
-  await es2.sync(true);
-  assert.equal(es2.card.find((e) => e.id === 'es-new')[0].hidden, true);
-  assert.equal(es2.card.attrs['data-phone'], 'true', '폰이면 누를 곳 44px 이상 규칙(emptystart.css)이 붙는다');
-  assert.equal(t.es.card.attrs['data-phone'], 'false');
-});

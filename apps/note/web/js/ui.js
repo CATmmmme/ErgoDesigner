@@ -36,7 +36,7 @@ const ALIAS = {
   "new-note": "square-pen", sort: "arrow-up-down", collapse: "chevrons-down-up", expand: "chevrons-up-down",
   help: "circle-help", "panel-left": "panel-left", "panel-right": "panel-right", bookmark: "bookmark",
   back: "arrow-left", forward: "arrow-right", quick: "file-search", base: "table-2", command: "square-terminal",
-  synced: "circle-check", "sync-off": "cloud-off", image: "image", smile: "smile", locate: "crosshair", copy: "copy",
+  image: "image", smile: "smile", locate: "crosshair", copy: "copy",
   wide: "maximize-2", narrow: "minimize-2", alert: "circle-alert", loader: "loader-circle",
   // 파일 보기(사용자 2026-10-25 "옵시디언처럼 pdf나 다른 파일이 보였으면")
   "f-image": "file-image", "f-audio": "file-music", "f-video": "file-video-camera", "f-code": "file-code", "f-table": "file-spreadsheet",
@@ -82,14 +82,6 @@ export function leave(el) {
 // ---------- 창 ----------
 const openDialogs = [];
 export function isDialogOpen() { return openDialogs.length > 0; }
-/** 맨 위 창을 Esc·바깥 누름과 같이(null 로) 닫는다 — 안드로이드 뒤로 가기(R0748). 돌려줌: 닫을 창이 있었나 */
-export function closeTopDialog() {
-  const ov = openDialogs[openDialogs.length - 1];
-  if (!ov) return false;
-  ov.__close();
-  return true;
-}
-
 /**
  * buttons: [{label, value, kind:'primary'|'danger'|'', enter:true}] — Enter 는 enter:true 인 단추 하나만, 위험 단추는 받지 않는다.
  * 돌려줌: Promise(value | null) — Esc·바깥 누름은 null
@@ -127,7 +119,6 @@ export function dialog({ title, body, buttons = [{ label: "닫기", value: null 
     ov.addEventListener("mousedown", (e) => { if (e.target === ov) finish(null); });
     document.addEventListener("keydown", onKey, true);
     document.body.append(ov);
-    ov.__close = () => finish(null);
     openDialogs.push(ov);
     const first = box.querySelector("input, textarea, select") || box.querySelector(".btn.primary") || box.querySelector(".btn");
     if (first) first.focus();
@@ -160,7 +151,6 @@ export function closeMenu(restore = false) {
   const b = menuBack; menuBack = null;
   if (restore === true && b && b.isConnected && typeof b.focus === "function") b.focus();
 }
-export const isMenuOpen = () => !!menuEl;
 export function contextMenu(x, y, items) {
   const back = menuEl ? menuBack : document.activeElement;
   closeMenu();

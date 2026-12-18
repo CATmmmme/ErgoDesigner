@@ -1,8 +1,8 @@
 {
-  "source_sha256": "aeb6f0ee66f4f704fe88190f4bfb1329377940495a7b658377d20e73b75cb731",
-  "wasm_sha256": "999a2e103ba94b87097413fd5325f002ebec679536d4161a511bcd37e45c4527",
-  "js_sha256": "6c514a476950f6a2738f63f7a498f67fd32ffb300ef1c429932780cc2815e9be",
-  "wasm_bytes": 347797,
+  "source_sha256": "bff774e5703af5898e7be70d9bbc9732e83944518b10b4724878412ca23c5ba2",
+  "wasm_sha256": "1bf835a98e8ca4c564bcbf91791dced46d3612d44c6b826436f60acd32bffc38",
+  "js_sha256": "68452eca6d17495ef2d6a2d26f3d7f47d71920f5f9d8cdebae50890ad02508c3",
+  "wasm_bytes": 322943,
   "wasm_bindgen": "0.2.130",
   "rustc": "rustc 1.100.0 (0ef1bc386 2026-11-09)",
   "target": "wasm32-unknown-unknown",

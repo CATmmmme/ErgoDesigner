@@ -255,22 +255,6 @@ async function features(s) {
   check('[탭 메뉴] 판 탭: 묶음(.odboardz)로 내보내기만(odpadz 없음)', menu.some((t) => t.includes('묶음(.odboardz)로 내보내기')) && !menu.some((t) => t.includes('.odpadz')), JSON.stringify(menu));
   await key('Escape');
 
-  // 폰: 판은 보기만 — 판 화면(.bd-view) 대신 카드 목록(.pl-on, 6단계; 영역도 제목도 없는 빈 카드 한 장은 목록에서 빠져 5 → 4), 새 판·내보내기 단추 없음
-  await ev(`window.__ergo = { phone: true }`);
-  await ev(`window.__openPath = ${JSON.stringify(path)}`);
-  await ev(`window.__savePath = ${JSON.stringify(join(root, 'phone-new.odboard'))}`);
-  await click('#close'); // 폰 표시는 판을 그릴 때 맞춘다 — 판을 닫았다 다시 열어 폰 상태로 그리게 한다
-  await until('판 닫힘', `!document.querySelector('#regions.bd-on')`, 15000);
-  await click('#open');
-  await until('판 다시', `!!document.querySelector('#regions.pl-on') && document.querySelectorAll('.pl-card').length === 4`, 30000);
-  check('[폰] 새 판 단추(#new·메뉴 항목)가 없다(폰은 판을 만들지 않는다)', await ev(`getComputedStyle(document.getElementById('new')).display === 'none' && document.getElementById('board-new').hidden === true`));
-  check('[폰] 판 화면이 아니라 카드 목록이고 내보내기 단추가 없다(판은 보기만)', await ev(`!document.querySelector('.bd-view') && !document.querySelector('.bd-expbtn') && !document.querySelector('#regions.bd-on')`));
-  // 뒤 장면(상자 겹침 시험)은 PC 판 화면이 필요하다 — 폰 표시를 풀고 닫았다 다시 연다
-  await ev(`window.__ergo = undefined`);
-  await click('#close');
-  await until('폰 목록 닫힘', `!document.querySelector('#regions.pl-on')`, 15000);
-  await click('#open');
-  await until('PC 판 다시', `!!document.querySelector('#regions.bd-on') && __bd.cards().length === 5`, 30000);
 }
 
 // ---- 장면 ----

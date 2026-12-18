@@ -2,7 +2,6 @@
 import { h } from "../dom.js";
 import { invoke } from "../api.js";
 import { toggleFullscreen } from "../head.js";
-import { S } from "../state.js";
 import { embedded } from "../host.js";
 import { btn, check, heading, hint, line, status } from "./kit.js";
 import { buildAccentRows } from "./p_color.js";
@@ -33,17 +32,6 @@ export async function buildWindow() {
   const name = (k) => L.sizes.find((s) => s.key === k)?.label || k;
   for (const r of radios) r.input.addEventListener("change", () => saveLabel((k) => `색상 라벨 띠 굵기: ${name(k)} — 도구 화면을 다시 그리면 적용됩니다`));
   px.addEventListener("change", () => saveLabel((_k, n) => `색상 라벨 띠 굵기: ${n ? `${n}px` : "단계 크기"}`));
-  if (S.info.mobile) {
-    // 안드로이드(R0688): 알림 영역 아이콘·전체화면이 없다 — 테마·대표색·색상 라벨 띠 굵기만
-    return {
-      el: h("div", { class: "col" }, ...(accent ? accent.rows : []),
-        heading("색상 라벨 띠 굵기"),
-        hint("할 일의 색상 라벨은 항목 왼쪽 가장자리의 굵은 색 띠(작게 3·보통 5·크게 7px, 화면 배율 곱함)로 보입니다."),
-        line("", h("div", { class: "set-radios" }, ...radios.map((r) => r.el)), h("label", { class: "set-line" }, h("span", { text: "px(0 = 단계)" }), px)),
-        msg.el),
-      destroy: () => { if (accent) accent.destroy(); },
-    };
-  }
   return {
     el: h("div", { class: "col" },
       hint("알림 영역(작업 표시줄 오른쪽 아래) 아이콘: 더블클릭 = 창 열기, 우클릭 = 열기·종료. 할 일 알람의 Windows 알림도 이 아이콘으로 뜹니다. 트레이로 숨긴 동안에도 알람은 계속 돕니다." + (embedded ? "" : " ErgoLauncher 가 트레이에 떠 있으면 이 앱의 아이콘은 내려가고 ErgoLauncher 아이콘 메뉴 안에 들어갑니다.")),

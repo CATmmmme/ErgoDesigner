@@ -9,7 +9,6 @@ const { extractOdbBlocks, parseDBSpec } = await import(web("db/dbspec.js"));
 const { blockText, findBlockLine, ensureBlockId, listBlockIds, blockLink, isBlockId } = await import(web("blockref.js"));
 const { parseButtonSpec, fillTemplate, buttonNoteName } = await import(web("notebutton.js"));
 const fav = await import(web("favorites.js"));
-const { syncIgnored } = await import(web("sync.js"));
 const { serializeSafe, exportDocument, exportFileName } = await import(web("exportnote.js"));
 const mount = await import(web("db/mount.js"));
 
@@ -215,13 +214,11 @@ test("단추 붙이기: 이름은 글로만(XSS), 누르면 runButton", async ()
 });
 
 // ---------- 즐겨찾기·최근 ----------
-test("즐겨찾기는 app.json(동기화), 최근은 workspace.json(이 기기만)", () => {
+test("즐겨찾기는 app.json, 최근은 workspace.json", () => {
   assert.equal(fav.FAVORITES_FILE, ".odyssey/app.json");
   assert.equal(fav.FAVORITES_KEY, "bookmarks");
   assert.equal(fav.RECENT_FILE, ".odyssey/workspace.json");
   assert.equal(fav.RECENT_KEY, "recent");
-  assert.equal(syncIgnored(fav.FAVORITES_FILE), false, "즐겨찾기는 기기끼리 같이");
-  assert.equal(syncIgnored(fav.RECENT_FILE), true, "최근은 이 기기만");
 });
 
 test("즐겨찾기·최근 목록 다루기", () => {

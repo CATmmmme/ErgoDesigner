@@ -50,7 +50,7 @@ async function main() {
   });
   // 알람 [열기]·찾기·`ergo://hub/task/…` — 할 일 관리 탭이 이 창에 있을 때 그 할 일을 편집한다(web/js/float/main.js `openTask`·`openHubLink`, Rust `float_task_edit`). `find` 는 찾기 탭의 검색어(첫 일치를 짚는다)
   await listen("float:action", async (p) => { if (p.action === "edit_task" && p.key === id) (await inst)?.editTask?.(p.id, { find: p.find || "" }); });
-  // 동기화가 허브 설정을 바꿨다 — 본 화면과 같이 받는다(안 받으면 이 창의 낡은 메모리 설정이 다음 저장 때 받은 값을 되돌린다, §14.1 4번)
+  // 껍데기가 허브 설정을 바꿨다 — 본 화면과 같이 받는다(안 받으면 이 창의 낡은 메모리 설정이 다음 저장 때 바뀐 값을 되돌린다, §14.1 4번)
   await watchSettingsChanged(async () => { const n = await invoke("float_info"); return { font_scale: n.font_scale, mem: n.mem }; });
   // 저장 요청(`float:flush` — 본 창이 끝나기 전·이 탭이 본 창에서 닫히기 전) — 이 창이 들어 있을 때만 답하고, 끝났음(또는 실패 글)을 그 요청 번호(`id`)로 답한다. 실패 글은 부른 쪽(`float_flush_all`)의 오류가 된다
   // `save_only` — 본 화면이 껍데기 종료 준비 단계(저장만, 취소될 수 있다)라면 저장 훅만 돌린다. 확정 단계·단독판 종료·탭 닫기는 전부(R0748)

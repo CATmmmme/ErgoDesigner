@@ -145,12 +145,4 @@ test("Windows 탐색기에서 끌어 온 파일: 놓은 폴더에 베끼고 겹�
   assert.deepEqual(await importFiles(v, [bin(3)], ""), ["x 2.md"]);
 });
 
-test("writeChunks(메모리·브라우저 볼트): 생산자가 버퍼를 다시 써도 받은 때의 조각대로", async () => {
-  const { MemoryVault } = await import(web("vaultfs.js"));
-  const v = new MemoryVault();
-  async function* g() { const b = Uint8Array.of(1); yield b; b[0] = 2; yield b; }
-  await v.writeChunks("x", g());
-  assert.deepEqual([...await v.read("x")], [1, 2]);
-});
-
 run();

@@ -43,7 +43,7 @@
 .otoast { padding: 3px 6px 3px 10px; }
 .otoast-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .otoast-badge, .otoast-panel { display: none; }
-/* 상태 점(bar.js `paintStatus`) — 점 색이 상태: ok 초록·warn 노랑(대기 중 볼트·충돌·폴더 없음)·error 빨강(동기화 실패)·off 회색(볼트 없음). 이름은 좁은 창에서 숨긴다(아이콘 탭과 같은 기준). 색만으로 말하지 않게 title·aria-label 에 글이 있다 */
+/* 상태 점(bar.js `paintStatus`) — 점 색이 상태: ok 초록·warn 노랑(대기 중 볼트·설정 보류)·error 빨강(볼트 폴더 없음)·off 회색(볼트 없음). 이름은 좁은 창에서 숨긴다(아이콘 탭과 같은 기준). 색만으로 말하지 않게 title·aria-label 에 글이 있다 */
 #status { font: inherit; font-size: 0.9em; color: var(--text-muted); background: transparent; border: 0; border-radius: var(--r-pill); height: 30px; padding: 0 10px; margin: auto 4px; cursor: pointer; display: flex; align-items: center; gap: 7px; max-width: 220px; }
 #status:hover { background: var(--hover); }
 #status:active { background: var(--tab-sel); }

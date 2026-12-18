@@ -176,48 +176,4 @@ ok("unchanged setItem and removeItem of an absent key are not sent");
   assert.deepEqual(plain(d.calls), []);
   ok("sub-frame, outside the shell, a failing invoke and an unknown mode");
 }
-// ⑩ 폰(R0739 4e): 한 스크립트를 모든 프레임에 붙이고 `{frames:{note, pad}}` 를 준다 — 경로가 /note/·/pad/ 인 iframe 만 그 영역으로 돈다(껍데기 최상위·찾기·설정·허브 화면은 건드리지 않는다)
-{
-  const frames = {
-    note: { area: "note", keys: NOTE, file: "ok", mode: "sync", values: { "odyssey.card": "44" } },
-    pad: { area: "pad", keys: ["odyssey.pad.explain"], file: "ok", mode: "sync", values: { "odyssey.pad.explain": "off" } },
-  };
-  const inNote = page({ cfg: { frames }, local: { "odyssey.card": "10" }, top: false, path: "/note/index.html" });
-  assert.equal(inNote.localStorage.getItem("odyssey.card"), "44", "노트 iframe 은 노트 영역의 볼트 값으로 채운다");
-  inNote.localStorage.setItem("odyssey.card", "50");
-  await tick();
-  assert.deepEqual(plain(inNote.calls), [["ergo_settings_set", { area: "note", key: "odyssey.card", value: "50" }]], "칸 쓰기는 그 영역 이름으로 볼트에");
-  const inPad = page({ cfg: { frames }, top: false, path: "/pad/index.html" });
-  assert.equal(inPad.localStorage.getItem("odyssey.pad.explain"), "off", "패드 iframe 은 패드 영역");
-  assert.equal(inPad.localStorage.getItem("odyssey.card"), null, "다른 영역의 칸은 만들지 않는다");
-  for (const path of ["/hub/index.html", "/phone-settings.html", "/phone-search.html", "/phone.html"]) {
-    const other = page({ cfg: { frames }, local: { "odyssey.card": "10" }, top: false, path });
-    other.localStorage.setItem("odyssey.card", "11");
-    await tick();
-    assert.equal(other.localStorage.getItem("odyssey.card"), "11", `${path}: 값을 채우지 않는다`);
-    assert.deepEqual(plain(other.calls), [], `${path}: 볼트로 보내지 않는다`);
-  }
-  const topFrame = page({ cfg: { frames }, local: { "odyssey.card": "10" }, top: true, path: "/note/index.html" });
-  assert.equal(topFrame.localStorage.getItem("odyssey.card"), "10", "최상위 문서는 프레임 꼴에서 건드리지 않는다");
-  ok("phone: one script for all frames, only /note/ and /pad/ iframes act on their own area");
-}
-// 폰: 같은 켜짐에서 웹뷰만 새로 만들어지면(액티비티 재생성 — wry 가 저장해 둔 시작 스크립트를 다시 씀, 새 sessionStorage) 켤 때 값으로 되돌리지 않는다. 새로 켜면(표식이 다름) 볼트 값을 다시 채운다(결함 찾기 1회차 자료 낮음)
-{
-  const mk = (nonce) => ({ frames: { note: { area: "note", keys: NOTE, file: "ok", mode: "sync", values: { "odyssey.card": "A", "odyssey.rawEdit": "1" } } }, nonce });
-  const first = page({ cfg: mk("p1-111"), top: false, path: "/note/index.html" });
-  assert.equal(first.localStorage.getItem("odyssey.card"), "A");
-  first.localStorage.setItem("odyssey.card", "B");
-  first.localStorage.removeItem("odyssey.rawEdit");
-  await tick();
-  const second = page({ cfg: mk("p1-111"), ls: first.localStorage, top: false, path: "/note/index.html" }); // 같은 스크립트·새 sessionStorage
-  assert.equal(second.localStorage.getItem("odyssey.card"), "B", "같은 켜짐의 새 웹뷰가 세션 중 바꾼 칸을 되돌리지 않는다");
-  assert.equal(second.localStorage.getItem("odyssey.rawEdit"), null, "지운 칸도 되살리지 않는다");
-  second.localStorage.setItem("odyssey.card", "C");
-  await tick();
-  assert.deepEqual(plain(second.calls).at(-1), ["ergo_settings_set", { area: "note", key: "odyssey.card", value: "C" }], "그래도 이후 바뀐 칸은 볼트로 간다");
-  const cold = page({ cfg: { ...mk("p2-222"), frames: { note: { area: "note", keys: NOTE, file: "ok", mode: "sync", values: { "odyssey.card": "C", "odyssey.rawEdit": "9" } } } }, ls: second.localStorage, top: false, path: "/note/index.html" });
-  assert.equal(cold.localStorage.getItem("odyssey.card"), "C");
-  assert.equal(cold.localStorage.getItem("odyssey.rawEdit"), "9", "앱을 새로 켜면(다른 표식) 볼트 값을 다시 채운다");
-  ok("phone: a recreated webview in the same app run keeps session edits; a new app run refills from the vault");
-}
 console.log(JSON.stringify({ pass: true, cases: n }));

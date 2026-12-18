@@ -1,7 +1,6 @@
 //! 할 일에 붙이는 앱 사이 링크 — 키 `links`(R0726 연동 2단계, ErgoDesigner `docs/연동.md` §3).
 //! 꼴: `"links": [{"id":"l<무작위 16진 8>","uri":"ergo://…","title":"…","added":"YYYY-MM-DDTHH:MM:SS"}]`.
-//! 형식 판 번호는 올리지 않는다 — 옛 판은 모르는 키를 그대로 보존하고(`task::check_task_dict`), 동기화 합치기(`todosync/merge.rs`)는 `id` 가 든 객체 목록을 줄 id 별로 합쳐
-//! 두 기기가 따로 붙여도 둘 다 남는다. 링크 글자를 **끝까지** 검사하는 곳은 ErgoDesigner 껍데기(`links::parse`) 하나다 — 여기는 모양만 거른다(바깥에서 온 글이 저장 파일을 못 키우게).
+//! 형식 판 번호는 올리지 않는다 — 옛 판은 모르는 키를 그대로 보존한다(`task::check_task_dict`). 링크 글자를 **끝까지** 검사하는 곳은 ErgoDesigner 껍데기(`links::parse`) 하나다 — 여기는 모양만 거른다(바깥에서 온 글이 저장 파일을 못 키우게).
 //! 노트·패드가 허브 할 일을 바로 만드는 길(`task_new`)과 노트 카드가 상태를 묻는 길(`peek`)도 여기서 푼다.
 
 use chrono::NaiveDateTime;

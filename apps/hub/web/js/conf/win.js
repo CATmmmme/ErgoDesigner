@@ -1,13 +1,11 @@
-// 설정 창 틀(원본 SettingsDialog) — 왼쪽 쪽 목록 + 오른쪽 항목, 떠 있는 불투명한 창. 쪽 순서는 원본 그대로: 내보내기·가져오기 · 저장 위치 · 업데이트 · 창·알림 · 시계 · 태그 · 할 일 동기화(R0688).
+// 설정 창 틀(원본 SettingsDialog) — 왼쪽 쪽 목록 + 오른쪽 항목, 떠 있는 불투명한 창. 쪽 순서는 원본 그대로: 내보내기·가져오기 · 저장 위치 · 업데이트 · 창·알림 · 시계 · 태그.
 // 대부분의 쪽은 바꾸는 즉시 저장한다. 저장 단추를 눌러야 하는 값만 있으면 아래 단추가 [취소]·[저장] 으로 바뀌고, 없으면 [닫기] 하나다.
 import { h } from "../dom.js";
-import { S } from "../state.js";
 import { embedded } from "../host.js";
 import { btn, modal } from "./kit.js";
 import { buildClock } from "./p_clock.js";
 import { buildIo } from "./p_io.js";
 import { buildLocation } from "./p_location.js";
-import { buildSync } from "./p_sync.js";
 import { buildTags } from "./p_tags.js";
 import { buildUpdate } from "./p_update.js";
 import { buildWindow } from "./p_window.js";
@@ -19,18 +17,12 @@ export const PAGES = [
   { key: "window", label: "창·알림", build: buildWindow },
   { key: "clock", label: "시계", build: buildClock },
   { key: "tags", label: "태그", build: buildTags },
-  { key: "sync", label: "할 일 동기화", build: buildSync }, // R0688 — 맨 뒤에 더한다(앞 여섯의 순서·첫 쪽은 그대로)
 ];
 const DEFAULT_PAGE = "io"; // 원본 첫 쪽 — 딥 테마(R0645)로 [테마] 쪽이 없어졌다
 
-/** 안드로이드(R0688): 쪽은 [화면·색](대표색·테마·라벨 띠 굵기)·[태그]·[할 일 동기화](R0688 동기화 갈래 — 폰이 이 기능의 주 사용처) 셋 — 저장 위치·업데이트·내보내기·시계·알림 영역은 윈도 PC 에서만 뜻이 있다 */
-export const MOBILE_PAGES = ["window", "tags", "sync"];
 /** 디자이너 탭 안에서 이 창에 남는 쪽 — 한 틀(껍데기 설정 탭 허브 갈래)로 못 옮긴 것: 내보내기·가져오기·저장 위치·태그. 창·알림·시계는 그 틀로 갔다 */
 export const EMBEDDED_PAGES = ["io", "location", "tags"];
-/** 폰 껍데기(ErgoDesigner 안드로이드, shell/web/phone-ipc-shim.js 가 `__ergo.phone` 표시)에서 빼는 쪽 — 폴더·zip 고르는 창이 폰에 없다(설정 탭 허브 갈래도 같은 줄을 뺀다: phone-settings-rules.js, R0748) */
-export const PHONE_HIDDEN = ["io", "location"];
-const phoneShell = () => !!(window.__ergo && window.__ergo.phone);
-const pagesFor = (mobile) => (embedded ? PAGES.filter((p) => EMBEDDED_PAGES.includes(p.key) && !(phoneShell() && PHONE_HIDDEN.includes(p.key))) /* 동기화는 껍데기 설정 탭의 [동기화]·창·시계는 설정 탭 허브 갈래(R0746 나2 2단계)가 맡는다 */ : mobile ? PAGES.filter((p) => MOBILE_PAGES.includes(p.key)).map((p) => (p.key === "window" ? { ...p, label: "화면·색" } : p)) : PAGES);
+const pagesFor = () => (embedded ? PAGES.filter((p) => EMBEDDED_PAGES.includes(p.key)) /* 창·시계는 설정 탭 허브 갈래(R0746 나2 2단계)가 맡는다 */ : PAGES);
 
 let current = null; // 떠 있는 설정 창 { go(key), close() }
 
@@ -39,7 +31,7 @@ export async function openSettingsWindow(page) {
   // 디자이너 안에서 창·시계 쪽을 달라는 옛 부름(시계 [설정]·떠 있는 시계)은 설정 탭 허브 갈래로 돌린다
   if (embedded && (page === "window" || page === "clock") && window.__ergo?.report) { window.__ergo.report("settings_open"); return; }
   if (current) { current.go(page); return; }
-  const pages = pagesFor(!!S.info.mobile), firstKey = S.info.mobile ? "window" : pages.some((p) => p.key === DEFAULT_PAGE) ? DEFAULT_PAGE : pages[0].key;
+  const pages = pagesFor(), firstKey = pages.some((p) => p.key === DEFAULT_PAGE) ? DEFAULT_PAGE : pages[0].key;
   const m = modal({ title: "설정", cls: "set-win", onEsc: () => finish(false) });
   const built = new Map(); // key → { page, el }
   const nav = h("nav", { class: "set-nav", "aria-label": "설정 쪽" });

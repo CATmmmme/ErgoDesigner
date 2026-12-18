@@ -1,6 +1,6 @@
 // 머리 없는 Edge 화면 시험 — 앱을 실제로 띄워 배치(아이콘 띠·양쪽 칸·탭·상태)와 글 화면을 검사하고 캡처한다.
 // 사용: node screen.mjs <앱 주소> <Edge 경로> <캡처 폴더>
-// 브라우저 안 새 볼트(빈 프로필)만 쓴다 — 사용자 볼트·서버 동기화는 건드리지 않는다.
+// 브라우저 안 새 볼트(빈 프로필)만 쓴다 — 사용자 볼트는 건드리지 않는다.
 import { writeFileSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -53,38 +53,6 @@ try {
   check("웹 볼트에는 복구 알림·창 없음", (await count(".recovery-notice, .dialog.recovery")) === 0);
   await sleep(500);
 
-  // 합성 서버 통로 설정만 끼운다. 서버·사용자 볼트는 부르지 않는다(기기 목록 요청은 실패 안내로 끝난다).
-  {
-    await ev(`(async () => {
-      const O = window.__odyssey, S = O.S, K = await import("./js/storage.js");
-      window.__syncScreenKeep = { sync: S.sync, side: S.ws.side, conf: await K.kvGet("sync", S.meta.id + ":conf") };
-      S.sync = { api: { deletedFiles: async () => [] }, state: { files: {} } };
-      S.ws.side = "sync";
-      await K.kvSet("sync", S.meta.id + ":conf", { server: "http://sync.test", deviceKey: "합성키", deviceName: "합성 PC", auto: false });
-      await O.renderSync();
-    })()`);
-    await ev(`(async () => { const S = window.__odyssey.S; S.sync.deletedFiles = async () => []; S.sync.log = [{ time: 1, action: "받음", path: "합성.md", device: "B" }]; await window.__odyssey.renderSync(); })()`);
-    check("동기화 기록·지운 파일 단추", await ev(`["동기화 기록", "지운 파일"].every((s) => [...document.querySelectorAll(".side-body button")].some((b) => b.textContent === s))`));
-    await ev(`[...document.querySelectorAll(".side-body button")].find((b) => b.textContent === "동기화 기록").click()`);
-    check("동기화 기록 대화상자·경로 검색·올린 기기", await waitFor(`document.querySelector('.dialog input[aria-label="동기화 기록 경로"]') && document.querySelector(".dialog .version-row")?.textContent.includes("합성.mdB")`)); await click(".dialog .btn");
-    await ev(`[...document.querySelectorAll(".side-body button")].find((b) => b.textContent === "지운 파일").click()`);
-    check("지운 파일 대화상자·빈 목록 안내", await waitFor(`document.querySelector(".dialog")?.textContent.includes("지운 파일이 없어요. 지운 뒤 판 보존 기간이 지나면 사라져요.")`)); await click(".dialog .btn");
-    await ev(`(() => { document.querySelector('.side-body input[placeholder="볼트 안 폴더 경로"]').value = "없는 폴더 F4";
-      [...document.querySelectorAll(".side-body button")].find((b) => b.textContent === "폴더 제외").click(); })()`);
-    check("F4 동기화 설정: 없는 폴더는 오류 안내·제외 목록과 저장 설정에 안 들어감",
-      await waitFor(`document.querySelector(".otoast-root").textContent.includes("볼트에 그 폴더가 없어요. 대소문자까지 같게 넣어 주세요.") && !document.querySelector(".side-body .list").textContent.includes("없는 폴더 F4")`) &&
-      await ev(`(async () => { const S = window.__odyssey.S, K = await import("./js/storage.js");
-        const conf = await K.kvGet("sync", S.meta.id + ":conf"); return !(conf.filter?.folders || []).includes("없는 폴더 F4"); })()`));
-    await ev(`(async () => { const O = window.__odyssey, S = O.S, K = await import("./js/storage.js"), old = window.__syncScreenKeep;
-      S.sync = old.sync; S.ws.side = old.side;
-      if (old.conf) await K.kvSet("sync", S.meta.id + ":conf", old.conf); else await K.kvDel("sync", S.meta.id + ":conf"); O.renderFiles(); })()`);
-  }
-
-  if (process.env.ERGO_SYNC_SCREEN_ONLY === "1") {
-    const errs = events.filter((e) => e.method === "Runtime.exceptionThrown" || (e.method === "Log.entryAdded" && e.params.entry.level === "error"));
-    check("동기화 설정: 화면 오류·CSP 위반 0", errs.length === 0, JSON.stringify(errs));
-    await cleanup(); console.log(`PASS ${pass} FAIL ${fail}`); process.exit(fail ? 1 : 0);
-  }
   if (!process.env.ERGO_PDFHL_ONLY) {
 
 
@@ -105,7 +73,7 @@ try {
   check("ErgoBot 단추는 없다(R0737 로 걷음)", (await count('[data-act="ergobot"]')) === 0);
   check("링크된 언급·링크되지 않은 언급", await ev(`(() => { const t = [...document.querySelectorAll(".right .section-head")].map((x) => x.textContent); return t.some((x) => x.startsWith("링크된 언급")) && t.some((x) => x.startsWith("링크되지 않은 언급")); })()`));
   check("오른쪽 칸 도구 줄", (await count(".right .tool-row .ib")) >= 3);
-  check("오른쪽 아래 상태(동기화 아이콘·글자 수)", (await count(".status .st-sync svg.icon")) === 1 && /글자 \d/.test(await ev(`document.querySelector(".status").textContent`)));
+  check("오른쪽 아래 상태(글자 수)", /글자 \d/.test(await ev(`document.querySelector(".status").textContent`)));
   check("끌어서 폭 바꾸는 손잡이 둘", (await count(".resizer.left, .resizer.right")) === 2);
   check("웹 판: 설치형 창 단추(제목 줄) 없음·끌기 표시 없음", (await count(".wincontrols, .wc-btn, [data-tauri-drag-region]")) === 0 && (await ev(`document.documentElement.dataset.frame`)) === undefined);
   check("아이콘은 Lucide(svg, 이름 표시)", (await count("svg.icon[data-icon]")) >= 30 && (await count("svg.icon:empty")) === 0);
@@ -226,8 +194,7 @@ try {
   check("찾기 칸", await waitFor(`/1개 노트/.test(document.querySelector(".result-count")?.textContent || "")`));
   await click('.side-tabs .ib[data-view="bookmarks"]');
   check("책갈피 칸", await waitFor(`document.querySelector(".side-body .tool-label")?.textContent.startsWith("책갈피")`));
-  await click('.ribbon .ib[aria-label="동기화"]');
-  check("동기화 칸", await waitFor(`document.querySelector(".side-body .pane-title h2")?.textContent === "동기화"`));
+  check("왼쪽 띠에 동기화 단추·상태줄 동기화 단추 없음(걷음)", (await count('.ribbon .ib[aria-label="동기화"], .status .st-sync')) === 0);
   await click('.side-tabs .ib[data-view="files"]');
   await key("p", { ctrl: true });
   check("명령 창(Ctrl+P)", await waitFor(`document.querySelector(".dialog.palette .palette-item")`));
@@ -3306,23 +3273,6 @@ try {
     check("나무 보기: 목록으로 되돌리면 열·큰 아이콘 없음", tv.back);
   }
 
-  // 10-26 동기화 1단계: 나무 줄 점(올릴 것·충돌 사본, 맞음은 안 그림) — 가짜 동기화 상태를 잠깐 끼워 그린다
-  {
-    const marks = JSON.parse(await ev(`(async () => { const S = window.__odyssey.S, O = window.__odyssey;
-      await S.vault.writeText("표시맞음.md", "1"); await S.vault.writeText("표시새것.md", "2"); await S.vault.writeText("표시 (충돌 B기기 2026-10-24 13-05).md", "3");
-      await O.refreshFiles(); S.ws.side = "files";
-      const f = S.index.files.get("표시맞음.md"), keep = S.sync;
-      S.sync = { state: { files: { "표시맞음.md": { mtime: f.mtime, size: f.size } } }, api: { bigFiles: false } };
-      O.renderFiles();
-      const m = (p) => { const r = document.querySelector('.tree-body .page-row[data-path="' + p + '"] .sync-mark'); return r ? r.className.replace("sync-mark ", "") : "-"; };
-      const out = { ok: m("표시맞음.md"), push: m("표시새것.md"), conflict: m("표시 (충돌 B기기 2026-10-24 13-05).md") };
-      S.sync = keep; O.renderFiles();
-      out.off = document.querySelectorAll(".tree-body .sync-mark").length;
-      for (const p of ["표시맞음.md", "표시새것.md", "표시 (충돌 B기기 2026-10-24 13-05).md"]) await S.vault.remove(p);
-      await O.refreshFiles();
-      return JSON.stringify(out); })()`));
-    check("동기화 표시: 올릴 것·충돌 사본만 점, 맞음·동기화 꺼짐은 점 없음", marks.ok === "-" && marks.push === "sm-push" && marks.conflict === "sm-conflict" && marks.off === 0, JSON.stringify(marks));
-  }
 
   }
   await runPdfHighlights({ ev, waitFor, click, page, check, shot });

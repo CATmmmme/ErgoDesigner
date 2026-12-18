@@ -18,7 +18,7 @@ export function normPath(p) {
 
 export function parentOf(p) { const i = p.lastIndexOf("/"); return i < 0 ? "" : p.slice(0, i); }
 
-/** 설치형 저장의 임시 파일(대상과 같은 폴더, `.이름.<UUID>.odtmp`, R0468) — 목록·동기화에서 뺀다 */
+/** 설치형 저장의 임시 파일(대상과 같은 폴더, `.이름.<UUID>.odtmp`, R0468) — 목록에서 뺀다 */
 export const isTempName = (p) => /^\..*\.[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.odtmp$/.test(p.slice(p.lastIndexOf("/") + 1));
 
 /** 같은 이름이 있으면 ' 1', ' 2' … 를 붙인 경로 */
@@ -63,19 +63,8 @@ export class VaultBase {
   async readText(path) { return dec.decode(await this.read(path)); }
   async writeText(path, text, opts) { return this.write(path, enc.encode(text), opts); }
   async exists(path) { return (await this.stat(path)) !== null; }
-  // 큰 파일 동기화용 조각 읽기·조각 쓰기. shortcut: 기본은 통째로 읽고 모아 쓴다(메모리·브라우저 볼트), 설치형(vault-tauri.js)만 진짜 조각
+  // 파일의 일부만 읽기(PDF 범위 읽기·복구 비교). shortcut: 기본은 통째로 읽고 자른다(메모리·브라우저 볼트), 설치형(vault-tauri.js)만 진짜 범위 읽기
   async readRange(path, start, end) { return (await this.read(path)).slice(start, end); }
-  /** chunks(비동기 반복자)를 다 받은 뒤에만 path 를 바꾼다 — 중간에 실패하면 원래 파일 그대로.
-   *  opts.before: 바꾸기 직전에 부르는 검사, false 면 바꾸지 않고 false 를 돌려준다 */
-  async writeChunks(path, chunks, { before, ...opts } = {}) {
-    const parts = [];
-    for await (const c of chunks) parts.push(toBytes(c).slice()); // 생산자가 버퍼를 다시 쓸 수 있어 받는 즉시 베낀다
-    const all = new Uint8Array(parts.reduce((n, c) => n + c.length, 0));
-    let at = 0;
-    for (const c of parts) { all.set(c, at); at += c.length; }
-    if (before && !(await before())) return false;
-    await this.write(path, all, opts);
-  }
   /** 휴지통(.trash 폴더)으로 옮긴다 — 지우지 않는다 */
   trash(path) {
     // 휴지통 이름 고르기~옮기기 사이에 다른 휴지통 넣기가 같은 이름을 고르지 않게 볼트마다 차례로

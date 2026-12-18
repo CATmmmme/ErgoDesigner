@@ -4,15 +4,12 @@
 import { toast } from "../ui/toast.js";
 import { CAT_KEY, mountSettingsNav } from "../ui/settingsnav.js";
 import { mountAppSettings } from "../ui/appsettings.js";
-import { mountSync } from "../ui/syncpanel.js";
 const $ = (id) => document.getElementById(id);
 const invoke = (cmd, args) => window.__ergo.invoke(cmd, args);
 let found = null; // {version, path, same} — same: 지금과 같은 판(다시 설치)
 const progress = (text) => { $("status").textContent = text || ""; };
 /** 끝난 일의 알림 — 진행 줄은 비우고 토스트로 알린다. level: info|ok|error */
 const tell = (text, level = "info") => { progress(""); toast(text, { level }); };
-// 동기화 칸(R0739 4b) — 폰 설정 화면과 한 벌(`ui/syncpanel.js`, 4e)
-const sync = mountSync({ $, invoke, tell, progress });
 
 function showFound(f) {
   found = f && f.version ? f : null;
@@ -43,7 +40,7 @@ function render(st) {
   showFound(st.pending);
 }
 
-async function refresh() { render(await invoke("update_state")); await refreshVault(); await refreshPrefs(); await refreshPad(); await sync.refresh(); await refreshApps(); refreshDrawbom().catch(() => {}); /* 기다리지 않는다 — DrawBOM 폴더가 느릴 수 있다 */ }
+async function refresh() { render(await invoke("update_state")); await refreshVault(); await refreshPrefs(); await refreshPad(); await refreshApps(); refreshDrawbom().catch(() => {}); /* 기다리지 않는다 — DrawBOM 폴더가 느릴 수 있다 */ }
 
 // 한 볼트(R0739, src/vault.rs) — 정한 볼트(saved)와 쓰는 볼트(active)가 다르면 '다음에 켤 때 적용'이다. 복사 기록·경고·노트가 연 다른 볼트로 바꾸기를 보인다.
 const AREA = { hub: "허브", "pad-data": "패드 자료", "pad-docs": "패드 문서", "settings-designer": "디자이너 설정", "settings-note": "노트 설정", "settings-pad": "패드 설정" };
@@ -69,7 +66,7 @@ function renderVault(st) {
 }
 async function refreshVault() { renderVault(await invoke("vault_state")); }
 // 껍데기가 이 탭을 다시 보일 때 부른다(`tabs::open_or_show`) — 숨어 있는 동안 노트가 볼트를 열어 바뀐 한 볼트·패드 폴더를 다시 읽는다
-window.__ergoShown = () => { asked.clear(); /* 보기 전 갈래도 다음에 볼 때 다시 묻는다(나2 1회차 3) */ Promise.all([refreshVault(), refreshPrefs(), refreshPad(), sync.refresh(), refreshApps(), askApp(null, true)]).catch(() => {}); };
+window.__ergoShown = () => { asked.clear(); /* 보기 전 갈래도 다음에 볼 때 다시 묻는다(나2 1회차 3) */ Promise.all([refreshVault(), refreshPrefs(), refreshPad(), refreshApps(), askApp(null, true)]).catch(() => {}); };
 $("vault-pick").addEventListener("click", async () => {
   $("vault-pick").disabled = true;
   try { const st = await invoke("vault_pick"); renderVault(st); await refreshPad(); if (st.picked) tell("한 볼트를 정했습니다 — 다음에 켤 때 적용돼요", "ok"); } catch (e) { tell(String(e), "error"); }
@@ -199,8 +196,8 @@ const refreshApps = appSet.refresh, askApp = appSet.ask;
 let curCat = null, navReady = false;
 window.__ergoAppSettingsChanged = () => { refreshApps().catch(() => {}); }; // 앱이 줄을 알렸다(껍데기가 부른다)
 
-// 갈래·찾기(R0746 나2) — 구역 하나가 갈래 안의 한 묶음이다. 갈래는 자료(볼트)·화면·창·노트·패드·허브(앱별 설정)·동기화·업데이트
-const CATS = [{ id: "data", label: "자료" }, { id: "look", label: "화면·창" }, { id: "note", label: "노트" }, { id: "pad", label: "패드" }, { id: "hub", label: "허브" }, { id: "sync", label: "동기화" }, { id: "update", label: "업데이트" }];
+// 갈래·찾기(R0746 나2) — 구역 하나가 갈래 안의 한 묶음이다. 갈래는 자료(볼트)·화면·창·노트·패드·허브(앱별 설정)·업데이트
+const CATS = [{ id: "data", label: "자료" }, { id: "look", label: "화면·창" }, { id: "note", label: "노트" }, { id: "pad", label: "패드" }, { id: "hub", label: "허브" }, { id: "update", label: "업데이트" }];
 let store = null;
 try { store = window.localStorage; } catch { /* 저장소를 못 쓰면 첫 갈래 */ }
 let saved = null;

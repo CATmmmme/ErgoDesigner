@@ -7,7 +7,7 @@
 //! 화면 쪽은 `web/float/*.html`·`web/js/float/*`. 명령은 모두 이름이 `float_` 로 시작하고 `plugin:hub|float_*` 로 부른다(`tools::route` 가 여기로 보낸다). 권한은 `hub:float` 묶음(`hub:default` 와 따로 — 탭 웹뷰는 필요한 것만 하나씩 받는다).
 //! **한 프로세스만**(R0748): 알람·시계·회의 창을 띄우는 쪽(`start`)은 자료 폴더의 잠금 파일(`float_owner.lock`)을 쥔 프로세스 하나다 — 단독판과 디자이너가 같이 켜져도 알람이 두 번 울리지 않는다(`owner`).
 //! **창을 만지는 명령은 `(async)`**(R0748 멈춤 결함): 플러그인 명령은 Tauri 가 플러그인 저장소 잠금을 쥔 채 부르고, 메인 스레드에서 도는 동기 명령 안에서 창 크기·자리·보임·닫기를 바꾸면 그 사건(`RunEvent::WindowEvent`)이 같은 잠금을 다시 잡으려다 메인 스레드가 영영 멈춘다(윈도 UI 무응답). `(async)` 명령은 일꾼 스레드에서 돌아 잠금이 풀린 뒤 사건이 처리된다. 시험 `tests/window_commands.rs` 가 허브·패드·노트 플러그인의 동기 명령이 창 함수(부르는 함수 포함)에 닿으면 실패시킨다. 같은 까닭으로 메인 스레드 길(창 사건 처리기·동기 명령)은 플러그인 Mutex 를 기다리지 않는다(`tab_closed_off_main`) — 겹쳐 도는 async 명령의 순서는 `WinOrder`.
-//! 데스크톱 전용 — 안드로이드는 앱당 창이 하나라 이 모듈이 없고 `float_*` 는 거절된다(`tools::route`).
+//! 떠 있는 창 명령 — 호스트가 켜지 않았으면 `float_*` 는 거절된다(`tools::route`).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};

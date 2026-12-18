@@ -191,29 +191,6 @@ export function fm_update(text, key, value_json) {
 }
 
 /**
- * @param {Uint8Array | number[]} key
- * @param {Uint8Array | number[]} data
- * @returns {Uint8Array}
- */
-export function hmac_sha256(key, data) {
-    let ptr0, len0, ptr1, len1;
-    try {
-        ptr0 = passArray8ToWasm0(key, wasm.__wbindgen_malloc);
-        len0 = WASM_VECTOR_LEN;
-        ptr1 = passArray8ToWasm0(data, wasm.__wbindgen_malloc);
-        len1 = WASM_VECTOR_LEN;
-    } catch (e) {
-        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
-        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
-        throw e;
-    }
-    const ret = wasm.hmac_sha256(ptr0, len0, ptr1, len1);
-    var v3 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
-    wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
-    return v3;
-}
-
-/**
  * 합친 글, 겹침이면 undefined(JS 쪽에서 null 로 바꾼다)
  * @param {string} base
  * @param {string} mine
@@ -325,37 +302,6 @@ export function note_word_count(text, fm_end) {
     var v3 = getArrayF64FromWasm0(ret[0], ret[1]).slice();
     wasm.__wbindgen_free(ret[0], ret[1] * 8, 8);
     return v3;
-}
-
-/**
- * 인자는 JS 숫자 그대로 받아 core 가 옛 판처럼 다룬다(32비트로 접히지 않고 범위 밖은 거절 — JS 쪽이 RangeError 로 바꾼다)
- * @param {Uint8Array | number[]} password
- * @param {Uint8Array | number[]} salt
- * @param {number} iterations
- * @param {number} dk_len
- * @returns {Uint8Array}
- */
-export function pbkdf2_sha256(password, salt, iterations, dk_len) {
-    const val3 = +iterations;
-    const val4 = +dk_len;
-    let ptr0, len0, ptr1, len1;
-    try {
-        ptr0 = passArray8ToWasm0(password, wasm.__wbindgen_malloc);
-        len0 = WASM_VECTOR_LEN;
-        ptr1 = passArray8ToWasm0(salt, wasm.__wbindgen_malloc);
-        len1 = WASM_VECTOR_LEN;
-    } catch (e) {
-        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
-        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
-        throw e;
-    }
-    const ret = wasm.pbkdf2_sha256(ptr0, len0, ptr1, len1, val3, val4);
-    if (ret[3]) {
-        throw takeFromExternrefTable0(ret[2]);
-    }
-    var v5 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
-    wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
-    return v5;
 }
 
 /**
@@ -527,54 +473,6 @@ export function props_set(text, key, value_json) {
     } finally {
         wasm.__wbindgen_free(deferred5_0, deferred5_1, 1);
     }
-}
-
-/**
- * 인자는 JS 숫자 그대로 받아 core 가 옛 판과 같은 검사를 한다
- * @param {Uint8Array | number[]} password
- * @param {Uint8Array | number[]} salt
- * @param {number} n
- * @param {number} r
- * @param {number} p
- * @param {number} dk_len
- * @returns {Uint8Array}
- */
-export function scrypt(password, salt, n, r, p, dk_len) {
-    const val3 = +n;
-    const val4 = +r;
-    const val5 = +p;
-    const val6 = +dk_len;
-    let ptr0, len0, ptr1, len1;
-    try {
-        ptr0 = passArray8ToWasm0(password, wasm.__wbindgen_malloc);
-        len0 = WASM_VECTOR_LEN;
-        ptr1 = passArray8ToWasm0(salt, wasm.__wbindgen_malloc);
-        len1 = WASM_VECTOR_LEN;
-    } catch (e) {
-        if (ptr1) { wasm.__wbindgen_free(ptr1, len1 * 1, 1); }
-        if (ptr0) { wasm.__wbindgen_free(ptr0, len0 * 1, 1); }
-        throw e;
-    }
-    const ret = wasm.scrypt(ptr0, len0, ptr1, len1, val3, val4, val5, val6);
-    if (ret[3]) {
-        throw takeFromExternrefTable0(ret[2]);
-    }
-    var v7 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
-    wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
-    return v7;
-}
-
-/**
- * @param {Uint8Array | number[]} data
- * @returns {Uint8Array}
- */
-export function sha256(data) {
-    const ptr0 = passArray8ToWasm0(data, wasm.__wbindgen_malloc);
-    const len0 = WASM_VECTOR_LEN;
-    const ret = wasm.sha256(ptr0, len0);
-    var v2 = getArrayU8FromWasm0(ret[0], ret[1]).slice();
-    wasm.__wbindgen_free(ret[0], ret[1] * 1, 1);
-    return v2;
 }
 
 /**
@@ -763,11 +661,6 @@ function getArrayF64FromWasm0(ptr, len) {
 function getArrayI32FromWasm0(ptr, len) {
     ptr = ptr >>> 0;
     return getInt32ArrayMemory0().subarray(ptr / 4, ptr / 4 + len);
-}
-
-function getArrayU8FromWasm0(ptr, len) {
-    ptr = ptr >>> 0;
-    return getUint8ArrayMemory0().subarray(ptr / 1, ptr / 1 + len);
 }
 
 let cachedDataViewMemory0 = null;

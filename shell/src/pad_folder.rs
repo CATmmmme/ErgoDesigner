@@ -68,7 +68,6 @@ fn commit(app: &AppHandle, folder: Option<PathBuf>) -> Result<(), String> {
         update::save_settings(&[(KEY, json!(folder.as_ref().map(|f| f.to_string_lossy().into_owned())))])?;
     }
     app.state::<PadFolder>().set_saved(folder);
-    crate::sync::pad_folder_changed(app); // 디자이너 동기화의 계산서 영역·노트의 건너뛸 자리(R0739 4d)
     Ok(())
 }
 

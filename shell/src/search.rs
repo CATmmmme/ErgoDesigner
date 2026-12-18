@@ -128,7 +128,7 @@ pub fn pad_outcome(folder: Option<std::path::PathBuf>, q: &str, limit: usize, bu
     }
 }
 
-pub(crate) use crate::embed_src::day; // 구현은 폰 찾기와 같이 쓰려고 embed_src 에 둔다
+pub(crate) use crate::embed_src::day; // 구현은 embed_src 에 둔다
 
 /// 허브 자료에서 찾은 줄 `{kind,id,title,snippet,when,done?}`
 pub fn hub_outcome(raw: Result<Vec<Value>, String>) -> Outcome {

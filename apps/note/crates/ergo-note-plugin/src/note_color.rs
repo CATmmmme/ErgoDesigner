@@ -19,17 +19,8 @@ const LAYERS_TRAY: &[u8] = include_bytes!("../icons/layers/note-32.bin");
 /// 띠·고리 세 색은 입체 포인트의 약한 값이라 `{hi}`=acc_hi · `{mid}`=mid · `{lo}`=acc_lo, 투명도 `{op}` 는 테마마다 하나다.
 const GHOST_SVG: &str = "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 96' opacity='{op}'><defs><linearGradient id='g' x1='.1' y1='0' x2='.9' y2='1'><stop offset='0' stop-color='{hi}'/><stop offset='.5' stop-color='{mid}'/><stop offset='1' stop-color='{lo}'/></linearGradient></defs><circle cx='48' cy='46' r='27' fill='none' stroke='url(#g)' stroke-width='14'/><rect x='3' y='47.5' width='90' height='15' rx='7.5' fill='{mid}' transform='rotate(-13 48 55)'/></svg>";
 
-/// 안드로이드 색 파일 폴더(앱 설정 폴더). setup 이 한 번 정한다.
-#[cfg(mobile)]
-pub static MOBILE_DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
-
 /// 색 파일의 기본 자리 — 앱이 색 파일을 여는 곳은 여기 하나뿐이다.
 pub fn color_path() -> Result<PathBuf, String> {
-    // 안드로이드(R0688): HOME·XDG 가 없다 — 앱 설정 폴더 안 색 파일 하나(런처와 나누지 않는 이 기기 안 값, 시작 때 setup 이 정한다)
-    #[cfg(mobile)]
-    if let Some(d) = MOBILE_DIR.get() {
-        return Ok(d.join(app_colors::FILE_NAME));
-    }
     app_colors::default_path().ok_or_else(|| "색 파일 자리를 알 수 없어요".to_string())
 }
 

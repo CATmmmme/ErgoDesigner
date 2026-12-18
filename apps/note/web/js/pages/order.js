@@ -1,5 +1,5 @@
 // 페이지 목록 직접 순서(사용자 2026-10-24 "페이지목록 정렬에 사용자 설정대로 추가") — 순수 함수, DOM 없음. node 시험 대상.
-// 저장: 볼트 설정 폴더 .odyssey/order.json(노트 파일은 안 건드림, 동기화됨) = {version: 1, folders: {"<폴더 경로>": ["이름", …]}}.
+// 저장: 볼트 설정 폴더 .odyssey/order.json(노트 파일은 안 건드림) = {version: 1, folders: {"<폴더 경로>": ["이름", …]}}.
 // 이름은 그 폴더 안 basename(폴더·페이지·파일 같이, 'a.md'·'사진.png'·'폴더'). 목록에 없는 것은 끝에 이름순(폴더 먼저 — 이름순 보기와 같음).
 import { dirname, basename, extname, stripMd } from "../links.js";
 

@@ -195,7 +195,7 @@ test("앱 연결: 파일 탭·PDF 쪽 링크·끼움·나눈 칸 표 맞추기·
   assert.match(app, /if \(fileKind\(p\) === "pdf"\) \{ \/\/ \[\[책\.pdf#page=3\]\]/);
   assert.match(app, /querySelectorAll\("\[data-file-embed\], \.embed-note\[data-embed\]"\)/);
   assert.match(app, /fileEmbed: \(el, href, fromPath\)/);
-  assert.match(app, /\(!d \|\| !d\.dirty \|\| d\.bad( \|\| d\.hold)?\) \? false/);
+  assert.match(app, /!!d && d\.dirty && !d\.bad && !d\.hold/);
   assert.match(app, /writeText\(path, d\.bom \? "\\uFEFF" \+ text : text\)/);
   assert.match(app, /livePreview: t\.mode === "raw" \|\| !md \? false/);
   assert.match(app, /if \(v\.file\) v\.file\.destroy\(\);/);

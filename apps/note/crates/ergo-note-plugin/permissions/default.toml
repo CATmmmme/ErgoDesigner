@@ -1,9 +1,7 @@
 # 노트 화면(웹뷰)이 부르는 note 플러그인 명령 전부. 이 권한을 받은 웹뷰만 plugin:note|… 를 부를 수 있다.
-# app_vault_dir 은 안드로이드에서만 명령이 있다(데스크톱 빌드에는 등록되지 않아 이 권한이 가리킬 것이 없다).
 [default]
-description = "노트 화면의 볼트·동기화 서버 허용·.html 보기·앱 대표색·고지문 명령"
+description = "노트 화면의 볼트·.html 보기·앱 대표색·고지문 명령"
 permissions = [
-  "allow-allow-sync-server",
   "allow-vault-list",
   "allow-vault-read-texts",
   "allow-vault-open-path",
@@ -11,7 +9,6 @@ permissions = [
   "allow-vault-sync-file",
   "allow-html-view-token",
   "allow-app-notices",
-  "allow-app-vault-dir",
   "allow-app-colors",
   "allow-app-color-set",
   "allow-app-theme-set",

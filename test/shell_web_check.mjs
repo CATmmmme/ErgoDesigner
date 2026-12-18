@@ -45,8 +45,8 @@ try {
     const v = await A.ev(vis);
     assert.ok(v.includes("app-status"), "안 열린 패드는 상태 구역(까닭)이 보인다");
     assert.equal(v.includes("pad-section"), !folded, `패드 폴더 구역은 볼트 ${vault ? "있음 → 접힘" : "없음 → 보임"}`);
-    assert.ok(!v.includes("sync-h") && !v.includes("vault-h"), "다른 갈래 구역은 숨는다");
-    await click("sync");
+    assert.ok(!v.includes("theme-l") && !v.includes("vault-h"), "다른 갈래 구역은 숨는다");
+    await click("look");
     assert.ok(!(await A.ev(vis)).includes("pad-section"), "다른 갈래로 가면 숨는다");
     await A.ev(`window.__ergoShown()`); await sleep(200);
     assert.ok(!(await A.ev(vis)).includes("pad-section"), "다시 보일 때 불러오기가 접힘/갈래를 흐트리지 않는다");
@@ -69,9 +69,9 @@ try {
     await A.ev(`document.getElementById('tab-pad').click()`); await sleep(150);
     assert.deepEqual(await A.ev(`window.__calls.filter((c) => c[0] === 'prefs_set').map((c) => c[1])`), [{ key: "tab_pad", value: false }]);
     assert.deepEqual(await boxes(), [true, false]);
-    // regression_: 노트 줄 바로 아래에 동기화도 멈춘다는 안내가 보이고 칸의 설명으로 이어진다
+    // regression_: 노트 줄 바로 아래에 끄면 어떻게 되는지 안내가 보이고 칸의 설명으로 이어진다
     const help = await A.ev(`(() => { const p = document.getElementById(document.getElementById('tab-note').getAttribute('aria-describedby')); return { text: p.textContent, shown: p.offsetHeight > 0, after: p.previousElementSibling.contains(document.getElementById('tab-note')) }; })()`);
-    assert.match(help.text, /동기화도 멈춰요/);
+    assert.match(help.text, /노트 탭이 열리지 않아요/);
     assert.deepEqual([help.shown, help.after], [true, true]);
   }
   // R0746 나2 2단계) 앱별 설정 줄 — 안 열린 앱은 까닭만(값을 못 본 채 보내지 않는다), 준비된 앱은 줄이 그려지고 바꾼 순간에만 값이 간다

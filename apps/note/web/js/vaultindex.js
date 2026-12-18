@@ -59,7 +59,7 @@ export class VaultIndex {
 
   setFiles(list) {
     const next = new Map(list.filter((f) => f.kind === "file").map((f) => [f.path, f]));
-    // 경로가 그대로면(수정 시각만 바뀜) 해석기·역링크를 다시 만들지 않는다 — 대형 볼트에서 동기화·감시마다 전체 다시 만들던 것
+    // 경로가 그대로면(수정 시각만 바뀜) 해석기·역링크를 다시 만들지 않는다 — 대형 볼트에서 감시마다 전체 다시 만들던 것
     const samePaths = next.size === this.files.size && [...next.keys()].every((p) => this.files.has(p));
     this.files = next;
     this.folders = list.filter((f) => f.kind === "folder").map((f) => f.path);

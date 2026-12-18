@@ -9,5 +9,3 @@ shell/web/note/
 shell/web/pad/
 shell/web/hub/
 __pycache__/
-shell/gen/android/app/src/main/assets/blink-v1/
-shell/web-phone/

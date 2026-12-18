@@ -14,7 +14,7 @@ use serde_json::{json, Value};
 use std::sync::Mutex;
 use tauri::{AppHandle, Manager};
 
-// 줄 걸러내기·값 검사는 폰 껍데기(phone.rs)와 같은 한 벌이다(settings_rows.rs, R0748 폰 2단계)
+// 줄 걸러내기·값 검사는 `settings_rows.rs`
 use crate::settings_rows::{clean_state, Reported};
 use crate::tabs::{self, Shell};
 

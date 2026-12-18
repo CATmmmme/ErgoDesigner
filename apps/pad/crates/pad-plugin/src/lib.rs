@@ -12,7 +12,6 @@ pub mod books;
 pub mod brand;
 mod commands;
 mod print;
-pub mod saf;
 pub mod search;
 
 use pad_app::{CancelFlag, PackHost, PrintWaits, Shared, scenes::SceneReader, watch::{Change, Watch}};
@@ -50,14 +49,12 @@ pub struct Options {
     pub save_dir: fn(&AppHandle) -> Option<PathBuf>,
     /// 인쇄 창에 줄 WebView2 추가 인자 — 같은 자료 폴더를 쓰는 웹뷰는 인자가 모두 같아야 한다(WebView2 규칙). 단독판은 `Some(WEBVIEW_ARGS)`(창 설정과 같은 글), 호스트는 자기 웹뷰와 같은 값(없으면 `None`).
     pub browser_args: Option<&'static str>,
-    /// (폰, R0748 2단계) 안드로이드 시스템 파일 창이 준 `content://` 를 읽고 쓰는 손잡이 — 열기·가져오기는 앱 폴더로 복사해 들이고, 내보내기는 만든 파일을 고른 자리에 쓴다. 없으면(데스크톱·단독판) 그 길이 없다.
-    pub saf: Option<&'static dyn saf::Saf>,
 }
 
 impl Options {
     /// 단독판 꼴: 앱 체계·기본 자료 폴더.
     pub fn new(web_root: &'static str, launch_args: Vec<String>) -> Self {
-        Options { web_root, launch_args, scheme: None, web_data_dir: |_| None, own_icons: true, data_root: None, vault_pad: None, save_dir: |_| None, browser_args: None, saf: None }
+        Options { web_root, launch_args, scheme: None, web_data_dir: |_| None, own_icons: true, data_root: None, vault_pad: None, save_dir: |_| None, browser_args: None }
     }
 
     /// 인쇄 창이 여는 화면 주소(`print.html`). 사용자 정의 체계는 윈도에서 `http://<체계>.localhost/…`, 그 밖에서 `<체계>://localhost/…` 다(ErgoDesigner `tabs.rs` page_url 과 같은 규칙).
@@ -124,27 +121,6 @@ mod homes_tests {
         let v = Path::new("/v/.ergo/pad");
         let new = Homes::of(app, local, Some(v));
         assert_eq!((new.library_base.as_path(), new.books_state.as_path()), (v, v));
-    }
-}
-
-/// 앱 자료 폴더(`library/`·`templates/`·`mysel/` 의 부모) — 디자이너 동기화(R0739 4d)가 `pad/lib/` 영역의 자리로 읽는다(`library_base`)
-struct LibraryBase(PathBuf);
-
-/// 앱 자료 폴더 — 한 볼트가 있으면 `<볼트>/.ergo/pad`, 없으면 옛 자리(로컬 자료 폴더). 플러그인이 아직 안 올랐으면 None
-pub fn library_base(app: &AppHandle) -> Option<PathBuf> {
-    app.try_state::<LibraryBase>().map(|b| b.0.clone())
-}
-
-/// 이 파일이 지금 패드에서 '바쁨'인가 — 디자이너 동기화(R0739 4d)가 받지도 지우지도 않고 미루려고 묻는다. 계산서·프로젝트는 열려 있으면 바쁨,
-/// 판(`.odboard`)은 저장 안 한 편집이 있거나 잠겼을 때만 바쁨(보드 설계서 4.3 — 늘 열려 있는 판도 다른 기기의 고침을 받게, `Docs::is_busy_path`).
-/// 문서 잠금을 기다리지 않는다(`try_lock`) — 계산·저장 중이라 잠겨 있거나 잠금이 깨졌으면 바쁨으로 본다(미루는 쪽이 안전하다, 다음 맞춤에서 받는다)
-pub fn is_open(app: &AppHandle, path: &std::path::Path) -> bool {
-    match app.try_state::<Shared>() {
-        None => false,
-        Some(shared) => match shared.try_lock() {
-            Ok(docs) => docs.is_busy_path(path),
-            Err(_) => true,
-        },
     }
 }
 
@@ -256,9 +232,6 @@ pub fn init(options: Options) -> TauriPlugin<Wry> {
             commands::doc_take_pending
         ])
         .setup(move |app, _| {
-            if options.saf.is_some() {
-                saf::purge_all(app.app_handle()); // 폰: 지난 실행이 남긴 가져오기·내보내기 임시 칸을 비운다(끊긴 저장 창·가져오다 만 것)
-            }
             let (dir, local) = data_dirs(app.app_handle(), options.data_root.as_deref())?;
             // 팩 폴더는 사용자 PC 에 쓰는 곳 `[사용자 2026-11-09 note-0366]` %LOCALAPPDATA%/<식별자>/packs, 믿는 키 목록은 그 옆 trusted_keys.json.
             let packs = PackStore::new(&local.join("packs"));
@@ -282,7 +255,6 @@ pub fn init(options: Options) -> TauriPlugin<Wry> {
             app.manage(shared);
             app.manage(PrintWaits::default());
             app.manage(commands::MyselDir(homes.library_base.join("mysel")));
-            app.manage(LibraryBase(homes.library_base.clone()));
             app.manage(CancelFlag(cancel));
             app.manage(host);
             app.manage(LaunchArgs(options.launch_args.clone()));

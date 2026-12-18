@@ -147,8 +147,8 @@ test("앱 연결: 영역 머리 눈 단추·설정 줄·내보내기·인쇄 호
   assert.match(app, /setAttribute\("aria-label", row\.name \? `\$\{row\.name\} \$\{b\.title\}` : b\.title\)/, "낭독 이름도 같은 글(영역 이름 앞붙임은 nameRows 와 같다)");
   const idx = fs.readFileSync(path.join(__dirname, "../web/index.html"), "utf8");
   assert.ok(idx.indexOf("packexplain.js") > idx.indexOf("selectorview.js"));
-  // 흰 목록은 나5(R0746)로 허브 core 한 곳에 있다 — 껍데기 vault_settings.rs 는 다시 내보내기만 한다
-  const vs = fs.readFileSync(path.join(__dirname, "../../../../hub/crates/core/src/todosync/settingsarea.rs"), "utf8");
+  // 흰 목록은 껍데기 vault_record.rs 한 곳에 있다(옛 허브 core 몫을 동기화를 걷으며 옮김, R0752)
+  const vs = fs.readFileSync(path.join(__dirname, "../../../../../shell/src/vault_record.rs"), "utf8");
   assert.match(vs, /PAD_KEYS: &\[&str\] = &\[[^\]]*"odyssey\.pad\.explain"/);
 });
 

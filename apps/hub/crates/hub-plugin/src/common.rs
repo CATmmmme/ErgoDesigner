@@ -10,7 +10,6 @@ use drawbom_core::{labeltags, paths, settings};
 use serde::Deserialize;
 use serde_json::Value;
 use tauri::{AppHandle, Emitter};
-#[cfg(desktop)]
 use tauri::Manager;
 use tauri_plugin_clipboard_manager::ClipboardExt;
 use tauri_plugin_dialog::DialogExt;
@@ -152,7 +151,6 @@ pub struct DialogOpts {
 
 fn build_dialog(app: &AppHandle, o: &DialogOpts, folder: bool, save: bool) -> tauri_plugin_dialog::FileDialogBuilder<tauri::Wry> {
     let mut b = app.dialog().file();
-    #[cfg(desktop)]
     if let Some(w) = app.get_webview_window("main") {
         b = b.set_parent(&w);
     }
@@ -179,11 +177,6 @@ fn build_dialog(app: &AppHandle, o: &DialogOpts, folder: bool, save: bool) -> ta
 }
 
 fn path_of(p: tauri_plugin_dialog::FilePath) -> Result<String, String> {
-    // 안드로이드의 파일 고르기는 경로가 아니라 `content://` 주소를 준다 — 도구는 경로로 읽으므로(`std::fs`) 쓸 수 없다(설계도 안드로이드 절)
-    #[cfg(mobile)]
-    if let tauri_plugin_dialog::FilePath::Url(u) = &p {
-        return Err(format!("안드로이드가 파일 경로 대신 {}:// 주소를 줬습니다 — 아직 읽을 수 없습니다", u.scheme()));
-    }
     p.into_path().map(|p| p.to_string_lossy().into_owned()).map_err(|e| e.to_string())
 }
 
@@ -208,13 +201,6 @@ pub fn dialog_save_file(app: AppHandle, opts: Option<DialogOpts>) -> Result<Opti
 #[tauri::command(async)]
 pub fn dialog_folder(app: AppHandle, opts: Option<DialogOpts>) -> Result<Option<String>, String> {
     let _g = DialogGuard::take()?;
-    // 안드로이드의 대화 상자 플러그인에는 폴더 고르기가 없다(`pick_folder` 는 데스크톱 전용, tauri-plugin-dialog 2.8.3)
-    #[cfg(mobile)]
-    {
-        let _ = (&app, opts);
-        return Err("안드로이드에서는 폴더를 고를 수 없습니다".to_string());
-    }
-    #[cfg(desktop)]
     build_dialog(&app, &opts.unwrap_or_default(), true, false).blocking_pick_folder().map(path_of).transpose()
 }
 

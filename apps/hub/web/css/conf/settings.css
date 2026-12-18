@@ -12,7 +12,6 @@
 .set-h { color: var(--text); font-weight: 600; margin-top: 6px; }
 .set-note { color: var(--text-muted); }
 .set-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
-.set-line > .input.sync-in { flex: 1 1 calc(200px * var(--k)); max-width: 100%; }   /* [할 일 동기화] 쪽 입력칸 — 폰(360px)에서도 줄바꿈되며 폭 안에 든다 */
 .set-lbl { flex: none; color: var(--text-muted); min-width: calc(88px * var(--k)); }
 .set-sub { padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
 .set-what { color: var(--text-faint); }

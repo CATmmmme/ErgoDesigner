@@ -1,5 +1,5 @@
 // ErgoBot 걷음(R0737, 사용자 2026-12-09 "에르고봇도 삭제해줘 — 에르고봇 역할을 각 자리의 에이전트가 할 수 있잖아"): 노트에서 봇 단추·팔레트 항목·askBot·host 봇 함수·아이콘·Rust 명령이 없다.
-// 남긴 것: 옛 저장 배치 right:"agent" → 백링크(사용자 배치 자료), 글 안 AI 부재, 필기 단추가 초점을 옮기지 않음(옛 N2 시험을 필기 단추로 옮김).
+// 남긴 것: 옛 저장 배치 right:"agent" → 백링크(사용자 배치 자료), 글 안 AI 부재. (필기 단추가 초점을 옮기지 않는 시험은 필기 칸 단추와 함께 R0752 로 걷음.)
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test, run, web } from "./harness.mjs";
@@ -44,39 +44,6 @@ test("남겨야 하는 것: 라이선스 창이 쓰는 .msg 기본 규칙과 .ch
   const D = await import(web("diff.js"));
   assert.equal(typeof D.diffLines, "function");
   assert.equal(typeof D.splitLines, "function");
-});
-
-test("N2: 필기 칸 단추를 눌러도(포인터 누름·초점·누르기) 초점 칸이 단추 칸으로 옮겨 가지 않는다", async () => {
-  class FakeNode {}
-  globalThis.Node = FakeNode;
-  const mk = () => Object.assign(new FakeNode(), {
-    children: [], ev: {}, dataset: {}, style: {}, attrs: {}, classList: { add() {}, remove() {}, toggle() {}, contains() { return false; } },
-    setAttribute(k, v) { this.attrs[k] = v; }, addEventListener(k, f, c) { (this.ev[k] ??= []).push(f); }, append(...a) { this.children.push(...a); },
-    replaceChildren(...a) { this.children = a; }, querySelectorAll() { return []; }, querySelector() { return null; },
-    contains(n) { return n === this || this.children.some((c) => c === n || (c.contains && c.contains(n))); }, remove() {}, isConnected: true,
-  });
-  globalThis.window ??= { addEventListener() {} };
-  globalThis.ResizeObserver = class { observe() {} };
-  globalThis.document = { activeElement: null, addEventListener() {}, createElement: mk, createElementNS: mk, createTextNode: (t) => Object.assign(mk(), { data: t }) };
-  const P = await import(web("panes/panes.js"));
-  const sent = [];
-  const S = { view: null, ws: { tabs: [{ path: "A.md", pane: "a" }, { path: "B.md", pane: "b" }], active: 0,
-    layout: { focus: "a", root: { type: "split", dir: "row", sizes: [1, 1], children: [{ type: "leaf", id: "a" }, { type: "leaf", id: "b" }] } } } };
-  P.setPanesHost({ S, setViewHost() {}, afterFocus() {}, saveWorkspace() {}, inkNew: () => sent.push(P.__panes.focused) });
-  P.attachPanes(S.ws);
-  assert.equal(P.__panes.focused, "a");
-  const leafB = P.__panes.makeLeaf("b");
-  const btn = leafB.inkBtn;
-  assert.ok(btn && btn.dataset.act === "ink");
-  const fire = (el, type, e = {}) => { for (const f of el.ev[type] || []) f({ target: btn, ...e }); };
-  fire(leafB.el, "pointerdown"); // 칸 전체에 걸린 캡처 단계 듣기 — 단추에서 온 누름은 초점을 옮기지 않아야 한다
-  fire(leafB.el, "focusin");
-  assert.equal(P.__panes.focused, "a", "단추를 눌렀다고 초점이 옮겨 가면 안 된다");
-  fire(btn, "click");
-  assert.deepEqual(sent, ["a"], "누를 때의 초점 칸은 마지막으로 초점이 있던 칸");
-  // 칸의 다른 곳(탭 줄·본문)을 누르는 것은 지금처럼 초점을 옮긴다
-  for (const f of leafB.el.ev.pointerdown) f({ target: leafB.hostEl });
-  assert.equal(P.__panes.focused, "b");
 });
 
 await run();

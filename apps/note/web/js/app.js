@@ -1,7 +1,7 @@
-// ErgoNote 앱 — 볼트 열기, 탐색기, 탭, 원문·읽기, 링크·백링크, 태그, 찾기, 빠른 이동, 명령, 그래프, 캔버스, 동기화.
+// ErgoNote 앱 — 볼트 열기, 탐색기, 탭, 원문·읽기, 링크·백링크, 태그, 찾기, 빠른 이동, 명령, 그래프, 캔버스.
 import { isImeKeyEvent } from "./ime.js";
 import { markPreview } from "./previewmark.js";
-import { h, icon, toast, dialog, askText, confirmDanger, confirmPlain, contextMenu, closeMenu, isMenuOpen, fmtTime, fmtBytes, debounce, isDialogOpen, closeTopDialog, copyText, leave } from "./ui.js";
+import { h, icon, toast, dialog, askText, confirmDanger, confirmPlain, contextMenu, fmtTime, fmtBytes, debounce, isDialogOpen, copyText, leave } from "./ui.js";
 import { singleFlight } from "./singleflight.js";
 import { recoveryUI } from "./ui/recovery.js";
 import { fileMenuItems } from "./ctxmenu.js"; // 우클릭 메뉴 항목(사용자 2026-10-25 노션처럼)
@@ -12,14 +12,12 @@ import { VaultIndex, isNote, isCanvas, fuzzyScore, parseQuery } from "./vaultind
 import { uniquePath, importFiles, inCreateQueue, normPath, enc, dec } from "./vaultfs.js";
 import { kvGet, kvSet, kvDel, kvAll, IdbVault, addSnapshot, listSnapshots, pruneSnapshots } from "./storage.js";
 import { keepScroll } from "./scrollkeep.js"; // 탭마다 스크롤 자리 기억(R0714)
-import { tauriAvailable, tauriMobile, pickTauriFolder, appPrivateVault, TauriVault, canResumeVault, vaultMetaFor } from "./vault-tauri.js"; // 설치형(Tauri) PC 폴더 볼트
+import { tauriAvailable, pickTauriFolder, TauriVault, canResumeVault, vaultMetaFor } from "./vault-tauri.js"; // 설치형(Tauri) PC 폴더 볼트
 import { htmlScripts } from "./htmlscripts.js";
 import { fileKind, fileIcon, mimeOf, decodeText, pdfRef, memoPath, imageNeighbors, editedName, TEXT_MAX, BLOB_MAX, STREAM_MIN, otherView, mediaView, pdfView, imageView, sheetView, htmlView, parseCsv, csvDelim } from "./fileview.js"; // 노트 아닌 파일 보기·고치기(사용자 2026-10-25)
-import { SyncApi, SyncClient, SyncError, MassDeleteError, syncIgnored, syncProgressText, fileSyncMark, conflictName, copyNamed, isBig, autoSyncEnabled, syncVersionText, restoreVersionBytes } from "./sync.js";
 import { mergeText } from "./merge3.js";
 import { coreLoadError } from "./core.js"; // WASM 핵심을 못 올렸으면 시작 때 알림(R0625 결함 찾기 B)
 import { openSession } from "./docdisk.js"; // 열린 문서의 디스크 일(저장·다시 읽기) — 볼트 세션
-import { createVaultHeader, openVaultHeader, WrongPasswordError } from "./vaultcrypto.js";
 import { GraphView, graphForm } from "./graphview.js";
 import { normalizeSettings as normalizeGraph } from "./graphlayout.js";
 import { CanvasView } from "./canvasview.js";
@@ -46,15 +44,13 @@ import { parseMarks } from "./blocks/notion.js"; // 찾기 결과 발췌에서 �
 import { isHiddenPage, setHiddenPages, liveHidden, remapHidden, dropHidden, followExternal, graphWithoutHidden } from "./pages/hide.js"; // 목록에서 숨기기(사용자 2026-10-25)
 import { enhancePreview } from "./blocks/preview3.js";
 import { BLOCKS_EXPORT_CSS, BLOCKS_EXPORT_VARS } from "./blocks/exportcss.js";
-import { saveImage, saveAttachment } from "./pasteimage.js"; // 그림 붙여넣기·끌어 놓기(사용자 2026-10-24)
+import { saveImage } from "./pasteimage.js"; // 그림 붙여넣기·끌어 놓기(사용자 2026-10-24)
 import { mountNoteProps, propsCommand } from "./props/panel.js"; import { setPropsHost, forgetTypes } from "./props/host.js"; import { TYPES_PATH } from "./props/proptypes.js"; // 노트 속성 칸(사용자 2026-10-24)
 import { cardSettings, cardNow, setCard, loadCard } from "./ui/cardbg.js"; // 카드 바탕(R0645 — 번짐·테마 고르기는 뺌) — 불러오면 바로 적용
-import { initMobile, thisDevice } from "./ui/mobile.js"; // 안드로이드(폰) 판 표식·시스템 막대 색(R0688)
 import { colorSettings, themeSettings, colorAvailable, setTheme, withAppDefaults, holdAppDefaults, onColorsApplied, accentState, setAccent } from "./ui/appcolor.js"; // 앱 대표색(R0660) — 불러오면 바로 적용, 설치형에서만 동작. 테마(어둡게·밝게, R0662)를 붙이는 한 곳도 여기
 import { settingsLayout, controlState, CAT_KEY } from "./ui/settingsview.js"; // 설정 창 갈래 배치(사용자 2026-10-25 옵시디언·노션처럼)
 import "./ui/titlebar.js"; // 설치형 창 제목 줄(사용자 2026-10-25) — Tauri 일 때만 창 단추·끌기, 웹 판은 아무것도 안 함
-import { noteInvoke, hostInvoke, embedded } from "./host.js"; // 노트 플러그인 명령·단독판 실행 파일 명령 어댑터(R0714)
-import { designerSyncOn, fetchLink, keysFromLink, designerConf, sameLink, moveToDesigner, moveBackFromDesigner, designerStateKey, designerBaseKey, connectionIdentity, dropStaleDesignerState, reasonText } from "./designer_sync.js"; // 디자이너 안 노트 동기화(R0739 4c)
+import { noteInvoke, embedded } from "./host.js"; // 노트 플러그인 명령 어댑터(R0714)
 import { installErgoLinkQueue, installErgoLinkClicks, openErgoUri, ergoTextAnchor, openPadFile, linkOf, mdLink, noteLabel, headingOf, ergoOutcome, findNote } from "./ui/ergolink.js"; // ErgoDesigner 안 `ergo://` 링크(R0726)
 import { reportVault, shellVault, installErgoVault } from "./ui/ergovault.js"; // ErgoDesigner 한 볼트(R0739)
 import { installErgoSearch } from "./ui/ergosearch.js"; // ErgoDesigner 한 곳에서 찾기의 노트 몫(R0726 3단계)
@@ -65,11 +61,8 @@ import { insertCard } from "./blocks/slashmenu.js"; // 노트 안 카드(사용�
 import { HOME_PATH, DEFAULT_HOME, coverColorOf, COVER_COLORS } from "./pages/homespec.js"; // 꾸미는 홈·표지 색(사용자 2026-10-25)
 import { renderHomeBlock, mountHomeSlots, openCoverPalette } from "./pages/homeblocks.js";
 /** 노트 편집기에 줄 그림 저장 고리 */
-import { openInk, inkAvailable, inkOpen, closeInk } from "./ui/inkpad.js"; // S펜 필기 칸(사용자 2026-12-01) — 안드로이드(폰 표식)에서만 연다
-import { diagramOverlayOpen, closeDiagramOverlay } from "./blocks/diagram-edit.js"; // 도식 고치기 창·종류 판 — 열린 채 노트를 바꾸지 않는다(R0748)
-import { popoverOpen, closePopover } from "./blocks/emoji.js";
-import { closeOdbPop } from "./db/popclose.js";
-import { svgToInk, inkToSvg, sniffInk, inkName } from "./ink.js";
+import { diagramOverlayOpen } from "./blocks/diagram-edit.js"; // 도식 고치기 창·종류 판 — 열린 채 노트를 바꾸지 않는다(R0748)
+import { svgToInk, inkToSvg, sniffInk } from "./ink.js"; // 필기 칸(S펜) 그림은 읽기만 한다 — 쓰기 길은 안드로이드와 함께 걷음(R0752)
 const imageSaver = (notePath) => async (file) => (await saveImage(file, { vault: S.vault, notePath, rule: S.settings.attachmentFolder, refresh: refreshFiles, linkText: (p) => S.index.resolver.linkText(p) })).link;
 /** 읽기·편집 표시 칩 맞추기 */
 const syncEditChip = (on) => { const c = document.querySelector(".navbar .edit-chip"); if (c) { c.dataset.state = on ? "edit" : "read"; c.lastChild.textContent = on ? "편집" : "읽기"; c.title = on ? "읽기로 바꾸기 (Esc)" : "편집으로 바꾸기 (본문 더블클릭)"; } };
@@ -100,19 +93,16 @@ function setRawEditPref(on) {
 if (!root.dataset.theme) setTheme("dark"); // 설치형은 Rust 가 창을 만들 때 밝게를 미리 붙여 둘 수 있다(R0662 W4) — 그것을 어둡게로 되돌리지 않는다. 뒤이어 오는 app_colors 답이 어느 쪽이든 덮는다
 try { localStorage.removeItem("odyssey.theme"); } catch { /* 저장소 못 써도 어둡게 */ }
 delete root.dataset.layout;
-initMobile(root); // 폰 판이면 data-mobile 을 달고 테마를 앱에 알린다(css/mobile.css — 표식 밑에서만 걸림). 데스크톱은 아무 일도 안 한다
-const phoneUi = () => root.dataset.mobile === "1";
 const narrowMq = matchMedia("(max-width: 760px)"); // theme.css --narrow 와 같은 값
 const isNarrow = () => narrowMq.matches;
 
-const HTML_SCRIPTS = htmlScripts({ defaultOff: window.__ergo?.htmlScriptsOff === true }); // .html 그려 보기에서 스크립트를 끈 경로(세션 메모리, htmlscripts.js)
+const HTML_SCRIPTS = htmlScripts(); // .html 그려 보기에서 스크립트를 끈 경로(세션 메모리, htmlscripts.js)
 const S = {
   vault: null, meta: null, index: new VaultIndex(), v: null, // v: 볼트 세션(newSession) — 열린 문서의 디스크 일
   settings: { defaultMode: "source", newNoteFolder: "", showHidden: false, bookmarks: [] },
   ws: { tabs: [], active: -1, side: "files", right: "backlinks", open: {}, graph: {}, localGraph: {}, sort: "name", wide: {}, backCollapsed: false, backSort: "name", unlinkedOpen: false, tagSort: "count" },
   docs: new Map(), // 경로 → {text, saved, dirty}
   view: null, // 지금 보이는 보기 {kind, path, editor?, canvas?, graph?}
-  sync: null, keys: null, header: null, syncing: null, // syncing: 이 볼트의 동기화 {vault, live, done} (syncNow)
   searchQuery: "",
   order: emptyOrder(), orderMtime: 0, // 페이지 목록 직접 순서(pages/order.js)
 };
@@ -146,24 +136,20 @@ async function startScreen() {
   for (const v of vaults) {
     list.append(h("div", { class: "vault-line" },
       h("button", { type: "button", class: "vault-row grow", on: { click: () => openVault(v).catch((e) => toast(e.message, "err")) } },
-        icon(v.kind !== "idb" ? "folder" : "lock"), h("span", { class: "grow" }, h("span", { class: "vault-name", text: v.name }), h("span", { class: "small muted", text: v.kind !== "idb" ? (phoneUi() ? "이 기기 폴더" : "이 PC 폴더") : "브라우저 안 볼트" })), h("span", { class: "chev" }, icon("chev"))),
+        icon(v.kind !== "idb" ? "folder" : "lock"), h("span", { class: "grow" }, h("span", { class: "vault-name", text: v.name }), h("span", { class: "small muted", text: v.kind !== "idb" ? "이 PC 폴더" : "브라우저 안 볼트" })), h("span", { class: "chev" }, icon("chev"))),
       h("button", { type: "button", class: "ib", title: "목록에서 빼기", "aria-label": "목록에서 빼기", on: { click: async () => {
-        if (await confirmDanger("목록에서 빼기", v.kind !== "idb" ? "목록에서만 빼요. 폴더의 파일은 그대로 있어요." : "브라우저 안 볼트를 목록에서 빼요. 안의 노트는 브라우저에 남아 있지만 다시 열 수 없어요. 동기화 서버에 올렸다면 서버에서 다시 받을 수 있어요.", "빼기")) {
+        if (await confirmDanger("목록에서 빼기", v.kind !== "idb" ? "목록에서만 빼요. 폴더의 파일은 그대로 있어요." : "브라우저 안 볼트를 목록에서 빼요. 안의 노트는 브라우저에 남아 있지만 다시 열 수 없어요.", "빼기")) {
           await kvDel("vaults", v.id); startScreen();
         } } } }, icon("x"))));
   }
   appEl.replaceChildren(h("div", { class: "start" }, h("div", { class: "start-inner" },
     h("div", { class: "start-head" }, h("h1", { class: "grow", text: embedded(window) ? "노트" : "ErgoNote" })),
-    h("p", { class: "lead", text: phoneUi() ? "마크다운 노트를 이 기기에 두고, 링크로 잇고, 내 서버로만 동기화해요. 계정도 구독도 없어요." : "마크다운 노트를 내 PC 에 두고, 링크로 잇고, 내 서버로만 동기화해요. 계정도 구독도 없어요." }),
+    h("p", { class: "lead", text: "마크다운 노트를 내 PC 에 두고, 링크로 이어요. 계정도 구독도 없어요." }),
     h("section", { class: "start-sec" }, h("h2", { text: "최근 볼트" }), list),
     h("section", { class: "start-sec" }, h("h2", { text: "새로 열기" }),
-      // 안드로이드(R0688): PC 폴더 고르기는 plugin-dialog 가 아직 못 한다 — 앱 전용 폴더 안 볼트 하나만
-      tauriMobile()
-        ? h("button", { type: "button", class: "btn primary", on: { click: pickAppFolder } }, icon("folder-open"), "이 기기 앱 폴더에 볼트 열기")
-        : h("button", { type: "button", class: "btn primary", disabled: tauriAvailable() ? null : "", on: { click: pickFolder } }, icon("folder-open"), "PC 폴더를 볼트로 열기"),
-      h("button", { type: "button", class: "btn", on: { click: newBrowserVault } }, icon("plus"), "브라우저 안에 새 볼트 만들기"),
-      embedded(window) ? null : h("button", { type: "button", class: "btn", on: { click: receiveFromServer } }, icon("sync"), "동기화 서버에서 받기")), // 디자이너 안에서는 동기화 연결을 디자이너 설정에서 한다(N4)
-    phoneUi() ? null : h("p", { class: "small muted", text: "단축키: Ctrl+O 빠른 이동 · Ctrl+P 찾기 · Ctrl+Shift+P 명령 · Ctrl+N 새 노트 · Ctrl+E 원문 보기 · Ctrl+Shift+F 볼트에서 찾기" }))));
+      h("button", { type: "button", class: "btn primary", disabled: tauriAvailable() ? null : "", on: { click: pickFolder } }, icon("folder-open"), "PC 폴더를 볼트로 열기"),
+      h("button", { type: "button", class: "btn", on: { click: newBrowserVault } }, icon("plus"), "브라우저 안에 새 볼트 만들기")),
+    h("p", { class: "small muted", text: "단축키: Ctrl+O 빠른 이동 · Ctrl+P 찾기 · Ctrl+Shift+P 명령 · Ctrl+N 새 노트 · Ctrl+E 원문 보기 · Ctrl+Shift+F 볼트에서 찾기" }))));
 }
 
 async function pickFolder() {
@@ -176,15 +162,6 @@ async function pickFolder() {
   }
 }
 
-async function pickAppFolder() {
-  try {
-    const meta = await appPrivateVault((await kvAll("vaults").catch(() => [])).map(([, v]) => v));
-    await openVault(meta);
-  } catch (e) {
-    toast("앱 폴더를 열지 못했어요: " + (e.message || e), "err");
-  }
-}
-
 async function newBrowserVault(_e, name) {
   const n = name || await askText("새 볼트", "볼트 이름", "내 노트", { okLabel: "만들기" });
   if (!n || !n.trim()) return null;
@@ -193,16 +170,9 @@ async function newBrowserVault(_e, name) {
   return meta;
 }
 
-async function receiveFromServer() {
-  const meta = await newBrowserVault(null, await askText("서버에서 받기", "이 기기에서 쓸 볼트 이름", "동기화 볼트", { okLabel: "다음" }));
-  if (!meta) return;
-  showSide("sync");
-  toast("동기화 판에서 서버 주소와 기기 등록 코드를 넣어 주세요.", "info");
-}
-
 let recovery = null;
 async function openVault(meta, fresh = false) {
-  // 모르는 종류(걷어낸 브라우저 폴더 볼트 "fsa" 포함)를 빈 브라우저 저장소로 열면 동기화가 원격 노트를 지운다 — 열지 않는다. 저장된 동기화 설정·키는 그대로 둔다
+  // 모르는 종류(걷어낸 브라우저 폴더 볼트 "fsa" 포함)를 빈 브라우저 저장소로 열면 엉뚱한 곳에 쓰게 된다 — 열지 않는다
   if (meta.kind !== "tauri" && meta.kind !== "idb") throw new Error(meta.kind === "fsa" ? "브라우저 폴더 볼트는 더 이상 열 수 없어요. 같은 폴더를 'PC 폴더를 볼트로 열기'로 다시 골라 주세요." : "이 볼트는 열 수 없어요(알 수 없는 종류).");
   if (S.vault && !(await flushBeforeLeave())) return false;
   S.vault?.close?.(); // 브라우저 저장소: 앞 볼트의 쓰기 잠금을 먼저 놓는다 — 시작 화면에서 같은 볼트를 다시 열어도 이 탭이 잡게
@@ -226,13 +196,12 @@ async function openVault(meta, fresh = false) {
   ergoCmdState = "loading"; S.vault = vault; S.meta = meta; S.docs.clear(); S.index = new VaultIndex(); forgetTypes(); forgetCovers(); forgetEmbeds(); // 앞 볼트의 types.json 캐시로 덮어쓰지 않게(R0446)
   S.v?.close(); S.v = newSession(vault, meta); // 열린 문서의 디스크 일은 볼트마다 새 세션 — 옛 세션은 닫아 늦은 일이 새 볼트에 닿지 않게(S.docs·S.index 가 새것인 뒤)
   HTML_SCRIPTS.clear(); // 앞 볼트에서 끈 .html 스크립트 기억은 새 볼트 같은 경로에 쓰지 않게
-  S.sync = null; S.keys = null; S.header = null; S.syncing = null; // 옛 볼트 동기화가 새 볼트의 저장을 붙잡지 않게(그 동기화는 끝나며 자기 것만 푼다)
   liveIndex.cancel(); forgetDbRows(); // 옛 볼트 본문 색인 예약·인라인 DB 고른 행을 새 볼트 같은 경로에 쓰지 않게
   TS.st = emptySel(); TS.clip = null; TS.undo = []; // 나무 고르기·잘라내기·되돌리기 기록은 앞 볼트 경로 — 새 볼트의 같은 이름 파일을 건드리지 않게
-  if (fresh) await vault.writeText("환영해요.md", phoneUi() ? WELCOME.replace(/\n> \[!tip\] 단축키\n.*\n/, "") : WELCOME);
+  if (fresh) await vault.writeText("환영해요.md", WELCOME);
   await loadVault();
   await loadSettings();
-  await loadOrder(); // 페이지 목록 직접 순서(.odyssey/order.json, 동기화됨)
+  await loadOrder(); // 페이지 목록 직접 순서(.odyssey/order.json)
   if (!vault.readOnly) await resumeMove(); // 지난번 끊긴 이름 바꾸기·옮기기 마저(.odyssey/local/move-job.json)
   S.wsLost = false; const ws = await readJson(".odyssey/workspace.json", true, () => { S.wsLost = true; }); // 못 읽은 배치는 기본값으로 덮어쓰지 않게
   const lastTab = Array.isArray(ws.tabs) ? ws.tabs[ws.active] : null; // 지난번 보던 탭(없어진 노트면 아래 거름에서 빠져 홈으로 떨어진다)
@@ -257,7 +226,6 @@ async function openVault(meta, fresh = false) {
     HTML_SCRIPTS.restore(S.ws.tabs.filter((t) => !isSpecial(t.path) && fileKind(t.path) === "html").map((t) => t.path));
   }
   attachPanes(S.ws); // 화면 분할·탭 그룹 배치 읽기(workspace.json layout·groups)
-  if (!vault.readOnly) await restoreSync(); // 동기화는 쓰는 탭 하나만
   renderShell();
   if (!S.ws.tabs.length) {
     const first = [...S.index.files.keys()].find(isNote);
@@ -269,7 +237,6 @@ async function openVault(meta, fresh = false) {
   if (vault.recoveryCandidates) {
     recovery = recoveryUI({ vault, active: () => S.vault === vault,
       beforeRestore: async (p) => {
-        if (S.syncing) throw new Error("동기화가 끝난 뒤 다시 비교해 주세요.");
         if (S.docs.get(p)?.dirty) throw new Error("이 파일에 저장하지 않은 편집이 있어요. 먼저 저장하고 다시 비교해 주세요.");
       },
       afterRestore: async (p) => {
@@ -278,7 +245,6 @@ async function openVault(meta, fresh = false) {
         if (S.vault !== vault) return;
         await reloadDoc(p); refreshEmbedsOf(p);
         if (S.view?.path === p && !S.view.editor && !S.view.canvas) showTab(S.ws.active, true);
-        scheduleAutoSync();
       },
     });
     void recovery.start();
@@ -339,7 +305,7 @@ async function loadSettings() {
   S.settingsLost = false; // 있는데 못 읽은 app.json 을 기본값으로 덮어쓰지 않게(파일 없음은 평소대로 새로 만든다)
   S.settings = { defaultMode: "source", newNoteFolder: "", showHidden: false, bookmarks: [], ...(await readJson(".odyssey/app.json", false, () => { S.settingsLost = true; })) };
   if (!Array.isArray(S.settings.bookmarks)) S.settings.bookmarks = [];
-  if (!Array.isArray(S.settings.hiddenPages)) S.settings.hiddenPages = []; // 목록에서 숨긴 페이지(app.json, 동기화)
+  if (!Array.isArray(S.settings.hiddenPages)) S.settings.hiddenPages = []; // 목록에서 숨긴 페이지(app.json)
   S.settingsMtime = S.index.files.get(".odyssey/app.json")?.mtime || 0;
   window.__ergoSettingsChanged?.(); // 다른 기기에서 받은 설정이 바뀌었을 수 있다 — 설정 탭이 따라온다(준비 전이면 {ready:false} 로 알릴 뿐)
 }
@@ -371,7 +337,7 @@ async function loadVault() {
   }
 }
 
-// 감시·동기화·저장이 동시에 불러도 겹쳐 돌지 않게(대형 볼트에서 전체 목록 읽기가 두 번 겹치던 것)
+// 감시·저장이 동시에 불러도 겹쳐 돌지 않게(대형 볼트에서 전체 목록 읽기가 두 번 겹치던 것)
 // 감시는 바뀐 경로만 다시 본다(refreshWatched) — 많거나 폴더가 끼거나 순서·종류 기록이면 전체 목록으로
 const WATCH_MAX = 200;
 const watchedPaths = new Set();
@@ -408,17 +374,17 @@ async function refreshFilesNow() {
   const before = new Map([...S.index.files].map(([p, f]) => [p, f.mtime]));
   const beforeAll = new Set([...S.index.files.keys(), ...(S.index.folders || [])]);
   S.index.setFiles(list);
-  // 다른 기기에서 동기화로 받은 설정(즐겨찾기·숨긴 페이지 등)은 다시 읽는다 — 옛 값으로 app.json 을 덮어쓰지 않게
+  // 바깥에서 바뀐 설정(즐겨찾기·숨긴 페이지 등)은 다시 읽는다 — 옛 값으로 app.json 을 덮어쓰지 않게
   if ((S.index.files.get(".odyssey/app.json")?.mtime || 0) !== S.settingsMtime) { await loadSettings(); if (!same()) return; }
-  // 바깥에서 옮긴 숨긴 페이지 따라가기(설치형 파일 감시·동기화, 사용자 2026-10-25) — 같은 이름이 딱 하나 새로 생겼을 때만
+  // 바깥에서 옮긴 숨긴 페이지 따라가기(설치형 파일 감시, 사용자 2026-10-25) — 같은 이름이 딱 하나 새로 생겼을 때만
   if ((S.settings.hiddenPages || []).length && beforeAll.size) {
     const fx = followExternal(S.settings.hiddenPages, beforeAll, new Set(list.map((f) => f.path)));
     if (fx.changed && !S.settingsLost) { S.settings.hiddenPages = fx.list; S.vault.writeText(".odyssey/app.json", JSON.stringify(S.settings, null, 2)).catch(() => {}); }
   }
-  // 다른 기기에서 동기화로 받은 직접 순서는 다시 읽는다
+  // 바깥에서 바뀐 직접 순서는 다시 읽는다
   if ((S.index.files.get(ORDER_PATH)?.mtime || 0) !== S.orderMtime) await loadOrder();
   if (!same()) return;
-  // 동기화·바깥에서 바뀐 속성 종류 기록은 다시 읽게(R0446) — 옛 캐시로 saveType 이 덮어쓰던 것
+  // 바깥에서 바뀐 속성 종류 기록은 다시 읽게(R0446) — 옛 캐시로 saveType 이 덮어쓰던 것
   const typesMtime = S.index.files.get(TYPES_PATH)?.mtime || 0;
   if (typesMtime !== S.typesMtime) { S.typesMtime = typesMtime; forgetTypes(); }
   await readChanged(list, before);
@@ -483,8 +449,7 @@ function renderShell() {
     iconBtn("graph", "그래프 보기", openGraphTab),
     iconBtn("canvas", "새 캔버스", () => newCanvas()),
     iconBtn("base", "새 베이스(DB 보기)", () => newBase()),
-    iconBtn("command", "명령 (Ctrl+Shift+P)", commandPalette),
-    iconBtn("sync", "동기화", () => showSide("sync")));
+    iconBtn("command", "명령 (Ctrl+Shift+P)", commandPalette));
 
   const sideTab = (view, ic, label) => iconBtn(ic, label, () => showSide(view), { "aria-pressed": String(S.ws.side === view), data: { view } });
   sideEl = h("div", { class: "side-body" });
@@ -624,7 +589,7 @@ function tabListMenu(anchor) {
   ]);
 }
 
-let lastCount = { text: null, path: null, counts: "" }; // 같은 글이면 다시 세지 않는다(동기화 진행 다시 그리기 때 큰 노트 전체 세기가 입력을 늦춤, 실측)
+let lastCount = { text: null, path: null, counts: "" }; // 같은 글이면 다시 세지 않는다(다시 그리기 때 큰 노트 전체 세기가 입력을 늦춤, 실측)
 const COUNT_NOW_MAX = 100000;
 function countWords(t, path) {
   const wc = wordCount(t);
@@ -647,21 +612,13 @@ function updateStatus() {
   }
   const doc = v && S.docs.get(v.path);
   const saveState = doc ? (doc.dirty ? "저장 기다리는 중" : "저장됨") : "";
-  const prog = S.syncing ? syncProgressText(S.syncProgress) : ""; // 파일 수·조각 진행(sync.js onProgress, 250ms 묶음)
-  const syncState = S.syncing ? "동기화 중…" + (prog ? " " + prog : "") : S.sync ? (S.lastSync ? "동기화 " + fmtTime(S.lastSync) : "동기화 준비됨") : "동기화 꺼짐";
-  const syncIc = S.syncing ? "loader" : S.sync ? "synced" : "sync-off";
-  S.tray?.tooltip(prog ? "ErgoNote · 동기화 중 " + prog : "ErgoNote"); // 트레이 툴팁(같은 글이면 안 보냄)
-  // 상태줄은 늘 보이는 표시라 알림이 아니다 — 칸(저장·글자 수·동기화 진행·단추)은 한 번 짓고 바뀐 글·아이콘만 고친다(동기화 중 250ms 마다 다시 짓던 것)
-  const sb = statusBits.root === statusEl ? statusBits : (statusBits = { root: statusEl, save: h("span"), counts: h("span", { class: "num" }), prog: h("span", { class: "num st-sync-prog" }), wait: h("span", { class: "num st-wait" }), btn: null, ic: "" });
+  // 상태줄은 늘 보이는 표시라 알림이 아니다 — 칸(저장·글자 수·기다림)은 한 번 짓고 바뀐 글만 고친다
+  const sb = statusBits.root === statusEl ? statusBits : (statusBits = { root: statusEl, save: h("span"), counts: h("span", { class: "num" }), wait: h("span", { class: "num st-wait" }) });
   const setText = (el, t) => { if (el.textContent !== t) el.textContent = t; };
   setText(sb.save, saveState); sb.save.className = "st-save" + (doc && doc.dirty ? " dirty" : "");
   setText(sb.counts, counts);
-  setText(sb.prog, prog ? "동기화 중 " + prog : "");
   setText(sb.wait, S.busy || "");
-  if (!sb.btn) sb.btn = h("button", { type: "button", class: "st-sync", on: { click: () => showSide("sync") } });
-  if (sb.ic !== syncIc) { sb.btn.className = "st-sync " + syncIc; sb.btn.replaceChildren(icon(syncIc)); sb.ic = syncIc; }
-  sb.btn.title = syncState + " — 눌러서 동기화 칸 열기"; sb.btn.setAttribute("aria-label", syncState);
-  const want = [saveState ? sb.save : null, counts ? sb.counts : null, prog ? sb.prog : null, S.busy ? sb.wait : null, sb.btn].filter(Boolean);
+  const want = [saveState ? sb.save : null, counts ? sb.counts : null, S.busy ? sb.wait : null].filter(Boolean);
   if (want.length !== statusEl.children.length || want.some((n, i) => statusEl.children[i] !== n)) statusEl.replaceChildren(...want);
 }
 let statusBits = { root: null };
@@ -686,21 +643,16 @@ function showSide(view) {
   renderSide(true);
 }
 
-/** focus: 사용자가 이 칸을 열었다(찾기 입력에 초점). 저장·동기화 뒤 다시 그릴 때는 초점을 옮기지 않는다 */
+/** focus: 사용자가 이 칸을 열었다(찾기 입력에 초점). 저장 뒤 다시 그릴 때는 초점을 옮기지 않는다 */
 function renderSide(focus = false) {
   if (!sideEl) return;
   const v = S.ws.side;
   if (v === "hidden") return renderHiddenPages();
   if (v === "search") return renderSearch(focus);
   if (v === "bookmarks") return renderBookmarks();
-  if (v === "sync") return renderSync();
   renderFiles();
 }
 
-/** 칸 안 작은 제목(동기화 칸 등) */
-function paneHead(title, ...actions) {
-  return h("div", { class: "pane-title" }, h("h2", { text: title }), ...actions);
-}
 /** 칸 머리 아래 도구 아이콘 줄 */
 function toolRow(...kids) {
   return h("div", { class: "tool-row" }, ...kids);
@@ -728,7 +680,7 @@ function buildTree() {
 const SORTS = [["name", "이름 (가→하)"], ["name-desc", "이름 (하→가)"], ["mtime", "고친 시각 (새것부터)"], ["mtime-old", "고친 시각 (옛것부터)"], [MANUAL, "직접 순서 (끌어서·Alt+↑↓)"]];
 
 // ---------- 페이지 목록 직접 순서(사용자 2026-10-24 "페이지목록 정렬에 사용자 설정대로 추가") — 순서 계산은 pages/order.js ----------
-// 저장: .odyssey/order.json(볼트 설정 폴더, 노트 파일은 안 건드림, 기기끼리 동기화). 정렬 고른 값은 이 기기 workspace.json sort.
+// 저장: .odyssey/order.json(볼트 설정 폴더, 노트 파일은 안 건드림). 정렬 고른 값은 이 기기 workspace.json sort.
 const isManual = () => S.ws.sort === MANUAL;
 const treeHidden = (p) => !S.settings.showHidden && HIDDEN_TOP.has(p.split("/")[0]);
 async function loadOrder() {
@@ -843,7 +795,7 @@ function renderFiles() {
   const activePath = S.view && S.view.path;
   const anyOpen = Object.values(S.ws.open || {}).some(Boolean);
   const hadFocus = !!(sideEl && document.activeElement && sideEl.contains(document.activeElement) && document.activeElement.closest(".page-list"));
-  const prevTop = sideEl?.querySelector(".tree-body")?.scrollTop || 0; // 다시 그려도 스크롤 자리 그대로(전에는 감시·동기화마다 맨 위로)
+  const prevTop = sideEl?.querySelector(".tree-body")?.scrollTop || 0; // 다시 그려도 스크롤 자리 그대로(전에는 감시마다 맨 위로)
   // 3차 A: 노션식 페이지 나무('가.md' 의 하위 = '가/' 폴더, 위 즐겨찾기·아래 전체) — pages/views.js
   const body = h("div", { class: "pane-body tree-body" }, renderPageTree({
     activePath, sortFiles, folderDesc: S.ws.sort === "name-desc",
@@ -851,8 +803,6 @@ function renderFiles() {
     hidden: (p) => treeHidden(p) || userHidden(p), // 목록에서 숨긴 페이지도 뺀다(사용자 2026-10-25)
     orderOf: isManual() ? (dir) => S.order.folders[dir] || null : null,
     isOpen: (folder) => !!S.ws.open[folder],
-    // shortcut: 나무를 다시 그릴 때만 새로 봄(저장·동기화·감시 뒤) — 키마다 바꾸려면 상태줄처럼 따로 고침
-    syncMark: S.sync ? (p) => fileSyncMark(p, S.index.files.get(p), S.sync.state.files[p], S.sync.api.bigFiles, S.sync.area, S.sync.padSkip) : null,
     onToggle: (folder, open) => { S.ws.open[folder] = open; saveWorkspace(); renderFiles(); },
     onOpen: (p) => openFile(p),
     onAdd: (n) => (n.kind === "page" ? newSubpage(n.path) : newNote(n.path)),
@@ -916,7 +866,7 @@ function renderFiles() {
       { label: "목록에서 숨기기", icon: "eye", run: () => hidePages([p], true) },
       ...(isFolder ? [] : [{ label: "링크 복사", icon: "link", run: () => copyLink(p) }]),
       { label: "경로 복사", icon: "copy", run: () => copyText(p, "경로를 복사했어요.") },
-      ...(isFolder ? [] : [{ label: "파일 복구(이 기기 스냅샷)", icon: "history", run: () => snapshotDialog(p) }, { label: "서버 판 기록", icon: "history", run: () => serverHistoryDialog(p) }]),
+      ...(isFolder ? [] : [{ label: "파일 복구(이 기기 스냅샷)", icon: "history", run: () => snapshotDialog(p) }]),
       "-", { label: "휴지통으로", icon: "trash", danger: true, hint: "Delete", run: () => trashPaths([p]) });
     else items.push(...treePasteItems(""));
     contextMenu(e.clientX, e.clientY, items);
@@ -1310,7 +1260,7 @@ function revealActive() {
   saveWorkspace();
 }
 
-// ---------- 책갈피(.odyssey/app.json — 볼트와 같이 동기화) ----------
+// ---------- 책갈피(.odyssey/app.json) ----------
 function isBookmarked(p) { return (S.settings.bookmarks || []).includes(p); }
 async function toggleBookmark(p) {
   if (isSpecial(p)) return;
@@ -1352,8 +1302,8 @@ function pathMenu(p, x, y, o = {}) {
   if (extra.length) { if (at > 0) items.splice(at - 1, 0, ...extra); else items.push(...extra); }
   contextMenu(x, y, items);
 }
-// 즐겨찾기 = 책갈피 목록(app.json bookmarks, 동기화) · 최근 = workspace.json recent(이 기기만) — 2차 B
-// ---------- 목록에서 숨기기(사용자 2026-10-25) — 계산은 pages/hide.js, 저장은 app.json hiddenPages(동기화) ----------
+// 즐겨찾기 = 책갈피 목록(app.json bookmarks) · 최근 = workspace.json recent(이 기기만) — 2차 B
+// ---------- 목록에서 숨기기(사용자 2026-10-25) — 계산은 pages/hide.js, 저장은 app.json hiddenPages ----------
 const userHidden = (p) => isHiddenPage(S.settings.hiddenPages, p);
 const hiddenLive = () => liveHidden(S.settings.hiddenPages, treeHas);
 /** 그래프 입력 — 숨긴 페이지는 빼고(그래프 칸 '숨긴 페이지' 칩을 켜면 보임). keep = 지역 그래프의 지금 노트(숨겼어도 가운데는 남김) */
@@ -1508,7 +1458,6 @@ async function setHomeEdit(on) {
       await S.vault.writeText(HOME_PATH, DEFAULT_HOME);
       const st = await S.vault.stat(HOME_PATH);
       if (st) S.index.addFile({ path: HOME_PATH, kind: "file", mtime: st.mtime, size: st.size });
-      scheduleAutoSync();
     } catch (e) { toast("홈 노트를 만들지 못했어요: " + e.message, "err"); return; }
   }
   if (!on) await flushAll();
@@ -1527,7 +1476,6 @@ async function resetHome() {
     S.docs.delete(HOME_PATH);
     await S.vault.trash(HOME_PATH);
     S.index.removeFile(HOME_PATH);
-    scheduleAutoSync();
   } catch (e) { toast("되돌리지 못했어요: " + e.message, "err"); return; }
   S.homeEdit = false;
   await refreshFiles();
@@ -1658,7 +1606,7 @@ async function movePath(from, to, { quiet = false, record = true } = {}) {
   } catch (e) { toast("이름을 바꾸지 못했어요: " + e.message, "err"); return null; }
 }
 
-const MOVE_JOB = ".odyssey/local/move-job.json"; // 끊긴 옮기기를 다음에 마저 하는 기록(이 기기만, 동기화 안 함)
+const MOVE_JOB = ".odyssey/local/move-job.json"; // 끊긴 옮기기를 다음에 마저 하는 기록(이 기기만)
 
 /** 옮기기의 디스크 쪽 — 파일·하위 폴더 옮기기, 직접 순서, 링크 고치기, 책갈피·숨긴 페이지.
  *  이미 한 단계는 그냥 지나가므로(옮긴 파일·고친 링크는 다시 안 건드림) 끊긴 뒤 같은 job 으로 다시 불러도 된다.
@@ -1944,8 +1892,8 @@ function markFindIn(query, line, heading) {
 async function goHistory(dir) {
   const t = S.ws.tabs[S.ws.active];
   if (!t) return false;
-  // 도식 고치기 창·필기 칸이 열려 있으면 노트를 바꾸지 않는다 — 바꾸면 편집기가 부서지고 창의 저장이 죽은 뷰로 가 고친 도식이 사라진다(R0748 결함 찾기 1회차; 뒤로 가기·Alt+←·단추·팔레트 모두 여기를 지난다)
-  if (diagramOverlayOpen() || inkOpen()) return false;
+  // 도식 고치기 창이 열려 있으면 노트를 바꾸지 않는다 — 바꾸면 편집기가 부서지고 창의 저장이 죽은 뷰로 가 고친 도식이 사라진다(R0748 결함 찾기 1회차; 뒤로 가기·Alt+←·단추·팔레트 모두 여기를 지난다)
+  if (diagramOverlayOpen()) return false;
   const from = dir < 0 ? (t.back ||= []) : (t.fwd ||= []);
   const to = dir < 0 ? (t.fwd ||= []) : (t.back ||= []);
   while (from.length) {
@@ -2159,7 +2107,7 @@ function rememberFile(p, o) {
   saveWorkspace();
 }
 /** 설치형만: 기본 앱으로 열기·폴더에서 보기(Rust vault_open_path, 볼트 안·실행 파일 막음) */
-const externalOpener = (p) => (S.vault && S.vault.openExternal && !phoneUi() ? // 안드로이드: 기본 앱·폴더에서 보기(xdg-open 갈래)가 실패해 단추를 안 둔다(R0688)
+const externalOpener = (p) => (S.vault && S.vault.openExternal ?
    async (reveal) => { try { await S.vault.openExternal(p, reveal); } catch (e) { toast("열지 못했어요: " + (e.message || e), "err"); } } : null);
 
 /** 편집한 그림 저장 — 사본(이름 ' 편집') 또는 원본 덮어쓰기(그 사이 바뀌었으면 거절, 옛 판은 .trash 에 먼저) */
@@ -2180,16 +2128,14 @@ async function saveEditedImage(path, bytes, { overwrite, ext }, seen) {
   }
   if (vault !== S.vault) return;
   await refreshFiles();
-  scheduleAutoSync();
 }
 
-/** PDF 메모 노트 쓰기 — 없으면 만들고, 있으면 평소 저장 길(writeNote: 열린 편집기·스냅샷·동기화) */
+/** PDF 메모 노트 쓰기 — 없으면 만들고, 있으면 평소 저장 길(writeNote: 열린 편집기·스냅샷) */
 async function writeMemoNote(p, text) {
   if (S.index.files.has(p)) { await writeNote(p, text); return; }
   await S.vault.writeText(p, text);
   await refreshFiles();
   S.index.setNote(p, text);
-  scheduleAutoSync();
 }
 
 /** 노트 아닌 파일 탭 그리기. "text" 를 돌려주면 부른 쪽이 편집기(글·코드·csv 원문)로 그린다 */
@@ -2370,7 +2316,6 @@ function fileMenu(t, anchor) {
     { label: "백링크 보기", icon: "link", run: () => showRight("backlinks") },
     { label: "지역 그래프 보기", icon: "graph", run: () => showRight("local") },
     { label: "이 기기 스냅샷에서 복구", icon: "history", run: () => snapshotDialog(path) },
-    { label: "서버 판 기록", icon: "sync", run: () => serverHistoryDialog(path) },
     "-", { label: "휴지통으로", icon: "trash", danger: true, run: () => trashPath(path) },
   ]);
 }
@@ -2552,9 +2497,8 @@ const liveIndex = debounce((path, text) => { if (path === HOME_PATH) return; S.i
 function newSession(vault, meta) {
   return openSession({ vault, id: meta.id, docs: S.docs, index: S.index,
     ui: {
-      toast, paneDocSync, paneMarkDirty, updateStatus, scheduleAutoSync, afterNoteSaved, addSnapshot, renderSide, liveIndex,
+      toast, paneDocSync, paneMarkDirty, updateStatus, afterNoteSaved, addSnapshot, renderSide, liveIndex,
       flushLayout: () => flushWorkspace(),
-      deviceName: () => S.sync?.deviceName,
       indexSaved: (path, text) => { if (path !== HOME_PATH) S.index.setNote(path, text); }, // 홈 노트는 찾기·그래프·백링크에 안 넣는다
       show: (path, text, dirty) => {
         paneDocSync(path, text, dirty); // 나눈 다른 칸에 열린 같은 노트도
@@ -2572,27 +2516,24 @@ function newSession(vault, meta) {
       },
     },
     timers: { setTimeout: (f, ms) => setTimeout(f, ms), clearTimeout: (t) => clearTimeout(t) },
-    lib: { mergeText, isBig, copyNamed, decodeText } });
+    lib: { mergeText, decodeText } });
 }
 function onDocChange(path, text) {
   S.v.edit(path, text);
 }
-/** force: 동기화 중이어도 쓴다(닫기·종료 — 받은 판은 이미 훅이 메모리에서 합쳤다) */
-function saveDoc(path, force = false) {
-  return S.v.save(path, { force });
+function saveDoc(path) {
+  return S.v.save(path);
 }
-/** 바깥(동기화·바깥 프로그램이 고친 안 쓰기 등)에서 파일이 바뀐 뒤 열린 문서에 반영. given 이 있으면 동기화 받기 훅(SyncClient.onPull) — 규칙·돌려주는 값은 docdisk.js reload */
-function reloadDoc(path, given) {
-  return S.v.reload(path, given);
+/** 바깥(바깥 프로그램이 고친 파일 등)에서 파일이 바뀐 뒤 열린 문서에 반영. 규칙은 docdisk.js reload */
+function reloadDoc(path) {
+  return S.v.reload(path);
 }
-/** force: 동기화 중이어도 저장(닫기·종료). 볼트가 없으면 화면 배치만 */
-function flushAll({ force = false } = {}) {
-  return S.v ? S.v.flush({ force }) : flushWorkspace();
+/** 모든 열린 문서를 저장한다. 볼트가 없으면 화면 배치만 */
+function flushAll() {
+  return S.v ? S.v.flush() : flushWorkspace();
 }
-const SYNC_WAIT_MAX = 8000; // 닫기 전 저장이 동기화 끝을 기다리는 상한(ms)
 async function flushBeforeLeave() {
-  if (S.v?.held) await Promise.race([S.syncing?.done, new Promise((r) => setTimeout(r, SYNC_WAIT_MAX))]); // 받은 판과 합친 뒤 저장하도록 끝을 기다린다
-  while (!(await flushAll({ force: !!S.v?.held }))) {
+  while (!(await flushAll())) {
     const retry = await dialog({ title: "아직 저장하지 못했어요", body: h("p", { text: "저장하지 못한 문서나 화면 배치가 있어요. 내용을 유지한 채 저장을 다시 시도할 수 있어요." }),
       buttons: [{ label: "닫지 않음", enter: true, value: false }, { label: "다시 시도", kind: "primary", value: true }] });
     if (retry !== true) return false;
@@ -2600,8 +2541,8 @@ async function flushBeforeLeave() {
   return true;
 }
 // 브라우저 beforeunload에서는 비동기 완료를 기다릴 수 없다. 배치만 바뀌면 확인 창 없이 시도하고, 설치형 종료는 트레이에서 기다린다.
-window.addEventListener("beforeunload", (e) => { const dirty = [...S.docs.values()].some((d) => d.dirty); if (dirty || workspacePending || workspaceWriting) flushAll({ force: true }); if (dirty) e.preventDefault(); });
-// 폰: 앱이 가려지거나(visibilitychange hidden) 페이지가 내려가면(pagehide) 700ms 자동 저장을 기다리지 않고 바로 밀어 넣는다 — 안드로이드가 백그라운드 앱을 아무 때나 죽이므로. 쓸 것이 없으면 아무 일도 안 한다.
+window.addEventListener("beforeunload", (e) => { const dirty = [...S.docs.values()].some((d) => d.dirty); if (dirty || workspacePending || workspaceWriting) flushAll(); if (dirty) e.preventDefault(); });
+// 앱이 가려지거나(visibilitychange hidden) 페이지가 내려가면(pagehide) 700ms 자동 저장을 기다리지 않고 바로 밀어 넣는다(쓸 것이 없으면 아무 일도 안 한다).
 const flushOnHide = () => { if ([...S.docs.values()].some((d) => d.dirty) || workspacePending) Promise.resolve(flushAll()).catch(() => {}); };
 document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushOnHide(); });
 window.addEventListener("pagehide", flushOnHide);
@@ -2763,7 +2704,7 @@ async function openLink(href, fromPath, newTab = false) {
 
 // ---------- 2차 B: DB 보기·블록 참조·템플릿 단추·즐겨찾기·내보내기 ----------
 let dbWriting = 0;
-/** 노트 하나를 통째로 고쳐 저장 — 열린 편집기·스냅샷(버전 기록)·자동 동기화가 평소 저장과 똑같이 따라온다. 읽는 사이 볼트를 바꿨으면 아무것도 안 하고 false(그 볼트의 문서가 아니다). */
+/** 노트 하나를 통째로 고쳐 저장 — 열린 편집기·스냅샷(버전 기록)이 평소 저장과 똑같이 따라온다. 읽는 사이 볼트를 바꿨으면 아무것도 안 하고 false(그 볼트의 문서가 아니다). */
 async function writeNote(path, text) {
   const V = S.v;
   await loadDoc(path);
@@ -2990,7 +2931,7 @@ async function printNote() {
   root.dataset.print = "1";
   const back = () => { delete root.dataset.print; release(); window.removeEventListener("afterprint", back); };
   window.addEventListener("afterprint", back);
-  await refreshInkImages(null); // 필기 그림은 흰 종이용 원래 색으로 바꿔 둔 뒤 인쇄
+  await refreshInkImages(); // 필기 그림은 흰 종이용 원래 색으로 바꿔 둔 뒤 인쇄
   setTimeout(() => { window.print(); setTimeout(back, 0); }, 50);
 }
 
@@ -3203,34 +3144,19 @@ function cardCommand(id) {
   setTimeout(() => insertCard(ed.view, id), 0); // 팔레트가 닫히고 포커스가 돌아온 뒤
 }
 
-// ---------- S펜 필기 칸(사용자 2026-12-01) ----------
-// 저장: 노트 첨부 폴더(그림 붙여넣기와 같은 규칙)의 `필기-<시각>.svg` + 노트에 ![[…]]. 펜을 뗀 뒤 자동 저장은 inkpad.js, 쓰기는 볼트 write(원자 저장)·동기화 예약만.
-/** 노트에 필기 칸 끼움 한 줄 넣기: 편집기가 있으면 커서(열 때 자리) 줄 아래에 빈 줄을 띄워, 없으면 글 맨 끝에 */
-async function insertEmbedLine(note, link, at) {
-  const ed = S.view && S.view.path === note && S.view.editor && S.view.editor.view;
-  if (ed) {
-    const st = ed.state, ln = st.doc.lineAt(Math.min(at ?? st.selection.main.head, st.doc.length));
-    const text = (ln.text.trim() ? "\n\n" : "\n") + "![[" + link + "]]\n"; // 앞뒤를 빈 줄로 띄운다 — 한 줄짜리 문단이어야 편집기에서도 그림 카드로 보인다
-    ed.dispatch({ changes: { from: ln.to, insert: text }, userEvent: "input.paste" });
-    return;
-  }
-  await loadDoc(note);
-  const t = S.docs.get(note).text;
-  await writeNote(note, t + (!t ? "" : t.endsWith("\n") ? "\n" : "\n\n") + "![[" + link + "]]\n");
-  const pv = S.view && S.view.path === note && S.view.previewEl;
-  if (pv) { const holder = h("div"); pv.replaceWith(holder); renderPreview(holder, note); }
-}
+// ---------- S펜 필기 칸 그림(사용자 2026-12-01) ----------
+// 필기 칸 쓰기(안드로이드 S펜)는 R0752 로 걷었다 — 이미 노트에 끼워진 `필기-<시각>.svg` 는 화면용으로 읽어 보여 주기만 한다.
 /** 화면용 필기 그림 주소. 어둡게 테마(인쇄 아님)에서는 어두운 획 색을 밝혀 보이게 한다 — 저장한 파일은 그대로(js/ink.js displayColor). 필기 자료로 못 읽으면 null */
 const inkDark = () => root.dataset.theme !== "light" && root.dataset.print === undefined;
 function inkImageUrl(bytes) {
   const doc = svgToInk(new TextDecoder().decode(bytes)), dark = inkDark();
   return doc ? { url: URL.createObjectURL(new Blob([inkToSvg(doc, { dark })], { type: "image/svg+xml" })), dark } : null;
 }
-/** 필기 그림을 새로 읽어 바꾼다: path 가 있으면 그 파일만(고친 뒤), 없으면 테마·인쇄 상태가 바뀐 그림만. 다 바뀐 뒤(그림 읽기 끝)에 풀린다 */
-async function refreshInkImages(path) {
+/** 필기 그림을 새로 읽어 바꾼다: 테마·인쇄 상태가 바뀐 그림만. 다 바뀐 뒤(그림 읽기 끝)에 풀린다 */
+async function refreshInkImages() {
   const jobs = [];
   for (const img of document.querySelectorAll("img.ink-embed")) {
-    if (path ? img.dataset.inkPath !== path : (img.dataset.inkDark === "1") === inkDark()) continue;
+    if ((img.dataset.inkDark === "1") === inkDark()) continue;
     jobs.push((async () => {
       try {
         const u = inkImageUrl(await S.vault.read(img.dataset.inkPath));
@@ -3243,42 +3169,7 @@ async function refreshInkImages(path) {
   }
   await Promise.all(jobs);
 }
-new MutationObserver(() => { refreshInkImages(null); }).observe(root, { attributes: true, attributeFilter: ["data-theme", "data-print"] });
-async function runInk({ note, path, doc, at }) {
-  const vault = S.vault, same = () => { if (S.vault !== vault) throw new Error("볼트가 바뀌어 저장하지 못했어요"); };
-  const env = { vault, notePath: note, rule: S.settings.attachmentFolder, refresh: refreshFiles, linkText: (p) => S.index.resolver.linkText(p) };
-  const r = await openInk({
-    path, doc, name: path ? basename(path) : `새 필기 칸 · ${basename(note)}`,
-    saveNew: async (bytes) => { same(); const s = await saveAttachment(bytes, inkName(), env); await insertEmbedLine(note, s.link, at); scheduleAutoSync(); return s.path; },
-    saveAt: async (p, bytes) => { same(); await vault.write(p, bytes); scheduleAutoSync(); },
-  });
-  if (S.vault !== vault || !r.path) return;
-  if (r.changed) { await refreshFiles(); await refreshInkImages(r.path); }
-}
-/** 필기 칸 넣기: 지금 노트에 새 칸(첫 획을 쓸 때 파일을 만들고 끼움을 넣는다) */
-function inkNew() {
-  const note = S.view && isNote(S.view.path) && !isSpecial(S.view.path) ? S.view.path : null;
-  if (!note) { toast("노트를 연 뒤에 필기 칸을 넣을 수 있어요."); return; }
-  if (inkOpen()) return;
-  const ed = S.view.editor && S.view.editor.view;
-  return runInk({ note, path: null, doc: null, at: ed ? ed.state.selection.main.head : null });
-}
-/** 노트에 끼운 필기 칸을 눌러 이어 쓰기 */
-async function inkEdit(path) {
-  if (inkOpen()) return;
-  try {
-    const doc = svgToInk(new TextDecoder().decode(await S.vault.read(path)));
-    if (!doc) { toast("이 그림은 필기 칸이 아니라서 이어 쓸 수 없어요.", "warn"); return; }
-    await runInk({ note: S.view && S.view.path, path, doc, at: null });
-  } catch (e) { toast("필기 칸을 열지 못했어요: " + (e.message || e), "err"); }
-}
-document.addEventListener("click", (e) => {
-  if (!inkAvailable() || !(e.target instanceof Element)) return;
-  const img = e.target.closest("img.ink-embed");
-  if (!img || !img.dataset.inkPath) return;
-  e.preventDefault(); e.stopPropagation();
-  inkEdit(img.dataset.inkPath);
-}, true);
+new MutationObserver(() => { refreshInkImages(); }).observe(root, { attributes: true, attributeFilter: ["data-theme", "data-print"] });
 
 /** [링크 복사] — 지금 노트(커서가 제목 줄이면 그 제목까지)의 `[이름](ergo://note/…)` 를 클립보드로. 링크 글자는 껍데기(`ergo_link_of`)가 만든다 */
 async function copyErgoLink() {
@@ -3331,7 +3222,7 @@ async function openErgoLink(v) {
   if (!path) return;
   if (!S.vault) { toast("볼트를 연 뒤에 링크를 다시 눌러 주세요.", "warn"); return; }
   // 볼트 이름은 폴더 이름·기기마다 달라지는 불안정한 이름이다 — 이름이 달라도 지금 볼트에 그 경로가 있으면 열고 작게 알린다. 경로가 없을 때만 다른 볼트로 안내한다(연동.md §11)
-  if (!findNote(S.index.files, path)) await refreshFiles(); // 방금 동기화로 들어온 파일일 수 있다
+  if (!findNote(S.index.files, path)) await refreshFiles(); // 방금 바깥에서 들어온 파일일 수 있다
   const found = findNote(S.index.files, path); // 링크는 NFC 로 오는데 맥에서 온 볼트의 파일 이름은 NFD 일 수 있다 — 둘 다 맞춰 본다
   const out = ergoOutcome(v.vault, S.meta?.name, !!found);
   if (!out.open) { toast(out.note || `이 볼트에 '${path}' 노트가 없어요.`, "warn", 6000); return; }
@@ -3346,7 +3237,6 @@ function commands() {
     { label: "새 노트", key: "Ctrl+N", icon: "plus", run: () => newNote() },
     { label: "읽기·편집 바꾸기", icon: "edit", run: toggleEditing },
     { label: "속성 추가", key: "Ctrl+;", icon: "plus", run: () => propsCommand() },
-    ...(inkAvailable() ? [{ label: "필기 칸 넣기 (S펜)", icon: "rename", run: () => inkNew() }] : []),
     { label: "카드 넣기", icon: "plus", run: () => cardCommand("card") },
     { label: "페이지 카드 넣기", icon: "plus", run: () => cardCommand("card-page") },
     { label: "새 폴더", icon: "folder", run: () => newFolder("") },
@@ -3392,9 +3282,6 @@ function commands() {
     { label: "지금 노트 이름 바꾸기", key: "F2", icon: "rename", run: () => cur() && renamePrompt(cur()) },
     { label: "지금 노트 휴지통으로", icon: "trash", run: () => cur() && trashPath(cur()) },
     { label: "파일 복구(이 기기 스냅샷)", icon: "history", run: () => cur() && snapshotDialog(cur()) },
-    { label: "서버 판 기록", icon: "history", run: () => cur() && serverHistoryDialog(cur()) },
-    { label: "지금 동기화", icon: "sync", run: () => syncNow() },
-    { label: "동기화 판 열기", icon: "sync", run: () => showSide("sync") },
     { label: "설정", icon: "settings", run: openSettings },
     { label: "볼트 바꾸기", icon: "folder-open", run: startScreen },
   ];
@@ -3417,26 +3304,6 @@ window.__ergoRun = (id) => {
 // 고치기 창이 죽은 뷰(창이 열린 사이 노트가 바뀌어 편집기가 부서짐)에 저장하려 하면 조용히 버리지 않고 알린다 — blocks/diagram-edit.js 가 이 이벤트를 쏜다
 document.addEventListener("diagram-save-lost", () => toast("도식 고친 내용을 노트에 쓰지 못했어요 — 창이 열린 사이 노트가 바뀌었어요.", "warn", 8000));
 
-/** 겹창 닫기 — 닫았으면 true. 고치기 창은 바뀐 글을 저장하고 닫히고, 필기 칸은 저장하고 닫힌다(둘 다 Esc 와 같은 길) */
-function closeOverlays() {
-  if (closeDiagramOverlay() || closeInk()) return true;
-  if (popoverOpen()) { closePopover(); return true; } // 이모지·색 고르기
-  return closeOdbPop(); // 인라인 DB 의 떠 있는 칸 — 떼지 않고 칸이 스스로 닫게 한다(닫기 길의 정리가 있다, db/popclose.js)
-}
-
-// 안드로이드 뒤로 가기(R0748 폰 2단계, 설계 연동.md §21) — 폰 껍데기가 부른다. true = 여기서 처리함(열린 대화상자·메뉴·링크 카드 닫기 → 옆 서랍 닫기 → 이 칸의 노트 안 뒤로 — Alt+← 와 같다). false 면 껍데기가 앞서 보던 탭으로 간다.
-window.__ergoBack = () => {
-  if (closeTopDialog()) return true; // 대화상자·팔레트(Esc·바깥 누름과 같이 닫는다, ui.js dialog)
-  if (isMenuOpen()) { closeMenu(true); return true; }
-  if (closeOverlays()) return true; // 도식 고치기 창·종류 판·필기 칸·떠 있는 칸 — dialog() 로 안 만든 겹창(R0748 결함 찾기 1회차)
-  if (closeErgoCard(window)) return true;
-  if (shell && shell.matches(".show-side, .show-right")) { closeDrawers(); return true; }
-  const t = S.ws && S.ws.tabs[S.ws.active];
-  // 갈 곳이 있을 때만 처리한 것으로 센다(없으면 false → 껍데기가 앞 탭으로). 색인에 없는 옛 기록만 남았으면 goHistory 가 안 가므로 처리 안 함
-  if (t && t.back && t.back.some((p) => isSpecial(p) || S.index.files.has(p))) { goHistory(-1).catch(() => {}); return true; }
-  return false;
-};
-
 // 설정 한 틀(R0746 나2 2단계, 설계 연동.md §20): 노트 설정 창의 값을 껍데기 설정 탭 '노트' 갈래에 알리고 받는다. 쓰는 일은 여기서 한다(껍데기는 값을 안 쓴다).
 // 준비(ready) 전에는 줄이 없고 값도 안 받는다 — 시작 화면·볼트 읽는 중에 기본값으로 덮어쓰는 길이 없다. 순수 부분은 ui/shellsettings.js(node 시험).
 let settingsNotice = null, settingsSeq = 0;
@@ -3444,7 +3311,7 @@ const settingsEnv = () => ({
   phase: ergoCmdState, settings: S.vault ? S.settings : null, lost: !!S.settingsLost, mode: window.__ergoSettingsMode, card: { now: cardNow(), isDefault: loadCard() === null }, raw: rawEditOn(),
   accent: colorAvailable() ? accentState() : null, tplDefault: DEFAULT_TEMPLATE_FOLDER, norm: normPath,
   setCard, setRaw: setRawEditPref, setLive: (on) => { if (S.view && S.view.editor && S.view.editor.setLivePreview) S.view.editor.setLivePreview(on); }, setAccent,
-  save: saveSettings, after: () => renderSide(), openGraph: () => openSettingsDialog(), openSync: () => showSide("sync"),
+  save: saveSettings, after: () => renderSide(), openGraph: () => openSettingsDialog(),
 });
 window.__ergoSettings = () => ({ ...noteSettings(settingsEnv()), notice: settingsNotice });
 window.__ergoSetSetting = async (id, value) => {
@@ -3508,7 +3375,6 @@ async function openSettingsDialog() {
   folder.setAttribute("aria-label", "새 노트를 만들 폴더");
   let close = () => {};
   const go = (label, fn) => h("button", { type: "button", class: "btn small", on: { click: () => { close(null); fn(); } } }, label);
-  const syncText = S.sync ? (S.lastSync ? "켜짐 · 마지막 " + fmtTime(S.lastSync) : "켜짐") : "꺼짐";
   const ME = "이 기기만";
   const allCats = [
     { id: "look", label: "모양", rows: [
@@ -3524,9 +3390,6 @@ async function openSettingsDialog() {
       { name: "틀 폴더", desc: "새 페이지 틀 목록에 나오는 폴더.", control: tplFolder },
       { name: "새 노트를 만들 폴더", desc: "비우면 볼트 맨 위.", control: folder },
       { name: "숨긴 폴더 보이기", desc: ".odyssey·.trash 를 탐색기에 보여요.", control: hidden },
-    ] },
-    { id: "sync", label: "동기화", rows: [
-      { name: "동기화 " + syncText, desc: embedded(window) ? "연결·자동·노트 스위치는 디자이너 설정에서 해요. 상태와 이 기기의 규칙은 동기화 칸에서 봐요." : "서버 연결과 기기 목록은 동기화 칸에서 다뤄요.", control: go("동기화 칸 열기", () => showSide("sync")) },
     ] },
     { id: "graph", label: "그래프", rows: [
       { name: "그래프 기본값", desc: "그래프 패널 '기본값으로 되돌리기'와 처음 여는 그래프가 쓰는 값. 지금 열린 그래프는 그대로예요.", block: graphForm(graphDef, () => {}, { all: true }) },
@@ -3598,505 +3461,13 @@ async function restoreText(path, text, label, options = {}) {
   await saveDoc(path);
   await reloadDoc(path);
   if (S.view && S.view.path === path) showTab(S.ws.active, true);
-  // 동기화가 쓰는 중이면 saveDoc 이 저장을 미뤘다(dirty 가 남음) — 지우지 않고 보류가 풀린 뒤 자동 저장이 쓰게 둔다
-  if (S.docs.get(path)?.dirty) toast("되돌릴 글을 화면에 올렸어요. 동기화가 끝나거나 저장되면 파일에 써요. 되돌리기 전 글은 스냅샷으로 남겼어요.", "info", 8000);
-  else toast("되돌렸어요. 되돌리기 전 글은 스냅샷으로 남겼어요.", "ok");
+  toast("되돌렸어요. 되돌리기 전 글은 스냅샷으로 남겼어요.", "ok");
   return true;
-}
-
-async function serverHistoryDialog(path) {
-  if (!S.sync) { toast("동기화를 켜야 서버 판 기록을 볼 수 있어요.", "info"); showSide("sync"); return; }
-  const V = S.v, client = S.sync;
-  try {
-    const h0 = await client.history(path);
-    if (V.closed) return;
-    const body = h("div", {});
-    if (!h0.versions.length) body.append(h("p", { class: "muted", text: "서버에 남은 판이 없어요." }));
-    for (const v of h0.versions) {
-      body.append(h("div", { class: "version-row" },
-        h("span", { class: "grow num", text: fmtTime(v.time || 0) }), h("span", { class: "small muted", text: v.device || "" }), h("span", { class: "small muted", text: `${v.deleted ? "지움" : fmtBytes(v.size || 0)}` }),
-        v.deleted ? null : h("button", { type: "button", class: "btn small", disabled: v.restorable === false ? "" : null, on: { click: async () => {
-          try {
-            if (V.closed || S.syncing) return;
-            const bytes = await client.fetchVersion(path, v.version);
-            if (V.closed) return;
-            const text = syncVersionText(path, bytes);
-            if (text !== null) await restoreText(path, text, `서버 판 ${v.version}`, { session: V });
-            else {
-              await flushAll();
-              await V.run(path, async () => {
-                if (V.closed) return;
-                if (S.syncing) throw new SyncError("동기화가 끝난 뒤 다시 해 주세요.");
-                await restoreVersionBytes(V.vault, path, bytes);
-              });
-              if (V.closed) return;
-              await refreshFiles(); await reloadDoc(path); refreshEmbedsOf(path);
-              if (S.view?.path === path) showTab(S.ws.active, true);
-              scheduleAutoSync(); toast("되돌렸어요. 앞 파일은 휴지통에 남겼어요.", "ok");
-            }
-          }
-          catch (e) { toast("그 판을 받지 못했어요: " + e.message, "err"); }
-        } } }, v.restorable === false ? "큰 파일은 아직 되살릴 수 없어요." : syncVersionText(path, new Uint8Array()) === null ? "되돌리기" : "보기·되돌리기")));
-    }
-    dialog({ title: `서버 판 기록 — ${basename(path)}`, body });
-  } catch (e) { toast("판 기록을 받지 못했어요: " + e.message, "err"); }
-}
-
-// ---------- 동기화 ----------
-function syncLogDialog() {
-  const log = S.sync?.log || S.v.syncLog || [];
-  const list = h("div", { class: "list" });
-  const filter = h("input", { class: "input", placeholder: "경로로 걸러 보기", "aria-label": "동기화 기록 경로" });
-  const draw = () => list.replaceChildren(...log.slice().reverse().filter((r) => r.path.includes(filter.value)).map((r) =>
-    h("div", { class: "version-row" }, h("span", { class: "num small", text: fmtTime(r.time) }), h("span", { class: "small", text: r.action }),
-      h("span", { class: "grow", text: r.path }), h("span", { class: "small muted", text: r.device }))));
-  filter.addEventListener("input", draw); draw();
-  dialog({ title: "동기화 기록", body: h("div", {}, h("p", { class: "small muted", text: "이번 실행의 기록만 보여요. 앱을 닫으면 사라져요." }), filter, list) });
-}
-
-async function deletedFilesDialog() {
-  const V = S.v, client = S.sync;
-  if (!client?.api.deletedFiles) return;
-  try {
-    const files = await client.deletedFiles();
-    if (V.closed) return;
-    const body = h("div", {});
-    if (!files.length) body.append(h("p", { class: "muted", text: "지운 파일이 없어요. 지운 뒤 판 보존 기간이 지나면 사라져요." }));
-    for (const f of files) {
-      const row = h("div", { class: "version-row" }, h("span", { class: "grow", text: f.path }),
-        h("span", { class: "num small", text: fmtTime(f.time || 0) }), h("span", { class: "small muted", text: f.device }));
-      row.append(h("button", { type: "button", class: "btn small", disabled: !f.version ? "" : null, on: { click: async () => {
-        if (V.closed || S.syncing) return;
-        try {
-          const restore = () => V.run(f.path, async () => {
-            if (V.closed) return false;
-            if (S.syncing) throw new SyncError("동기화가 끝난 뒤 다시 해 주세요.");
-            await client.restoreDeleted(f.path); return true;
-          });
-          const text = syncVersionText(f.path, new Uint8Array()) === null ? null : syncVersionText(f.path, await client.fetchVersion(f.path, f.version));
-          if (V.closed) return;
-          if (text === null) await restore();
-          else if (!(await restoreText(f.path, text, "지운 파일 — " + basename(f.path), { session: V, restore }))) return;
-          if (V.closed) return;
-          await refreshFiles(); scheduleAutoSync(); row.remove(); toast("되살렸어요.", "ok");
-        } catch (e) { toast(e.message, "err"); }
-      } } }, "되살리기"));
-      body.append(row);
-    }
-    dialog({ title: "지운 파일", body });
-  } catch (e) { toast("지운 파일을 받지 못했어요: " + e.message, "err"); }
-}
-
-async function syncConf(V = S.v) { return (await kvGet("sync", V.key("conf")).catch(() => null)) || null; }
-// 서버 등록(deviceKey)이 있는 설정만 동기화에 붙는다 — 옛 Drive 설정(mode 가 서버 등록이 아닌 것)이 남은 볼트는 읽지 않고 안 붙은 것으로 보며, 서버를 새로 등록하면 그 설정이 덮인다
-const tauriInvoke = (cmd, args) => hostInvoke(cmd, args); // 단독판 실행 파일 명령 — 노트 플러그인 명령은 noteInvoke(host.js)
-const syncReady = (conf) => !!conf && !!conf.deviceKey;
-const syncStateKey = (V = S.v) => V.key("state");
-// 동기화 상태를 일부러 지울 때(설정 지우기). 세대 번호를 올려, 진행 중이던 동기화가 늦게 끝나도 지운 상태를 다시 저장하지 않게 한다.
-// M1(앱 저장소 상태를 통째로 잃으면 지운 파일이 서버 판으로 되살아남)은 일부러 안 고친다: 볼트 폴더 상태 사본은 낡았거나 다른 기기 것일 때 서버 파일을 지울 수 있어(Codex fixc 1차 막힘), 상태를 잃으면 되살아나는 쪽(데이터를 잃지 않는 쪽)이 맞다
-async function dropSyncState(V, names) {
-  const before = V.syncGen || 0;
-  V.syncGen = before + 1;
-  try { for (const n of names) await kvDel("sync", V.key(n)); }
-  catch (e) { V.syncGen = before; toast("동기화 설정을 못 지웠어요: " + String((e && e.message) || e), "err", 10000); throw e; } // 지우기가 실패했으면 상태가 그대로 있으니 진행 중 동기화의 저장도 계속 허용
-}
-async function restoreSync() {
-  const V = S.v;
-  if (designerSyncOn() && await applyDesignerLink()) return; // 디자이너가 이 볼트의 노트 동기화를 맡았다(R0739 4c) — 옛 동기화는 시작하지 않는다
-  const conf = await syncConf(V);
-  if (!syncReady(conf)) return;
-  const keys = await kvGet("keys", V.id).catch(() => null);
-  if (keys && !V.closed) await startSync(conf, keys);
-}
-
-async function startSync(conf, keys, header = null, area = null) {
-  const V = S.v; // 이 시작이 속한 볼트 세션 — 도중에 볼트를 바꿔도 kv 키는 이 세션 id 로만 쓴다(새 볼트 키를 건드리지 않게)
-  const api = new SyncApi(conf.server, conf.deviceKey);
-  const stateKey = area ? designerStateKey(V) : syncStateKey(V); // 디자이너 동기화(area)는 새 열쇠 이름 — 옛 상태·기준본과 섞이지 않는다(R0739 4c)
-  const connection = area ? "designer" : "state"; // 승인 기억도 갈라 둔다(옛 서버 승인이 디자이너 첫 연결 확인을 건너뛰지 않게)
-  // 다른 서버·볼트·새 등록으로 다시 연결했으면 이전 연결의 상태·기준본·첫 연결 승인을 버린다 — 이어 쓰면 올리지도 받지도 못하고 같은 경로 항목이 둘 생긴다(결함 찾기 1회차)
-  if (area && conf.identity && await dropStaleDesignerState({ get: kvGet, set: kvSet, del: kvDel }, V, conf.identity)) V.syncApproved?.delete(connection);
-  const state = await kvGet("sync", stateKey).catch(() => null);
-  const gen = V.syncGen || 0;
-  if (V.closed) return; // 상태를 읽는 사이 볼트를 바꿨다 — 새 볼트에 옛 볼트 동기화를 달지 않는다
-  S.keys = keys;
-  const baseKey = (id) => (area ? designerBaseKey(V, id) : V.key("base:" + id)); // 기준본(암호문) — 볼트 밖 앱 저장소, 표식이 맞을 때만 쓰므로 통로가 바뀌어도 그대로
-  const client = new SyncClient({ vault: V.vault, api, keys, header, deviceName: conf.deviceName, state: state || undefined, filter: conf.filter, conflict: conf.conflict, auto: conf.auto, area, padSkip: conf.padSkip ?? null, log: V.syncLog ||= [],
-    baseStore: { get: (id) => kvGet("sync", baseKey(id)), put: (id, b) => kvSet("sync", baseKey(id), b), del: (id) => kvDel("sync", baseKey(id)) },
-    saveState: (st) => ((V.syncGen || 0) === gen ? kvSet("sync", stateKey, st) : undefined), onProgress: (p) => {
-      S.syncProgress = p;
-      // 파일마다 불린다 — 상태 줄은 250ms 에 한 번만 다시 그린다(입력이 느려지지 않게)
-      if (!S.syncPaint) S.syncPaint = setTimeout(() => { S.syncPaint = 0; updateStatus(); }, 250);
-    } });
-  // 시작 함수는 네트워크를 기다리지 않는다. 실제 첫 맞추기의 파일 쓰기 앞에서 승인한다.
-  client.confirmStart = async () => {
-    if (V.closed) return false;
-    if (V.syncApproved?.has(connection)) return true;
-    const ok = await client.confirmConnection(() => V.closed ? false : dialog({ title: "처음 연결", body: h("p", { text: "이 볼트와 원격에 둘 다 파일이 있어요. 연결하면 두 쪽을 합쳐요 — 이름이 같고 내용이 다른 파일은 설정한 충돌 방식대로 처리돼요. 빈 볼트에서 연결하는 쪽이 안전해요." }),
-      buttons: [{ label: "취소", value: false }, { label: "합치기", kind: "primary", value: true }] }));
-    if ((V.syncGen || 0) !== gen) return false;
-    if (!ok) {
-      if (S.sync === client) { S.sync = null; clearInterval(S.syncTimer); }
-      return false;
-    }
-    (V.syncApproved ||= new Set()).add(connection);
-    return true;
-  };
-  S.sync = client;
-  clearInterval(S.syncTimer);
-  // 폰(디자이너 껍데기 `__ergo.phone`, R0739 4e): 배터리 때문에 5분마다·화면이 앞에 있을 때만 — 앞으로 올 때 한 번은 아래 `visibilitychange` 가 맞춘다
-  const phone = !!globalThis.__ergo?.phone;
-  if (conf.auto !== false) S.syncTimer = setInterval(() => { if (!(phone && document.hidden)) syncNow(true); }, phone ? 300_000 : 60_000);
-  if (conf.auto !== false) syncNow(true);
-  return true;
-}
-
-/**
- * 디자이너가 이 볼트의 노트 동기화를 맡는지 껍데기(`sync_link`)에 묻고 그대로 맞춘다(R0739 4c). 맡으면 true — 그때 이 볼트의 옛 동기화 설정은 `movedToDesigner` 아래로 옮겨 두고(지우지 않는다)
- * 접속 정보로 `area: "note"` 클라이언트를 돌린다. 못 맡으면 false(연결 안 함·노트 스위치 끔·한 볼트 아님·PC 폴더 볼트 아님 — 옛 동기화 그대로). 껍데기가 못 답하면 아무것도 바꾸지 않는다.
- */
-async function applyDesignerLink() {
-  const V = S.v, meta = S.meta;
-  if (!V || V.closed || meta?.kind !== "tauri" || !meta.path) return false; // 디자이너 동기화는 한 볼트(PC 폴더) 하나만 — 브라우저 안 볼트는 올리지 않는다
-  const r = await fetchLink(window, meta.path);
-  if (V.closed || S.v !== V) return false;
-  if (r.error) return !!S.sync?.area; // 못 물었다 — 돌던 디자이너 동기화는 그대로 두고, 없으면 옛 길(옛 설정은 건드리지 않는다)
-  S.designerReason = r.link ? null : r.reason;
-  if (!r.link) {
-    if (S.sync?.area) { clearInterval(S.syncTimer); S.sync = null; S.keys = null; updateStatus(); } // 연결을 끊었거나 노트 스위치를 껐다 — 디자이너 동기화를 멈춘다(옛 설정으로는 자동으로 안 돌아간다 — 동기화 칸의 [옛 노트 동기화로 되돌리기])
-    return false;
-  }
-  const link = r.link;
-  // 이미 같은 접속으로 돈다 — 쓰지 않은 열쇠 글자도 비운다. 패드 폴더·패드 스위치가 바뀌었으면 노트가 건너뛸 자리(`pad_skip`)만 바꾼다(다음 맞춤부터, R0739 4d)
-  if (S.sync?.area && sameLink(S.sync.designerLink, link)) { link.keys = ""; S.sync.auto = link.auto !== false; S.sync.padSkip = link.pad_skip ?? null; return true; }
-  await moveToDesigner({ get: kvGet, set: kvSet }, V); // 옛 deviceKey → movedToDesigner (같은 PC 의 옛 단독판도 옛 서버로 안 올리게)
-  const stored = await syncConf(V);
-  const keys = await keysFromLink(link); // 꺼낼 수 없는 CryptoKey — link.keys 는 비워진다
-  if (V.closed || S.v !== V) return false;
-  const marker = { server: link.server, device_key: link.device_key };
-  const identity = await connectionIdentity(link, keys);
-  if (!(await startSync({ ...designerConf(link, stored), identity }, keys, null, "note"))) return false;
-  if (S.sync?.area) S.sync.designerLink = marker;
-  return true;
-}
-/** 껍데기가 연결·노트 스위치가 바뀌었다고 알릴 때(`__ergoSyncLinkChanged`) — 맞추는 중이면 끝난 뒤 */
-function relinkSoon(tries = 0) {
-  if (!S.vault || S.vault.readOnly) return;
-  if (S.syncing && tries < 20) { setTimeout(() => relinkSoon(tries + 1), 1500); return; }
-  applyDesignerLink().then(() => { if (S.ws?.side === "sync") renderSync(); updateStatus(); }).catch(() => {});
-}
-if (designerSyncOn()) window.__ergoSyncLinkChanged = () => relinkSoon();
-// 폰 껍데기의 설정 화면(동기화 갈래)이 노트 영역의 상태를 읽는다(R0739 4e 결함 찾기 1회차) — 대량 삭제 멈춤을 토스트를 놓쳐도 다시 찾게. 읽기만 하고 멈춤을 풀지는 않는다(풀기는 아래 동기화 칸의 확인창을 거친다)
-if (designerSyncOn()) {
-  window.__ergoNoteSyncState = () => ({ on: !!S.sync?.area, massStop: !!S.sync?.massStop, syncing: !!S.syncing, last: S.lastSync || 0 });
-  window.__ergoShowSyncPane = () => showSide("sync");
-}
-/** 멈춤 상태가 바뀌었음을 폰 껍데기에 알린다(데스크톱 노트 탭은 `window.top` 이 자기라 아무 일도 없다) */
-function tellShellNoteSync() { try { if (window.top !== window) window.top.__phoneNoteSyncChanged?.(); } catch { /* 껍데기가 아직 없다 */ } }
-// 폰: 앱이 다시 앞으로 오면 바로 한 번 맞춘다(자동 맞춤이 켜 있을 때만 — `syncNow(true)` 가 꺼 둔 것·도는 중인 것을 거른다). 데스크톱 노트 탭은 `__ergo.phone` 이 없어 아무것도 안 한다
-if (globalThis.__ergo?.phone) document.addEventListener("visibilitychange", () => { if (!document.hidden && S.sync) syncNow(true); });
-
-const scheduleAutoSync = debounce(() => { if (autoSyncEnabled(S.sync)) syncNow(true); }, 10_000);
-
-/** 동기화 받기 훅(SyncClient.onPull) */
-function pullHook(V) {
-  return (p, bytes, o) => (!V.closed ? reloadDoc(p, { bytes, ...o }) : false);
-}
-async function syncNow(quiet = false) {
-  if (!S.sync) { if (!quiet) { toast("먼저 동기화를 설정해 주세요.", "info"); showSide("sync"); } return; }
-  if (S.syncing && S.syncing.vault === S.vault) return;
-  if (quiet && S.sync.auto === false) return;
-  const vault = S.vault, V = S.v; // 끝나기 전에 볼트를 바꾸면 옛 볼트 결과로 지금 탭·문서·동기화 상태를 건드리지 않는다
-  let release, unhold;
-  const sync = { vault, done: new Promise((r) => { release = r; }) };
-  S.syncing = sync; updateStatus();
-  let reloaded = false, hook, started = false;
-  const client = S.sync;
-  try {
-    if (client.confirmStart && !(await client.confirmStart())) return;
-    await flushAll(); // 시작 전 입력은 먼저 내려 409 병합 길을 탄다
-    unhold = V.hold("sync"); // 이 뒤로 자동 저장·flushAll 은 동기화가 끝나고 reloadDoc 이 합친 뒤에 한다
-    // 열린 노트의 받은 판은 디스크에 바로 쓰지 않고 reloadDoc 이 경로 큐 안에서 쓰며 메모리 편집과 합친다
-    client.onPull = hook = pullHook(V);
-    started = true;
-    const r = await client.sync();
-    client.massStop = false; client.massToasted = false; // 맞춤이 성공했으니 멈춤 안내·단추를 거두고, 다음에 또 멈추면 다시 알린다
-    tellShellNoteSync();
-    if (S.vault !== vault) return;
-    S.lastSync = Date.now();
-    for (const [p, d] of [...S.docs]) if (d.hold && !d.hold.busy && !r.pulled.includes(p) && !r.merged.includes(p)) await reloadDoc(p); // 사본 실패로 멈춘 노트는 이번 동기화에서 다시 시도
-    if (S.vault !== vault) return;
-    const changed = [...r.pulled, ...r.merged, ...r.removed, ...r.conflicts.map((c) => c.savedAs)];
-    if (changed.length) {
-      await refreshFiles();
-      if (S.vault !== vault) return; // 목록을 읽는 사이 볼트를 바꿨으면 옛 결과를 새 볼트 탭·문서에 쓰지 않는다
-      for (const p of [...r.pulled, ...r.merged]) { await reloadDoc(p); refreshEmbedsOf(p); }
-      if (S.vault !== vault) return;
-      const activePath = S.ws.tabs[S.ws.active]?.path, tabsBefore = S.ws.tabs.length;
-      for (const p of r.removed) {
-        // 경로 큐 안에서 판단: 진행 중이던 저장이 끝난 뒤, 편집이 있거나 그사이 강제 저장이 파일을 되살렸으면 지우지 않는다
-        await S.v.run(p, async () => {
-          if (S.vault !== vault) return;
-          const d = S.docs.get(p);
-          const back = d ? await vault.exists(p) : false; // 기다린 뒤에 dirty 를 본다 — 기다리는 사이 친 입력을 지우지 않게(지우기 직전은 동기 확인)
-          if (d?.dirty || back) { toast(`'${basename(p)}' 은(는) 다른 기기에서 지워졌지만 저장하지 않은 편집이 있어 남겨 두었어요. 저장되면 다시 올라가요.`, "warn", 10000); return; }
-          if (S.vault === vault && S.ws.tabs.some((t) => t.path === p)) { S.ws.tabs = S.ws.tabs.filter((t) => t.path !== p); S.docs.delete(p); }
-        });
-        if (S.vault !== vault) return;
-      }
-      const closed = S.ws.tabs.length !== tabsBefore;
-      if (closed) { // 지운 탭의 편집기가 남아 그 뒤 친 글이 버려지지 않게(trashPaths 와 같이 탭을 다시 보인다)
-        if (!S.ws.tabs.length) S.ws.tabs = [{ path: NEW_TAB }];
-        const i = S.ws.tabs.findIndex((t) => t.path === activePath);
-        S.ws.active = i >= 0 ? i : Math.max(0, Math.min(S.ws.active, S.ws.tabs.length - 1));
-      }
-      renderTabs();
-      if (closed) showTab(S.ws.active, true);
-    }
-    reloaded = true;
-    if (r.merged.length) toast(`두 기기의 수정을 합쳤어요: ${r.merged.join(", ")}`, "info", 6000);
-    if (r.conflicts.length) toast(`충돌 ${r.conflicts.length}건 — 두 판을 모두 남겼어요: ${r.conflicts.map((c) => c.savedAs).join(", ")}`, "warn", 10000);
-    if (r.undecryptable.length) toast(`서버 자료 ${r.undecryptable.length}개를 풀지 못해 건너뛰었어요(다른 암호로 올린 자료일 수 있어요).`, "warn");
-    if (r.skipped.length && (!quiet || !S.skipWarned)) { S.skipWarned = true; toast(`20MB 넘는 파일 ${r.skipped.length}개는 동기화하지 않아요(${thisDevice(root)} 에만 있음).`, "info", 8000); }
-    if (!quiet) toast(`동기화 끝 — 올림 ${r.pushed.length + r.deletedRemote.length} · 받음 ${r.pulled.length + r.removed.length}`, "ok");
-  } catch (e) {
-    if (!started) client.logError?.();
-    if (S.vault !== vault) return;
-    if (e instanceof MassDeleteError) {
-      client.massStop = true; // 동기화 칸에 [지운 것이 맞아요 — 올리기] 를 보인다
-      tellShellNoteSync();
-      if (!client.massToasted) { client.massToasted = true; toast(e.message + " 정말 지운 것이면 동기화 칸의 [지운 것이 맞아요 — 올리기]를 눌러 주세요.", "err", 15000); }
-    } else if (e instanceof WrongPasswordError) toast(client.area ? "디자이너 동기화 열쇠가 서버 볼트와 맞지 않아요. 디자이너 설정에서 연결을 끊고 다시 연결해 주세요." : "저장된 키가 서버 볼트와 맞지 않아요. 동기화 판에서 암호를 다시 넣어 주세요.", "err", 10000);
-    else if (!quiet || !(e instanceof SyncError && e.status === 0)) toast("동기화하지 못했어요: " + e.message, "err");
-    if (e instanceof SyncError && e.status === 401) {
-      clearInterval(S.syncTimer);
-      S.sync = null;
-      toast(client.area ? "이 기기 등록이 해제됐어요. 디자이너 설정에서 다시 연결해 주세요." : "이 기기 등록이 해제됐어요. 다시 등록해 주세요.", "err", 10000);
-    }
-  } finally {
-    // 중간에 실패해도(받기 뒤 상태 저장 실패 등) 이미 디스크에 쓴 받은 판을 열린 문서에 반영한 뒤에야 저장을 푼다
-    if (!reloaded && S.vault === vault) for (const p of [...S.docs.keys()]) await reloadDoc(p).catch(() => {});
-    if (client.onPull === hook) client.onPull = null;
-    if (S.syncing === sync) S.syncing = null;
-    unhold?.(); release();
-    updateStatus();
-    if (S.sync) renderFiles(); // 나무 동기화 표시(올림·충돌)를 새로
-    if (S.ws.side === "sync") renderSync();
-  }
-}
-
-/** 디자이너 안의 동기화 칸(N4, R0739 4c) — 연결·암호·기기·자동·노트 스위치는 디자이너 설정에서 한다. 여기는 상태·지금 동기화·기록·지운 파일·이 기기의 규칙만 */
-async function renderDesignerSync(V, conf) {
-  const on = !!S.sync?.area;
-  const body = h("div", { class: "pane-body" });
-  sideEl.replaceChildren(paneHead("동기화", h("span", { class: on ? "badge ok" : "badge warn", text: on ? "✓ 디자이너가 맞춰요" : "꺼짐" })), body);
-  body.append(h("p", { class: "small muted", text: "동기화 연결·자동·노트 스위치는 디자이너 설정에서 해요." }));
-  if (!on) {
-    body.append(h("p", { text: S.designerReason ? reasonText(S.designerReason) : "디자이너에 동기화 상태를 물어보지 못했어요." }));
-    if (conf?.movedToDesigner) {
-      body.append(h("p", { class: "small muted", text: "이 볼트의 옛 노트 동기화 설정은 디자이너로 옮겨 두었어요(지우지 않았어요). 디자이너 동기화를 쓰지 않으려면 옛 설정으로 되돌릴 수 있어요." }),
-        h("button", { type: "button", class: "btn small", on: { click: async () => {
-          if (!(await confirmDanger("옛 노트 동기화로 되돌리기", "이 볼트가 옛 서버와 다시 동기화돼요. 디자이너 설정에서 노트 스위치를 켜 두면 다시 디자이너로 옮겨 가요.", "되돌리기"))) return;
-          if (await moveBackFromDesigner({ get: kvGet, set: kvSet }, V)) { await restoreSync(); toast("옛 노트 동기화로 되돌렸어요.", "ok"); }
-          renderSync();
-        } } }, "옛 노트 동기화로 되돌리기"));
-    }
-    return;
-  }
-  if (S.sync.massStop) { // 볼트가 한꺼번에 비어 보여 서버 지움을 멈춘 상태 — 정말 지운 것이면 한 번만 풀어 준다
-    body.append(h("p", { class: "small", text: "볼트의 노트가 한꺼번에 사라져 동기화를 멈췄어요. 폴더에 잠시 닿지 못하는 것이면 닿게 한 뒤 [지금 동기화] 를 눌러 주세요." }),
-      h("button", { type: "button", class: "btn small", on: { click: async () => {
-        if (!(await confirmDanger("지운 것이 맞아요 — 올리기", "다른 기기에서도 이 노트들이 지워져요(서버 지운 파일에서 되살릴 수 있어요).", "올리기"))) return;
-        S.sync.confirmMassDelete(); S.sync.massStop = false; S.sync.massToasted = false; tellShellNoteSync();
-        syncNow();
-      } } }, "지운 것이 맞아요 — 올리기"));
-  }
-  body.append(h("button", { type: "button", class: "btn small", on: { click: syncLogDialog } }, "동기화 기록"));
-  if (S.sync.api.deletedFiles) body.append(h("button", { type: "button", class: "btn small", on: { click: deletedFilesDialog } }, "지운 파일"));
-  body.append(
-    h("div", { class: "stats" },
-      h("div", { class: "stat" }, h("div", { class: "small muted", text: "마지막 동기화" }), h("div", { class: "num", text: S.lastSync ? fmtTime(S.lastSync) : "아직" })),
-      h("div", { class: "stat" }, h("div", { class: "small muted", text: "이 기기" }), h("div", { text: S.sync.deviceName || "" }))),
-    h("button", { type: "button", class: "btn primary", disabled: S.syncing ? "" : null, on: { click: () => syncNow() } }, icon("sync"), S.syncing ? "동기화 중…" : "지금 동기화"),
-    h("p", { class: "small muted", text: `서버 ${S.sync.api.base} · ${S.sync.auto === false ? "자동 동기화 꺼짐" : "자동 동기화 켜짐(1분마다·저장 뒤 10초)"}` }));
-  syncRulesBlock(V, conf || {}, body);
-}
-
-/** 이 기기의 동기화 규칙(받을 종류·제외 폴더·충돌 처리) — 옛 동기화 판과 디자이너 안 판이 같이 쓴다. 저장은 옛 설정 칸(`conf`, IndexedDB)에 하고 접속 열쇠는 거기 쓰지 않는다 */
-function syncRulesBlock(V, conf, body) {
-  const saveRules = async (patch) => {
-    if (S.syncing || V.closed) return;
-    Object.assign(conf, patch);
-    await kvSet("sync", V.key("conf"), conf);
-    if (!V.closed && S.sync) {
-      S.sync.filter = conf.filter;
-      S.sync.conflict = conf.conflict || "merge";
-      S.sync.state.cursor = 0;
-      S.sync._fullAt = 0;
-      await S.sync.saveState(S.sync.state);
-    }
-  };
-  body.append(h("div", { class: "section-title", text: "이 기기의 동기화 규칙" }));
-  for (const [type, label] of Object.entries(FILTER_LABELS)) {
-    body.append(h("label", { class: "row small" }, h("input", { type: "checkbox", checked: conf.filter?.types?.[type] !== false, disabled: S.syncing ? "" : null,
-      on: { change: (e) => saveRules({ filter: { folders: conf.filter?.folders || [], types: { ...conf.filter?.types, [type]: e.target.checked } } }) } }), label));
-  }
-  const excluded = h("div", { class: "list" });
-  const drawExcluded = () => excluded.replaceChildren(...(conf.filter?.folders || []).map((folder) => h("div", { class: "row small" },
-    h("span", { class: "grow", text: folder }), h("button", { type: "button", class: "btn small", disabled: S.syncing ? "" : null,
-      on: { click: async () => { await saveRules({ filter: { types: conf.filter?.types || {}, folders: conf.filter.folders.filter((p) => p !== folder) } }); drawExcluded(); } } }, "제외 해제"))));
-  drawExcluded();
-  const folderInput = h("input", { type: "text", placeholder: "볼트 안 폴더 경로", disabled: S.syncing ? "" : null });
-  body.append(h("label", { class: "field" }, h("span", { text: "제외 폴더" }), folderInput), h("button", { type: "button", class: "btn small", disabled: S.syncing ? "" : null,
-    on: { click: async () => {
-      try {
-        const folder = normPath(folderInput.value.trim()).normalize("NFC");
-        if (!folder || folder.startsWith("/") || /^[a-z]:/i.test(folder)) throw new Error("볼트 안의 폴더 경로를 넣어 주세요.");
-        if (!(S.index.folders || []).some((p) => p.normalize("NFC") === folder)) return toast("볼트에 그 폴더가 없어요. 대소문자까지 같게 넣어 주세요.", "err");
-        await saveRules({ filter: { types: conf.filter?.types || {}, folders: [...new Set([...(conf.filter?.folders || []), folder])] } });
-        folderInput.value = ""; drawExcluded();
-      } catch (e) { toast(e.message, "err"); }
-    } } }, "폴더 제외"), excluded,
-    h("p", { class: "small muted", text: "끈 종류와 제외한 폴더는 이 기기에서만 맞추지 않습니다. 다른 기기와 원격의 파일은 지워지지 않습니다." }),
-    h("label", { class: "field" }, h("span", { text: "충돌 처리" }), h("select", { value: conf.conflict || "merge", disabled: S.syncing ? "" : null,
-      on: { change: (e) => saveRules({ conflict: e.target.value }) } },
-      h("option", { value: "merge", selected: conf.conflict !== "copy", text: "자동 병합(기본)" }), h("option", { value: "copy", selected: conf.conflict === "copy", text: "충돌 파일 만들기" }))));
-}
-
-const FILTER_LABELS = { image: "그림", audio: "오디오", video: "영상", pdf: "PDF", other: "그 밖의 파일" };
-async function renderSync() {
-  const V = S.v; // 그린 볼트 세션 — 처리기가 기다리는 사이 볼트를 바꿔도 kv 는 이 세션 id 로만 쓰고 새 볼트의 동기화 클라이언트는 건드리지 않는다
-  const conf = await syncConf(V);
-  if (designerSyncOn() && !syncReady(conf)) return renderDesignerSync(V, conf); // 디자이너 안(N4): 옛 동기화가 안 붙어 있으면 연결·암호·기기 목록 대신 '디자이너 설정에서 해요'(R0739 4c)
-  const body = h("div", { class: "pane-body" });
-  sideEl.replaceChildren(paneHead("동기화", syncReady(conf) ? h("span", { class: S.sync ? "badge ok" : "badge warn", text: S.sync ? "✓ 켜짐" : "! 암호 필요" }) : null), body);
-  body.append(h("button", { type: "button", class: "btn small", on: { click: syncLogDialog } }, "동기화 기록"));
-  body.append(h("p", { class: "small muted", text: (phoneUi() ? "내가 돌리는" : "내 PC 에서 돌리는") + " 동기화 서버로만 주고받아요. 노트는 이 기기에서 볼트 암호로 잠근 뒤 보내서, 서버는 내용·이름을 볼 수 없어요." }));
-  if (!syncReady(conf)) {
-    const server = h("input", { class: "input", value: conf?.server || location.origin, placeholder: "https://내-PC-이름:8765" });
-    const name = h("input", { class: "input", value: conf?.deviceName || guessDeviceName(), placeholder: "예: 내 폰" });
-    const code = h("input", { class: "input", inputmode: "numeric", placeholder: "서버 창의 6자리 코드", autocomplete: "one-time-code" });
-    body.append(
-      h("label", { class: "field" }, h("span", { text: "서버 주소" }), server),
-      h("label", { class: "field" }, h("span", { text: "이 기기 이름(충돌 사본 이름에 붙어요)" }), name),
-      h("label", { class: "field" }, h("span", { text: "기기 등록 코드" }), code),
-      h("button", { type: "button", class: "btn primary", on: { click: async () => {
-        try {
-          const r = await SyncApi.pair(server.value.trim(), code.value.trim(), name.value.trim());
-          await kvSet("sync", V.key("conf"), { server: server.value.trim().replace(/\/+$/, ""), deviceKey: r.device_key, deviceId: r.device_id, deviceName: r.name, auto: true });
-          toast("이 기기를 등록했어요. 이제 볼트 암호를 넣어 주세요.", "ok");
-          renderSync();
-        } catch (e) { toast(e.message, "err"); }
-      } } }, icon("device"), "기기 등록"),
-      h("p", { class: "small muted", text: "코드는 서버 창에 떠요(5분 동안 한 번만 쓸 수 있고, 5번 틀리면 잠겨요). 새 코드는 서버 창에 '코드' 라고 치면 나와요." }));
-    return;
-  }
-  const api = new SyncApi(conf.server, conf.deviceKey);
-  if (S.sync?.api.deletedFiles) body.append(h("button", { type: "button", class: "btn small", on: { click: deletedFilesDialog } }, "지운 파일"));
-  if (!S.sync) {
-    let header = null;
-    try { header = await api.getVaultHeader(); }
-    catch (e) { body.append(h("p", { class: "badge err", text: "✕ " + e.message })); body.append(forgetButton()); return; }
-    const pw = h("input", { class: "input", type: "password", autocomplete: header ? "current-password" : "new-password" });
-    const pw2 = h("input", { class: "input", type: "password", autocomplete: "new-password" });
-    const remember = h("input", { type: "checkbox", checked: true });
-    const bar = h("i");
-    const prog = h("div", { class: "progress hidden" }, bar);
-    // 폰 판: 첫 받기가 시작되기 전에 이 기기에 받을 종류를 고른다(R0688 — 연결 뒤에는 받는 동안 규칙 체크가 잠겨 고를 틈이 없다). 끈 종류만 conf.filter 에 적어 첫 동기화부터 적용한다
-    const firstTypes = phoneUi() ? Object.entries(FILTER_LABELS).map(([type, label]) => {
-      const box = h("input", { type: "checkbox", checked: conf.filter?.types?.[type] !== false, "data-type": type });
-      return { type, box, row: h("label", { class: "row small" }, box, label) };
-    }) : [];
-    const go = h("button", { type: "button", class: "btn primary" }, icon("lock"), header ? "볼트 열기" : "볼트 암호 정하기");
-    go.addEventListener("click", async () => {
-      if (!pw.value) { toast("암호를 넣어 주세요.", "info"); return; }
-      if (!header && pw.value !== pw2.value) { toast("두 암호가 달라요.", "warn"); return; }
-      if (!header && pw.value.length < 8) { toast("암호는 8자 이상으로 해 주세요.", "warn"); return; }
-      go.disabled = true; prog.classList.remove("hidden");
-      const onP = (f) => { bar.style.width = Math.round(f * 100) + "%"; };
-      try {
-        let keys, hd = header;
-        if (header) keys = await openVaultHeader(pw.value, header, onP);
-        else { const c = await createVaultHeader(pw.value, undefined, onP); await api.initVaultHeader(c.header); keys = c.keys; hd = c.header; }
-        pw.value = ""; pw2.value = "";
-        if (firstTypes.length) {
-          const types = { ...conf.filter?.types };
-          for (const t of firstTypes) { if (t.box.checked) delete types[t.type]; else types[t.type] = false; }
-          if (JSON.stringify(types) !== JSON.stringify(conf.filter?.types || {})) { conf.filter = { folders: conf.filter?.folders || [], types }; await kvSet("sync", V.key("conf"), conf); }
-        }
-        if (remember.checked) await kvSet("keys", V.id, keys); else await kvDel("keys", V.id);
-        if (V.closed) return; // 암호를 푸는 사이 볼트를 바꿨다 — 새 볼트에 옛 볼트 동기화를 달지 않는다(기억한 키는 옛 볼트 몫에 남겼다)
-        if (await startSync(conf, keys, hd)) toast("볼트를 열었어요. 동기화를 시작해요.", "ok");
-      } catch (e) {
-        toast(e instanceof WrongPasswordError ? "암호가 맞지 않아요. 아무것도 바꾸지 않았어요." : "열지 못했어요: " + e.message, "err");
-      } finally { go.disabled = false; prog.classList.add("hidden"); renderSync(); }
-    });
-    body.append(h("p", { text: header ? "다른 기기에서 정한 볼트 암호를 넣어 주세요." : "이 서버에 처음 올려요. 볼트 암호를 정해 주세요. 잊으면 아무도(서버도) 되살릴 수 없어요." }),
-      h("label", { class: "field" }, h("span", { text: "볼트 암호" }), pw),
-      ...(header ? [] : [h("label", { class: "field" }, h("span", { text: "한 번 더" }), pw2)]), // null 을 그대로 넘기면 append 가 글자 "null" 을 붙인다
-      h("label", { class: "row small" }, remember, "이 기기에서 기억하기(꺼낼 수 없는 키로만 저장, 암호는 저장 안 함)"),
-      ...(firstTypes.length ? [h("div", { class: "section-title first-types", text: "이 기기에 받을 것" }),
-        h("p", { class: "small muted", text: "노트(.md)는 늘 받아요. 끈 종류는 이 기기에 받지 않고, 서버·다른 기기에는 그대로 있어요. 나중에 동기화 칸에서 바꿀 수 있어요." }),
-        ...firstTypes.map((t) => t.row)] : []),
-      prog, go, forgetButton());
-    return;
-  }
-  const autoBox = h("input", { type: "checkbox", disabled: S.syncing ? "" : null, checked: conf.auto !== false, on: { change: async (e) => { if (S.syncing) return; conf.auto = e.target.checked; if (S.sync) S.sync.auto = conf.auto; await kvSet("sync", V.key("conf"), conf); if (!V.closed) await startSync(conf, S.keys); } } });
-  body.append(
-    h("div", { class: "stats" },
-      h("div", { class: "stat" }, h("div", { class: "small muted", text: "마지막 동기화" }), h("div", { class: "num", text: S.lastSync ? fmtTime(S.lastSync) : "아직" })),
-      h("div", { class: "stat" }, h("div", { class: "small muted", text: "이 기기" }), h("div", { text: conf.deviceName }))),
-    h("button", { type: "button", class: "btn primary", disabled: S.syncing ? "" : null, on: { click: () => syncNow() } }, icon("sync"), S.syncing ? "동기화 중…" : "지금 동기화"),
-    h("label", { class: "row small" }, autoBox, "자동 동기화", h("span", { class: "muted", text: "켜면 1분마다·저장 뒤 10초, 끄면 지금 동기화만" })),
-    h("p", { class: "small muted", text: `서버 ${conf.server}` }));
-  syncRulesBlock(V, conf, body);
-  body.append(h("div", { class: "section-title", text: "등록된 기기" }));
-  const devBox = h("div", { class: "list" }, h("div", { class: "empty", text: "불러오는 중…" }));
-  body.append(devBox,
-    lockButton(V),
-    forgetButton());
-  try {
-    const d = await api.devices();
-    devBox.replaceChildren(...d.devices.map((x) => h("div", { class: "version-row" },
-      icon("device"), h("span", { class: "grow" }, h("strong", { text: x.name + (x.id === d.me ? " (이 기기)" : "") }), h("div", { class: "small muted", text: `등록 ${x.created} · 마지막 ${x.last_seen || "-"}` })),
-      h("button", { type: "button", class: "btn small danger", on: { click: async () => {
-        if (!(await confirmDanger("기기 등록 해제", `'${x.name}' 은(는) 더 이상 이 서버와 동기화할 수 없어요. 그 기기의 노트는 지우지 않아요.`, "해제"))) return;
-        try { await api.revokeDevice(x.id); toast("해제했어요.", "ok"); if (x.id === d.me) { await kvDel("sync", V.key("conf")); if (!V.closed) S.sync = null; } renderSync(); }
-        catch (e) { toast(e.message, "err"); }
-      } } }, "해제"))));
-  } catch (e) { devBox.replaceChildren(h("div", { class: "empty", text: "기기 목록을 받지 못했어요: " + e.message })); }
-}
-
-function forgetButton() {
-  const V = S.v;
-  return h("button", { type: "button", class: "btn small", on: { click: async () => {
-    if (!(await confirmDanger("동기화 설정 지우기", "이 기기의 서버 주소·기기 키·기억한 볼트 키를 지워요. 노트는 그대로예요.", "지우기"))) return;
-    await dropSyncState(V, ["conf", "state"]); await kvDel("keys", V.id);
-    if (!V.closed) { clearInterval(S.syncTimer); S.sync = null; S.keys = null; }
-    renderSync();
-  } } }, "동기화 설정 지우기");
-}
-
-function lockButton(V) {
-  return h("button", { type: "button", class: "btn small", on: { click: async () => {
-    await kvDel("keys", V.id);
-    if (!V.closed) { clearInterval(S.syncTimer); S.sync = null; S.keys = null; }
-    toast("이 기기에 기억한 키를 지웠어요.", "ok"); renderSync();
-  } } }, icon("lock"), "잠그기(기억한 키 지우기)");
-}
-
-function guessDeviceName() {
-  const ua = navigator.userAgent;
-  if (/Android/i.test(ua)) return "안드로이드";
-  if (/iPhone|iPad/i.test(ua)) return "아이폰";
-  if (/Windows/i.test(ua)) return "윈도 PC";
-  if (/Mac/i.test(ua)) return "맥";
-  return "내 기기";
 }
 
 // ---------- 화면 분할·탭 그룹 고리(web/js/panes/panes.js) — S.view 를 초점 칸 보기로 잇는다, boot 전에 ----------
 setPanesHost({
-  S, showTab, showTabNow, closeTab, closeOtherTabs, newTab, tabListMenu, toggleRight, inkNew: inkAvailable() ? inkNew : null, flushAll, saveWorkspace, tabLabel, tabMenuExtra, tabIcon,
+  S, showTab, showTabNow, closeTab, closeOtherTabs, newTab, tabListMenu, toggleRight, flushAll, saveWorkspace, tabLabel, tabMenuExtra, tabIcon,
   setViewHost: (el) => { viewHost = el; },
   afterFocus: () => { renderRight(); updateStatus(); if (S.ws.side === "files") renderFiles(); },
 });
@@ -4200,14 +3571,13 @@ document.addEventListener("keydown", (e) => {
 });
 
 const trayHooks = {
-  flush: () => flushAll({ force: true }),
+  flush: () => flushAll(),
   dirty: () => [...S.docs.values()].some((d) => d.dirty) || !!workspacePending || !!workspaceWriting,
-  sync: () => syncNow(),
-  notify: () => dialog({ title: "트레이에서 계속 돌아요", body: h("p", { text: "창을 닫아도 ErgoNote 는 작업 표시줄 오른쪽 트레이에서 계속 돌아요(동기화 포함). 다시 열려면 트레이 아이콘을 누르고, 끝내려면 트레이 메뉴의 '끝내기'를 고르세요." }),
+  notify: () => dialog({ title: "트레이에서 계속 돌아요", body: h("p", { text: "창을 닫아도 ErgoNote 는 작업 표시줄 오른쪽 트레이에서 계속 돌아요. 다시 열려면 트레이 아이콘을 누르고, 끝내려면 트레이 메뉴의 '끝내기'를 고르세요." }),
     buttons: [{ label: "알겠어요", kind: "primary", enter: true, value: true }] }),
   warn: () => toast("저장하지 못한 글이나 화면 배치가 있어 끝내지 않았어요. 저장한 뒤 다시 끝내 주세요.", "err", 10000),
 };
-S.tray = initTray(window, trayHooks);
+initTray(window, trayHooks);
 initShellQuit(window, trayHooks); // ErgoDesigner 탭 안일 때만 — 껍데기 종료가 저장 끝남·저장 안 된 글 있음 신호를 기다린다
 
 const ergoLinks = installErgoLinkQueue(window); // 껍데기가 보내는 `__ergoLink` 를 일찍 세워 둔다(부팅이 끝나기 전에 와도 받는다)
@@ -4231,5 +3601,5 @@ boot().then(
   (e) => { appEl.replaceChildren(h("div", { class: "start" }, h("p", { class: "badge err", text: "✕ 시작하지 못했어요: " + e.message }))); });
 
 // 시험·점검용(같은 창 안에서만)
-window.__odyssey = { HTML_SCRIPTS, S, enc, updateStatus, renderSync, setMode, openVault, openHome, setHomeEdit, resetHome, setCoverColor, pathMenu, HOME_PATH, // renderSync: 동기화 설정 화면 시험
+window.__odyssey = { HTML_SCRIPTS, S, enc, updateStatus, setMode, openVault, openHome, setHomeEdit, resetHome, setCoverColor, pathMenu, HOME_PATH,
    refreshFiles, refreshWatched, renderFiles, openFile, movePath, trashPaths, treeUndo, hidePages, setRawEditPref, rightGraph: () => rightGraph }; // movePath~rightGraph: 10-25 숨김 따라가기·그래프·원문 수정 화면 시험용 // setMode·openHome·refreshFiles: 3차 A 화면 시험용, openFile: 읽기·편집 시험

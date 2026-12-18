@@ -17,7 +17,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(ROOT))
-from tests.server_backend import make_backend  # noqa: E402  (ERGO_SERVER_BIN 이 있으면 Rust 서버로 화면 시험)
+from tests.static_server import make_backend  # noqa: E402
 
 NODE = shutil.which("node")
 EDGE_CANDIDATES = [

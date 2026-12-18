@@ -1,4 +1,4 @@
-"""폰 뒤로 가기·Alt+← 가 겹창(도식 고치기 창·필기 칸) 밑에서 노트를 바꾸지 않는 화면 시험(R0748 결함 찾기 1회차). 브라우저는 ERGO_EDGE."""
+"""Alt+← 가 겹창(도식 고치기 창) 밑에서 노트를 바꾸지 않고 죽은 뷰 저장을 알리는 화면 시험(R0748 결함 찾기 1회차, 폰 뒤로 가기 쪽은 R0752 로 걷음). 브라우저는 ERGO_EDGE."""
 from __future__ import annotations
 
 import os
@@ -12,7 +12,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(ROOT))
-from tests.server_backend import make_backend  # noqa: E402
+from tests.static_server import make_backend  # noqa: E402
 from tests.test_screen import EDGE, NODE  # noqa: E402
 
 

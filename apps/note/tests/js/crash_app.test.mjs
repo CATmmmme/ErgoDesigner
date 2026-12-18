@@ -14,7 +14,6 @@ const sessionBlock = (() => { const a = source.indexOf("const liveIndex = "); re
 const { MemoryVault } = await import(web("vaultfs.js"));
 const { openSession } = await import(web("docdisk.js"));
 const { mergeText } = await import(web("merge3.js"));
-const { copyNamed, isBig } = await import(web("sync.js"));
 const { decodeText } = await import(web("fileview.js"));
 const O = await import(web("pages/order.js"));
 const { remapHidden } = await import(web("pages/hide.js"));
@@ -30,8 +29,8 @@ function app() {
     toast: (...a) => ctx.messages.push(a), messages: [], dialogs: [], answer: false,
     dialog: async (opts) => { ctx.dialogs.push(opts); return typeof ctx.answer === "function" ? ctx.answer() : ctx.answer; }, h: (...a) => a,
     basename, HOME_PATH: ".odyssey/home.md", NEW_TAB: "::new", MOVE_JOB, HTML_SCRIPTS: { release() {}, forget() {}, move() {}, restore() {}, clear() {} }, ...O, remapHidden, remapPaths, rewriteLinks,
-    paneMarkDirty() {}, paneDocSync() {}, updateStatus() {}, scheduleAutoSync() {}, afterNoteSaved() {}, addSnapshot: async () => {},
-    openSession, debounce: (f) => f, renderSide() {}, renderRight() {}, paneShowAll() {}, mergeText, copyNamed, isBig, decodeText,
+    paneMarkDirty() {}, paneDocSync() {}, updateStatus() {}, afterNoteSaved() {}, addSnapshot: async () => {},
+    openSession, debounce: (f) => f, renderSide() {}, renderRight() {}, paneShowAll() {}, mergeText, decodeText,
     renderTabs() {}, showTab() {}, paneAfterClose: () => 0, canCloseTab, PINNED_CLOSE_MSG: "고정", othersToClose, sameP: () => true,
   });
   vm.runInContext(sessionBlock + `let workspaceTimer, workspacePending = null, workspaceWriting = null;\n` +

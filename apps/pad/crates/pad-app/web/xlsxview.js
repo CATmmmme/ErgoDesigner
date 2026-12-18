@@ -28,8 +28,7 @@
     // 열기 대화상자 → `cmd`(xlsx_to_table·csv_to_table). 경로는 대화상자가 고른 것만 간다.
     async function importTable(cmd, filter, ext) {
       try {
-        // 폰은 고른 파일을 이 문서의 폴더로 복사해 들인다 — 어느 문서인지(`id`) 알려 준다(저장 안 한 문서는 창을 열기 전에 거절)
-        const path = await invoke("dialog_pick", { filter, exts: [ext], saving: false, id: ctx.getDoc()?.id });
+        const path = await invoke("dialog_pick", { filter, exts: [ext], saving: false });
         if (!path) return null; // 취소
         const update = await ctx.call(cmd, { path });
         if (update?.notice) ctx.say(update.notice, false);

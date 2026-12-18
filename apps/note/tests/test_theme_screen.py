@@ -17,7 +17,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(ROOT))
-from tests.server_backend import make_backend  # noqa: E402
+from tests.static_server import make_backend  # noqa: E402
 from tests.test_screen import EDGE, NODE  # noqa: E402  (같은 Edge·node 찾기)
 
 

@@ -55,7 +55,6 @@ mod settings_rows;
 mod state;
 mod state_probe;
 mod status;
-mod sync;
 mod sysmem;
 mod taskbar_icon;
 mod tabs;
@@ -290,14 +289,6 @@ fn main() {
             drawbom_switch::drawbom_import_request,
             vault_settings::ergo_settings_import,
             vault_settings::ergo_settings_set,
-            sync::sync_state,
-            sync::sync_connect,
-            sync::sync_disconnect,
-            sync::sync_now,
-            sync::sync_confirm_deletes,
-            sync::sync_old_off,
-            sync::sync_set,
-            sync::sync_link,
             palette::palette_state,
             app_settings::app_settings_state,
             app_settings::app_settings_open,
@@ -359,7 +350,6 @@ fn main() {
                 }); // 파워셸이 도는 동안 다른 시작 일을 붙잡지 않게 따로 — exe 가 지난번과 달라졌으면 작업표시줄에 고정한 바로 가기의 아이콘을 새로 쓴다(R0737)
                 open::dispatch(&h, open_files); // `--open` 으로 켠 첫 실행의 파일
                 links::dispatch_all(&h, open_links); // `--open ergo://…` 로 켠 첫 실행의 링크
-                sync::start(&h); // 디자이너 동기화 자동 스레드(R0739 4b) — 시험 실행에서는 돌지 않는다
                 if smoke_update.is_none() {
                     let u = h.clone();
                     std::thread::spawn(move || update::startup_check(&u)); // 인터넷이 느리거나 막혀도(최대 8초) 허브 부가가 기다리지 않게 따로

@@ -40,9 +40,9 @@ test("바뀐 값 보기: 체크·값이 바뀌면 달라지고 찾기 칸은 빼
   assert.notEqual(V.controlState([a, b, q]), base);
 });
 
-test("app.js: 갈래 여섯·설정 키 그대로·저장 단추 흐리기·마지막 갈래 기억", () => {
+test("app.js: 갈래 다섯·설정 키 그대로·저장 단추 흐리기·마지막 갈래 기억", () => {
   const app = read("web/js/app.js");
-  for (const c of ['id: "look"', 'id: "editor"', 'id: "files"', 'id: "sync"', 'id: "graph"', 'id: "about"']) assert.ok(app.includes(c), c);
+  for (const c of ['id: "look"', 'id: "editor"', 'id: "files"', 'id: "graph"', 'id: "about"']) assert.ok(app.includes(c), c);
   for (const k of ["S.settings.templateFolder =", "S.settings.newNoteFolder =", "S.settings.showHidden = hidden.checked", "S.settings.livePreview = live.checked", "setRawEditPref(rawEdit.checked)", "bgSet.save()"]) assert.ok(app.includes(k), k);
   assert.match(app, /saveBtn\.disabled = controlState\(ctls\) === base/);
   assert.match(app, /start: full \? localStorage\.getItem\(CAT_KEY\)/); // 디자이너 밖 단독판만 마지막 갈래를 기억한다(안에서는 그래프·정보 두 갈래뿐 — R0746 나2)

@@ -17,7 +17,7 @@ export async function taskMenu(app, tid, pos) {
   const i = vis.indexOf(tid);
   const mt = await app.call("meeting_of_task", { tid });
   const items = [{ text: "편집", onClick: () => app.editTask(tid) }];
-  if (mt?.mid && !app.mobile) items.push({ text: "회의 보기", onClick: () => app.gotoMeeting(mt.mid) });
+  if (mt?.mid) items.push({ text: "회의 보기", onClick: () => app.gotoMeeting(mt.mid) });
   if (t.pending_confirm && typeof t.pending_confirm === "object") {
     items.push("-", { text: "최종 완료", onClick: () => app.run("finalize_pending", { tid }) }, { text: "확인 대기 풀기 (이전 칸으로)", onClick: () => app.run("revert_pending", { tid }) }, "-");
   }

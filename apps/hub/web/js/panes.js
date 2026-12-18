@@ -38,7 +38,6 @@ const side = {};           // { left: { pane, tabs, stage, empty, sync }, … }
 
 /** 칸 폭에 따라 data-narrow·data-tight 표지를 단다(글자 배율이 바뀌어도 다시 단다 — 아래 buildPanes) */
 function markNarrow(pane) {
-  if (document.documentElement.hasAttribute("data-mobile")) return;   // 폰 화면은 mobile.css 가 맡는다 — 바꾸지 않는다
   const w = pane.getBoundingClientRect().width, k = kOf();
   pane.toggleAttribute("data-narrow", w <= NARROW_SCROLL * k);
   pane.toggleAttribute("data-tight", w <= NARROW_TIGHT * k);

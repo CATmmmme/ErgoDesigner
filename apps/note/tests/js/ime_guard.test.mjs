@@ -22,7 +22,6 @@ const EXEMPT = [
   ["blocks/notionui.js", 'e.key === "Enter"', "NotionKeys.key 맨 앞(isImeKeyEvent)에서 넘김"],
   ["canvasview.js", 'else if (e.key === "Escape") { this.sel.clear()', "입력·글칸 대상은 위에서 돌려보냄(캔버스 선택 풀기)"],
   ["db/rowui.js", "e.key === 'Escape' && ra(ctx)", "입력·글칸 대상은 맨 앞에서 돌려보냄(행 선택 풀기)"],
-  ["db/popclose.js", 'key: "Escape"', "닫기 키를 보내는 쪽(처리기 아님) — 받는 칸의 처리기가 조합 가드를 한다"],
   ["editor.js", 'key: "Escape", run', "CodeMirror 키맵 — view.composing 으로 넘김"],
   ["fileview.js", 'cropMode && k ===', "그림 자르기 무대(입력칸 아님)"],
   ["panes/panes.js", 'if (e.key === "Enter") H.showTab', "탭 요소"],

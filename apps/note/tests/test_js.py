@@ -1,4 +1,4 @@
-"""웹 앱 순수 모듈 시험(node 로 돌림): 링크 파서·색인, 렌더·정화기(XSS), 암호(scrypt 벡터·왕복), 캔버스·그래프·diff."""
+"""웹 앱 순수 모듈 시험(node 로 돌림): 링크 파서·색인, 렌더·정화기(XSS), 캔버스·그래프·diff."""
 from __future__ import annotations
 
 import shutil
@@ -49,52 +49,9 @@ class JsModuleTests(unittest.TestCase):
         """ErgoDesigner 한 볼트(R0739) 노트 몫: 연 PC 폴더 볼트를 껍데기에 알림·껍데기가 정한 볼트 읽기·__ergoOpenVault·탭 밖에서는 무동작"""
         self.run_js("ergovault.test.mjs")
 
-    def test_crypto(self):
-        self.run_js("crypto.test.mjs")
-
-    def test_sync_names(self):
-        """이름 재현(검토 A3·A4, R0453 동기화 0단계): 대소문자만 바꾼 이름이 노트를 지우지 않음, NFD·NFC 한글 이름은 한 id(옛 판에서 갈린 id 는 그대로)"""
-        self.run_js("sync_names.test.mjs")
-
-    def test_designer_sync(self):
-        """디자이너 안 노트 동기화(R0739 4c): 노트 영역 앞머리 note/·다른 영역 조용히 건너뜀·옛 볼트 거절·패드 문서 제외·꺼낼 수 없는 열쇠·옮기기/되돌리기·applyDesignerLink 배선"""
-        self.run_js("designer_sync.test.mjs")
-
-    def test_old_drive_conf(self):
-        """옛 Drive 설정(R0609 통로 제거)이 남은 볼트: 동기화 안 붙음·서버 등록 칸·저장값 안 건드림·서버 등록 때 덮임"""
-        self.run_js("old_drive_conf.test.mjs")
-
     def test_merge3(self):
-        """동기화 2단계 순수 로직(R0455·R0456): 줄 3방향 병합·json 키 병합(canvas id)·겹침은 null"""
+        """3방향 병합 순수 로직(R0455·R0456): 줄 3방향 병합·json 키 병합(canvas id)·겹침은 null"""
         self.run_js("merge3.test.mjs")
-
-    def test_sync_merge(self):
-        """동기화 2단계 저장 연동(R0455): 기기 안 기준본(암호문)으로 409 때 병합, 겹치면·기준본 없으면·낡았으면·이진이면 충돌 사본 그대로"""
-        self.run_js("sync_merge.test.mjs")
-
-    def test_sync_rules(self):
-        """기기별 선택·일시 중지·충돌·병합(가짜 서버)"""
-        self.run_js("sync_rules.test.mjs")
-
-    def test_sync_scenarios(self):
-        """두 가상 기기 시나리오(암호 정하기·틀린 암호·바뀐 것만·충돌·삭제·20MB 건너뜀)를 가짜 서버로"""
-        self.run_js("sync_scenarios.test.mjs")
-
-    def test_vault_disk(self):
-        """화면 없는 동기화 도구의 디스크 볼트: 어댑터 약속·임시 파일 뒤 바꿔치기·진짜 조각·볼트 밖 경로·링크 거절"""
-        self.run_js("vault_disk.test.mjs")
-
-    def test_sync_1119(self):
-        """결함 찾기 2026-11-19: 하위 .git·node_modules 경로를 설치형처럼 뺌(서버에서 지우지 않음), 429 + Retry-After 다시 보내기"""
-        self.run_js("sync_1119.test.mjs")
-
-    def test_disk_scenarios(self):
-        """두 기기 시나리오·병합 시나리오를 디스크 볼트로(가짜 서버) — 메모리 볼트와 같은 결과"""
-        self.run_js("disk_scenarios.test.mjs")
-
-    def test_sync_view(self):
-        """동기화 기록·첫 연결·바이트 판 복원·앱 첫 연결 취소(가짜 서버)"""
-        self.run_js("sync_view.test.mjs")
 
     def test_treeview(self):
         """나무 보기(R0457 3): 목록·자세히(고친 시각·크기)·큰 아이콘(작은 그림만 미리보기), 나무 속성 그대로"""
@@ -123,7 +80,7 @@ class JsModuleTests(unittest.TestCase):
         self.run_js("graph_live.test.mjs")
 
     def test_dropbot(self):
-        """ErgoBot 걷음(R0737): 단추·팔레트 항목·askBot·host 봇 함수·아이콘·ergobot.js 가 없고, 옛 배치 right:"agent" 는 백링크로, 필기 단추는 초점을 옮기지 않음"""
+        """ErgoBot 걷음(R0737): 단추·팔레트 항목·askBot·host 봇 함수·아이콘·ergobot.js 가 없고, 옛 배치 right:"agent" 는 백링크로"""
         self.run_js("dropbot.test.mjs")
 
     def test_blocks(self):
@@ -233,10 +190,6 @@ class JsModuleTests(unittest.TestCase):
         """고정 PDF.js 실제 문서 파서·600MB 조각 읽기·원본 SHA-256(회전·글자·그리기는 화면 시험)"""
         self.run_js("pdfjs.test.mjs")
 
-    def test_tauri_fetch(self):
-        """R0460: 설치형 fetch 감싸기 — Tauri 내부 통로(ipc·asset)는 원래 fetch, 그 밖 주소만 allow_sync_server 뒤 plugin-http"""
-        self.run_js("tauri_fetch.test.mjs")
-
     def test_vault_atomic(self):
         """원자 저장·끊긴 저장 정리 회귀 시험"""
         self.run_js("vault_atomic.test.mjs")
@@ -291,12 +244,8 @@ class JsModuleTests(unittest.TestCase):
         self.run_js("app_color.test.mjs")
 
     def test_ink(self):
-        """S펜 필기 칸(사용자 2026-12-01) 순수 부분: 획 자료 → SVG → 읽기 왕복, 펜 종류·필압·기울기, 지우개, 되돌리기, 믿지 않는 입력, 앱 배선"""
+        """S펜 필기 칸 그림 읽기(사용자 2026-12-01): 획 자료 → SVG → 읽기 왕복, 펜 종류·필압·기울기, 믿지 않는 입력, 어둡게 색 보정(쓰기 길은 R0752 로 걷음)"""
         self.run_js("ink.test.mjs")
-
-    def test_mobile(self):
-        """폰(안드로이드) 판 표식·막대 색 알리기(R0688): 판별(설치형 Android 또는 ?mobile)·막대 색·테마 바뀜 알림, 앱 배선·MainActivity.kt 여백·색 파일 자리"""
-        self.run_js("mobile.test.mjs")
 
     def test_loop57(self):
         """학술팀 57회 지적 재현: 숨긴 즐겨찾기, 휴지통과 같은 이름 파일 숨김, 손상 볼트 머리 검증, 되돌아오는 도식 꼭짓점, 결합문자 줄바꿈 속도, 숫자 캡션, 속성 뒤 ^id 보호, 정렬 카드 그림 alias"""
@@ -371,7 +320,7 @@ class JsModuleTests(unittest.TestCase):
         self.run_js("loop54a.test.mjs")
 
     def test_loop54b(self):
-        """학술팀 54회 지적 재현(5~10): db 보기·도구줄·정렬, scrypt 인자, 맥락 메뉴, 노트 내보내기"""
+        """학술팀 54회 지적 재현(5~10): db 보기·도구줄·정렬, 맥락 메뉴, 노트 내보내기"""
         self.run_js("loop54b.test.mjs")
 
     def test_htmlscripts(self):
@@ -395,7 +344,7 @@ class JsModuleTests(unittest.TestCase):
         self.run_js("export_paper.test.mjs")
 
     def test_core_parity(self):
-        """R0625 3단계 첫 묶음: Rust 핵심(WASM)의 scrypt·SHA-256·HMAC·PBKDF2·diff·merge3·JSON 병합을 옛 JS 구현(tests/js/legacy)과 난수 수천 건으로 견줌 — 출력이 한 글자라도 다르면 실패"""
+        """R0625 3단계 첫 묶음: Rust 핵심(WASM)의 diff·merge3·JSON 병합을 옛 JS 구현(tests/js/legacy)과 난수 수천 건으로 견줌 — 출력이 한 글자라도 다르면 실패"""
         self.run_js("core_parity.test.mjs")
 
     def test_core_yaml_parity(self):
@@ -415,21 +364,6 @@ class JsModuleTests(unittest.TestCase):
         self.run_js("core_blocks_parity.test.mjs")
 
     def test_core_review(self):
-        """R0625 결함 찾기 1회차(note-rust-core 1) 지적 A~J 고정: WASM 메모리에 키·암호가 안 남음(A)·WASM 을 못 올려도 앱이 뜸(B)·서로게이트 낱개·1e400·깊은 중첩 JSON 병합이 옛 판과 같음(C)·scrypt 인자 상한(E)·u32 접힘(F)·글 경계 서로게이트(I)·getBuiltinModule 없는 Node(J)"""
+        """R0625 결함 찾기 1회차(note-rust-core 1) 지적 고정(암호 모듈 걷음 R0752 로 A·E·F 는 뺌): WASM 을 못 올려도 앱이 뜸(B)·서로게이트 낱개·1e400·깊은 중첩 JSON 병합이 옛 판과 같음(C)·글 경계 서로게이트(I)·getBuiltinModule 없는 Node(J)"""
         self.run_js("core_review.test.mjs")
 
-    def test_html_scripts_default_off(self):
-        """R0748 폰 결함 찾기 1회차: 폰은 볼트 안 .html 스크립트를 기본으로 끈다(defaultOff) — 사용자가 켠 경로만 돈다, 평소(데스크톱)는 그대로"""
-        self.run_js("html_scripts.test.mjs")
-
-    def test_crypto_vectors(self):
-        """R0625: 새 vaultcrypto 가 옛 판이 고정 난수로 만든 정답표(core/tests/vectors/crypto.json)와 같은 표를 만들고 그 암호문·표식을 풂 — Rust 판 시험도 같은 표를 읽음"""
-        self.run_js("crypto_vectors.test.mjs")
-
-    def test_interleave(self):
-        """무작위 교차 하네스(구조 정리 1단계): 볼트·가짜 서버·kv·타이머의 비동기 일을 시드로 섞어 앱·동기화·바깥 쓰기를 교차한다 — 입력 손실 0·바깥 판 손실 0·옛 볼트가 새 볼트에 안 씀·사본 U+FFFD 없음·bad 원본 안 덮음·정리 뒤 보류 0. 환경변수 SEEDS·SEED·ALL·APP_REV 는 tests/js/interleave.test.mjs 머리"""
-        self.run_js("interleave.test.mjs")
-
-
-if __name__ == "__main__":
-    unittest.main()

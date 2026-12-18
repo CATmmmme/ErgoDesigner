@@ -118,9 +118,6 @@ export function showAllRows(root) {
   for (let m; (m = root && root.querySelector(".tree-more")); ) m._more(Infinity);
 }
 
-/** 동기화 표시 점(맞음은 안 그림 — 줄마다 점이면 시끄러움) */
-const SYNC_MARK = { push: "아직 안 올림 — 다음 동기화 때 올려요", conflict: "충돌 사본 — 원래 노트와 비교해 하나로 합치세요", skip: "20MB 넘어 동기화 안 함(이 PC 에만)" };
-const syncMarkEl = (m) => (SYNC_MARK[m] ? h("span", { class: "sync-mark sm-" + m, title: SYNC_MARK[m], role: "img", "aria-label": SYNC_MARK[m] }) : null);
 
 function row(n, opts, fav) {
   const kids = n.children.length > 0;
@@ -137,7 +134,7 @@ function row(n, opts, fav) {
     "aria-expanded": kids ? String(open) : null,
     data: { path: n.path, kind: n.kind === "folder" ? "folder" : "file", ...(n.sub ? { sub: n.sub } : {}), ...(fav ? { fav: "1" } : {}) },
   }, twist, opts.view === "icons" ? thumbEl(n, opts) : pageIconEl(n.path, n.kind), h("span", { class: "name", text: n.kind === "folder" ? n.name : titleOf(n.path) }),
-  n.kind === "file" && extname(n.path) ? h("span", { class: "ext", text: extname(n.path) }) : null, n.kind !== "folder" ? syncMarkEl(opts.syncMark?.(n.path)) : null,
+  n.kind === "file" && extname(n.path) ? h("span", { class: "ext", text: extname(n.path) }) : null,
   opts.view === "details" ? detailCols(n, opts) : null, acts);
   twist.addEventListener("click", (e) => { if (!kids) return; e.stopPropagation(); opts.onToggle(n.sub, !open); });
   el.addEventListener("click", (e) => {

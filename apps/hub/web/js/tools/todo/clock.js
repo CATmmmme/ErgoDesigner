@@ -16,9 +16,8 @@ const NEXT_MS = 30000;   // 원본 `Clock.next_line` — 다음 알람·할 일 
 const OVERLAY = ["tl", "br", "bl", "free"];
 const MOVED = 4;         // 끌기로 보는 최소 거리(px) — 눌렀다 떼기만 하면 자리를 바꾸지 않는다
 
-/** 탭 하나의 시계를 만든다. 폰·탭(안드로이드)은 시계가 없다(null). 규칙 서버를 못 부르면 조용히 null(할 일 화면이 같은 실패를 상태 줄에 알린다) */
+/** 탭 하나의 시계를 만든다. 규칙 서버를 못 부르면 조용히 null(할 일 화면이 같은 실패를 상태 줄에 알린다) */
 export async function createClock(app, { head, peek, body }) {
-  if (app.mobile) return null;
   let cfg;
   try { cfg = await rpc("clock_state", { set: app.set }); } catch { return null; }
   let shown = cfg.scale;          // 칸이 좁을 때 한 단계씩 줄여 보이는 배율(저장 안 함 — 원본 `shown_scale`)
@@ -332,7 +331,7 @@ export async function createClock(app, { head, peek, body }) {
     setPos,
     /** 메뉴를 접거나 편 뒤 — 머리 오른쪽 위 시계는 [메뉴 보이기] 줄로 옮겨 앉는다(원본: 시계는 그대로) */
     remount: () => mount(),
-    /** 동기화가 설정을 바꿨다(`hub:settings-changed`) — 메모리의 시계 설정을 새 값으로 바꾼다. 안 그러면 다음 [−]·[+]·끌기 저장(`persist`)이 옛 값 전부를 다시 써서 받은 값을 덮고 다른 기기로 되돌려 퍼뜨린다.
+    /** 껍데기가 설정을 바꿨다(`hub:settings-changed`) — 메모리의 시계 설정을 새 값으로 바꾼다. 안 그러면 다음 [−]·[+]·끌기 저장(`persist`)이 옛 값 전부를 다시 써서 바뀐 값을 덮는다.
      *  바탕화면 시계로 가고 오는 것은 이 PC 에서만 정하는 일이라 따르지 않는다 */
     async reload() {
       let n;
