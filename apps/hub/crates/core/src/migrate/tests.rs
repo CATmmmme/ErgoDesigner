@@ -776,47 +776,20 @@ fn location_owner_one_person() {
     assert_eq!(r.files, 1);
 }
 
-/// 할 일 동기화 폴더 표식(R0688 2회차 고침 4)은 옮기기에서 **옮겨진다** — 새 폴더에 같은 id 로 쓰고 옛 폴더에서는 지운다(검증의 파일 수에는 세지 않는다)
+/// 옛 동기화(0.1.4 까지)의 폴더 표식은 새 판이 읽지 않는다 — 옮기기에서 건너뛰어 새 폴더에 만들지 않고, 옛 폴더에는 그대로 둔다(검증의 파일 수에도 세지 않는다)
 #[test]
-fn location_move_carries_the_todo_sync_folder_mark() {
+fn location_move_skips_the_legacy_sync_folder_mark() {
     let l = loc();
     let src = l.tmp.join("src");
-    let mark = crate::todosync::state::FOLDER_MARK;
+    let mark = crate::paths::LEGACY_SYNC_FOLDER_MARK;
     write(&src.join("data/todo/tasks/a.json"), "{}");
     write(&src.join("data/todo").join(mark), "id1\n");
     let r = location::copy_data(&src, &l.tmp.join("dst"), None).unwrap();
     assert_eq!(r.files, 1);
-    assert!(r.note.is_empty(), "{}", r.note);
     assert!(l.tmp.join("dst/data/todo/tasks/a.json").is_file());
-    assert_eq!(fs::read_to_string(l.tmp.join("dst/data/todo").join(mark)).unwrap().trim(), "id1");
-    assert!(!src.join("data/todo").join(mark).exists(), "옛 폴더에서는 지운다");
+    assert!(!l.tmp.join("dst/data/todo").join(mark).exists(), "새 폴더에는 만들지 않는다");
+    assert!(src.join("data/todo").join(mark).exists(), "옛 폴더의 표식은 건드리지 않는다");
     assert!(src.join("data/todo/tasks/a.json").is_file(), "자료는 그대로 남는다");
-    // 연결하지 않은 폴더(표식 없음)는 새 폴더에도 만들지 않는다
-    let plain = l.tmp.join("plain");
-    write(&plain.join("data/todo/tasks/a.json"), "{}");
-    let r = location::copy_data(&plain, &l.tmp.join("plain-dst"), None).unwrap();
-    assert!(r.note.is_empty() && !l.tmp.join("plain-dst/data/todo").join(mark).exists());
-}
-
-/// 옛 폴더의 표식을 지우지 못해도(읽기 전용 등) 옮기기는 성공이고 알림 글이 한 줄 붙는다
-#[cfg(unix)]
-#[test]
-fn location_move_succeeds_with_a_note_when_the_old_mark_cannot_be_removed() {
-    use std::os::unix::fs::PermissionsExt;
-    let l = loc();
-    let src = l.tmp.join("src");
-    let mark = crate::todosync::state::FOLDER_MARK;
-    write(&src.join("data/todo/tasks/a.json"), "{}");
-    write(&src.join("data/todo").join(mark), "id2\n");
-    let dir = src.join("data/todo");
-    fs::set_permissions(&dir, fs::Permissions::from_mode(0o555)).unwrap();
-    let r = location::copy_data(&src, &l.tmp.join("dst"), None);
-    fs::set_permissions(&dir, fs::Permissions::from_mode(0o755)).unwrap(); // 임시 폴더 정리를 위해
-    let r = r.unwrap();
-    assert_eq!(r.files, 1, "옮기기 자체는 성공");
-    assert_eq!(fs::read_to_string(l.tmp.join("dst/data/todo").join(mark)).unwrap().trim(), "id2");
-    assert!(r.note.contains("옛 자리에서 지우지 못했어요") && r.note.contains(mark), "{}", r.note);
-    assert!(src.join("data/todo").join(mark).exists());
 }
 
 #[test]

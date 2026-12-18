@@ -1,4 +1,4 @@
-// Rust 핵심(core/, WASM) ↔ 옛 JS 구현(tests/js/legacy/) 차이 시험 — R0625 3단계 첫 묶음(scrypt·diff·merge3).
+// Rust 핵심(core/, WASM) ↔ 옛 JS 구현(tests/js/legacy/) 차이 시험 — R0625 3단계 첫 묶음(diff·merge3 — scrypt·해시는 R0752 로 걷음).
 // 같은 입력에 출력이 한 글자라도 다르면 실패다(기존 문서의 병합 결과가 바뀌면 안 된다). 입력은 고정 씨앗의 난수 + 손으로 고른 경계 사례.
 import assert from "node:assert/strict";
 import { test, run, web } from "./harness.mjs";
@@ -6,8 +6,8 @@ import { test, run, web } from "./harness.mjs";
 // PARITY_X=20 처럼 곱수를 주면 난수 사례를 그만큼 늘려 돌린다(씨앗도 바뀐다) — 평소 시험은 1
 const X = Math.max(1, Number(process.env.PARITY_X) || 1);
 const legacy = (m) => import(new URL(`./legacy/${m}`, import.meta.url).href);
-const [NS, ND, NM] = await Promise.all(["scrypt.js", "diff.js", "merge3.js"].map((m) => import(web(m))));
-const [OS, OD, OM] = await Promise.all(["scrypt.js", "diff.js", "merge3.js"].map(legacy));
+const [ND, NM] = await Promise.all(["diff.js", "merge3.js"].map((m) => import(web(m))));
+const [OD, OM] = await Promise.all(["diff.js", "merge3.js"].map(legacy));
 
 // ---------- 난수(고정 씨앗) ----------
 function rng(seed) {
@@ -41,53 +41,6 @@ function same(label, a, b) {
   assert.deepStrictEqual(a, b, label);
   assert.equal(stringify(a), stringify(b), label + " (키 순서)");
 }
-
-// ---------- scrypt·해시 ----------
-test("SHA-256·HMAC·PBKDF2: 길이 0~300·블록 경계·긴 키 난수 200개가 옛 판과 같다", () => {
-  const r = rng(1);
-  for (let i = 0; i < 200 * X; i++) {
-    const msg = r.bytes(r.pick([0, 1, 55, 56, 63, 64, 65, 119, 120, 128, r.int(300)]));
-    const key = r.bytes(r.pick([0, 1, 32, 63, 64, 65, 100, r.int(200)]));
-    assert.deepEqual(NS.sha256(msg), OS.sha256(msg), `sha256 ${msg.length}`);
-    assert.deepEqual(NS.hmacSha256(key, msg), OS.hmacSha256(key, msg), `hmac ${key.length}/${msg.length}`);
-    const it = 1 + r.int(5), dk = 1 + r.int(100);
-    assert.deepEqual(NS.pbkdf2Sha256(key, msg, it, dk), OS.pbkdf2Sha256(key, msg, it, dk), `pbkdf2 ${it}/${dk}`);
-  }
-});
-
-test("scrypt: RFC 7914 벡터 + 난수 인자(빈 암호·빈 소금·r·p 여럿) 60개가 옛 판과 바이트까지 같다", async () => {
-  const r = rng(2);
-  const e = new TextEncoder();
-  assert.equal(NS.toHex(await NS.scrypt(e.encode("pleaseletmein"), e.encode("SodiumChloride"), 16384, 8, 1, 64)),
-    "7023bdcb3afd7348461c06cd81fd38ebfda8fbba904f8e3ea9b543f6545da1f2d5432955613f0fcf62d49705242a9af9e61e85dc0d651e40dfcf017b45575887");
-  for (let i = 0; i < 60 * X; i++) {
-    const N = 2 ** (1 + r.int(9)), rr = 1 + r.int(8), p = 1 + r.int(3), dk = r.pick([1, 16, 32, 64, 65, 100]);
-    if (rr < 4 && N >= 2 ** (16 * rr)) continue;
-    const pw = r.bytes(r.pick([0, 1, 7, 40, 100])), salt = r.bytes(r.pick([0, 1, 16, 33]));
-    assert.deepEqual(await NS.scrypt(pw, salt, N, rr, p, dk), await OS.scrypt(pw, salt, N, rr, p, dk), `N=${N} r=${rr} p=${p} dk=${dk}`);
-  }
-});
-
-test("scrypt: 볼트 기본 인자(N=32768·r=8·p=1)와 한글 암호가 옛 판과 같다", async () => {
-  const pw = new TextEncoder().encode("올바른 암호 1234".normalize("NFKC")), salt = Uint8Array.from({ length: 16 }, (_, i) => i * 7);
-  assert.deepEqual(await NS.scrypt(pw, salt, 32768, 8, 1, 64), await OS.scrypt(pw, salt, 32768, 8, 1, 64));
-});
-
-test("scrypt: 틀린 인자는 옛 판처럼 거절(같은 인자 목록 · 메시지 글도 같다)", async () => {
-  const one = Uint8Array.of(1);
-  const bad = [[16, 1, 0, 16], [16, 0, 1, 16], [16, 1, -1, 16], [16, 1, 1.5, 16], [16, 1, 1, 0], [2.5, 1, 1, 16], [16, 1, 1, NaN], [15, 1, 1, 16], [1, 1, 1, 16], [0, 1, 1, 16], [-16, 1, 1, 16], [65536, 1, 1, 64], [16, 2 ** 30, 1, 16], [16, Infinity, 1, 16], [16, 1, 1, 2 ** 53]];
-  for (const a of bad) {
-    const [o, n] = await Promise.all([OS.scrypt(one, one, ...a).then(() => null, (e) => e.message), NS.scrypt(one, one, ...a).then(() => null, (e) => e.message)]);
-    assert.ok(o !== null && n !== null, `${a} 둘 다 거절해야 한다(옛 ${o} / 새 ${n})`);
-    assert.equal(n, o, `${a}`);
-  }
-});
-
-test("scrypt: onProgress 는 끝에 1 로 불린다", async () => {
-  const seen = [];
-  await NS.scrypt(Uint8Array.of(1), Uint8Array.of(2), 16, 1, 1, 16, (f) => seen.push(f));
-  assert.equal(seen.at(-1), 1);
-});
 
 // ---------- diff ----------
 function diffCase(a, b, label) {

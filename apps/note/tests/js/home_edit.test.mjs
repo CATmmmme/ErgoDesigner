@@ -201,12 +201,6 @@ test("홈 노트: 홈을 열기만 하면 만들지 않고, '홈 꾸미기'에�
   assert.match(app, /if \(path !== HOME_PATH\) S\.index\.setNote\(path, text\)/);
   assert.match(app, /f\.path !== HOME_PATH &&/);
 });
-test("홈 노트: 동기화 대상(.odyssey/home.md 는 빼지 않음)", async () => {
-  const { syncIgnored } = await import(web("sync.js"));
-  assert.equal(syncIgnored(".odyssey/home.md"), false);
-  assert.equal(syncIgnored(".odyssey/workspace.json"), true);
-});
-
 // ---------- 6) 표지 색 ----------
 test("표지 색: 블록 색 9가지 이름 그대로(기본 뺌)", () => {
   assert.deepEqual(HS.COVER_COLORS.map((c) => c.id), N.NC_COLORS.map((c) => c.id).filter((c) => c !== "default"));

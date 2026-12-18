@@ -172,13 +172,10 @@ invoke("shell_tabs").then(({ tabs, active, off: ids }) => {
   window.__barActive(active);
 });
 
-// ---- 상태 점(R0746 가10) — 값은 껍데기 `shell_status`, 판단(점 색·글)은 여기서 한다. 볼트·동기화가 바뀌면 껍데기가 `__barStatusChanged` 로 알리고, 창이 다시 보일 때도 한 번 읽는다.
-const pad2 = (n) => String(n).padStart(2, "0");
-const clock = (ms) => { const d = new Date(ms); return `${d.getMonth() + 1}/${d.getDate()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`; };
+// ---- 상태 점(R0746 가10) — 값은 껍데기 `shell_status`, 판단(점 색·글)은 여기서 한다. 볼트가 바뀌면 껍데기가 `__barStatusChanged` 로 알리고, 창이 다시 보일 때도 한 번 읽는다.
 /** 점의 상태: level(ok·warn·error·off)·label(막대에 보이는 볼트 이름)·lines(도움말·aria 글, 줄마다 한 가지) */
 function statusView(st) {
   const v = (st && st.vault) || {};
-  const s = (st && st.sync) || {};
   const lines = [];
   let level = "ok";
   const raise = (to) => { if (to === "error" || (to === "warn" && level === "ok")) level = to; };
@@ -196,19 +193,10 @@ function statusView(st) {
   // 설정 보류(R0743): 볼트 설정 파일이 아직 안 내려왔거나 깨져 이번 실행은 그 영역을 건드리지 않는다 — 내려오면 다시 켤 때 이어진다
   const appName = (a) => (a === "note" ? "노트" : a === "pad" ? "패드" : a);
   const held = ((st && st.held) || []).map(appName);
-  if (held.length) { raise("warn"); lines.push(`설정 보류: ${held.join("·")} — 볼트의 설정 파일을 아직 못 읽어서 이번에는 건드리지 않아요(동기화가 끝나면 다시 켜세요)`); }
+  if (held.length) { raise("warn"); lines.push(`설정 보류: ${held.join("·")} — 볼트의 설정 파일을 아직 못 읽어서 이번에는 건드리지 않아요(파일이 돌아오면 다시 켜세요)`); }
   // 파일이 그 뒤 내려왔다 — 열려 있는 탭은 아직 이전 설정 그대로이니 점은 남기고 할 일만 바꿔 알린다
   const arrived = ((st && st.held_arrived) || []).map(appName);
-  if (arrived.length) { raise("warn"); lines.push(`설정 보류: ${arrived.join("·")} — 다시 시작하면 동기화 값이 적용돼요`); }
-  // 동기화가 다른 기기의 볼트 설정을 받아 파일을 바꿨다(R0746 나5) — 열려 있는 탭은 시작 때 읽은 값 그대로라 다시 시작하면 적용된다(보류 줄과 겹치는 영역은 한 번만)
-  const synced = ((st && st.settings_arrived) || []).filter((a) => !((st && st.held_arrived) || []).includes(a)).map(appName);
-  if (synced.length) { raise("warn"); lines.push(`설정 동기화: ${synced.join("·")} — 다른 기기의 설정을 받았어요. 다시 시작하면 적용돼요`); }
-  if (!s.on) lines.push("동기화: 연결하지 않았어요");
-  else if (s.folder_changed) { raise("error"); lines.push("동기화: 자료 폴더가 바뀌어 멈췄어요"); }
-  else if (!s.last || !s.last.at) lines.push("동기화: 아직 맞춘 적이 없어요");
-  else if (!s.last.ok) { raise("error"); lines.push(`동기화: ${clock(s.last.at)} ${s.last.halt ? "멈춤" : "실패"}${s.last.error ? ` — ${s.last.error}` : ""}`); }
-  else if (s.last.conflicts) { raise("warn"); lines.push(`동기화: ${clock(s.last.at)} 맞춤 — 충돌 ${s.last.conflicts}건`); }
-  else lines.push(`동기화: ${clock(s.last.at)} 맞춤`);
+  if (arrived.length) { raise("warn"); lines.push(`설정 보류: ${arrived.join("·")} — 다시 시작하면 그 값이 적용돼요`); }
   return { level, label: v.name || "", lines };
 }
 function paintStatus(st) {

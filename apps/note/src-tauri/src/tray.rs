@@ -1,4 +1,4 @@
-// 트레이·묶음 트레이·끝내기 답 기다리기·대표색 아이콘(데스크톱 전용 — lib.rs 에서 `#[cfg(desktop)] mod tray;` 로 모듈째 가린다).
+// 트레이·묶음 트레이·끝내기 답 기다리기·대표색 아이콘(데스크톱 전용).
 // lib.rs 에서 옮겨 왔다(슬롭 정리 10) — 동작은 그대로. 묶음 트레이 클라이언트 본보기(suite_tray_client.rs)·대표색 약속(app_colors)은 orca-ui 공용 crate(ergo-common)의 것이라 여기서 고치지 않는다.
 use crate::suite_tray_client;
 use ergo_note_plugin::{app_colors, note_color};
@@ -6,8 +6,8 @@ use tauri::{Emitter, Manager};
 
 // ---------- 트레이(사용자 2026-10-25 "트레이아이콘 기능도 추가해줘") ----------
 // 창 닫기(X·Alt+F4)는 막고 웹에 "app-close" 를 보낸다 — 웹(ui/tray.js)이 저장을 밀어 넣고 창을 숨긴다.
-// 트레이: 왼쪽 클릭 = 창 보이기, 메뉴 = 열기 / 동기화 지금("tray-sync") / 끝내기("tray-quit" → 웹이 저장 뒤 app_quit).
-// 묶음 트레이(R0654): 런처가 트레이에 있으면 자기 아이콘을 내리고 런처 아이콘 메뉴 안 하위 메뉴로 들어간다 — 같은 열기·동기화·끝내기 함수를 부른다. 런처가 없으면 지금처럼 자기 아이콘.
+// 트레이: 왼쪽 클릭 = 창 보이기, 메뉴 = 열기 / 끝내기("tray-quit" → 웹이 저장 뒤 app_quit).
+// 묶음 트레이(R0654): 런처가 트레이에 있으면 자기 아이콘을 내리고 런처 아이콘 메뉴 안 하위 메뉴로 들어간다 — 같은 열기·끝내기 함수를 부른다. 런처가 없으면 지금처럼 자기 아이콘.
 
 pub fn show_main(app: &tauri::AppHandle) {
     if let Some(w) = app.get_webview_window("main") {
@@ -18,11 +18,6 @@ pub fn show_main(app: &tauri::AppHandle) {
     // 저장 대기 중인 닫기·끝내기가 이 요청을 뒤집지 않게 웹에 알린다(ui/tray.js)
     let _ = app.emit_to("main", "app-activate", ());
     suite_refresh(app);
-}
-
-/// 트레이 '동기화 지금' — 웹이 동기화를 돌린다(트레이 메뉴와 런처 하위 메뉴가 같이 부른다)
-fn tray_sync(app: &tauri::AppHandle) {
-    let _ = app.emit_to("main", "tray-sync", ());
 }
 
 /// 웹이 정해진 시간 안에 끝내기에 답했는지 센다(R0654 결함 찾기 노트 4): 보낸 번호와 웹이 답한 번호.
@@ -82,29 +77,17 @@ const SUITE_NAME: &str = "ErgoNote";
 thread_local! {
     /// 메인 스레드에서만 만지는 `Handle` — `Send` 가 아니라서 `manage` 가 아니라 thread_local 에 둔다
     static SUITE: std::cell::RefCell<Option<suite_tray_client::Handle>> = const { std::cell::RefCell::new(None) };
-    /// 웹이 보낸 마지막 툴팁 글(동기화 진행) — 런처 메뉴의 보이는 이름에 싣는다
-    static SUITE_TIP: std::cell::RefCell<String> = const { std::cell::RefCell::new(String::new()) };
 }
 
-/// 런처 메뉴에 보일 이름: 기본 글이면 `ErgoNote`, 상태가 붙었으면 `ErgoNote — <상태>`(런처 안에서는 툴팁이 안 보인다).
-fn suite_name(tip: &str) -> String {
-    let status = tip.strip_prefix(SUITE_NAME).unwrap_or(tip).trim_matches(|c: char| c.is_whitespace() || c == '·');
-    if status.is_empty() {
-        SUITE_NAME.to_string()
-    } else {
-        format!("{SUITE_NAME} — {status}")
-    }
-}
-
-fn suite_info(shown: bool, tip: &str) -> suite_tray_client::AppInfo {
-    suite_tray_client::AppInfo { id: "note".into(), name: suite_name(tip), shown, extras: vec!["동기화 지금".into()] }
+fn suite_info(shown: bool) -> suite_tray_client::AppInfo {
+    suite_tray_client::AppInfo { id: "note".into(), name: SUITE_NAME.to_string(), shown, extras: vec![] }
 }
 
 fn main_shown(app: &tauri::AppHandle) -> bool {
     app.get_webview_window("main").and_then(|w| w.is_visible().ok()).unwrap_or(false)
 }
 
-/// 창이 보이는지·툴팁 글이 바뀐 것을 런처 메뉴가 읽는 알림판에 알린다. 어느 스레드에서든 부를 수 있다.
+/// 창이 보이는지 바뀐 것을 런처 메뉴가 읽는 알림판에 알린다. 어느 스레드에서든 부를 수 있다.
 fn suite_refresh(app: &tauri::AppHandle) {
     let a = app.clone();
     let _ = app.run_on_main_thread(move || suite_set_info(&a));
@@ -112,7 +95,7 @@ fn suite_refresh(app: &tauri::AppHandle) {
 
 /// 메인 스레드 전용
 pub fn suite_set_info(app: &tauri::AppHandle) {
-    let info = suite_info(main_shown(app), &SUITE_TIP.with(|t| t.borrow().clone()));
+    let info = suite_info(main_shown(app));
     SUITE.with(|s| {
         if let Some(handle) = s.borrow().as_ref() {
             handle.set_info(&info);
@@ -179,12 +162,11 @@ pub fn setup_suite_tray(app: &tauri::App) -> bool {
         move |e: Event| match e {
             Event::Open => show_main(&h),
             Event::Quit => tray_quit(&h),
-            Event::Extra(0) => tray_sync(&h),
             Event::Extra(_) => {}
             Event::HostChanged(present) => tray_set_hidden_by_host(&h, present),
         }
     };
-    match suite_tray_client::start(&suite_info(main_shown(&h), SUITE_NAME), on_event) {
+    match suite_tray_client::start(&suite_info(main_shown(&h)), on_event) {
         Ok(handle) => {
             let present = handle.host_present();
             SUITE.with(|s| *s.borrow_mut() = Some(handle));
@@ -201,25 +183,6 @@ pub fn setup_suite_tray(app: &tauri::App) -> bool {
 #[tauri::command]
 pub fn suite_tray_refresh(app: tauri::AppHandle) {
     suite_refresh(&app);
-}
-
-/// 트레이 툴팁 글 — 웹이 보낸 글이 아직 없으면 앱 이름, 120자까지
-fn tray_tooltip_text(tip: &str) -> String {
-    if tip.is_empty() { SUITE_NAME.to_string() } else { tip.chars().take(120).collect() }
-}
-
-/// 트레이 툴팁(동기화 진행 표시)
-#[tauri::command]
-pub fn tray_tooltip(app: tauri::AppHandle, text: String) {
-    if let Some(t) = app.tray_by_id("main") {
-        let _ = t.set_tooltip(Some(tray_tooltip_text(&text)));
-    }
-    // 런처 안에서는 툴팁이 안 보이니 같은 글을 런처 메뉴의 이름에 싣는다(R0654)
-    let a = app.clone();
-    let _ = app.run_on_main_thread(move || {
-        SUITE_TIP.with(|t| *t.borrow_mut() = text);
-        suite_set_info(&a);
-    });
 }
 
 /// 런처가 트레이 주인인가(메인 스레드에서만)
@@ -264,16 +227,14 @@ pub fn setup_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
     use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
     use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
     let open = MenuItem::with_id(app, "open", "열기", true, None::<&str>)?;
-    let sync = MenuItem::with_id(app, "sync", "동기화 지금", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "끝내기", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &sync, &PredefinedMenuItem::separator(app)?, &quit])?;
+    let menu = Menu::with_items(app, &[&open, &PredefinedMenuItem::separator(app)?, &quit])?;
     let mut b = TrayIconBuilder::with_id("main")
-        .tooltip(SUITE_TIP.with(|t| tray_tooltip_text(&t.borrow())))
+        .tooltip(SUITE_NAME)
         .menu(&menu)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, e| match e.id().as_ref() {
             "open" => show_main(app),
-            "sync" => tray_sync(app),
             "quit" => tray_quit(app),
             _ => {}
         })
@@ -292,14 +253,6 @@ pub fn setup_tray(app: &tauri::AppHandle) -> tauri::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn suite_name_shows_sync_status_only_when_it_differs_from_default() {
-        assert_eq!(suite_name("ErgoNote"), "ErgoNote");
-        assert_eq!(suite_name(""), "ErgoNote");
-        assert_eq!(suite_name("ErgoNote · 동기화 중 3/10"), "ErgoNote — 동기화 중 3/10");
-        assert_eq!(suite_name("동기화 중"), "ErgoNote — 동기화 중");
-    }
 
     #[test]
     fn tray_action_never_creates_icon_when_launcher_already_there() {
@@ -342,16 +295,8 @@ mod tests {
     }
 
     #[test]
-    fn tray_tooltip_text_defaults_to_app_name_and_caps_120() {
-        assert_eq!(tray_tooltip_text(""), "ErgoNote");
-        assert_eq!(tray_tooltip_text(&"가".repeat(200)).chars().count(), 120);
-    }
-
-    #[test]
     fn suite_info_matches_the_launcher_contract() {
-        let i = suite_info(false, "ErgoNote");
-        assert_eq!(suite_tray_client::encode_title(&i), "v1|note|ErgoNote|hidden|동기화 지금");
-        let i = suite_info(true, "ErgoNote · 동기화 중 3/10");
-        assert_eq!(suite_tray_client::encode_title(&i), "v1|note|ErgoNote — 동기화 중 3/10|shown|동기화 지금");
+        assert_eq!(suite_tray_client::encode_title(&suite_info(false)), "v1|note|ErgoNote|hidden");
+        assert_eq!(suite_tray_client::encode_title(&suite_info(true)), "v1|note|ErgoNote|shown");
     }
 }

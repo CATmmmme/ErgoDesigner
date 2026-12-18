@@ -1,4 +1,4 @@
-//! 앱별 설정 줄의 걸러내기·값 검사(순수) — 데스크톱 껍데기(`app_settings.rs`)와 폰 껍데기(`phone.rs`, R0748 2단계)가 같은 규칙을 쓴다(R0746 나2 2단계 규칙 그대로).
+//! 앱별 설정 줄의 걸러내기·값 검사(순수) — 껍데기(`app_settings.rs`)가 쓴다(R0746 나2 2단계 규칙 그대로).
 //! 앱이 알린 줄(`window.__ergoSettings()`)을 [`clean_state`] 가 거르고, 설정 화면이 보낸 값은 [`route`] 가 (1) 그 앱이 준비됐다고 알린 적 있고 (2) 알린 줄이고 (3) 안 꺼진 줄이고 (4) 값 모양이 줄 종류에 맞을 때만 통과시킨다.
 //! 어느 쪽도 값을 쓰지 않는다 — 쓰는 일은 앱이 자기 코드로 한다. 설계 `docs/연동.md` §20.
 use serde_json::{json, Map, Value};
@@ -159,7 +159,7 @@ pub fn route(state: Option<&Value>, id: &str, value: &Value) -> Result<Value, St
     check_value(row, value)
 }
 
-/// 앱 id → 마지막으로 알린 상태(`clean_state` 가 건 것) — 데스크톱(탭 웹뷰)과 폰(iframe)이 같이 쓰는 기억 칸. 알린 적 없으면 없음.
+/// 앱 id → 마지막으로 알린 상태(`clean_state` 가 건 것) — 탭 웹뷰가 쓰는 기억 칸. 알린 적 없으면 없음.
 pub struct Reported(std::sync::Mutex<Option<std::collections::HashMap<String, Value>>>);
 
 impl Reported {

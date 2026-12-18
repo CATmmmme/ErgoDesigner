@@ -41,14 +41,6 @@ export function createKanban(app) {
         c.priority === "high" || c.priority === "low" ? h("span", { class: "td-pri" + (c.done || c.priority === "low" ? " muted" : " bad"), text: c.pri_label }) : null,
         c.pending ? h("span", { class: "td-pend", text: PENDING_MARK, title: c.pending_tip }) : null)
       : null);
-    if (app.mobile) {
-      // 폰: 끌기 대신 — 카드를 누르면 편집, 카드 오른쪽 [⋯] 로 메뉴(칸 이동·위/아래·마감·라벨·삭제). 끌어 놓기는 손가락 스크롤과 겹쳐 못 가져왔다(설계도 10.7)
-      node.querySelector(".td-card-top").append(h("button", { type: "button", class: "btn ghost sq td-card-menu", text: "⋯", title: "메뉴", "aria-label": `메뉴: ${c.title}`,
-        onclick: (e) => { e.stopPropagation(); select(c.id, {}); taskMenu(app, c.id, e.currentTarget); } }));
-      node.addEventListener("click", () => { select(c.id, {}); app.editTask(c.id); });
-      node.addEventListener("contextmenu", (e) => { e.preventDefault(); select(c.id, {}); taskMenu(app, c.id, { x: e.clientX, y: e.clientY }); });   // 길게 누르기
-      return node;
-    }
     node.addEventListener("pointerdown", (e) => {
       if (e.button === 1) { e.preventDefault(); return; }
       if (e.button !== 0) return;
@@ -81,7 +73,7 @@ export function createKanban(app) {
     for (const id of [...sel]) if (!order.includes(id)) sel.delete(id);
     row.replaceChildren(...k.columns.map((c) => {
       const body = h("div", { class: "td-col-body" }, ...c.cards.map(card));
-      if (!c.cards.length) body.append(h("div", { class: "td-empty faint", text: app.mobile ? "비어 있습니다." : "비어 있습니다. 카드를 여기로 끌어 놓으세요." }));
+      if (!c.cards.length) body.append(h("div", { class: "td-empty faint", text: "비어 있습니다. 카드를 여기로 끌어 놓으세요." }));
       if (c.done && c.hidden) body.append(h("button", { type: "button", class: "btn sm td-more", text: app.showHidden ? `완료 ${k.done_days}일 지난 ${c.hidden}건 숨기기` : `숨긴 ${c.hidden}건 보기 (완료 ${k.done_days}일 지남)`,
         onclick: () => { app.showHidden = !app.showHidden; render(); } }));
       return h("section", { class: "td-col", "data-cid": c.id, "data-drop": "col", "aria-label": c.name },

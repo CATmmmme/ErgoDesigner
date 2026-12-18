@@ -1,12 +1,13 @@
-// S펜 필기 칸 순수 부분(사용자 2026-12-01) — js/ink.js: 획 자료 → SVG → 다시 읽기 왕복, 펜 종류별 모양·필압·기울기, 지우개, 되돌리기, 믿지 않는 입력.
-// 화면(입력·도구 막대·저장)은 tests/js/ink_screen.mjs 가 본다.
+// S펜 필기 칸 그림 읽기(사용자 2026-12-01) — js/ink.js: 획 자료 → SVG → 다시 읽기 왕복, 펜 종류별 모양·필압·기울기, 믿지 않는 입력, 어둡게 색 보정.
+// 지우개·되돌리기·그리는 판은 안드로이드와 함께 걷었다(R0752).
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test, run, web } from "./harness.mjs";
 
 const ink = await import(web("ink.js"));
-const { displayColor, makePoint, PENS, strokeSamples, strokePath, inkToSvg, svgToInk, sniffInk, eraseWhole, erasePart, hitStroke, InkHistory, inkName, emptyDoc, MIN_R } = ink;
-const read = (p) => readFileSync(new URL(`../../${p}`, import.meta.url), "utf8");
+const { displayColor, PENS, strokeSamples, strokePath, inkToSvg, svgToInk, sniffInk, MIN_R } = ink;
+/** 점 하나 [x,y,필압(,tiltX,tiltY)] — 저장 자릿수(쓰기 길을 걷으며 시험 도우미로만 남김, R0752) */
+const r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100, clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const makePoint = (x, y, pressure, tiltX, tiltY) => { const p = [r1(x), r1(y), r2(clamp(pressure > 0 ? pressure : 0.5, 0, 1))]; if (tiltX || tiltY) p.push(Math.round(clamp(tiltX || 0, -90, 90)), Math.round(clamp(tiltY || 0, -90, 90))); return p; };
 
 /** 사인 곡선 모양 점 n 개, 필압은 0.1→1 로 올라감(tilt 가 true 면 기울기도) */
 const wave = (n, { x0 = 100, y0 = 100, tilt = false, press = (i) => 0.1 + 0.9 * (i / (n - 1)) } = {}) =>
@@ -88,42 +89,6 @@ test("점 하나(탭)는 원, 선은 닫힌 path", () => {
   assert.ok(d.length < 4000);
 });
 
-test("획 지우개: 닿은 획만 통째로 · 안 닿으면 같은 배열", () => {
-  const a = stroke("ball", wave(20)), b = stroke("ball", wave(20, { y0: 400 }));
-  const s = [a, b];
-  assert.equal(eraseWhole(s, 700, 700, 10), s);
-  const out = eraseWhole(s, 140, 100, 12);
-  assert.deepEqual(out, [b]);
-  assert.ok(hitStroke(a, 100, 100, 3) && !hitStroke(a, 100, 300, 3));
-});
-
-test("부분 지우개: 가운데를 지우면 획이 둘로 갈라지고 펜·색·굵기·필압이 이어짐(긴 선분도 가운데가 잘림)", () => {
-  const long = stroke("fountain", [makePoint(0, 50, 0.2), makePoint(200, 50, 1)], "#d93025", 9); // 점 둘뿐인 긴 선
-  const out = erasePart([long], 100, 50, 10);
-  assert.equal(out.length, 2, "둘로 갈라짐");
-  for (const q of out) { assert.equal(q.t, "fountain"); assert.equal(q.c, "#d93025"); assert.equal(q.s, 9); }
-  const maxX = Math.max(...out[0].p.map((q) => q[0])), minX = Math.min(...out[1].p.map((q) => q[0]));
-  assert.ok(maxX < 92 && minX > 108, `지운 구간(90~110) 안 점 없음: ${maxX} ${minX}`);
-  assert.ok(out[0].p.at(-1)[2] > 0.2 && out[1].p[0][2] < 1, "필압이 선분을 따라 이어서 정해짐");
-  assert.equal(erasePart([long], 100, 300, 10)[0], long, "안 닿은 획 객체는 그대로");
-  assert.deepEqual(erasePart([stroke("ball", wave(8))], 116, 100 + Math.sin(4) * 12, 400), [], "다 지우면 빈 배열");
-});
-
-test("되돌리기·다시 하기: 한 단계 이상 · 새 기록이 생기면 다시 하기는 비움", () => {
-  const a = stroke("ball", wave(5)), b = stroke("ball", wave(5, { y0: 300 }));
-  const h = new InkHistory([]);
-  assert.ok(!h.canUndo && !h.canRedo);
-  h.push([a]); h.push([a, b]); h.push([b]);
-  assert.deepEqual(h.undo(), [a, b]); assert.deepEqual(h.undo(), [a]);
-  assert.deepEqual(h.redo(), [a, b]);
-  h.push([a]); assert.ok(!h.canRedo);
-  assert.deepEqual(h.undo(), [a, b]); assert.deepEqual(h.undo(), [a]); assert.deepEqual(h.undo(), []); assert.equal(h.undo(), null);
-  const same = h.cur; h.push(same); assert.equal(h.past.length, 0 + h.past.length, "같은 배열은 기록 안 함");
-  const small = new InkHistory([], 3);
-  for (let i = 0; i < 10; i++) small.push([stroke("ball", wave(2, { x0: i }))]);
-  assert.equal(small.past.length, 3, "기록 상한");
-});
-
 test("믿지 않는 입력: 필기 칸이 아닌 SVG·깨진 JSON·나쁜 색·펜·좌표·점 수 상한은 null (SVG 안 스크립트는 읽지도 않음)", () => {
   const good = doc([stroke("ball", wave(5))]), svg = inkToSvg(good);
   assert.ok(svgToInk(svg));
@@ -162,34 +127,6 @@ test("어둡게 테마 보이는 색: 검정은 밝게, 어두운 색은 같은 
   assert.equal(inkToSvg(d), inkToSvg(d, { dark: false }));
   assert.ok(!inkToSvg(d).includes(displayColor("#111111", true)), "저장용 SVG 는 보정색을 안 쓴다");
   assert.equal(svgToInk(inkToSvg(d, { dark: true })).strokes[0].c, "#111111", "보정 SVG 안 자료도 원래 색");
-});
-
-test("필기 칸 파일 이름 필기-YYYYMMDD-HHmmss.svg", () => {
-  assert.equal(inkName(new Date(2026, 11, 1, 9, 5, 7)), "필기-20261201-090507.svg");
-});
-
-test("앱 배선: 필기 칸은 안드로이드(폰 표식)에서만 — 단추·명령·눌러 이어 쓰기가 inkAvailable 뒤, PC 화면에는 단추가 없다", () => {
-  const app = read("web/js/app.js"), panes = read("web/js/panes/panes.js"), pad = read("web/js/ui/inkpad.js"), css = read("web/css/ink.css"), mcss = read("web/css/mobile.css");
-  assert.match(pad, /inkAvailable = \(\) => document\.documentElement\.dataset\.mobile === "1"/);
-  assert.match(app, /inkNew: inkAvailable\(\) \? inkNew : null/);
-  assert.match(app, /\.\.\.\(inkAvailable\(\) \? \[\{ label: "필기 칸 넣기/);
-  assert.match(app, /if \(!inkAvailable\(\) \|\| !\(e\.target instanceof Element\)\) return;/);
-  assert.match(panes, /r\.inkBtn = H\.inkNew \? ib\(/);
-  assert.ok(!/data-mobile/.test(css), "ink.css 는 폰 표식을 쓰지 않는다(폰 모양은 mobile.css 한 곳)");
-  assert.match(mcss, /img\.ink-embed/);
-  assert.ok(!/flushInk/.test(app.slice(app.indexOf("function flushAll"), app.indexOf("function flushAll") + 200)), "flushAll 은 그대로(필기 저장은 판이 가려질 때·닫을 때 스스로)");
-});
-
-test("입력 규칙이 코드에 있다: 펜만 그림·펜 단추(buttons&2)·펜 지우개(32)·getCoalescedEvents·손바닥 무시·가려질 때 저장", () => {
-  const pad = read("web/js/ui/inkpad.js");
-  assert.match(pad, /e\.pointerType === "pen" \|\| \(e\.pointerType === "touch" && prefs\.finger\)/);
-  assert.match(pad, /\(e\.buttons & 34\) !== 0/);
-  assert.match(pad, /getCoalescedEvents/);
-  assert.match(pad, /e\.pointerType === "touch" && \(penNow\(\) \|\| drawing\)/);
-  assert.match(pad, /visibilitychange/); assert.match(pad, /pagehide/);
-  assert.match(pad, /startPan/); // 손가락 굴리기는 직접
-  const css = read("web/css/ink.css");
-  assert.match(css, /\.ink-board \{[^}]*touch-action: none/); // pan-y 면 호버 없이 시작한 세로 획이 pointercancel 로 끊긴다
 });
 
 await run();

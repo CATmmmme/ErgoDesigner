@@ -188,6 +188,8 @@ try {
   })()`);
   // 한 화면을 어둡게·밝게로 캡처하고 밝게에서 잰다
   const scene = async (name, { audit = true } = {}) => {
+    // 이름 바꾸기 따위가 띄운 알림이 사라지는 중(투명도 전이)에 잰 명암비가 시험을 흔들지 않게, 알림 장면 말고는 알림을 치우고 잰다(알림 자체는 위 '알림' 장면이 잰다)
+    if (name !== "toasts") { await ev(`(async()=>{(await import("/toast.js")).toastClear();return true})()`); await sleep(150); }
     for (const th of THEMES) {
       await setTheme(th);
       await sleep(250);
@@ -487,18 +489,6 @@ try {
   await sleep(300);
   await scene("diagram-edit");
   await esc();
-
-  // 9) 동기화 칸(합성 서버 통로 — 서버·사용자 볼트는 부르지 않는다)
-  await ev(`(async () => {
-    const O = window.__odyssey, S = O.S, K = await import("./js/storage.js");
-    S.sync = { api: { deletedFiles: async () => [] }, state: { files: {} }, log: [{ time: 1, action: "받음", path: "합성.md", device: "B" }], deletedFiles: async () => [] };
-    S.ws.side = "sync";
-    await K.kvSet("sync", S.meta.id + ":conf", { server: "http://sync.test", deviceKey: "합성키", deviceName: "합성 PC", auto: false });
-    await O.renderSync();
-  })()`);
-  await click('.ribbon .ib[aria-label="동기화"]');
-  check("동기화 칸", await waitFor(`document.querySelector(".side-body .pane-title h2")?.textContent === "동기화"`));
-  await scene("side-sync");
 
   // 10) 인쇄·흰 종이·어두운 판 내보내기는 화면 테마와 무관 — 어둡게와 밝게 화면에서 같은 결과
   {

@@ -74,7 +74,6 @@ test("3: 같은 원인 자르기(기기 이름·그룹 이름·DB 제목 등)도
   const src = (m) => readFileSync(fileURLToPath(web(m)), "utf8");
   // 저장·파일 이름으로 남는 자르기 자리에 UTF-16 단위 .slice(0, n) 가 남지 않았는지
   for (const [m, re] of [
-    ["sync.js", /trim\(\)\.slice\(0, 32\)/u],
     ["vault-tauri.js", /name\.slice\(0, 80\)/u],
     ["panes/panes.js", /trim\(\)\.slice\(0, 80\)/u],
     ["panes/tree.js", /v\.name\.slice\(0, 80\)/u],

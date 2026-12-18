@@ -128,8 +128,6 @@ label.row > input { flex: none; margin-top: 0.3em; }
 .tool-label { font-size: var(--fs-small); color: var(--text-3); padding: 0 var(--s3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tool-wrap { flex: none; }
 .tool-input { display: block; margin: 0 var(--s4) var(--s3); width: calc(100% - var(--s4) * 2); min-height: calc(var(--btn-h) - var(--s2)); }
-.pane-title { display: flex; align-items: center; gap: var(--s2); padding: var(--s4) var(--s4) var(--s2) var(--s5); }
-.pane-title h2 { flex: 1; min-width: 0; margin: 0; font-size: var(--fs-ui); font-weight: var(--w-title); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .side-foot {
   flex: none; display: flex; align-items: center; gap: var(--s1); padding: var(--s3) var(--s4);
   border-top: var(--line-w) solid var(--line);
@@ -423,12 +421,6 @@ html[data-ergo-embedded] .preview a.ergo-link[data-ergo-app="hub"]::before { con
   border-top: var(--line-w) solid var(--line);
 }
 .status .st-save.dirty { color: var(--current); }
-.st-sync { display: inline-flex; align-items: center; justify-content: center; padding: var(--s1); border: 0; border-radius: var(--r); background: transparent; color: var(--text-2); cursor: pointer; }
-.st-sync:hover { background: var(--hover); color: var(--text); }
-.st-sync svg.icon { width: var(--icon-sm); height: var(--icon-sm); }
-.st-sync.sync-off { color: var(--text-3); }
-.st-sync.loader svg.icon { animation: spin 1s linear infinite; }
-@keyframes spin { to { transform: rotate(360deg); } }
 
 /* ---------- 좁은 화면: 양쪽 칸을 겹쳐 띄운다(--narrow 와 같은 값) ---------- */
 @media (max-width: 760px) {

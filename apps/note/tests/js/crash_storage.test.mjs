@@ -44,8 +44,8 @@ const { kvSet, kvDel, addSnapshot, IdbVault } = await import(web("storage.js"));
 const { commitWrite } = await import(web("idb-commit.js"));
 
 for (const [name, start] of [
-  ["kvSet", () => kvSet("sync", "k", "새 값")],
-  ["kvDel", () => kvDel("sync", "k")],
+  ["kvSet", () => kvSet("kv", "k", "새 값")],
+  ["kvDel", () => kvDel("kv", "k")],
   ["addSnapshot", () => addSnapshot("v", "a.md", "새 글", true)],
 ]) for (const mode of ["abort", "error", "complete"]) test(`${name}: 요청 성공 뒤 ${mode}`, async () => {
   meta.data = new Map([["k", "옛 값"]]); meta.writes = [];
@@ -107,15 +107,4 @@ test("IDB 동시 쓰기: 앞 abort 후 다음 저장은 성공하고 부모 폴�
   assert.equal(await reopened.readText("parent/b.md"), "성공"); assert.ok(await reopened.exists("parent"));
 });
 
-const { SyncClient } = await import(web("sync.js"));
-const { MemoryVault } = await import(web("vaultfs.js"));
-test("동기화 상태 확정 실패는 sync 성공으로 반환하지 않고 다시 저장한다", async () => {
-  let fail = true, saves = 0;
-  const { createVaultHeader } = await import(web("vaultcrypto.js"));
-  const { header, keys } = await createVaultHeader("합성 암호", { name: "scrypt", N: 16, r: 1, p: 1 });
-  const c = new SyncClient({ vault: new MemoryVault(), header, api: { call: async () => ({ json: { entries: [], cursor: 1 } }) }, keys, saveState: async () => { saves++; if (fail) throw new Error("상태 커밋 실패"); } });
-  await assert.rejects(c.sync(), /상태 커밋 실패/); assert.equal(c.running, false); assert.equal(c._fullAt, 0);
-  c._dirty = true; await assert.rejects(c._saveDirty()); assert.equal(c._dirty, true);
-  fail = false; await c.sync(); await c._saveDirty(); assert.equal(c._dirty, false); assert.ok(saves >= 3);
-});
 await run();

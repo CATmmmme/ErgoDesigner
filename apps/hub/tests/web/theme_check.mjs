@@ -301,7 +301,7 @@ try {
     await open();
     await ev("import('/js/settings.js').then((m) => m.openSettings('io')), true");
     await waitFor("document.querySelector('.set-win')", 4000); await sleep(400);
-    for (const [key, label] of [["io", "내보내기·가져오기"], ["location", "저장 위치"], ["update", "업데이트"], ["window", "창·알림"], ["clock", "시계"], ["tags", "태그"], ["sync", "할 일 동기화"]]) {
+    for (const [key, label] of [["io", "내보내기·가져오기"], ["location", "저장 위치"], ["update", "업데이트"], ["window", "창·알림"], ["clock", "시계"], ["tags", "태그"]]) {
       await clickText(".set-nav-i", label); await sleep(500);
       await look(mode, `settings-${key}`, theme);
     }

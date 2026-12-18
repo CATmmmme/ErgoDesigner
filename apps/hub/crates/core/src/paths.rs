@@ -25,7 +25,7 @@ use serde_json::Value;
 
 use crate::owner;
 
-/// 허브 자료 폴더 이름(`%APPDATA%`·`%LOCALAPPDATA%` 아래, 안드로이드는 앱 자료 폴더 아래). R0688 — 옛 `DrawBOM`
+/// 허브 자료 폴더 이름(`%APPDATA%`·`%LOCALAPPDATA%` 아래). R0688 — 옛 `DrawBOM`
 pub const APP_DIR_NAME: &str = "ErgoHub";
 /// DrawBOM 의 자료 폴더 이름 — 첫 실행에 한 번 복사해 올 때만 본다(`migrate::split`)
 pub const DRAWBOM_DIR_NAME: &str = "DrawBOM";
@@ -45,6 +45,8 @@ pub const DRAWBOM_PORTABLE_DATA: &str = "DrawBOM_data";
 
 /// 저장 위치 지정 파일 — 늘 기본 자리에 둔다(부트스트랩).
 pub const LOCATION_FILE: &str = "location.json";
+/// 옛 할 일 동기화(0.1.4 까지)가 자료 폴더(`data/todo`)에 남긴 폴더 표식 — 새 판은 읽지 않는다. 복사·설정 내보내기·가져오기에서만 건너뛴다(남아 있어도 오류 없음)
+pub const LEGACY_SYNC_FOLDER_MARK: &str = ".todo_sync_folder_id";
 /// 고른 폴더가 이 시간 안에 확인되지 않으면 없는 것으로 본다(오프라인 네트워크 경로에서 시작이 멈추지 않게).
 pub const LOCATION_TIMEOUT: Duration = Duration::from_secs(3);
 
@@ -68,32 +70,19 @@ fn home_dir() -> PathBuf {
     std::env::home_dir().unwrap_or_else(|| PathBuf::from("."))
 }
 
-/// 기기가 정해 주는 앱 전용 자료 폴더(데이터·로컬) — 안드로이드(Tauri 모바일)에는 `APPDATA`·`LOCALAPPDATA`·홈이 없어(`std::env::home_dir` 가 "." 가 된다) 앱이 시작 때 한 번 알려 준다(R0688).
-/// 환경변수가 있으면 환경변수가 이긴다(시험). 데스크톱은 부르지 않는다.
-static MOBILE_BASE: OnceLock<(PathBuf, PathBuf)> = OnceLock::new();
-
-/// 앱 전용 자료 폴더를 정한다(처음 한 번만 — 이미 정했으면 false). 사용자 자리를 읽기 **전에** 부른다
-pub fn set_mobile_base(data: PathBuf, local: PathBuf) -> bool {
-    MOBILE_BASE.set((data, local)).is_ok()
+/// 기준 폴더 고르기 — 환경변수 > `home()`(홈 아래 자리)
+fn pick_base(env: Option<String>, home: impl FnOnce() -> PathBuf) -> PathBuf {
+    env.map_or_else(|| home(), PathBuf::from)
 }
 
-/// 기준 폴더 고르기 — 환경변수 > 기기가 알려 준 앱 전용 폴더 > `home()`(홈 아래 자리)
-fn pick_base(env: Option<String>, mobile: Option<&Path>, home: impl FnOnce() -> PathBuf) -> PathBuf {
-    match (env, mobile) {
-        (Some(base), _) => PathBuf::from(base),
-        (None, Some(m)) => m.to_path_buf(),
-        (None, None) => home(),
-    }
-}
-
-/// 기본 사용자 자리 `%APPDATA%\ErgoHub`(`APPDATA` 가 없으면 안드로이드는 앱 전용 자료 폴더, 그 밖은 `~/.config/ErgoHub`). 만들지 않는다.
+/// 기본 사용자 자리 `%APPDATA%\ErgoHub`(`APPDATA` 가 없으면 `~/.config/ErgoHub`). 만들지 않는다.
 /// 저장 위치 지정 파일(`location.json`)은 늘 여기에 둔다.
 pub fn default_root() -> PathBuf {
     data_base().join(APP_DIR_NAME)
 }
 
 fn data_base() -> PathBuf {
-    pick_base(env_nonempty("APPDATA"), MOBILE_BASE.get().map(|b| b.0.as_path()), || home_dir().join(".config"))
+    pick_base(env_nonempty("APPDATA"), || home_dir().join(".config"))
 }
 
 /// DrawBOM 의 기본 자리 `%APPDATA%\DrawBOM`(같은 기준 폴더 아래). **허브는 읽지도 쓰지도 않는다** — 첫 실행 복사(`migrate::split`)가 위치만 안다. 만들지 않는다.
@@ -113,7 +102,7 @@ pub fn drawbom_portable_root() -> PathBuf {
     portable_base().join(DRAWBOM_PORTABLE_DATA)
 }
 
-/// 이 PC 의 기록·캐시 자리 `%LOCALAPPDATA%\ErgoHub`(없으면 안드로이드는 앱 로컬 자료 폴더, 그 밖은 `~/.cache/ErgoHub`). 만들지 않는다.
+/// 이 PC 의 기록·캐시 자리 `%LOCALAPPDATA%\ErgoHub`(없으면 `~/.cache/ErgoHub`). 만들지 않는다.
 pub fn local_root() -> PathBuf {
     local_root_with(env_nonempty("LOCALAPPDATA"), || home_dir().join(".cache"))
 }
@@ -125,7 +114,7 @@ pub(crate) fn local_root_from(env: &dyn Fn(&str) -> Option<String>) -> PathBuf {
 }
 
 fn local_root_with(local_app_data: Option<String>, home_cache: impl FnOnce() -> PathBuf) -> PathBuf {
-    pick_base(local_app_data, MOBILE_BASE.get().map(|b| b.1.as_path()), home_cache).join(APP_DIR_NAME)
+    pick_base(local_app_data, home_cache).join(APP_DIR_NAME)
 }
 
 /// 실행 파일이 있는 폴더(알 수 없으면 ".").
@@ -670,10 +659,9 @@ mod tests {
     }
 
     #[test]
-    fn pick_base_order_env_then_mobile_then_home() {
-        assert_eq!(pick_base(Some("/가짜/환경".into()), Some(Path::new("/가짜/앱")), || home_dir().join(".config")), PathBuf::from("/가짜/환경"));
-        assert_eq!(pick_base(None, Some(Path::new("/가짜/앱")), || home_dir().join(".config")), PathBuf::from("/가짜/앱"));
-        assert_eq!(pick_base(None, None, || home_dir().join(".config")), home_dir().join(".config"));
+    fn pick_base_order_env_then_home() {
+        assert_eq!(pick_base(Some("/가짜/환경".into()), || home_dir().join(".config")), PathBuf::from("/가짜/환경"));
+        assert_eq!(pick_base(None, || home_dir().join(".config")), home_dir().join(".config"));
     }
 
     #[test]

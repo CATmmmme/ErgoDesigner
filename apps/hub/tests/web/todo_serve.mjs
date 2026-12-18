@@ -1,4 +1,4 @@
-// 할 일 화면 시험(todo·mobile·theme)이 같이 쓰는 규칙 서버 띄우기 — drawbom-core 예제 todo_serve 를 자식 프로세스로 띄워(한 줄 JSON 주고받기)
+// 할 일 화면 시험(todo·theme)이 같이 쓰는 규칙 서버 띄우기 — drawbom-core 예제 todo_serve 를 자식 프로세스로 띄워(한 줄 JSON 주고받기)
 // 임시 자료 폴더에서 돌리고, 화면의 가짜 `todo_call`(mock_todo.js)이 부르는 `/__rpc` 를 그 서버로 잇는 `route` 를 만든다. 임시 폴더·자식은 시험이 끝나면 지운다(R0650).
 import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync } from "node:fs";

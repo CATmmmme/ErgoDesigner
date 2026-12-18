@@ -295,18 +295,6 @@
       "type": "string",
       "oneOf": [
         {
-          "description": "Enables the allow_sync_server command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-allow-sync-server",
-          "markdownDescription": "Enables the allow_sync_server command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the allow_sync_server command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-allow-sync-server",
-          "markdownDescription": "Denies the allow_sync_server command without any pre-configured scope."
-        },
-        {
           "description": "Enables the app_color_set command without any pre-configured scope.",
           "type": "string",
           "const": "allow-app-color-set",
@@ -353,18 +341,6 @@
           "type": "string",
           "const": "deny-app-theme-set",
           "markdownDescription": "Denies the app_theme_set command without any pre-configured scope."
-        },
-        {
-          "description": "Enables the app_vault_dir command without any pre-configured scope.",
-          "type": "string",
-          "const": "allow-app-vault-dir",
-          "markdownDescription": "Enables the app_vault_dir command without any pre-configured scope."
-        },
-        {
-          "description": "Denies the app_vault_dir command without any pre-configured scope.",
-          "type": "string",
-          "const": "deny-app-vault-dir",
-          "markdownDescription": "Denies the app_vault_dir command without any pre-configured scope."
         },
         {
           "description": "Enables the html_view_token command without any pre-configured scope.",
@@ -463,10 +439,10 @@
           "markdownDescription": "Denies the vault_sync_file command without any pre-configured scope."
         },
         {
-          "description": "노트 화면의 볼트·동기화 서버 허용·.html 보기·앱 대표색·고지문 명령\n#### This default permission set includes:\n\n- `allow-allow-sync-server`\n- `allow-vault-list`\n- `allow-vault-read-texts`\n- `allow-vault-open-path`\n- `allow-vault-media-path`\n- `allow-vault-sync-file`\n- `allow-html-view-token`\n- `allow-app-notices`\n- `allow-app-vault-dir`\n- `allow-app-colors`\n- `allow-app-color-set`\n- `allow-app-theme-set`\n- `allow-open-files-take`\n- `allow-open-folder-allow`",
+          "description": "노트 화면의 볼트·.html 보기·앱 대표색·고지문 명령\n#### This default permission set includes:\n\n- `allow-vault-list`\n- `allow-vault-read-texts`\n- `allow-vault-open-path`\n- `allow-vault-media-path`\n- `allow-vault-sync-file`\n- `allow-html-view-token`\n- `allow-app-notices`\n- `allow-app-colors`\n- `allow-app-color-set`\n- `allow-app-theme-set`\n- `allow-open-files-take`\n- `allow-open-folder-allow`",
           "type": "string",
           "const": "default",
-          "markdownDescription": "노트 화면의 볼트·동기화 서버 허용·.html 보기·앱 대표색·고지문 명령\n#### This default permission set includes:\n\n- `allow-allow-sync-server`\n- `allow-vault-list`\n- `allow-vault-read-texts`\n- `allow-vault-open-path`\n- `allow-vault-media-path`\n- `allow-vault-sync-file`\n- `allow-html-view-token`\n- `allow-app-notices`\n- `allow-app-vault-dir`\n- `allow-app-colors`\n- `allow-app-color-set`\n- `allow-app-theme-set`\n- `allow-open-files-take`\n- `allow-open-folder-allow`"
+          "markdownDescription": "노트 화면의 볼트·.html 보기·앱 대표색·고지문 명령\n#### This default permission set includes:\n\n- `allow-vault-list`\n- `allow-vault-read-texts`\n- `allow-vault-open-path`\n- `allow-vault-media-path`\n- `allow-vault-sync-file`\n- `allow-html-view-token`\n- `allow-app-notices`\n- `allow-app-colors`\n- `allow-app-color-set`\n- `allow-app-theme-set`\n- `allow-open-files-take`\n- `allow-open-folder-allow`"
         }
       ]
     }

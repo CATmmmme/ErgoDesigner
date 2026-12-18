@@ -11,7 +11,7 @@
   const BOARD_MISSING = "파일이 없어졌습니다 — 다른 기기에서 지웠을 수 있어요. Ctrl+S 로 다시 저장할 수 있습니다";
 
   // ctx: { current(), boardUI(), frame(), fileIO(), questions(), busy: Map, invoke, say, toolOf, show, hold, release, paintHeader, flush, pending,
-  //        patch, arrange, paintSel, dim, settleJump, readOnly? }  — readOnly() 가 참이면 편집을 Rust 로 보내지 않고 자동 저장을 예약하지 않는다(폰 판). 읽기 함수는 늦게 정해지는 let/const 때문에 부를 때마다 값을 읽는다.
+  //        patch, arrange, paintSel, dim, settleJump }  — 읽기 함수는 늦게 정해지는 let/const 때문에 부를 때마다 값을 읽는다.
   function create(ctx) {
     const { invoke, say, toolOf, show, hold, release, paintHeader, flush, pending, patch, arrange, paintSel, dim, settleJump, busy } = ctx;
     const cur = ctx.current, ui = ctx.boardUI, frame = ctx.frame, fileIO = ctx.fileIO;
@@ -31,10 +31,6 @@
     if (id === undefined) {
       if (!cur()) return Promise.resolve(false);
       id = cur().id;
-    }
-    if (ctx.readOnly?.()) { // 폰 판(6단계, 설계서 16절)은 보기만 한다 — 편집·고정 어느 길이든 Rust 로 보내지 않는다(화면 막이 뒤의 둘째 겹)
-      if (ack && --ack.row.inflight === 0) ack.row.sent = ack.row.lastAck = null;
-      return Promise.resolve(false);
     }
     return enqueue(async () => {
       try {
@@ -103,7 +99,7 @@
     clearTimeout(boardAuto.timers.get(doc.id));
     boardAuto.timers.delete(doc.id);
     boardStatus();
-    if (!doc.dirty || !doc.path || boardAuto.stopped.has(doc.id) || ctx.readOnly?.()) return;
+    if (!doc.dirty || !doc.path || boardAuto.stopped.has(doc.id)) return;
     boardAuto.timers.set(doc.id, setTimeout(() => void boardSave(doc.id), BOARD_SAVE_MS));
   }
   // 예약이 온 때: 지금 판이면 입력 중인 글(확정 전)·질문 중일 때 미룬다 — 확정은 사용자 몫이라 포커스를 건드리지 않는다. 지금 판이 아니면(떠날 때 못 한 저장) 그대로 저장한다.
@@ -119,7 +115,6 @@
   }
   // 편집 대기열 뒤에 저장한다(앞선 편집이 Rust 에 닿은 뒤). 자동 저장은 지워진 파일을 되살리지 않는다(auto — Rust 가 missing_on_disk 로 거절).
   function boardWrite(id, doc) {
-    if (ctx.readOnly?.()) return Promise.resolve(false); // 폰 판(6단계)은 저장하지 않는다 — 어느 길(예약·떠나기·창 숨김)로 와도 파일을 안 쓴다
     hold(id);
     const job = enqueue(() => invoke("doc_save", { id, auto: true })).then(
       (summary) => {
@@ -150,7 +145,6 @@
   }
   // 떠나기(탭 전환·스위치·창 숨김·닫기·끝내기) 직전: 확정을 마친 판을 기다리지 않고 지금 저장한다. 깨끗해졌으면 true(멈춘 판·저장 자리 없는 판은 false).
   async function boardSaveNow(doc) {
-    if (ctx.readOnly?.()) return false;
     clearTimeout(boardAuto.timers.get(doc.id));
     boardAuto.timers.delete(doc.id);
     await boardAuto.saving.get(doc.id);
@@ -161,7 +155,7 @@
   // 확정한 뒤 지금 판이면 저장까지(away·switchTo·스위치·창 숨김·껍데기 끝내기). 확정을 못 했으면 false, 저장 실패는 알림만(떠나기는 막지 않는다 — 편집은 저널에 남는다).
   async function flushBoard() {
     if (!(await flush())) return false;
-    if (cur()?.board && cur().dirty && !ctx.readOnly?.()) await boardSaveNow(cur());
+    if (cur()?.board && cur().dirty) await boardSaveNow(cur());
     return true;
   }
   // 깨끗한 판을 보는 동안 파일이 바깥(다른 기기 동기화)에서 바뀌었는지 본다(설계서 4.3·7.2 둘째 줄). 다시 읽기는 Rust 가 저장 안 한 편집·잠금이 없을 때만 한다.
@@ -182,7 +176,7 @@
       boardStatus();
     }
   }
-  // 창을 숨기면(다른 앱·폰 화면 끔) 판을 바로 저장하고, 돌아오면 바깥 변경을 바로 본다(결함 찾기 1회차 1·9).
+  // 창을 숨기면(다른 앱 창으로 감) 판을 바로 저장하고, 돌아오면 바깥 변경을 바로 본다(결함 찾기 1회차 1·9).
   document.addEventListener("visibilitychange", () => {
     if (!cur()?.board) return;
     if (document.hidden) void flushBoard().catch((e) => say(String(e), true));

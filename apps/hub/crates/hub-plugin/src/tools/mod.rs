@@ -36,9 +36,6 @@ pub fn route(inv: Invoke) -> bool {
     if name.starts_with("todo_") {
         return todo::handler()(inv);
     }
-    if name.starts_with("todosync_") {
-        return crate::sync::handler()(inv); // 할 일 동기화(R0688)
-    }
     if name.starts_with("float_") {
         return float_route(inv);
     }
@@ -55,7 +52,6 @@ pub fn route(inv: Invoke) -> bool {
 }
 
 /// 떠 있는 창 명령(R0748) — 데스크톱에서 호스트가 떠 있는 창을 켰고 허브 자료가 준비됐을 때만 처리기로 보낸다. 아니면 이유를 적어 거절한다(안 올린 상태를 `State` 로 꺼내면 명령이 죽는다).
-#[cfg(desktop)]
 fn float_route(inv: Invoke) -> bool {
     use tauri::Manager;
     if inv.message.webview().try_state::<crate::float::FloatState>().is_some() {
@@ -65,14 +61,4 @@ fn float_route(inv: Invoke) -> bool {
     true
 }
 
-/// 안드로이드는 앱당 창이 하나라 떠 있는 창이 없다 — 화면이 오류 글을 상태 줄에 보인다
-#[cfg(mobile)]
-fn float_route(inv: Invoke) -> bool {
-    inv.resolver.reject(serde_json::Value::String(FLOAT_OFF_MSG.to_string()));
-    true
-}
-
-#[cfg(desktop)]
 const FLOAT_OFF_MSG: &str = "이 앱에서는 떠 있는 창을 쓸 수 없습니다(허브 자료를 열지 못했거나 떠 있는 창을 켜지 않은 앱)";
-#[cfg(mobile)]
-const FLOAT_OFF_MSG: &str = "안드로이드에서는 떠 있는 창을 쓸 수 없습니다";

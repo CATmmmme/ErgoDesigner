@@ -13,6 +13,3 @@ export const noteInvoke = (cmd, args, t = tauri()) => t.core.invoke(`plugin:note
 
 /** 단독판 실행 파일에만 있는 창·트레이 쪽 명령을 쓸 수 있는가(Tauri 안이고 탭이 아님) */
 export const hostAvailable = (w = globalThis) => !!tauri(w) && !embedded(w);
-
-/** 단독판 실행 파일의 명령 부르기 — `hostAvailable()` 일 때만 */
-export const hostInvoke = (cmd, args) => tauri().core.invoke(cmd, args);

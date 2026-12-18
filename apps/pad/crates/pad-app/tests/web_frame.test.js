@@ -162,17 +162,6 @@ test("문서 내보내기: 그림을 옮기지 못했다는 알림이 오면 성
   assert.equal(app.note().className, "error");
 });
 
-test("문서 내보내기: 폰 파일 앱 저장 창을 취소하면(`{cancelled:true}`) 성공 알림이 나오지 않는다", async () => {
-  const frame = fakeFrame();
-  const app = boot({ withFrame: frame, rpc: rpc({ dialog_pick: () => "/cache/pad-stage/1/계산서.md", doc_export: () => ({ cancelled: true }) }) });
-  await settle();
-  app.show({ ...docs["C:/a.odpad"] });
-  frame.hooks.exportDoc("d1", "md");
-  await settle();
-  assert.equal(app.cmds("doc_export").length, 1);
-  assert.doesNotMatch(app.note().textContent, /내보냈습니다|undefined/);
-});
-
 test("문서 내보내기: Rust 거절 글은 그대로 오류 줄에 나온다", async () => {
   const frame = fakeFrame();
   const refusal = "계산하지 않은 편집이 있습니다 — 먼저 계산(F9)한 뒤 내보내세요";

@@ -1,7 +1,7 @@
 //! 한 볼트(R0739, 사용자 2026-12-10) — 디자이너가 만드는 자료를 노트 볼트 하나(사용자가 고른 PC 폴더)에 모은다.
 //! 껍데기가 '현재 볼트'를 쥐고(설정 파일 `settings.json` 의 `vault_dir`) 시작할 때 각 탭에 내려 준다. 폴더 모양:
 //!   `<볼트>/패드/`            패드 문서(`.odpad`·`.odboard`·`.mdproj`·`*.assets/`) — 노트 나무에 보이는 보통 폴더. `ergo://pad/` 링크의 기준 폴더도 이것이다(`links::PadFolder` 의 볼트 기본값)
-//!   `<볼트>/.ergo/hub/`       허브 자료 폴더(`ERGOHUB_USER_DIR`) — 노트가 색인·검색·동기화·나무에서 `.ergo` 를 모두 뺀다
+//!   `<볼트>/.ergo/hub/`       허브 자료 폴더(`ERGOHUB_USER_DIR`) — 노트가 색인·검색·나무에서 `.ergo` 를 모두 뺀다
 //!   `<볼트>/.ergo/pad/`       패드 앱 자료(표 라이브러리 `library/`·서식 `templates/`·내 선정기 `mysel/`·교재 진도 `books_state.json`, `ergo_pad_plugin::Options::vault_pad`)
 //!   `<볼트>/.ergo/migrated.json`  옛 자리에서 복사한 기록(영역마다 한 번만)
 //! 기기에만 있는 것은 볼트에 넣지 않는다: 패드 팩·믿는 키·저널·디자이너 설정·업데이트 상태·테마.
@@ -11,7 +11,7 @@
 //! - **옛 자리는 지우지 않고 복사만**: 영역(허브·패드 자료·패드 문서)마다 한 번, 이미 볼트에 있는 파일은 덮지 않는다. 허브는 임시 폴더(`hub.copying`)에 다 복사한 뒤 이름을 바꿔 들이므로 도중에 끊겨도 반쪽이 안 남는다.
 //!   볼트가 없으면(처음) 옛 자리를 그대로 쓴다. 자료가 사라져 보이는 일이 없게.
 //! - 시험 인자 `--hub-data` 는 허브를, `--pad-data` 는 패드 자료를 볼트로 옮기지 않는다(진짜 자료·시험 자료 분리). `--vault-dir <폴더>` 는 저장값보다 앞선 시험용 볼트(저장·바꾸기 거절).
-//! - 노트가 연 PC 폴더 볼트를 `vault_report` 로 알리면 볼트가 아직 없을 때 그 폴더가 볼트가 된다(노트의 마지막 볼트를 그대로 올린다 — 동기화 등록이 따라온다). 다르면 설정 탭이 바꾸자고 권한다.
+//! - 노트가 연 PC 폴더 볼트를 `vault_report` 로 알리면 볼트가 아직 없을 때 그 폴더가 볼트가 된다(노트의 마지막 볼트를 그대로 올린다). 다르면 설정 탭이 바꾸자고 권한다.
 //!   허브 자료를 준비하지 못한 실행(DrawBOM 첫 복사 실패 등)에서는 정하지 않고 미룬다([`takes_note_folder`]).
 //! - OneDrive·네트워크 폴더는 막지 않고 경고만 한다.
 use crate::vault_record::{record_path, unix_now, write_record, RECORD_LOCK};
@@ -539,15 +539,6 @@ impl Vault {
     pub fn active_dir(&self) -> Option<PathBuf> {
         self.active.clone()
     }
-    /// 정해 둔 볼트 폴더가 시작 때 없었다(드라이브 끊김 등) — 이번 실행은 허브·패드가 옛 자리를 쓰고 있다. 디자이너 동기화(패드 영역)는 옛 자리를 서버와 견주지 않고 쉰다(R0739 4d 결함 찾기 R7)
-    pub fn is_missing(&self) -> bool {
-        self.missing
-    }
-    /// 이번 실행이 색 파일을 볼트의 `settings/app-colors.txt` 로 쓰나(R0743 색 환경 값이 볼트를 가리킴) — 동기화의 `settings/` 영역이 색 파일도 맞출지 정한다(R0746 나5)
-    pub fn colors_in_vault(&self) -> bool {
-        let Some(dir) = self.active.as_deref() else { return false };
-        self.colors_on && std::env::var_os(ergo_common::app_colors::DIR_ENV).is_some_and(|e| same_path(Path::new(&e), &vault_settings::dir_of(dir)))
-    }
     /// 노트·패드 탭이 설정을 이번 실행에서 처음 볼트로 복사했다 — 알림에 같이 적는다
     pub fn note_area(&self, name: &'static str, files: u64) {
         self.areas.lock().unwrap_or_else(|e| e.into_inner()).push(area(name, Path::new("localStorage"), "copied", files));
@@ -588,11 +579,6 @@ impl Vault {
     /// 노트가 알린 현재 볼트 또는 쓰는·대기 볼트 중 있는 폴더(대기 볼트가 먼저 — 방금 고른 것)
     fn current(&self) -> Option<PathBuf> {
         self.saved().or_else(|| self.active.clone()).filter(|p| p.is_dir())
-    }
-
-    /// 이 폴더가 디자이너의 한 볼트인가 — 노트 동기화(`sync_link`)가 한 볼트 하나만 `note/` 영역에 올리게 거른다(R0739 4c)
-    pub fn is_current(&self, p: &Path) -> bool {
-        self.current().is_some_and(|c| same_path(&c, p))
     }
 }
 
@@ -805,7 +791,7 @@ mod tests {
         let (vault, hub, roaming, local, docs) = (b.join("볼트"), b.join("ErgoHub"), b.join("roam"), b.join("local"), b.join("패드옛"));
         fs::create_dir_all(vault.join(ERGO_DIR)).unwrap();
         w(&hub.join("data/todo/a.json"), "할일A");
-        w(&hub.join("data/todo/.sync-mark"), "표지");
+        w(&hub.join("data/todo/.mark"), "표지");
         w(&hub.join("settings/s.json"), "설정");
         w(&hub.join("location.json"), "자리");
         w(&hub.join(".drawbom_owner.json"), "소유");
@@ -850,7 +836,7 @@ mod tests {
         assert_eq!(r(&e.join("settings/app-colors.txt")), "# ergo app colors v1\nlauncher.theme=light\nhub=#ff5c8a\n", "색 파일은 그대로 복사");
         assert!(f.roots.colors.as_ref().unwrap().is_file(), "옛 색 파일은 그대로");
         assert_eq!(r(&e.join("hub/data/todo/a.json")), "할일A");
-        assert_eq!(r(&e.join("hub/data/todo/.sync-mark")), "표지", "할 일 동기화 표지는 따라가야 한다");
+        assert_eq!(r(&e.join("hub/data/todo/.mark")), "표지", "할 일 폴더의 숨은 표지 파일도 다른 파일처럼 따라가야 한다");
         assert_eq!(r(&e.join("hub/settings/s.json")), "설정");
         for gone in ["hub/location.json", "hub/.drawbom_owner.json", "hub/webview", "hub/feedback_outbox", "hub/data/x.lock", "hub/data/x.tmp"] {
             assert!(!e.join(gone).exists(), "{gone} 은 옮기지 않는다");

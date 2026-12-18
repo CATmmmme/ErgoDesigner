@@ -1,6 +1,6 @@
 [package]
 name = "ergo-designer"
-version = "0.1.4"
+version = "0.1.5"
 description = "ErgoDesigner 껍데기 — 창 하나에 탭마다 웹뷰(탭 방식 A)"
 edition = "2021"
 publish = false
@@ -9,14 +9,9 @@ publish = false
 name = "ergo-designer"
 path = "src/main.rs"
 
-# 안드로이드(Tauri 모바일)는 라이브러리(.so)로 불러 쓴다 — 진입점은 lib.rs 의 `run`(R0748 폰 시험판). 이름은 gen/android 가 `ergo_designer_lib` 로 읽는다. 데스크톱 실행 파일은 main.rs 그대로.
-[lib]
-name = "ergo_designer_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
-
 [dependencies]
 # unstable = Window::add_child(탭마다 웹뷰). custom-protocol = web/ 를 exe 안에 넣음. tray-icon = 트레이(src/tray.rs). protocol-asset = 노트의 큰 영상 읽기(노트 플러그인이 켜는 기능과 같게 적어 둔다 — 설정(assetProtocol)과 맞는지 빌드가 본다)
-tauri = { version = "=2.12.5", features = ["custom-protocol", "protocol-asset"] }
+tauri = { version = "=2.12.5", features = ["custom-protocol", "protocol-asset", "unstable", "tray-icon"] }
 # 노트 탭의 백엔드: apps/note 의 플러그인 crate(plugin:note). 이 저장소 안 경로다(R0738 — 옛 ErgoNote 저장소를 apps/note 로 합침).
 ergo-note-plugin = { path = "../apps/note/crates/ergo-note-plugin" }
 # 패드 탭의 백엔드: apps/pad 의 플러그인 crate(plugin:pad)
@@ -30,9 +25,10 @@ ergo-common = { path = "../orca-ui/crates/ergo-common" }
 # 아래 셋은 노트 플러그인(register)이 올리지만(패드 플러그인은 dialog 를 올리지 않고 노트 쪽 것을 쓴다), 앱 빌드(tauri-build)는 직접 의존한 crate 의 권한 이름만 찾아서 capabilities/tab-note.json 이 부를 수 있게 여기에도 적는다. fs 는 시험(--vault)이 범위도 더한다
 tauri-plugin-fs = "=2.7.1"
 tauri-plugin-dialog = "=2.8.3"
-tauri-plugin-http = "=2.8.3"
 # 허브 도구의 클립보드 읽기·쓰기(허브 플러그인이 쓰는 plugin:clipboard-manager 의 Rust 쪽) — 허브 단독판과 같은 판
 tauri-plugin-clipboard-manager = "=2.5.0"
+# 단일 실행 — 노트·허브와 같은 판
+tauri-plugin-single-instance = "=2.5.5"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # ergo:// 링크 글자 규칙(src/links.rs, R0726): 경로 조각의 UTF-8 퍼센트 부호화와 NFC. 둘 다 Cargo.lock 에 이미 있는 판(tauri·url 이 끌어옴)
@@ -50,18 +46,6 @@ zip = { version = "=9.2.2", default-features = false, features = ["deflate"] }
 [target.'cfg(target_os = "linux")'.dependencies]
 gtk = "0.18"
 webkit2gtk = "2.0"
-
-# 데스크톱 전용(R0748): tray-icon(트레이)·unstable(Window::add_child — 탭마다 웹뷰)·단일 실행은 안드로이드에 없다. 안드로이드는 한 웹뷰 안 iframe(src/phone.rs).
-[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
-tauri = { version = "=2.12.5", features = ["protocol-asset", "unstable", "tray-icon"] }
-tauri-plugin-single-instance = "=2.5.5" # 노트·허브와 같은 판
-
-# 안드로이드: 뜻 찾기 모델을 APK 자산(assets/)에서 읽는다(src/phone.rs) — JNI 로 AssetManager 를 얻어 ndk 로 연다
-[target.'cfg(target_os = "android")'.dependencies]
-ndk = "=0.9.0"
-ndk-context = "=0.1.1"
-ndk-sys = "=0.6.0"
-jni = "=0.21.1"
 
 [target.'cfg(windows)'.dependencies]
 # 윈도: 시험용 프로세스 메모리·시작 시각 재기(--bench) + 창 끌기(src/winctl.rs, 허브 windrag.rs 와 같은 호출). 락 파일에 이미 있는 0.61.2 의 기능만 켠다.

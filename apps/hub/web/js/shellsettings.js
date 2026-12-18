@@ -30,7 +30,7 @@ export function loadSettings() {
 }
 
 if (embedded) {
-  window.__ergoSettings = () => ({ ...hubSettings(D && { ...D, accent: accentNow() || D.accent, screen: screenColors() }, { ready: !!S.ready, mobile: !!S.info?.mobile }), notice });
+  window.__ergoSettings = () => ({ ...hubSettings(D && { ...D, accent: accentNow() || D.accent, screen: screenColors() }, { ready: !!S.ready }), notice });
   // 쓰기는 한 줄로 차례대로 — 두 줄을 빨리 바꿔도 앞의 쓰기가 끝난 뒤 다음이 코어 값을 다시 읽고 쓴다(결함 찾기 1회차 1)
   let chain = Promise.resolve();
   const apply = async (id, value) => {
@@ -42,7 +42,7 @@ if (embedded) {
     await loadSettings(); // 저장한 값을 코어에서 다시 읽어 알린다(거절된 값은 옛 값으로 돌아온다)
   };
   window.__ergoSetSetting = (id, value) => (chain = chain.then(() => apply(id, value), () => apply(id, value)));
-  // 대표색이 밖에서 바뀌어도(런처·다른 창) 설정 탭이 따라온다. 설정이 동기화로 바뀐 때도 다시 읽는다
+  // 대표색이 밖에서 바뀌어도(런처·다른 창) 설정 탭이 따라온다. 허브 설정이 밖에서 바뀐 때도 다시 읽는다
   window.addEventListener(CHANGED, changed);
   document.addEventListener("hub:settings-changed", () => { loadSettings(); });
   document.addEventListener("hub:settings-reread", () => { loadSettings(); }); // 허브 안 [가져오기] 뒤

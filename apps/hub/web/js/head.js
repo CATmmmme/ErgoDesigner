@@ -62,7 +62,7 @@ export function installFullscreenKey() {
 
 /** 최대화·전체화면 상태 → 화면 표식(둥근 틀 해제·단추 모양) */
 export async function syncWindow() {
-  if (S.info.mobile || embedded) return;   // 안드로이드: 창 하나가 화면 전체 · 탭 안: 창 틀은 껍데기 — 최대화·전체화면 표식이 없다
+  if (embedded) return;   // 탭 안: 창 틀은 껍데기 — 최대화·전체화면 표식이 없다
   const w = appWindow();
   let max = false, full = false;
   try { [max, full] = await Promise.all([w.isMaximized(), w.isFullscreen()]); } catch { /* 모르면 보통 창 */ }
@@ -78,8 +78,7 @@ function fit() {
   collapsible.forEach((c) => { c.el.hidden = false; });
   over.hidden = true;
   folded = [];
-  // 안드로이드는 창 단추(wc)가 없다 — 머리 줄 안쪽이 넘치는지로 본다(데스크톱은 그대로 창 단추의 오른쪽 끝)
-  const tooWide = wc ? () => wc.getBoundingClientRect().right > head.getBoundingClientRect().right - 7 : () => head.scrollWidth > head.clientWidth;
+  const tooWide = () => wc.getBoundingClientRect().right > head.getBoundingClientRect().right - 7; // 창 단추의 오른쪽 끝
   for (const c of collapsible) {
     if (!tooWide()) break;
     c.el.hidden = true;
@@ -125,14 +124,6 @@ export function buildHead() {
   maxBtn.title = "최대화";
   restoreIc.title = "이전 크기로";
 
-  if (i.mobile) {
-    // 폰·탭(R0688): 제목 · 버전 · 글자 크기 · 설정 — 도구 모음·화면 분할·전체화면·플로팅·창 단추는 만들지 않는다(창 하나 · 할 일 도구 하나 · 런처 없음)
-    collapsible = [{ el: ver, name: VERSION_NAME, run: versionBox }, { el: font, name: "글자 크기", run: fontMenu }, { el: settings, name: "설정…", run: openSettings }];
-    wc = null;
-    head = h("header", { class: "head" }, h("h1", { text: i.title }), h("span", { class: "grow keep" }), ver, font, settings, over);
-    new ResizeObserver(fit).observe(head);
-    return head;
-  }
   if (embedded) {
     // ErgoDesigner 의 허브 탭(R0746 나4): 머리 줄을 걷었다 — 글자 크기·도구 모음·화면 분할·설정은 칸 탭 줄 끝의 [⋯](`moreButton`)로 간다.
     // 창 틀(끌기·최소화·최대화·닫기·전체화면)은 껍데기가 맡고, 떠 있는 창(플로팅)은 단독판 몫이라 만들지 않는다. 제목·버전 단추도 없다(R0746 가1).
@@ -164,7 +155,7 @@ window.__ergoRun = (id) => {
 
 /** 작업 공간이 바뀌었을 때 — 화면 분할 단추 표시 */
 export function syncHead() {
-  if (!splitBtn) return;   // 안드로이드 머리 줄에는 화면 분할 단추가 없다
+  if (!splitBtn) return;   // 탭 안에는 머리 줄(화면 분할 단추)이 없다
   splitBtn.classList.toggle("on", S.view.ws.split.on);
 }
 

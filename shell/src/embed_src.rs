@@ -26,7 +26,7 @@ fn mtime_ns(t: SystemTime) -> u128 {
 pub const PAD_FOLDER_UNSET: &str = "패드 폴더 설정 뒤에 쓸 수 있어요";
 pub const PAD_FOLDER_MISSING: &str = "패드 폴더를 찾을 수 없어요(설정에서 다시 고르세요)";
 
-/// 유닉스 초 → YYYY-MM-DD (그레고리력, 1970 이후). 데스크톱 찾기(`search`)와 폰 찾기(`phone_search`)가 같이 쓴다.
+/// 유닉스 초 → YYYY-MM-DD (그레고리력, 1970 이후). 찾기(`search`)가 쓴다.
 pub fn day(unix: i64) -> String {
     if unix <= 0 {
         return String::new();
@@ -109,6 +109,7 @@ fn strip_front_matter(s: &str) -> &str {
 }
 
 /// 노트 파일 하나의 글(앞머리 뗌). 한 번에 `NOTE_MAX_BYTES` 까지만 읽고 UTF-8 이 깨져도 읽는다.
+#[cfg(test)] // 앱은 `read_note_at` 만 부른다
 pub fn read_note(path: &Path) -> Option<String> {
     read_note_at(path).map(|(t, _)| t)
 }

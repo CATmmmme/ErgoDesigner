@@ -99,12 +99,12 @@ try {
   await sleep(450);
   check("들어온 뒤 속성이 걷힌다", await ev(`!document.querySelector(".side").dataset.motion`));
 
-  // 7) 상태줄 칸을 다시 짓지 않는다
-  const same = await ev(`(() => { const O = window.__odyssey; const b = document.querySelector(".status .st-sync"); O.updateStatus(); O.updateStatus(); return b === document.querySelector(".status .st-sync") && b.isConnected; })()`);
-  check("updateStatus 를 거듭 불러도 동기화 단추를 새로 만들지 않는다", same);
+  // 7) 상태줄에 동기화 단추가 없다(걷음) — updateStatus 를 거듭 불러도 상태줄이 그대로다
+  const same = await ev(`(() => { const O = window.__odyssey; O.updateStatus(); O.updateStatus(); return !document.querySelector(".status .st-sync") && !!document.querySelector(".status"); })()`);
+  check("updateStatus 를 거듭 불러도 상태줄이 그대로이고 동기화 단추가 없다", same);
 
-  // 8) 단추 눌림: 공용 :active 가 켜져 있다(앱 규칙이 덮지 않는 단추)
-  check("단추에 눌림 전이(transform)가 걸려 있다", await ev(`/transform/.test(getComputedStyle(document.querySelector(".st-sync")).transitionProperty) || /transform/.test(getComputedStyle(document.querySelector("button:not(.st-sync)")).transitionProperty)`));
+  // 8) 단추 눌림: 공용 :active 가 켜져 있다
+  check("단추에 눌림 전이(transform)가 걸려 있다", await ev(`/transform/.test(getComputedStyle(document.querySelector("button")).transitionProperty)`));
   await shot("final-1200.png");
 } catch (e) {
   fail++; console.log("not ok - 예외: " + (e && e.stack || e)); console.log(cdp.edgeLog().slice(-600));

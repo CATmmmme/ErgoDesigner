@@ -1,52 +1,11 @@
 //! ergo-note-core 의 wasm-bindgen 얇은 껍데기. 논리는 모두 core 에 있고, 여기는 JS 값 ↔ Rust 값 바꿈만 한다.
-//! JS 쪽 이름·내보내기 꼴은 `web/js/{scrypt,diff,merge3}.js` 가 옛 판 그대로 지킨다(이 파일의 함수는 그 안에서만 부른다).
-
-#[cfg(target_arch = "wasm32")]
-mod zeroing_alloc;
-
-/// 방금 끝난 비밀 다루는 호출이 스택에 남긴 값을 덮는다(WASM 에서만 — 할당기가 못 지우는 칸)
-fn wipe_stack() {
-    #[cfg(target_arch = "wasm32")]
-    zeroing_alloc::wipe_stack();
-}
+//! JS 쪽 이름·내보내기 꼴은 `web/js/{diff,merge3}.js` 가 옛 판 그대로 지킨다(이 파일의 함수는 그 안에서만 부른다).
 
 use ergo_note_core as core;
 use wasm_bindgen::prelude::*;
 
 fn err(e: core::CoreError) -> JsError {
     JsError::new(&e.0)
-}
-
-// ---------- scrypt ----------
-
-#[wasm_bindgen]
-pub fn sha256(data: &[u8]) -> Vec<u8> {
-    let out = core::scrypt::sha256(data).to_vec();
-    wipe_stack();
-    out
-}
-
-#[wasm_bindgen]
-pub fn hmac_sha256(key: &[u8], data: &[u8]) -> Vec<u8> {
-    let out = core::scrypt::hmac_sha256(key, data).to_vec();
-    wipe_stack();
-    out
-}
-
-/// 인자는 JS 숫자 그대로 받아 core 가 옛 판처럼 다룬다(32비트로 접히지 않고 범위 밖은 거절 — JS 쪽이 RangeError 로 바꾼다)
-#[wasm_bindgen]
-pub fn pbkdf2_sha256(password: &[u8], salt: &[u8], iterations: f64, dk_len: f64) -> Result<Vec<u8>, JsError> {
-    let out = core::scrypt::pbkdf2_sha256_checked(password, salt, iterations, dk_len).map_err(err);
-    wipe_stack();
-    out
-}
-
-/// 인자는 JS 숫자 그대로 받아 core 가 옛 판과 같은 검사를 한다
-#[wasm_bindgen]
-pub fn scrypt(password: &[u8], salt: &[u8], n: f64, r: f64, p: f64, dk_len: f64) -> Result<Vec<u8>, JsError> {
-    let out = core::scrypt::scrypt(password, salt, n, r, p, dk_len).map_err(err);
-    wipe_stack();
-    out
 }
 
 // ---------- diff ----------

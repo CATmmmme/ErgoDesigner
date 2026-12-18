@@ -25,7 +25,7 @@
 
   /**
    * host: 카드를 넣을 요소(빈 곳에 보일 때만 hidden 이 풀린다).
-   * ctx: { document, invoke(cmd,args) → Promise, newBoard(), phone()?, open(), book(), say(text, level) } — phone() 이 참이면 [새 판]을 숨긴다
+   * ctx: { document, invoke(cmd,args) → Promise, newBoard(), open(), book(), say(text, level) }
    * 돌려주는 sync(on) 은 '지금 빈 화면인가'가 바뀔 때마다(paintHeader) 부른다 — 켜질 때마다 최근 목록을 새로 읽는다(늦게 온 옛 답은 버린다).
    */
   function create(ctx, host) {
@@ -85,9 +85,6 @@
       note.textContent = docs.length ? (boards.length > docs.length || r.total > all.length ? `최근 ${docs.length}개만 보여요 — 나머지는 [열기…] 로.` : "") : NONE_MSG;
     }
     function sync(on, now) {
-      const phone = typeof ctx.phone === "function" && ctx.phone() === true;
-      newBtn.hidden = phone; // 폰은 판을 만들지 않는다(보기만) — [새 판]을 숨긴다
-      card.setAttribute("data-phone", String(phone)); // 폰은 누를 곳을 44px 이상으로(emptystart.css)
       const was = visible;
       visible = !!on;
       host.hidden = !visible;

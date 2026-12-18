@@ -49,7 +49,6 @@ pub async fn export(app: &AppHandle, options: &Options, mut snapshot: Value, pat
         .title("PDF 내보내기")
         .visible(false)
         .initialization_script(format!("window.__PAD_PRINT__ = {snapshot};"));
-    #[cfg(desktop)]
     {
         builder = builder.skip_taskbar(true).focused(false); // 모바일 창 빌더에는 없다(PDF 인쇄 창은 데스크톱 몫)
     }

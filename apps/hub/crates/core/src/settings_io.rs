@@ -308,9 +308,9 @@ fn section_values(data: &Value, name: &str) -> Value {
     Value::Object(sec)
 }
 
-/// 할 일 동기화 폴더 표식(R0688) — 이 PC·이 폴더의 연결에 묶인 것이라 설정과 함께 내보내지도 가져와 쓰지도 않는다(가져온 PC 가 남의 표식을 받으면 폴더 대조가 어긋난다)
+/// 옛 할 일 동기화(0.1.4 까지)의 폴더 표식 — 새 판은 읽지 않으므로 설정과 함께 내보내지도 가져와 쓰지도 않는다
 fn is_sync_mark(rel_or_name: &str) -> bool {
-    rel_or_name.rsplit(['/', '\\']).next() == Some(crate::todosync::state::FOLDER_MARK)
+    rel_or_name.rsplit(['/', '\\']).next() == Some(crate::paths::LEGACY_SYNC_FOLDER_MARK)
 }
 
 /// 폴더 `rel_dir` 아래 파일들(사용자 자리 기준 rel, `/` 구분, 정렬). 없으면 [].

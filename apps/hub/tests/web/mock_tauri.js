@@ -11,11 +11,9 @@
     { key: "bom_check", cat: "BOM", name: "BOM 검사", desc: "BOM검사", icon: "대" },
   ];
   const q = new URLSearchParams(location.search);
-  const mobile = q.has("mobile");   // 안드로이드 실행 흉내(R0688) — 진짜는 Rust `cfg(mobile)`: 도구가 할 일 하나, 시작 때 열린 탭 없음
   const meta = (tool, num) => ({ tool, num, label: "", hide_paren: false, color: null, pinned: false });
   const id = (tool, n) => (n <= 1 ? tool : `${tool}#${n}`);
   let ws = { version: 1, split: { on: false, ratio: 0.5 }, panes: { left: ["shortcuts"], right: [] }, active: { left: "shortcuts", right: null }, focus: "left", instances: { shortcuts: meta("shortcuts", 1) } };
-  if (mobile) ws = { version: 1, split: { on: false, ratio: 0.5 }, panes: { left: [], right: [] }, active: { left: null, right: null }, focus: "left", instances: {} };
   if (q.has("teal")) ws.instances.shortcuts.color = "teal";   // 저장돼 있던 색 라벨(첫 그림부터 점이 그려져야 함)
   let presets = [];
   const ui = { font_scale: 1, toolbox_pinned: false, splits: {}, columns: {} };
@@ -53,7 +51,7 @@
   const at = (list, index, v) => { const j = index == null ? list.length : Math.max(0, Math.min(list.length, index)); list.splice(j, 0, v); };
   const handlers = {
     float_tab_list: () => [],   // 시작 때 부르는 '열린 새 창 목록' — 떠 있는 창 모의(mock_float.js)가 없으면 빈 목록
-    app_info: () => ({ app: "DrawBOM", pack: "ErgoHub", title: "ErgoHub", subtitle: "업무 종합 도구", version: "2.0.0", portable: q.has("portable"), tools: mobile ? TOOLS.filter((t) => t.key === "todo") : TOOLS, mobile, view: view(), ws_from: "new", font_scale: ui.font_scale, toolbox_pinned: ui.toolbox_pinned, mem: { splits: ui.splits, columns: ui.columns }, notices: q.has("notice") ? [{ title: "알림", level: "ok", text: "새 판 2.0.0 으로 바뀌었습니다." }] : [] }),
+    app_info: () => ({ app: "DrawBOM", pack: "ErgoHub", title: "ErgoHub", subtitle: "업무 종합 도구", version: "2.0.0", portable: q.has("portable"), tools: TOOLS, view: view(), ws_from: "new", font_scale: ui.font_scale, toolbox_pinned: ui.toolbox_pinned, mem: { splits: ui.splits, columns: ui.columns }, notices: q.has("notice") ? [{ title: "알림", level: "ok", text: "새 판 2.0.0 으로 바뀌었습니다." }] : [] }),
     ws_open: ({ tool, side, index }) => {
       if (side === "right" && !ws.split.on) side = "left";
       side = side || ws.focus;

@@ -1,4 +1,4 @@
-// 브라우저 저장소: 볼트 목록·키·동기화 상태·스냅샷(IndexedDB, 설치형 앱도 씀), 브라우저 저장소 볼트 어댑터(IdbVault).
+// 브라우저 저장소: 볼트 목록·스냅샷(IndexedDB, 설치형 앱도 씀), 브라우저 저장소 볼트 어댑터(IdbVault).
 import { MemoryVault, parentOf } from "./vaultfs.js";
 import { commitWrite } from "./idb-commit.js";
 
@@ -15,7 +15,7 @@ export function metaDb() {
     const r = indexedDB.open(META_DB, META_VER);
     r.onupgradeneeded = () => {
       const db = r.result;
-      for (const s of ["vaults", "keys", "sync", "kv"]) if (!db.objectStoreNames.contains(s)) db.createObjectStore(s);
+      for (const s of ["vaults", "kv"]) if (!db.objectStoreNames.contains(s)) db.createObjectStore(s);
       if (!db.objectStoreNames.contains("snapshots")) {
         const st = db.createObjectStore("snapshots", { autoIncrement: true });
         st.createIndex("vaultPath", ["vault", "path"]);

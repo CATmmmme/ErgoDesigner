@@ -201,8 +201,8 @@ fn regression_new_doc_units_system_is_si() -> TestResult {
     Ok(())
 }
 
-/// 보드 1단계(보드 설계서 4.3·7.2 둘째 줄): 열린 판의 '바쁨'과 바깥 변경 다시 읽기.
-/// 깨끗한 판은 동기화가 받을 수 있고(바쁘지 않음), 화면이 `board_check` 로 바뀐 파일을 다시 읽는다. 저장 안 한 편집이 있으면 바쁨·다시 읽지 않음.
+/// 보드 1단계(보드 설계서 4.3·7.2 둘째 줄): 열린 판의 바깥 변경 다시 읽기.
+/// 화면이 `board_check` 로 바뀐 파일을 다시 읽는다. 저장 안 한 편집이 있으면 바쁨·다시 읽지 않음.
 #[test]
 fn board_busy_and_reload() -> TestResult {
     use serde_json::json;
@@ -214,13 +214,11 @@ fn board_busy_and_reload() -> TestResult {
     let id = id_of(&s)?;
     assert_eq!(docs.board_check(&id)?["state"], "other", "경로 없는 판은 살필 파일이 없다");
     docs.save_as(&id, &p)?;
-    assert!(!docs.is_busy_path(&p), "깨끗한 열린 판은 바쁘지 않다");
     assert_eq!(docs.board_check(&id)?["state"], "same");
     assert_eq!(docs.summary_of(&id)?["trust"]["trusted"], true, "앱이 만든 새 판은 앱 신뢰");
 
     let u = docs.apply(&id, &json!({"op": "add_card", "kind": "memo", "x": 0, "y": 0, "width": 260, "height": 160}))?;
     assert_eq!(u["board"]["nodes"].as_array().map(Vec::len), Some(1), "보드가 바뀐 갱신은 board 를 싣는다");
-    assert!(docs.is_busy_path(&p), "저장 안 한 편집이 있는 판은 바쁘다");
     let u = docs.apply(&id, &json!({"op": "set_units_system", "system": "USCS"}))?;
     assert!(u.get("board").is_none(), "보드가 그대로인 갱신은 board 를 싣지 않는다");
 
@@ -239,7 +237,6 @@ fn board_busy_and_reload() -> TestResult {
     let e = docs.save(&id).err().ok_or("바깥 변경을 묻지 않고 덮어씀")?;
     assert!(e.starts_with("changed_on_disk"), "{e}");
     docs.save_force(&id)?;
-    assert!(!docs.is_busy_path(&p));
 
     // 깨끗해진 뒤 다시 바깥 변경 → 다시 읽기
     other.apply(&o, &json!({"op": "remove_card", "card": "c1"}))?;
@@ -274,7 +271,6 @@ fn board_busy_and_reload() -> TestResult {
     pad_file::write(&a, &doc)?;
     let mut docs2 = Docs::default();
     let a_id = id_of(&docs2.open(&a)?)?;
-    assert!(docs2.is_busy_path(&a), "열린 계산서는 바쁘다");
     assert_eq!(docs2.board_check(&a_id)?["state"], "other");
     Ok(())
 }

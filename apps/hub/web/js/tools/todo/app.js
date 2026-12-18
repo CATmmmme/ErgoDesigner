@@ -1,7 +1,6 @@
 // 할 일 관리 — 화면 틀(컨트롤러). 규칙·자료는 모두 Rust(`todo_call`)에 있고, 여기는 페이지 전환·머리 줄·되돌리기·2초 점검·저장 시점만 맡는다.
 // 원본 ui/tabs/todo.py 의 TodoTab(`_build`·`show`·`refresh`·`reload`·`poll`·`undo`·`redo`)에 해당. 시계(탭 안 여섯 자리·바탕화면)는 `clock.js`(R0707) — 머리 줄 [플로팅 ▾] 의 시계 항목은 W8(`float/menu.js`)이 바탕화면 시계를 켠다.
 import { h, modalOpen, typing, isImeKeyEvent } from "../../dom.js";
-import { S } from "../../state.js";
 import { openMenu, closeMenu, blockNativeContextMenu } from "../../menu.js";
 import { info } from "../../dialog.js";
 import { loadLabels } from "../../labels.js";
@@ -18,19 +17,14 @@ import { taskLabel } from "./task_menu.js";
 
 const PAGES = [["kanban", "칸반"], ["calendar", "달력"], ["schedule", "일정"], ["meeting", "회의"], ["memo", "메모"]];
 const MENU_PAGES = [["trash", "휴지통"], ["board", "보드 설정"]];   // 넓어도 머리 [⋯] 안에 둔다(원본 MENU_PAGES, 사용자 2026-11-05)
-/** 폰 폭(360px)에서 쓸 수 있는 보기 — 칸이 세로로 쌓인 목록(칸반의 폰 모양)과 휴지통. 달력·일정·회의·메모·보드 설정은 넓은 판·끌기가 필요해 못 가져왔다(설계도 10.7) */
-const MOBILE_PAGES = [["kanban", "목록"]];
-const MOBILE_MENU_PAGES = [["trash", "휴지통"]];
 const POLL_MS = 2000;                                              // 원본 POLL_SEC
 const SAVED_KEYS = ["page", "hide_done", "calendar_view", "meeting_band_open", "schedule_filter_open", "notes_project", "menu_hidden"];
 
 export async function buildTodo(parent, ctx) {
   blockNativeContextMenu();
-  const mobile = !!S.info.mobile;   // 안드로이드(폰·탭) — 위 PAGES 중 목록만, 끌기 대신 눌러서 편집·메뉴
-  const pageList = mobile ? MOBILE_PAGES : PAGES, menuPages = mobile ? MOBILE_MENU_PAGES : MENU_PAGES;
   const set = await ctx.section().catch(() => ({}));
   const app = {
-    ctx, set, mobile, st: null, hist: new History(), page: null, pages: {}, loading: false, disposed: false, busy: 0,
+    ctx, set, st: null, hist: new History(), page: null, pages: {}, loading: false, disposed: false, busy: 0,
     labels: await loadLabels("todo").catch(() => null),
   };
   const root = h("div", { class: "t-todo" });
@@ -82,7 +76,7 @@ export async function buildTodo(parent, ctx) {
   const pageBtns = {};
   const mkPage = ([key, label]) => (pageBtns[key] = h("button", { type: "button", class: "btn", text: label, "data-page": key, onclick: () => app.show(key) }));
   const moreBtn = h("button", { type: "button", class: "btn", text: "⋯", title: "휴지통 · 보드 설정", "aria-haspopup": "menu", onclick: (e) => {
-    openMenu(e.currentTarget, menuPages.map(([k, t]) => ({ text: t, mark: app.page === k, onClick: () => app.show(k) })));
+    openMenu(e.currentTarget, MENU_PAGES.map(([k, t]) => ({ text: t, mark: app.page === k, onClick: () => app.show(k) })));
   } });
   const newBtn = h("button", { type: "button", class: "btn pri", text: "+ 새 할 일", onclick: () => app.newTask() });
   const reportBtn = h("button", { type: "button", class: "btn", text: "업무 보고서", title: "그날 완료한 할 일을 모아 복사합니다", onclick: () => openReport(app) });
@@ -93,17 +87,17 @@ export async function buildTodo(parent, ctx) {
   } });
   const hideBtn = h("button", { type: "button", class: "btn ghost", text: "메뉴 숨기기", title: "Ctrl+H", onclick: () => app.setMenuHidden(true) });
   const head = h("div", { class: "td-head" },
-    h("div", { class: "td-pages", role: "tablist" }, ...pageList.map(mkPage), moreBtn),
+    h("div", { class: "td-pages", role: "tablist" }, ...PAGES.map(mkPage), moreBtn),
     h("div", { class: "td-grow" }),
-    h("div", { class: "td-acts" }, ...(mobile ? [newBtn, warnBtn] : [newBtn, reportBtn, warnBtn, helpBtn, hideBtn])));   // 폰: 업무 보고서(복사)·시계·도움말(윈도 화면 설명)·메뉴 숨기기(Ctrl+H) 없음
+    h("div", { class: "td-acts" }, newBtn, reportBtn, warnBtn, helpBtn, hideBtn));
   const peek = h("div", { class: "td-peek" }, h("button", { type: "button", class: "btn sm ghost", text: "메뉴 보이기", title: "Ctrl+H", onclick: () => app.setMenuHidden(false) }));
   const band = createBand(app);
   const body = h("div", { class: "td-body" });
   root.append(head, peek, band.el, body);
-  app.clock = await createClock(app, { head, peek, body });   // 탭 안 시계(R0707) — 폰은 null
+  app.clock = await createClock(app, { head, peek, body });   // 탭 안 시계(R0707)
 
-  // 동기화가 설정을 바꿨다(R0739 4b, 허브 탭 밖 껍데기가 보낸 `hub:settings-changed`) — 이 탭이 메모리에 쥔 설정·태그·시계를 새 값으로 바꾼다.
-  // 안 그러면 열려 있던 탭의 다음 저장(시계 `persist`·태그 목록 통째 저장)이 옛 값을 다시 써서 받은 값을 덮고 다른 기기로 퍼뜨린다.
+  // 껍데기가 설정을 바꿨다(허브 탭 밖 설정 탭이 보낸 `hub:settings-changed`) — 이 탭이 메모리에 쥔 설정·태그·시계를 새 값으로 바꾼다.
+  // 안 그러면 열려 있던 탭의 다음 저장(시계 `persist`·태그 목록 통째 저장)이 옛 값을 다시 써서 바뀐 값을 덮는다.
   const onSettingsChanged = async () => {
     if (app.disposed) return;
     const sec = await ctx.section().catch(() => null);
@@ -131,7 +125,7 @@ export async function buildTodo(parent, ctx) {
     const n = app.st?.warnings?.length || 0;
     warnBtn.hidden = !n; warnBtn.textContent = `경고 ${n}`; warnBtn.classList.toggle("on", !!n);
     for (const [k, b] of Object.entries(pageBtns)) { b.classList.toggle("on", k === app.page); b.setAttribute("aria-selected", String(k === app.page)); b.setAttribute("role", "tab"); }
-    moreBtn.classList.toggle("on", menuPages.some(([k]) => k === app.page));
+    moreBtn.classList.toggle("on", MENU_PAGES.some(([k]) => k === app.page));
   };
 
   // ───── 페이지 ─────
@@ -139,7 +133,7 @@ export async function buildTodo(parent, ctx) {
   /** 지금 페이지의 미뤄 둔 글을 저장 — 저장했거나 할 것이 없으면 true, 실패(false 를 줌·예외)하면 상태 줄에 알리고 false */
   const flushPage = async () => { try { return (await app.pages[app.page]?.flush?.()) !== false; } catch (e) { ctx.say(String(e), "error"); return false; } };
   app.show = async (key, save = true) => {
-    if (!factories[key] || (mobile && ![...pageList, ...menuPages].some(([k]) => k === key))) key = "kanban";
+    if (!factories[key]) key = "kanban";
     if (key !== app.page && app.pages[app.page]?.leave) { if ((await app.pages[app.page].leave()) === false) return false; }
     if (!app.pages[key]) { app.pages[key] = factories[key](app); app.pages[key].el.hidden = true; body.append(app.pages[key].el); }
     app.page = key;
@@ -168,7 +162,7 @@ export async function buildTodo(parent, ctx) {
   };
 
   app.labelOf = (tid, pos) => taskLabel(app, tid, pos);
-  app.gotoMeeting = async (mid) => { if (mobile) { ctx.say("회의 화면은 폰 판에 없습니다", "warn"); return; } if (await app.show("meeting")) await app.pages.meeting.open(mid); };
+  app.gotoMeeting = async (mid) => { if (await app.show("meeting")) await app.pages.meeting.open(mid); };
   app.gotoTask = async (tid) => { app.selected = tid; await app.show("kanban"); };
   app.newTask = (defaults = {}) => openTaskDialog(app, { defaults });
   app.editTask = (tid, opts = {}) => openTaskDialog(app, { tid, ...opts });
@@ -208,8 +202,8 @@ export async function buildTodo(parent, ctx) {
 
   // 시작: 저장한 페이지·메뉴 숨김을 되살린다
   ctx.setFold({ hidden: () => !!app.set.menu_hidden, set: (v) => app.setMenuHidden(v) });   // 탭 우클릭 [메뉴 숨기기]·Ctrl+H
-  app.setMenuHidden(mobile ? false : !!set.menu_hidden);   // 폰은 머리 줄을 접지 않는다(다시 펼 단추가 없다)
-  app.set.menu_hidden = mobile ? false : !!set.menu_hidden;
+  app.setMenuHidden(!!set.menu_hidden);
+  app.set.menu_hidden = !!set.menu_hidden;
   await app.show(factories[set.page] ? set.page : "kanban", false);
   return { dispose, editTask: app.editTask, openPlan: (kind, id) => openPlanItem(app, kind, id), showPage: (p) => app.show(p), page: (p) => app.pages[p] ?? null, setClockPos: (pos) => app.clock?.setPos(pos), clockPos: () => app.clock?.pos() ?? null };   // editTask = 알람 [열기] · openPlan·showPage = ErgoDesigner 링크(web/js/ergolink.js) · setClockPos = 바탕화면 시계 메뉴 [위치](web/js/float/main.js)
 }

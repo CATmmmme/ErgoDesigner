@@ -44,15 +44,6 @@ test("7: 비교 추이성·입력 순서와 무관한 정렬", async () => {
   assert.deepEqual(sorted([true, "2024-01-02", "z", 5, "2024-01-01", false]), [5, "2024-01-01", "2024-01-02", false, true, "z"]);
 });
 
-// ---------- 8. scrypt: RFC 7914 §6 N < 2^(16r) ----------
-test("8: r=1 이면 N=65536 거절, 기본 KDF·시험용 인자는 통과", async () => {
-  const { scrypt } = await import(web("scrypt.js"));
-  const { KDF } = await import(web("vaultcrypto.js"));
-  await assert.rejects(scrypt(new Uint8Array(1), new Uint8Array(16), 65536, 1, 1, 64), /N/u);
-  assert.ok(KDF.r >= 4 || KDF.N < 2 ** (16 * KDF.r), "기존 볼트 기본 인자는 조건을 만족");
-  assert.equal((await scrypt(new Uint8Array(1), new Uint8Array(16), 16, 1, 1, 64)).length, 64);
-});
-
 // ---------- 9. ctxmenu: 괄호 든 링크 주소 ----------
 test("9: 균형 잡힌 괄호 주소는 끝까지", async () => {
   const { linkAt } = await import(web("ctxmenu.js"));

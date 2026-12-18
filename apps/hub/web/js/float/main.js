@@ -37,7 +37,6 @@ function placeholder(id) {
 
 /** 탭 우클릭 메뉴 항목(원본 `float_menu`) — 새 창에 있으면 [새 창 앞으로 가져오기], 아니면 [새 창으로 열기] */
 export function floatTabItems(id) {
-  if (S.info.mobile) return [];   // 폰에는 떠 있는 창이 없다
   return floating.has(id) ? [{ text: MENU_FRONT, onClick: () => front(id) }] : [{ text: MENU_OPEN, onClick: () => openInWindow(id) }];
 }
 

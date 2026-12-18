@@ -122,7 +122,7 @@ def verify2(base: Path):
 
 # ---- R0743 설정을 볼트로 --------------------------------------------------------------------------------------------------
 SEED_NOTE = ["odyssey.card", "odyssey.rawEdit", "odyssey.exportPaper", "ergo.ink.tool"]
-SEED_PAD = ["odyssey.pad.card", "padWbDock", "odyssey.pad.explain"]  # 흰 목록 한 벌(settingsarea::PAD_KEYS)과 같게 — 껍데기 시험이 이 목록을 심는다
+SEED_PAD = ["odyssey.pad.card", "padWbDock", "odyssey.pad.explain"]  # 흰 목록 한 벌(vault_record::PAD_KEYS)과 같게 — 껍데기 시험이 이 목록을 심는다
 PC_SETTINGS = {"update_on_start": False, "update_dir": "/pc/업데이트", "update_skip": "9.9.9"}
 OLD_COLORS = "# ergo app colors v1\nlauncher.theme=light\nnote.theme=light\n"
 PC_TABS = {"window": {"x": 10, "y": 20, "w": 900, "h": 700, "maximized": False}, "tabs": {"open": ["note", "pad"], "active": "pad"}}

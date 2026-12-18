@@ -17,8 +17,3 @@ body[data-empty] #regions { display: none; }
 .es-note { margin: 8px 0 0; font-size: 0.9em; color: var(--text-muted); overflow-wrap: anywhere; }
 .es-note:empty { display: none; }
 .es-btn:focus-visible, .es-doc:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
-/* 폰(보기만, 보드 설계서 16절): 누를 곳 44px 이상·좁은 폭에서 안쪽 여백 줄임 */
-.es-card[data-phone="true"] { padding: 20px 16px; }
-.es-card[data-phone="true"] .es-btn { min-height: 44px; }
-.es-card[data-phone="true"] .es-doc { min-height: 44px; align-items: center; }
-#empty-start:has(.es-card[data-phone="true"]) { padding: 16px 12px; }

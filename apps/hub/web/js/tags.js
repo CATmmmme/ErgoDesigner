@@ -212,7 +212,7 @@ export function buildTagPage(parent, { scope = "shortcuts", scopePick = false, o
     fill();
   }
 
-  /** 동기화가 설정을 바꿨다(`hub:settings-changed`) — 열려 있는 목록을 새 값으로 바꾼다. 안 그러면 이 창의 다음 저장(목록 통째)이 옛 목록을 다시 써서 받은 태그를 덮는다.
+  /** 껍데기가 설정을 바꿨다(`hub:settings-changed`) — 열려 있는 목록을 새 값으로 바꾼다. 안 그러면 이 창의 다음 저장(목록 통째)이 옛 목록을 다시 써서 바뀐 태그를 덮는다.
    *  저장이 도는 중이면 끝난 뒤에 하고, 쓰다 만 칸의 글은 새 목록 위에 그대로 얹는다(`sync()` 와 같은 뜻 — 저장은 칸을 떠날 때) */
   async function reload() {
     if (!el.isConnected) { document.removeEventListener("hub:settings-changed", onSettings); return; }

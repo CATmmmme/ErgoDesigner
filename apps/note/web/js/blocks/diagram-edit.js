@@ -69,17 +69,10 @@ function drawInto(box, d) {
   return { svg, L, m };
 }
 
-// 열려 있는 겹창(종류 고르기 판·고치기 창) — 밖(안드로이드 뒤로 가기·노트 안 뒤로)이 이 창들을 모르고 노트를 바꾸면 고치기 창의 저장이 죽은 뷰로 가 글이 사라진다(R0748 결함 찾기 1회차).
+// 열려 있는 겹창(종류 고르기 판·고치기 창) — 밖(노트 안 뒤로 — Alt+←)이 이 창들을 모르고 노트를 바꾸면 고치기 창의 저장이 죽은 뷰로 가 글이 사라진다(R0748 결함 찾기 1회차).
 let livePick = null, liveEd = null;
 /** 겹창이 하나라도 열려 있나 */
 export const diagramOverlayOpen = () => !!(livePick || liveEd);
-/** 가장 위 겹창을 닫는다(고치기 창은 바뀐 글을 저장하고 닫힘). 닫았으면 true */
-export function closeDiagramOverlay() {
-  if (livePick) { livePick(); return true; }
-  if (liveEd) { liveEd(); return true; }
-  return false;
-}
-
 /** 종류 고르기 판(11종 썸네일). 고르면 종류 이름, 그만두면 null */
 export function pickDiagramKind() {
   return new Promise((resolve) => {
@@ -1009,7 +1002,7 @@ export function editDiagramFence(view, pos) {
   return openDiagramEditor({
     source: f.source,
     onSave: (text) => {
-      // 창이 열린 사이 문서가 바뀌었으면(동기화 등) 옮겨 둔 자리로만 찾는다 — 펜스가 지워졌거나 안 글이 바뀌었으면 쓰지 않는다
+      // 창이 열린 사이 문서가 바뀌었으면 옮겨 둔 자리로만 찾는다 — 펜스가 지워졌거나 안 글이 바뀌었으면 쓰지 않는다
       // 못 쓰면 조용히 버리지 않고 알린다(R0748 결함 찾기 1회차 — 창이 열린 채 노트가 바뀌어 편집기가 부서진 뒤의 저장이 흔적 없이 사라지던 것)
       // 알림은 앱(app.js)이 이 이벤트를 듣고 띄운다 — 이 모듈은 화면 부품(ui.js)을 끌어오지 않는다(node 시험이 이 아래 글만 떼어 돌린다)
       const lost = () => { try { document.dispatchEvent(new CustomEvent("diagram-save-lost")); } catch { /* 화면 밖(시험) */ } };

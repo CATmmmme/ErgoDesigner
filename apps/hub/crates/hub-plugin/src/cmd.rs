@@ -21,17 +21,6 @@ const FONT_STEP: f64 = 0.1;
 /// `ui` 섹션에 경계 비율·열 너비를 기억하는 키(원본 `widgets.SPLITS_KEY`·`COLUMNS_KEY`)
 const MEM_KINDS: [&str; 2] = ["splits", "columns"];
 
-/// 이 실행에서 열 수 있는 도구 — 안드로이드(폰·탭)는 **할 일 관리 하나**(R0688, 사용자 "폰·탭에 가져갈 허브 도구 = 할 일 관리만"), 데스크톱은 일곱.
-/// 나머지 여섯은 윈도 전용 기능(탐색기·엑셀 파일 고르기·AutoCAD)에 기대 안드로이드에서 못 돈다(설계도 10.4). `mobile` 을 인자로 받아 데스크톱 시험에서도 두 경우를 본다.
-pub fn tools_for(mobile: bool) -> Vec<&'static W::Tool> {
-    W::TOOLS.iter().filter(|t| !mobile || t.key == "todo").collect()
-}
-
-/// 틀이 쓰는 도구 키 — 작업 공간 정리·열기·프리셋 적용이 모두 이 목록 밖의 도구를 걸러낸다(안드로이드에서는 저장된 다른 도구 탭도 열지 않는다)
-fn tool_keys() -> Vec<String> {
-    tools_for(cfg!(mobile)).iter().map(|t| t.key.to_string()).collect()
-}
-
 pub struct AppState {
     pub portable: bool,
     inner: Mutex<Inner>,
@@ -69,7 +58,7 @@ impl AppState {
         let ui = data.get("ui").filter(|u| u.is_object()).cloned().unwrap_or_else(|| json!({}));
         // 쓰던 자료 확인은 설정을 읽기 전(첫 시작이 아닌지) 상태로 — 새 설치는 아래에서 바로 저장해, 다음 시작에 설정 파일이 있어도 기존 사용자로 읽히지 않게 한다
         let existing = existing_before_load;
-        let (ws, ws_from) = W::initial(&ui, &tool_keys(), existing);
+        let (ws, ws_from) = W::initial(&ui, &W::tool_keys(), existing);
         if ws_from == Source::New && !existing {
             let _ = settings::replace_in_section("ui", &json!({ W::WS_KEY: ws.to_value() }), None);
         }
@@ -78,7 +67,6 @@ impl AppState {
     }
 
     /// 설정 `ui` 섹션의 정수 값(창 자리·크기 읽기용)
-    #[cfg_attr(mobile, allow(dead_code))] // 창 자리 읽기 — 안드로이드는 쓰지 않는다
     pub fn ui_i64(&self, key: &str) -> Option<i64> {
         self.inner.lock().ok()?.ui.get(key).and_then(Value::as_i64)
     }
@@ -143,10 +131,7 @@ pub struct Info {
     subtitle: String,
     version: &'static str,
     portable: bool,
-    /// 안드로이드면 `todo` 하나(`tools_for`)
     tools: Vec<&'static W::Tool>,
-    /// 안드로이드(폰·탭) 실행인가 — 화면이 이것 하나로 모바일 모양(머리 줄·설정·할 일)을 고른다
-    mobile: bool,
     view: View,
     ws_from: Source,
     font_scale: f64,
@@ -179,8 +164,7 @@ pub fn app_info(app: AppHandle) -> Result<Info, String> {
         subtitle: profile.subtitle.clone(),
         version: env!("CARGO_PKG_VERSION"),
         portable: state.portable,
-        tools: tools_for(cfg!(mobile)),
-        mobile: cfg!(mobile),
+        tools: W::TOOLS.iter().collect(),
         view: view(&g),
         ws_from: g.ws_from,
         font_scale: clamp_font(g.ui.get("font_scale").and_then(Value::as_f64).unwrap_or(1.0)),
@@ -218,7 +202,7 @@ fn side_of(s: Option<&str>) -> Result<Option<Side>, String> {
 /// 도구 열기 — 칸 규칙은 도구 모음과 같다: 분할이 꺼져 있으면 오른쪽 → 왼쪽(원본 `toolbox_request`)
 #[tauri::command]
 pub fn ws_open(state: State<AppState>, tool: String, side: Option<String>, index: Option<i64>) -> Result<View, String> {
-    if !tool_keys().contains(&tool) {
+    if !W::tool_keys().contains(&tool) {
         return Err(format!("없는 도구입니다: {tool}"));
     }
     let side = side_of(side.as_deref())?;
@@ -265,7 +249,7 @@ pub fn ws_set_order(state: State<AppState>, side: String, order: Vec<String>) ->
 
 #[tauri::command]
 pub fn ws_reset_order(state: State<AppState>) -> Result<View, String> {
-    change(&state, |ws, _| Ok(Some(W::reset_order(ws, &tool_keys()))))
+    change(&state, |ws, _| Ok(Some(W::reset_order(ws, &W::tool_keys()))))
 }
 
 #[tauri::command]
@@ -323,7 +307,7 @@ pub fn preset_apply(state: State<AppState>, name: String) -> Result<View, String
     change(&state, |ws, presets| {
         let p = W::find_preset(presets, &name).ok_or_else(|| "그 이름의 프리셋이 없습니다".to_string())?;
         let keep: Vec<String> = ws.all_ids().into_iter().filter(|i| ws.is_pinned(i)).collect();
-        Ok(Some(W::apply_layout(ws, &p.layout, &tool_keys(), &keep)))
+        Ok(Some(W::apply_layout(ws, &p.layout, &W::tool_keys(), &keep)))
     })
 }
 
@@ -398,7 +382,7 @@ impl AppState {
         let mut g = self.inner.lock().map_err(|_| "상태 잠금 오류".to_string())?;
         let ui = settings::get_section("ui", None);
         if let Some(w) = ui.get(W::WS_KEY).filter(|w| w.is_object()) {
-            g.ws = W::norm_workspace(w, &tool_keys());
+            g.ws = W::norm_workspace(w, &W::tool_keys());
             if let Some(o) = g.ui.as_object_mut() {
                 o.insert(W::WS_KEY.to_string(), w.clone());
             }
@@ -418,15 +402,14 @@ impl AppState {
     }
 
     /// `float:ws` 일꾼으로 가는 길을 단다(한 번만) — `float::start_ws_emitter`
-    #[cfg(desktop)]
     pub(crate) fn set_ws_sender(&self, tx: std::sync::mpsc::Sender<Value>) -> bool {
         self.ws_tx.set(tx).is_ok()
     }
 }
 
 impl AppState {
-    /// 설정 파일의 `ui` 섹션을 다시 읽어 메모리 사본(`ui`·배치 프리셋)에 맞춘다 — 동기화가 다른 기기의 화면 설정을 파일에 써 넣은 뒤 부른다(사본이 낡은 채 남으면 다음 저장이 받은 값을 되돌린다).
-    /// 작업 공간(`ui.workspace`)은 이 PC 에만 두는 값이라 동기화가 건드리지 않으므로 그대로 둔다. 읽지 못하면 사본을 바꾸지 않는다.
+    /// 설정 파일의 `ui` 섹션을 다시 읽어 메모리 사본(`ui`·배치 프리셋)에 맞춘다 — 껍데기가 허브 설정 파일을 바꾼 뒤 부른다(사본이 낡은 채 남으면 다음 저장이 바뀐 값을 되돌린다).
+    /// 작업 공간(`ui.workspace`)은 이 PC 에만 두는 값이라 그대로 둔다. 읽지 못하면 사본을 바꾸지 않는다.
     pub fn reload_ui(&self) {
         let Ok((data, _)) = settings::load_ex(None, false) else { return };
         let Some(ui) = data.get("ui").filter(|u| u.is_object()).cloned() else { return };
@@ -440,13 +423,11 @@ impl AppState {
 // ---- 떠 있는 창(W8)이 읽는 상태 — float.rs 가 쓴다
 impl AppState {
     /// 지금 작업 공간 모양 — 새 창(도구 모음·탭)이 같은 값을 보려고
-    #[cfg_attr(mobile, allow(dead_code))] // 새 창(떠 있는 창)이 쓴다 — 안드로이드에는 없다
     pub fn view_now(&self) -> View {
         view(&self.inner.lock().expect("상태 잠금"))
     }
 
     /// 설정 `ui` 섹션의 사본 — 새 창이 글자 크기·경계 비율 기억을 읽는다
-    #[cfg_attr(mobile, allow(dead_code))] // 새 창(떠 있는 창)이 쓴다 — 안드로이드에는 없다
     pub fn ui_snapshot(&self) -> Value {
         self.inner.lock().expect("상태 잠금").ui.clone()
     }
@@ -456,19 +437,11 @@ impl AppState {
 mod tests {
     use super::*;
 
-    /// 안드로이드(폰·탭)는 도구가 할 일 관리 하나, 데스크톱은 일곱 그대로(R0688)
+    /// 도구는 일곱 그대로
     #[test]
-    fn tools_for_mobile_is_todo_only() {
-        let keys = |m| tools_for(m).iter().map(|t| t.key).collect::<Vec<_>>();
-        assert_eq!(keys(true), vec!["todo"]);
-        assert_eq!(keys(false).len(), 7);
-        assert!(keys(false).contains(&"todo") && keys(false).contains(&"shortcuts"));
-        // 이 호스트(데스크톱) 빌드의 틀 목록은 일곱 전부
-        assert_eq!(tool_keys().len(), if cfg!(mobile) { 1 } else { 7 });
-    }
-
-    #[test]
-    fn edge_mobile_has_only_basic_category() {
-        assert_eq!(tools_for(true).iter().map(|t| t.cat).collect::<Vec<_>>(), ["기본"]);
+    fn tool_keys_are_all_seven() {
+        let keys = W::tool_keys();
+        assert_eq!(keys.len(), 7);
+        assert!(keys.iter().any(|k| k == "todo") && keys.iter().any(|k| k == "shortcuts"));
     }
 }

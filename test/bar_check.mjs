@@ -56,54 +56,37 @@ function run(max, tabs = [], svg = "", more = {}) {
   assert.ok(ic.innerHTML.includes('id="hub-ring"') && ic.innerHTML.includes("url(#hub-ring)"), "gradient id 에 탭 id 를 안 붙였다(앱마다 색이 다른데 첫 gradient 가 모두 쓰인다)");
   assert.ok(!plain.children.some((c) => c.className?.startsWith("ic")), "아이콘 없는 탭에 아이콘 칸이 생겼다");
 }
-// 5) 상태 점(R0746 가10) — 볼트 이름·대기 중 볼트·동기화 결과를 한 점으로: 색(level)은 가장 나쁜 것, 글(title)은 줄마다 한 가지, 이름은 막대에 보인다
+// 5) 상태 점(R0746 가10) — 볼트 이름·대기 중 볼트를 한 점으로: 색(level)은 가장 나쁜 것, 글(title)은 줄마다 한 가지, 이름은 막대에 보인다
 {
   const { win, status, label } = run(false);
-  const at = new Date(2026, 11, 10, 9, 5).getTime();
   const show = (st) => { win.__barStatus(st); return { level: status.dataset.level, title: status.title, aria: status.attrs["aria-label"], label: label.textContent }; };
-  let r = show({ vault: { name: null }, sync: { on: false } });
+  let r = show({ vault: { name: null } });
   assert.equal(r.level, "off");
   assert.ok(r.title.includes("정하지 않았어요") && r.title.includes("눌러서 설정 탭 열기"));
-  r = show({ vault: { name: "내볼트", active_name: "내볼트", pending: false, missing: false }, sync: { on: true, last: { at, ok: true, conflicts: 0 } } });
+  r = show({ vault: { name: "내볼트", active_name: "내볼트", pending: false, missing: false } });
   assert.deepEqual([r.level, r.label], ["ok", "내볼트"]);
-  assert.ok(r.title.includes("볼트: 내볼트") && r.title.includes("동기화: 12/10 09:05 맞춤"), r.title);
-  r = show({ vault: { name: "새볼트", active_name: "옛볼트", pending: true }, sync: { on: false } });
+  assert.ok(r.title.includes("볼트: 내볼트") && !r.title.includes("동기화"), r.title);
+  r = show({ vault: { name: "새볼트", active_name: "옛볼트", pending: true } });
   assert.equal(r.level, "warn");
-  assert.ok(r.title.includes("대기 중: 다시 시작하면 '새볼트'") && r.title.includes("지금은 '옛볼트'") && r.title.includes("동기화: 연결하지 않았어요"), r.title);
+  assert.ok(r.title.includes("대기 중: 다시 시작하면 '새볼트'") && r.title.includes("지금은 '옛볼트'"), r.title);
   // 설정에서 볼트를 지운 뒤(saved_name null, name 은 지금 쓰는 볼트) — '에 모아요' 가 아니라 '볼트를 쓰지 않아요'(R0746 결함 찾기 1회차 8번)
-  r = show({ vault: { name: "옛볼트", saved_name: null, active_name: "옛볼트", pending: true }, sync: { on: false } });
+  r = show({ vault: { name: "옛볼트", saved_name: null, active_name: "옛볼트", pending: true } });
   assert.equal(r.level, "warn");
   assert.ok(r.title.includes("다시 시작하면 볼트를 쓰지 않아요(지금은 '옛볼트')") && !r.title.includes("에 패드·허브 자료를 모아요"), r.title);
-  r = show({ vault: { name: "v" }, sync: { on: true, last: { at, ok: true, conflicts: 2 } } });
-  assert.equal(r.level, "warn");
-  assert.ok(r.title.includes("충돌 2건"));
-  r = show({ vault: { name: "v", pending: true }, sync: { on: true, last: { at, ok: false, halt: "", error: "서버에 닿지 않아요" } } });
-  assert.equal(r.level, "error", "대기(경고)와 실패(오류)가 같이 있으면 오류가 이긴다");
-  assert.ok(r.title.includes("12/10 09:05 실패 — 서버에 닿지 않아요") && r.aria.startsWith("상태: 볼트: v"), r.title);
-  r = show({ vault: { name: "v", missing: true }, sync: { on: true, last: null } });
-  assert.equal(r.level, "error");
-  assert.ok(r.title.includes("폴더를 찾을 수 없어요") && r.title.includes("아직 맞춘 적이 없어요"));
-  r = show({ vault: { name: "v" }, sync: { on: true, folder_changed: true, last: { at, ok: true } } });
-  assert.equal(r.level, "error");
+  r = show({ vault: { name: "v", pending: true, missing: true } });
+  assert.equal(r.level, "error", "대기(경고)와 폴더 없음(오류)이 같이 있으면 오류가 이긴다");
+  assert.ok(r.title.includes("폴더를 찾을 수 없어요") && r.aria.startsWith("상태: 볼트: v"), r.title);
   // 설정 보류(R0743): 정상이어도 노랑(warn), 어느 영역인지 글에 적는다 — 비어 있으면 아무 말 없음
-  r = show({ vault: { name: "v" }, sync: { on: false }, held: ["note", "pad"] });
+  r = show({ vault: { name: "v" }, held: ["note", "pad"] });
   assert.equal(r.level, "warn");
   assert.ok(r.title.includes("설정 보류: 노트·패드"));
-  r = show({ vault: { name: "v" }, sync: { on: false }, held: [] });
+  r = show({ vault: { name: "v" }, held: [] });
   assert.equal(r.level, "ok");
   assert.ok(!r.title.includes("보류"));
   // 결함 찾기 4: 파일이 내려온 뒤에도 열린 탭은 아직 보류 — 점은 남고 글이 '다시 시작하면 적용'으로 바뀐다
-  r = show({ vault: { name: "v" }, sync: { on: false }, held: [], held_arrived: ["note"] });
+  r = show({ vault: { name: "v" }, held: [], held_arrived: ["note"] });
   assert.equal(r.level, "warn");
-  assert.ok(r.title.includes("설정 보류: 노트 — 다시 시작하면 동기화 값이 적용돼요") && !r.title.includes("못 읽어서"));
-  // R0746 나5: 동기화가 볼트 설정 파일을 바꿨다 — 다시 시작하면 적용(보류 줄과 겹치는 영역은 한 번만)
-  r = show({ vault: { name: "v" }, sync: { on: false }, held: [], held_arrived: [], settings_arrived: ["note", "pad"] });
-  assert.equal(r.level, "warn");
-  assert.ok(r.title.includes("설정 동기화: 노트·패드 — 다른 기기의 설정을 받았어요. 다시 시작하면 적용돼요"));
-  r = show({ vault: { name: "v" }, sync: { on: false }, held: [], held_arrived: ["note"], settings_arrived: ["note", "pad"] });
-  assert.ok(r.title.includes("설정 동기화: 패드 —") && !r.title.includes("설정 동기화: 노트"), "보류 줄에 이미 있는 영역은 또 적지 않는다");
-  r = show({ vault: { name: "v" }, sync: { on: false }, held: [], settings_arrived: [] });
-  assert.equal(r.level, "ok");
+  assert.ok(r.title.includes("설정 보류: 노트 — 다시 시작하면 그 값이 적용돼요") && !r.title.includes("못 읽어서"));
   // 눌러서 설정 탭으로 — 설정 탭 단추가 있으면 shell_switch_tab
   assert.equal(typeof status.listeners.click, "function");
 }

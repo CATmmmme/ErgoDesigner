@@ -1,12 +1,12 @@
 // ErgoNote Rust 핵심(core/ → web/core/ 의 WASM) 불러오기. R0625 3단계.
-// 맨 위 await 로 한 번 초기화한다 — 그래서 이 파일을 가져오는 scrypt·diff·merge3 는 옛 JS 판처럼 동기 함수 그대로 쓸 수 있다.
+// 맨 위 await 로 한 번 초기화한다 — 그래서 이 파일을 가져오는 diff·merge3 는 옛 JS 판처럼 동기 함수 그대로 쓸 수 있다.
 // 산출물(web/core/*)은 scripts/build_core.py 가 만들고 저장소에 올려 둔다(빌드 없는 정적 파일, 사용자 PC 에 Rust 가 없어도 돈다).
-// 화면 코드는 이 파일을 직접 가져오지 말고 옛 모듈 이름(scrypt.js 등)을 쓴다. 예외는 `coreLoadError`(앱 시작 때 알림)뿐이다.
+// 화면 코드는 이 파일을 직접 가져오지 말고 옛 모듈 이름(diff.js 등)을 쓴다. 예외는 `coreLoadError`(앱 시작 때 알림)뿐이다.
 //
 // 지원 최소판: 최상위 await·WebAssembly 가 있는 곳 — Chromium 89(WebView2 포함)·Firefox 89·Safari 15·Node 14.8 이상(코드상 이유일 뿐, 실제로 돌려 본 Node 는 22·24 뿐이다). 이 파일은 정규식 lookbehind 를 쓰지 않는다(그것을 모르는 Safari·WKWebView 16.3 이하에서 구문 오류로 모듈이 통째로 안 읽혀 B 의 try/catch 도 못 잡는다 — tests/js/core_review.test.mjs 2-1 이 이 파일들을 훑는다). 그보다 오래된 웹뷰는 이 파일(과 이 파일을 가져오는 앱) 자체가 읽히지 않는다.
 //
 // 올리기에 실패하면(파일 없음·차단·CSP·오래된 웹뷰의 WASM 미지원) 모듈 그래프가 통째로 죽지 않게 한다: `core` 는 호출하면 한국어 오류를 던지는 껍데기가 되고,
-// 앱은 `coreLoadError()` 로 알림을 한 번 띄운다(web/js/app.js boot). 그때는 셋(scrypt·글 비교·병합)과 머리말·속성(db/yaml·frontmatter·props/propyaml, R0625 둘째 묶음) 읽기·고치기가 실패한다 — 머리말이 없는 노트 본문 읽기·보기는 돈다.
+// 앱은 `coreLoadError()` 로 알림을 한 번 띄운다(web/js/app.js boot). 그때는 둘(글 비교·병합)과 머리말·속성(db/yaml·frontmatter·props/propyaml, R0625 둘째 묶음) 읽기·고치기가 실패한다 — 머리말이 없는 노트 본문 읽기·보기는 돈다.
 // 옛 JS 구현을 대신 쓰는 길은 두지 않는다(같은 논리가 두 벌이 된다).
 
 let wasm = null;
@@ -17,14 +17,14 @@ try {
   const wasmUrl = new URL("../core/ergo_note_wasm_bg.wasm", import.meta.url);
   let source = wasmUrl;
   if (wasmUrl.protocol === "file:" && globalThis.process?.versions?.node) {
-    // Node(시험·동기화 도구)는 fetch 로 file: 주소를 못 읽어 파일에서 바로 읽는다. getBuiltinModule 은 Node 22.3·20.16 부터라 없으면 import 로(지정자를 쪼개 브라우저 번들러가 따라가지 않게, `node:` 접두 없이 — 접두를 import() 가 아는 판은 14.13.1 부터라 14.8~14.13 에서 막힌다)
+    // Node(시험)는 fetch 로 file: 주소를 못 읽어 파일에서 바로 읽는다. getBuiltinModule 은 Node 22.3·20.16 부터라 없으면 import 로(지정자를 쪼개 브라우저 번들러가 따라가지 않게, `node:` 접두 없이 — 접두를 import() 가 아는 판은 14.13.1 부터라 14.8~14.13 에서 막힌다)
     const fs = globalThis.process.getBuiltinModule?.("node:fs") ?? (await import(["f", "s"].join("")));
     source = fs.readFileSync(wasmUrl);
   }
   await glue.default({ module_or_path: source });
   wasm = glue;
 } catch (e) {
-  loadError = new Error(`ErgoNote 핵심(WASM)을 불러오지 못했어요 — 암호 키 만들기·시각·글 비교·동기화 병합·노트 머리말(속성) 읽기·고치기를 쓸 수 없어요. 앱을 다시 설치하거나 다시 시작해 보세요. (원인: ${e?.message ?? e})`, { cause: e });
+  loadError = new Error(`ErgoNote 핵심(WASM)을 불러오지 못했어요 — 글 비교·병합·노트 머리말(속성) 읽기·고치기를 쓸 수 없어요. 앱을 다시 설치하거나 다시 시작해 보세요. (원인: ${e?.message ?? e})`, { cause: e });
 }
 
 /** WASM 핵심. 못 올렸으면 어떤 함수든 부르는 순간 한국어 오류를 던진다 */

@@ -67,11 +67,6 @@ async function saveOne(file, bytes, env) {
   return place(bytes, pastedName(env.now ? env.now() : new Date(), file.type), env);
 }
 
-/** 이미 만든 바이트를 같은 첨부 폴더 규칙으로 저장(필기 칸 SVG, 사용자 2026-12-01). 같은 이름이 있으면 ' 1' … — 돌려줌 {path, link} */
-export function saveAttachment(bytes, name, env) {
-  return inCreateQueue(env.vault, () => place(bytes, name, env));
-}
-
 async function place(bytes, name, env) {
   const rule = env.rule !== undefined && env.rule !== "" ? env.rule : await obsidianRule(env.vault);
   const dir = attachmentDir(env.notePath, rule);

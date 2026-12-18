@@ -9,7 +9,6 @@
     install: { ok: true, reason: "", install_dir: "C:/앱/ErgoHub", exe: "C:/앱/ErgoHub/ergo-hub.exe", dev: false },
     rollback: { ok: true, reason: "", install_dir: "C:/앱/ErgoHub", exe: "C:/앱/ErgoHub/ergo-hub.exe", backup: "C:/앱/ErgoHub.bak_20261027-090000", version: "1.43.2", stamp: "20261027-090000", backups: [{}, {}] },
     folder: { update_dir: "", update_on_start: true, update_skip: "", update_last: {}, update_ask_off: false },
-    sync: { configured: false, url: "", auto: false, name: "", last: null }, syncCalls: [], syncFail: "", autoFail: "",
     drops: {}, stageFail: "", handovers: 0, rollbacks: 0, cancels: 0, stageCalls: [], fetchCalls: [], checkResult: null, checkCalls: [], skips: [], busy: false, startup: null, changelog: "", progress: [],
   };
   const lastText = () => (C.folder.update_last.t ? `마지막 확인 ${C.folder.update_last.t.slice(0, 16).replace("T", " ")} — ${C.folder.update_last.message || ""}` : "아직 확인하지 않았습니다");
@@ -113,28 +112,6 @@
       C.location.restart = true;
       return { ok: true, text: "옮겼습니다 — 파일 3개 · 2048바이트(실측, 크기 검증함). 지금 자리의 파일은 그대로 남아 있습니다.\n다시 시작하면 새 위치를 씁니다." };
     },
-    // 할 일 동기화(R0688) — 진짜 규칙·서버 시험은 Rust(crates/core/tests/todosync_e2e.rs). 여기는 화면이 명령을 제대로 부르고 그리는지만 본다
-    todosync_status: () => clone(C.sync),
-    todosync_connect: ({ url, code, password, name }) => {
-      C.syncCalls.push(["connect", url, code, password, name]);
-      if (C.syncFail) throw C.syncFail;
-      C.sync = { configured: true, url, auto: true, name: name || "이 기기", last: { at: 1795500000000, ok: true, error: "", report: { pushed: 2, pulled: 1, conflicts: [] } } };
-      return clone(C.sync);
-    },
-    todosync_disconnect: () => { C.syncCalls.push(["disconnect"]); C.sync = { configured: false, url: "", auto: false, name: "", last: null }; return clone(C.sync); },
-    todosync_now: () => {
-      C.syncCalls.push(["now"]);
-      if (C.syncFail) { C.sync.last = { at: 1795500060000, ok: false, error: C.syncFail, report: {} }; throw C.syncFail; }
-      C.sync.last = { at: 1795500060000, ok: true, error: "", report: { merged: 1, conflicts: [{ path: "tasks/a.json", copy: "tasks/a-c1.json", keys: ["title"] }] } };
-      return clone(C.sync.last.report);
-    },
-    // 멈춤 풀기 — 사용자가 "지운 것이 맞아요" 를 눌렀을 때(R0688 고침 2)
-    todosync_confirm_deletes: () => {
-      C.syncCalls.push(["confirm_deletes"]);
-      C.sync.last = { at: 1795500120000, ok: true, error: "", halt: "", report: { deleted_remote: 12 } };
-      return clone(C.sync.last.report);
-    },
-    todosync_set_auto: ({ on }) => { C.syncCalls.push(["auto", on]); if (C.autoFail) throw C.autoFail; C.sync.auto = on; return clone(C.sync); },
     conf_window_state: () => clone({ window: C.window, label: { ...C.label, max: 16, sizes: [{ key: "small", label: "작게" }, { key: "normal", label: "보통" }, { key: "large", label: "크게" }] } }),
     conf_window_set: ({ key, value }) => { if (!(key in C.window) || typeof value !== "boolean") throw `저장할 수 없는 값입니다: ${key}`; C.window[key] = value; return clone(C.window); },
     conf_label_set: ({ size, px }) => { C.labelSaves.push([size, px]); C.label = { size: ["small", "normal", "large"].includes(size) ? size : "normal", px: px >= 1 && px <= 16 ? px : 0 }; return clone({ ...C.label, max: 16 }); },

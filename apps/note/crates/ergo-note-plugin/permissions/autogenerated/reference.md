@@ -1,10 +1,9 @@
 ## Default Permission
 
-노트 화면의 볼트·동기화 서버 허용·.html 보기·앱 대표색·고지문 명령
+노트 화면의 볼트·.html 보기·앱 대표색·고지문 명령
 
 #### This default permission set includes the following:
 
-- `allow-allow-sync-server`
 - `allow-vault-list`
 - `allow-vault-read-texts`
 - `allow-vault-open-path`
@@ -12,7 +11,6 @@
 - `allow-vault-sync-file`
 - `allow-html-view-token`
 - `allow-app-notices`
-- `allow-app-vault-dir`
 - `allow-app-colors`
 - `allow-app-color-set`
 - `allow-app-theme-set`
@@ -27,32 +25,6 @@
 <th>Description</th>
 </tr>
 
-
-<tr>
-<td>
-
-`ergo-note-plugin:allow-allow-sync-server`
-
-</td>
-<td>
-
-Enables the allow_sync_server command without any pre-configured scope.
-
-</td>
-</tr>
-
-<tr>
-<td>
-
-`ergo-note-plugin:deny-allow-sync-server`
-
-</td>
-<td>
-
-Denies the allow_sync_server command without any pre-configured scope.
-
-</td>
-</tr>
 
 <tr>
 <td>
@@ -154,32 +126,6 @@ Enables the app_theme_set command without any pre-configured scope.
 <td>
 
 Denies the app_theme_set command without any pre-configured scope.
-
-</td>
-</tr>
-
-<tr>
-<td>
-
-`ergo-note-plugin:allow-app-vault-dir`
-
-</td>
-<td>
-
-Enables the app_vault_dir command without any pre-configured scope.
-
-</td>
-</tr>
-
-<tr>
-<td>
-
-`ergo-note-plugin:deny-app-vault-dir`
-
-</td>
-<td>
-
-Denies the app_vault_dir command without any pre-configured scope.
 
 </td>
 </tr>

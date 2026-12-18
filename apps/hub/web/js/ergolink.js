@@ -1,4 +1,4 @@
-// 앱 사이 링크(R0726 연동 1단계, ErgoDesigner docs/연동.md §1·§2) — ErgoDesigner 안(`embedded`)에서만 일한다. 단독판·안드로이드에서는 링크가 그냥 글자이고 [링크 복사] 도 없다.
+// 앱 사이 링크(R0726 연동 1단계, ErgoDesigner docs/연동.md §1·§2) — ErgoDesigner 안(`embedded`)에서만 일한다. 단독판에서는 링크가 그냥 글자이고 [링크 복사] 도 없다.
 //   · `window.__ergoLink({kind, id})` — 껍데기가 `ergo://hub/<종류>/<id>` 를 건넬 때. 부팅 전에도 올 수 있어(탭 '준비'가 화면 틀만 보고 알려진다) 일찍 세워 대기열에 쌓고 부팅이 끝나면 처리한다.
 //   · 메모 카드의 `[이름](ergo://…)` 를 누르면 `ergo_open`. · 할 일 메뉴 [링크 복사] 는 `ergo_link_of` 가 만든 글자를 `[할 일: 제목](링크)` 로 복사한다. 링크 글자 규칙은 껍데기만 안다.
 import { copyText } from "./api.js";

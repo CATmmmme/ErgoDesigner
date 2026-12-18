@@ -512,7 +512,7 @@
     }
     table.append(head, body); host.append(table); return host;
   }
-  const api = { LIMITS, column, address, parseAddress, parseCondition, matches, check, setOp, putCells, createGrid, print, display }; // display: 폰 판(phone_list.js)이 읽기 표를 그릴 때 같은 칸 글 규칙을 쓴다
+  const api = { LIMITS, column, address, parseAddress, parseCondition, matches, check, setOp, putCells, createGrid, print, display };
   if (typeof module === "object" && module.exports) module.exports = api; else root.padSheet = api;
   root.padKinds?.register("sheet", {
     order: 26, label: "시트",

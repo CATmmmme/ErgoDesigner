@@ -1,7 +1,6 @@
 // 설정·업데이트(W9) 시작 연결 — app.js 가 시작 끝에 한 번 부른다. 시작 확인·시험 경로(ERGOHUB_SMOKE_UPDATE_ZIP).
 // 끌어놓기는 틀(app.js)이 `tauri://drag-drop` 을 한 곳에서 받아 `takeDrop` → 도구(`drawbom:drop`) 순으로 넘긴다(설계도 5.5).
 import { invoke, listen } from "../api.js";
-import { S } from "../state.js";
 import { rebindVersion } from "../head.js";
 import { initDiag } from "./diag.js";
 import { initFeedback } from "./feedback.js";
@@ -26,7 +25,6 @@ export async function takeDrop(files) {
 export async function initConf() {
   initDiag();
   await bindVersion();
-  if (S.info.mobile) return;   // 안드로이드: 업데이트 확인 폴더 지정 창·시작 확인·개선 요청·옛 MDesign 옮김 알림이 없다(R0688) — 앱 갱신은 설치 파일
   initFeedback();   // 기다리지 않는다 — 단추·시작 확인은 따로 돈다
   await showMigration();
   if (embedded) return;   // 업데이트 시작 확인·확인 폴더 지정 창은 실행 파일 주인(단독판)만 — 탭 안에서는 껍데기가 갱신된다

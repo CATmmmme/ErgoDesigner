@@ -282,7 +282,7 @@ pub fn announce_theme(app: &AppHandle, theme: Theme) {
     announce_now(app);
 }
 
-/// 지금 값을 모든 창에 알린다 — 밖(동기화)에서 허브 설정(`ui.look`·`ui.theme`)이 바뀌었을 때도 부른다
+/// 지금 값을 모든 창에 알린다 — 밖(껍데기의 설정 탭)에서 허브 설정(`ui.look`·`ui.theme`)이 바뀌었을 때도 부른다
 pub fn announce_now(app: &AppHandle) {
     let Some(st) = app.try_state::<ColorState>() else { return };
     let payload = st.lock().payload();
@@ -656,7 +656,6 @@ mod tests {
             before["ui"]["look"] = LOOK.into();
             assert_eq!(saved(&c), before);
         }
-        assert!(drawbom_core::todosync::hubarea::device_keys("ui").contains(&"look"));
     }
 
     #[test]

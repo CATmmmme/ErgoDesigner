@@ -96,7 +96,7 @@ impl Link {
     }
 }
 
-use crate::pad_docs::{enc, KEEP};
+use crate::pad_docs::enc;
 
 /// 퍼센트를 풀고 NFC 로 맞춘다. UTF-8 이 아니면 거절. 퍼센트 꼴이 아닌 `%`(예 `100%.md`)는 글자 그대로 둔다.
 fn decode(raw: &str) -> Result<String, String> {
@@ -495,7 +495,7 @@ const RECENT_DEFAULT: usize = 8;
 
 use crate::pad_docs::{is_pad_doc, kind_of, scan, RECENT_MAX};
 
-/// 패드 폴더 안 문서(`.odboard`·`.mdproj`)를 최근 수정 순으로 — 패드 탭 빈 화면 안내 카드의 목록. 숨김 폴더(`.ergo` 등)와 바로 가기(심볼릭 링크)는 훑지 않고(`pad_docs::scan`, 폰과 같은 훑기)
+/// 패드 폴더 안 문서(`.odboard`·`.mdproj`)를 최근 수정 순으로 — 패드 탭 빈 화면 안내 카드의 목록. 숨김 폴더(`.ergo` 등)와 바로 가기(심볼릭 링크)는 훑지 않고(`pad_docs::scan`)
 /// 열 때는 `uri` 를 `ergo_open` 에 넘긴다(폴더 안 검사는 거기서 다시 한다). 폴더를 안 정했으면 `folder_set:false`, 폴더가 없어졌으면 오류. 파일 시스템을 부르니 `within` 안에서 부른다.
 pub fn recent_pad_docs(folder: Option<&Path>, limit: usize) -> Result<Value, String> {
     let Some(folder) = folder else { return Ok(json!({ "folder_set": false, "docs": [], "total": 0 })) };
@@ -674,6 +674,7 @@ pub fn dispatch_all(app: &AppHandle, uris: Vec<String>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::pad_docs::KEEP;
     use percent_encoding::utf8_percent_encode;
 
     fn note(path: &str, heading: Option<&str>) -> Link {

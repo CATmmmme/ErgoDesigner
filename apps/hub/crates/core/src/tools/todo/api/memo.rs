@@ -643,10 +643,7 @@ fn memo_purge(env: &mut Env, a: &Value) -> R {
     let mut stop: Option<String> = None;
     for id in &ids {
         match env.notes.purge(id, expected.get(id).and_then(Value::as_object), env.now) {
-            Ok(true) => {
-                count += 1;
-                crate::todosync::note_memo_purged(id); // 앱이 지운 것 — 동기화가 '한꺼번에 사라짐'으로 세지 않게(연결 안 한 기기는 아무것도 안 함)
-            }
+            Ok(true) => count += 1,
             Ok(false) => skipped += 1,
             Err(e) => {
                 stop = Some(e.to_string());

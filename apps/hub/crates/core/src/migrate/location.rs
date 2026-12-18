@@ -2,7 +2,7 @@
 //!
 //! 사용자 자리(설정·할 일·바로가기·도면 검색 색인·판정·백업 — [`paths::user_root`])를 사용자가 고른 폴더로 옮긴다.
 //! - 고른 위치는 기본 자리의 `location.json`(`{"user_root": 경로}`)에만 적는다. 적용은 다시 시작해야 한다(한 프로세스는 처음 정한 자리를 끝까지 쓴다).
-//! - **지금 데이터 옮기기**([`copy_data`] — 복사 후 파일 수·크기 검증, 옛 자리는 지우거나 이름을 바꾸지 않고 그대로 남김. 단 할 일 동기화 폴더 표식은 옮긴다 — [`move_sync_mark`]) / **새 위치의 데이터 쓰기**(위치만 바꿈) / 취소.
+//! - **지금 데이터 옮기기**([`copy_data`] — 복사 후 파일 수·크기 검증, 옛 자리는 지우거나 이름을 바꾸지 않고 그대로 남김. 옛 동기화(0.1.4 까지)의 폴더 표식 [`paths::LEGACY_SYNC_FOLDER_MARK`] 은 옮기지 않는다) / **새 위치의 데이터 쓰기**(위치만 바꿈) / 취소.
 //! - 새 위치에 이미 ErgoHub 데이터가 있으면 옮기기를 하지 않는다(덮어쓰지 않음 — [`LocationError::TargetHasData`]).
 //! - 네트워크 경로(UNC·매핑 드라이브)는 경고 문구([`NETWORK_WARNING`]).
 //! - **한 사람 전용**(사용자 결정 2026-09-29): 고른 폴더에 소유 표시([`owner`] — 사용자·PC 이름 해시)를 남기고, 다른 사용자의 표시가 있는 폴더는 고를 수 없다.
@@ -199,8 +199,8 @@ fn files_of(root: &Path) -> Vec<PathBuf> {
                 walk(&p, out);
             } else {
                 let name = e.file_name().to_string_lossy().to_string();
-                // 할 일 동기화 폴더 표식(R0688)은 일반 복사에서 뺀다 — 검증(파일 수·크기)은 사용자 자료만 세고, 표식은 복사가 끝난 뒤 [`move_sync_mark`] 가 새 폴더로 옮긴다(옛 자리에는 남기지 않는다)
-                let skip = name == paths::LOCATION_FILE || name == "settings.json.lock" || name == owner::OWNER_FILE || name == crate::todosync::state::FOLDER_MARK || SKIP_SUFFIXES.iter().any(|s| name.ends_with(s));
+                // 옛 동기화(0.1.4 까지)가 남긴 폴더 표식은 복사에서 뺀다 — 새 판은 읽지 않으니 새 자리로 가져갈 까닭이 없다(옛 자리에는 그대로 둔다)
+                let skip = name == paths::LOCATION_FILE || name == "settings.json.lock" || name == owner::OWNER_FILE || name == paths::LEGACY_SYNC_FOLDER_MARK || SKIP_SUFFIXES.iter().any(|s| name.ends_with(s));
                 if !skip {
                     out.push(p);
                 }
@@ -220,8 +220,6 @@ pub struct CopyResult {
     pub bytes: u64,
     pub src: String,
     pub dst: String,
-    /// 알릴 것이 있으면 한 줄(없으면 빈 글)
-    pub note: String,
 }
 
 pub(crate) fn copy_default(a: &Path, b: &Path) -> io::Result<()> {
@@ -289,24 +287,7 @@ pub fn copy_data_with(src: &Path, dst: &Path, progress: Option<&dyn Fn(usize, us
             copied.len()
         )));
     }
-    let note = move_sync_mark(src, dst)?;
-    Ok(CopyResult { files: files.len(), bytes: total, src: src.display().to_string(), dst: dst.display().to_string(), note })
-}
-
-/// 할 일 동기화 폴더 표식(R0688 2회차 고침 4)을 옛 자리에서 새 자리로 **옮긴다** — 새 폴더에 쓰고 옛 폴더에서는 지운다.
-/// 표식은 "이 폴더가 연결한 그 폴더"라는 뜻이라 데이터와 같이 가야 옮긴 뒤 다시 연결하지 않아도 이어진다(다시 연결하면 그사이 다른 기기에서 고친 할 일이 충돌 사본이 된다).
-/// 옛 폴더에 남기지 않는 것은 옛 사본으로 돌아가면 동기화가 멈추게 하려는 것이다(옛 사본은 낡았다).
-/// 옛 폴더의 표식을 지우지 못하면(읽기 전용 등) 옮기기는 성공으로 두고 알릴 글을 돌려준다. 새 폴더에 쓰지 못하면 오류(위치는 바뀌지 않고 옛 표식도 그대로).
-/// 표식이 없으면(연결하지 않았다) 아무것도 하지 않고 빈 글.
-fn move_sync_mark(src: &Path, dst: &Path) -> Result<String, LocationError> {
-    let rel = Path::new(crate::tools::todo::store::DATA_REL).join(crate::todosync::state::FOLDER_MARK);
-    let old = src.join(&rel);
-    let Ok(id) = fs::read_to_string(&old) else { return Ok(String::new()) };
-    crate::todosync::state::write_atomic(&dst.join(&rel), id.as_bytes(), false).map_err(|e| LocationError::Io(io::Error::other(e.to_string())))?;
-    Ok(match fs::remove_file(&old) {
-        Ok(()) => String::new(),
-        Err(e) => format!("할 일 동기화 표식을 옛 자리에서 지우지 못했어요({e}) — 옛 폴더로 돌아가 쓰면 두 폴더가 같은 연결로 보여요. 옛 폴더의 {} 파일을 지워 주세요.", crate::todosync::state::FOLDER_MARK),
-    })
+    Ok(CopyResult { files: files.len(), bytes: total, src: src.display().to_string(), dst: dst.display().to_string() })
 }
 
 /// `location.json` 에 새 자리를 적는다(기본 자리면 빈 값 — 기본으로 되돌림). 원자적으로 쓴다.

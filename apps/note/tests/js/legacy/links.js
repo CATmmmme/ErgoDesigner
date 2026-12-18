@@ -295,7 +295,7 @@ export function joinPath(dir, rel) {
   return parts.join("/");
 }
 
-// 색인·조회 키: NFC + 소문자(맥 NFD 파일명·링크도 같은 이름으로, vaultcrypto pathId 와 같은 정규화). 돌려주는 경로는 원래 표기
+// 색인·조회 키: NFC + 소문자(맥 NFD 파일명·링크도 같은 이름으로). 돌려주는 경로는 원래 표기
 const fold = (s) => s.normalize("NFC").toLowerCase();
 /** 볼트 경로 목록으로 링크 해석기를 만든다. 대소문자는 가리지 않는다. */
 export function makeResolver(paths) {

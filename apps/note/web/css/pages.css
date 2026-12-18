@@ -195,8 +195,3 @@
 .hidden-pages .hidden-where { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-3); }
 .hidden-pages .hidden-unhide { flex: none; }
 .tree-count { margin-left: var(--s3); font-weight: normal; text-transform: none; font-size: var(--fs-xs); color: var(--text-3); white-space: nowrap; }
-/* 나무 줄 동기화 표시(1단계): 올릴 것 파랑·충돌 사본 노랑·건너뜀 회색 점, 맞음은 안 그림 */
-.sync-mark { flex: none; width: calc(var(--s1) * 1.5); height: calc(var(--s1) * 1.5); border-radius: 50%; margin-left: var(--s1); }
-.sync-mark.sm-push { background: var(--acc-ink); }
-.sync-mark.sm-conflict { background: var(--warn); }
-.sync-mark.sm-skip { background: var(--text-3); }

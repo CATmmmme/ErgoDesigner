@@ -52,7 +52,7 @@ async function scenario(label, blocked) {
     const toasts = await waitFor("document.querySelector('.otoast-error')") ? await ev("[...document.querySelectorAll('.otoast-error')].map((t) => t.textContent)") : [];
     if (blocked.length) {
       check(`${label}: 실패 알림이 한 번, 한국어로`, toasts.length === 1 && /WASM/.test(toasts[0]) && /[가-힣]/.test(toasts[0]));
-      check(`${label}: 알림이 가리키는 기능(병합·scrypt)이 앱 안에서 한국어 오류로 실패`, await ev(`(async () => { const m = await import("/js/merge3.js"); const s = await import("/js/scrypt.js"); let a = "", b = ""; try { m.merge3("a\\n", "b\\n", "c\\n"); } catch (e) { a = e.message; } try { await s.scrypt(new Uint8Array(1), new Uint8Array(1), 16, 1, 1, 16); } catch (e) { b = e.message; } return /[가-힣]/.test(a) && /[가-힣]/.test(b); })()`));
+      check(`${label}: 알림이 가리키는 기능(병합·글 비교)이 앱 안에서 한국어 오류로 실패`, await ev(`(async () => { const m = await import("/js/merge3.js"); const d = await import("/js/diff.js"); let a = "", b = ""; try { m.merge3("a\\n", "b\\n", "c\\n"); } catch (e) { a = e.message; } try { d.diffLines(["a"], ["b"]); } catch (e) { b = e.message; } return /[가-힣]/.test(a) && /[가-힣]/.test(b); })()`));
     } else {
       check(`${label}: 알림 없음`, toasts.length === 0);
     }

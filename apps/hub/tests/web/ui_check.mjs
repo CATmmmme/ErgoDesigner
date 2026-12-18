@@ -210,10 +210,6 @@ try {
     await ev("import('/js/toolbox.js').then((m) => m.closeToolbox())"); await sleep(250);
   }
   await size(1360, 860);
-  await open("?mobile");
-  await ev("import('/js/toolbox.js').then((m) => m.openToolbox(document.body, 'left'))"); await sleep(250);
-  const phone = (await A.toolList()).secs;
-  check("edge_폰(할 일만): 분류는 '기본' 하나", JSON.stringify(phone) === '[["기본","todo"]]', JSON.stringify(phone));
 
   // ───────── 10b. 공통 함수·ctx·종료·이벤트 (도구 일곱이 함께 쓰는 틀 — 설계도 5절)
   await open("?teal");

@@ -1,6 +1,0 @@
-{
-  "_": "폰(안드로이드) 앱 화면의 문서별 CSP(R0748). 헤더 CSP(tauri.android.conf.json)는 세 앱이 쓰는 것의 합집합이라 넓다 — 앱 화면(web-phone/<앱>/index.html)에 이 글을 <meta http-equiv> 로 넣어(노트 화면은 자기 meta 가 이미 있어 build.rs 가 건너뛴다 — 아래 note 값은 그 글과 같은지 시험만 한다) 그 문서만 좁힌다(meta 는 좁히기만 된다). 값은 데스크톱 탭 CSP 와 같다: 노트 = tauri.conf.json 의 csp(껍데기 전체 CSP), 패드 = ergo_pad_plugin::CSP, 허브 = ergo_hub_plugin::CSP. 어긋나지 않는지는 시험(src/lib.rs phone_csp_tests)이 지킨다.",
-  "note": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost; media-src 'self' blob: http://asset.localhost; object-src 'none'; frame-src blob: http://asset.localhost ergohtml: http://ergohtml.localhost; base-uri 'none'; form-action 'none'",
-  "pad": "default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost; frame-src 'self' ergobook: http://ergobook.localhost; object-src 'none'; base-uri 'none'; form-action 'none'",
-  "hub": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; connect-src 'self' ipc: http://ipc.localhost; object-src 'none'; base-uri 'none'; form-action 'none'"
-}

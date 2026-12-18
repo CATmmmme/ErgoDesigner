@@ -1,4 +1,4 @@
-// R0625 3단계 첫 묶음 결함 찾기 1회차(note-rust-core 1) 지적 A~K 를 고정하는 시험 — 지적마다 고치기 전에 이 시험이 먼저 실패(red)했다.
+// R0625 3단계 첫 묶음 결함 찾기 1회차(note-rust-core 1) 지적(A 와 E·F 는 암호 모듈과 함께 걷음) 를 고정하는 시험 — 지적마다 고치기 전에 이 시험이 먼저 실패(red)했다.
 // 건마다 이름 앞에 지적 글자를 붙였다. 옛 판 기준은 tests/js/legacy/*.js.
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -8,11 +8,9 @@ import { spawnSync } from "node:child_process";
 import { test, run, web } from "./harness.mjs";
 
 const legacy = (m) => import(new URL(`./legacy/${m}`, import.meta.url).href);
-const [NS, ND, NM] = await Promise.all(["scrypt.js", "diff.js", "merge3.js"].map((m) => import(web(m))));
-const [OS, OD, OM] = await Promise.all(["scrypt.js", "diff.js", "merge3.js"].map(legacy));
-const glue = await import(new URL("../../web/core/ergo_note_wasm.js", import.meta.url).href);
+const [ND, NM] = await Promise.all(["diff.js", "merge3.js"].map((m) => import(web(m))));
+const [OD, OM] = await Promise.all(["diff.js", "merge3.js"].map(legacy));
 const WEB = new URL("../../web/", import.meta.url);
-const enc = new TextEncoder();
 
 function rng(seed) {
   let a = seed >>> 0;
@@ -20,69 +18,23 @@ function rng(seed) {
   const int = (n) => Math.floor(next() * n);
   return { next, int, pick: (xs) => xs[int(xs.length)], chance: (p) => next() < p, bytes: (n) => Uint8Array.from({ length: n }, () => int(256)) };
 }
-const find = (hay, needle) => {
-  const out = [];
-  outer: for (let i = hay.indexOf(needle[0]); i >= 0 && i + needle.length <= hay.length; i = hay.indexOf(needle[0], i + 1)) {
-    for (let k = 1; k < needle.length; k++) if (hay[i + k] !== needle[k]) continue outer;
-    out.push(i);
-  }
-  return out;
-};
-const call = (f) => { try { return { v: f() }; } catch (e) { return { err: `${e?.constructor?.name}` }; } };
 const msg = (f) => { try { f(); return null; } catch (e) { return e; } };
-
-// ---------- A. 도출 키·scrypt 중간값이 WASM 메모리에 남지 않는다 ----------
-test("A: scrypt 가 끝난 뒤 WASM 메모리 전체에 도출 키(통째·반쪽)·scrypt 첫 블록·암호 글이 0곳", async () => {
-  const wasm = await glue.default(); // 이미 올라가 있으면 같은 인스턴스의 내보내기
-  const r = rng(31);
-  const pw = enc.encode("가장-비밀스런-볼트-암호-Zq9!x".normalize("NFKC")), salt = r.bytes(16);
-  const first = OS.pbkdf2Sha256(pw, salt, 1, 128 * 8); // scrypt 첫 블록 B(= PBKDF2(암호, 소금, 1)) — 옛 JS 로 만든다
-  const key = await NS.scrypt(pw, salt, 32768, 8, 1, 64);
-  const copy = key.slice();
-  key.fill(0); // 호출처(vaultcrypto.deriveKeys)가 하는 그대로
-  const mem = new Uint8Array(wasm.memory.buffer);
-  const hits = {
-    "암호 글": find(mem, pw).length,
-    "도출 키 통째": find(mem, copy).length,
-    "AES 키(앞 32)": find(mem, copy.subarray(0, 32)).length,
-    "HMAC 키(뒤 32)": find(mem, copy.subarray(32)).length,
-    "첫 블록 앞 64": find(mem, first.subarray(0, 64)).length,
-    "첫 블록 뒤 64": find(mem, first.subarray(first.length - 64)).length,
-    "암호 XOR 0x36(HMAC 안쪽 패드)": find(mem, pw.map((b) => b ^ 0x36)).length,
-    "암호 XOR 0x5c(HMAC 바깥 패드)": find(mem, pw.map((b) => b ^ 0x5c)).length,
-  };
-  assert.deepEqual(Object.values(hits).filter(Boolean), [], `남은 곳: ${JSON.stringify(hits)}`);
-});
-
-test("A: 다른 호출을 부르고 두 번째 scrypt 를 한 뒤에도 첫 키·암호가 남지 않는다", async () => {
-  const wasm = await glue.default();
-  const r = rng(32);
-  const pw = enc.encode("두번째-시험-암호-Qw3#v"), salt = r.bytes(16);
-  const key = await NS.scrypt(pw, salt, 4096, 8, 1, 64);
-  const copy = key.slice(); key.fill(0);
-  for (let i = 0; i < 20; i++) { NM.merge3("a\nb\nc\n", "a\nB\nc\n", "a\nb\nC\n" + i); ND.diffLines(["x"], ["y"]); NS.sha256(r.bytes(100)); }
-  (await NS.scrypt(enc.encode("둘째"), r.bytes(16), 4096, 8, 1, 64)).fill(0);
-  const mem = new Uint8Array(wasm.memory.buffer);
-  assert.deepEqual([find(mem, pw).length, find(mem, copy).length, find(mem, copy.subarray(0, 32)).length, find(mem, copy.subarray(32)).length], [0, 0, 0, 0]);
-});
 
 // ---------- B. WASM 을 못 올려도 앱이 뜬다 ----------
 function copyWeb(withWasm, withGlue = true) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "odyssey-corefail-"));
   fs.mkdirSync(path.join(dir, "js")); fs.mkdirSync(path.join(dir, "core"));
-  for (const m of ["core.js", "scrypt.js", "diff.js", "merge3.js"]) fs.copyFileSync(new URL(`js/${m}`, WEB), path.join(dir, "js", m));
+  for (const m of ["core.js", "diff.js", "merge3.js"]) fs.copyFileSync(new URL(`js/${m}`, WEB), path.join(dir, "js", m));
   if (withGlue) fs.copyFileSync(new URL("core/ergo_note_wasm.js", WEB), path.join(dir, "core", "ergo_note_wasm.js"));
   if (withWasm) fs.copyFileSync(new URL("core/ergo_note_wasm_bg.wasm", WEB), path.join(dir, "core", "ergo_note_wasm_bg.wasm"));
   return dir;
 }
 for (const [label, withWasm, withGlue] of [["wasm 파일이 없을 때", false, true], ["붙임 JS·wasm 둘 다 없을 때", false, false]]) {
-  test(`B: ${label} 래퍼 모듈이 그래도 평가되고 셋은 한국어 오류로 실패하며 실패 알림 값이 남는다`, async () => {
+  test(`B: ${label} 래퍼 모듈이 그래도 평가되고 글 비교·병합은 한국어 오류로 실패하며 실패 알림 값이 남는다`, async () => {
     const dir = copyWeb(withWasm, withGlue);
     const url = (m) => pathToUrl(path.join(dir, "js", m));
-    const [S, D, M, C] = await Promise.all(["scrypt.js", "diff.js", "merge3.js", "core.js"].map((m) => import(url(m))));
+    const [D, M, C] = await Promise.all(["diff.js", "merge3.js", "core.js"].map((m) => import(url(m))));
     const korean = (e) => e instanceof Error && /[가-힣]/.test(e.message);
-    assert.ok(korean(msg(() => S.sha256(new Uint8Array(1)))), "scrypt 계열");
-    assert.ok(korean(await S.scrypt(new Uint8Array(1), new Uint8Array(1), 16, 1, 1, 16).then(() => null, (e) => e)), "scrypt");
     assert.ok(korean(msg(() => D.diffLines(["a"], ["b"]))), "diff");
     assert.ok(korean(msg(() => M.merge3("a\n", "b\n", "c\n"))), "merge3");
     assert.equal(typeof C.coreLoadError, "function");
@@ -183,57 +135,6 @@ test("C: 깊이 한도를 넘어도 WASM 이 죽지 않는다(그 뒤 정상 호
   assert.equal(NM.mergeText("a.json", '{"a":1}', '{"a":1,"b":2}', '{"a":1,"c":3}'), OM.mergeText("a.json", '{"a":1}', '{"a":1,"b":2}', '{"a":1,"c":3}'));
 });
 
-// ---------- E. scrypt 인자 상한 ----------
-test("E: 볼트 머리가 조작한 큰 인자(N=2^20·p 크게·r 크게)는 계산하지 않고 한국어 오류, 메모리도 안 불어난다(인자마다 5초 안)", () => {
-  const script = (N, r, p) => `import { scrypt } from ${JSON.stringify(web("scrypt.js"))};
-const glue = await import(${JSON.stringify(new URL("../../web/core/ergo_note_wasm.js", import.meta.url).href)});
-const wasm = await glue.default(); const before = wasm.memory.buffer.byteLength;
-const e = await scrypt(Uint8Array.of(1), Uint8Array.of(1), ${N}, ${r}, ${p}, 64).then(() => null, (x) => x);
-console.log(JSON.stringify({ msg: e && e.message, grown: wasm.memory.buffer.byteLength - before }));`;
-  for (const [N, r, p] of [[2 ** 20, 8, 1], [2 ** 24, 8, 1], [2 ** 15, 8, 4096], [2 ** 10, 8, 2 ** 20], [2, 2 ** 20, 8]]) {
-    const res = spawnSync(process.execPath, ["--input-type=module", "-e", script(N, r, p)], { encoding: "utf8", timeout: 5000 });
-    assert.equal(res.status, 0, `N=${N} r=${r} p=${p}: 5초 안에 거절하지 못했다(${res.error?.message ?? res.stderr.slice(0, 200)})`);
-    const out = JSON.parse(res.stdout.trim());
-    assert.ok(out.msg && /[가-힣]/.test(out.msg), `N=${N} r=${r} p=${p} 거절 글 ${out.msg}`);
-    assert.ok(out.grown < 64 * 2 ** 20, `N=${N} r=${r} p=${p} 메모리 증가 ${out.grown / 2 ** 20} MiB`);
-  }
-});
-test("E: 앱이 만드는 N=32768·r=8·p=1 과 그보다 센 N=131072 는 읽힌다(옛 판과 같은 값)", async () => {
-  const pw = enc.encode("pw"), salt = Uint8Array.from({ length: 16 }, (_, i) => i);
-  assert.deepEqual(await NS.scrypt(pw, salt, 32768, 8, 1, 64), await OS.scrypt(pw, salt, 32768, 8, 1, 64));
-  assert.equal((await NS.scrypt(pw, salt, 131072, 8, 1, 32)).length, 32);
-});
-
-// ---------- F. u32 접힘 ----------
-test("F: dkLen 이 2^32 를 넘으면 접히거나 죽지 않고 거절한다", async () => {
-  const one = Uint8Array.of(1);
-  for (const dk of [2 ** 32, 2 ** 32 + 64, 2 ** 33 + 16, 2 ** 37 - 25]) {
-    const e = await NS.scrypt(one, one, 16, 1, 1, dk).then((v) => `통과 ${v.length}바이트`, (x) => x);
-    assert.ok(e instanceof Error, `dkLen=${dk}: ${e}`);
-  }
-  assert.ok(msg(() => NS.pbkdf2Sha256(one, one, 1, 2 ** 32 + 64)) instanceof RangeError);
-  assert.ok(msg(() => NS.pbkdf2Sha256(one, one, 1, -1)) instanceof RangeError);
-  assert.ok(msg(() => NS.pbkdf2Sha256(one, one, 1, 2 ** 37 - 25)) instanceof RangeError);
-});
-test("F: pbkdf2 반복 횟수가 -1·2^32 이상이어도 끝나지 않거나 접히지 않는다(5초 안에 끝나고 RangeError 또는 옛 판과 같은 값)", () => {
-  const script = `import { pbkdf2Sha256, toHex } from ${JSON.stringify(web("scrypt.js"))};
-const one = Uint8Array.of(1); const out = [];
-for (const it of [-1, 0, 1.9, 2 ** 32, 2 ** 32 + 1, NaN]) { try { out.push(toHex(pbkdf2Sha256(one, one, it, 8))); } catch (e) { out.push(e.constructor.name); } }
-console.log(JSON.stringify(out));`;
-  const r = spawnSync(process.execPath, ["--input-type=module", "-e", script], { encoding: "utf8", timeout: 5000 });
-  assert.equal(r.status, 0, `끝나지 않았거나 실패: ${r.error?.message ?? r.stderr}`);
-  const got = JSON.parse(r.stdout.trim());
-  const want = [-1, 0, 1.9, NaN].map((it) => OS.toHex(OS.pbkdf2Sha256(Uint8Array.of(1), Uint8Array.of(1), it, 8)));
-  assert.deepEqual([got[0], got[1], got[2], got[5]], [want[0], want[1], want[2], want[3]], "옛 판이 값을 내는 입력은 같은 값(반복 ≤1 은 1회)");
-  assert.deepEqual([got[3], got[4]], ["RangeError", "RangeError"]);
-});
-test("F: scrypt/pbkdf2 의 정상 인자·옛 판이 받던 꼴(실수 dkLen 1.5)은 그대로", () => {
-  const one = Uint8Array.of(1);
-  assert.deepEqual(NS.pbkdf2Sha256(one, one, 2, 33), OS.pbkdf2Sha256(one, one, 2, 33));
-  assert.deepEqual(NS.pbkdf2Sha256(one, one, 1, 1.5), OS.pbkdf2Sha256(one, one, 1, 1.5));
-  assert.deepEqual(NS.pbkdf2Sha256(one, one, 1, 0), OS.pbkdf2Sha256(one, one, 1, 0));
-});
-
 // ---------- I. 외톨이 서로게이트 ----------
 test("I: 글에 든 외톨이 서로게이트가 조용히 바뀌거나 버려지지 않는다 — merge3(줄) 사례", () => {
   assert.strictEqual(NM.merge3("a\n", "\uD800\n", "\uDC00\n"), OM.merge3("a\n", "\uD800\n", "\uDC00\n"));
@@ -274,15 +175,15 @@ test("I: JSON 병합도 외톨이 서로게이트(날것·이스케이프)·U+FF
 
 // ---------- J. Node 판 ----------
 test("J: process.getBuiltinModule 이 없는 Node 에서도 로더가 뜬다", () => {
-  const script = `delete process.getBuiltinModule; const { sha256, toHex } = await import(${JSON.stringify(web("scrypt.js"))}); console.log(toHex(sha256(new Uint8Array([97,98,99]))));`;
+  const script = `delete process.getBuiltinModule; const { diffLines } = await import(${JSON.stringify(web("diff.js"))}); console.log(JSON.stringify(diffLines(["x"], ["y"])));`;
   const r = spawnSync(process.execPath, ["--input-type=module", "-e", script], { encoding: "utf8", timeout: 20000 });
-  assert.equal(r.stdout.trim(), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", r.stderr.slice(0, 400));
+  assert.equal(r.stdout.trim(), '[{"type":"del","a":0,"b":-1,"line":"x"},{"type":"add","a":-1,"b":0,"line":"y"}]', r.stderr.slice(0, 400));
 });
 
 // ================= 2회차(회귀만, A2) =================
 // ---------- 2-1. core.js 가 lookbehind 를 쓰면 WebKit 16.3 이하에서 모듈 전체가 구문 오류로 안 읽힌다 ----------
-test("2-1: 로더와 래퍼 넷 파일·붙임 JS 에 lookbehind((?<!·(?<=)가 없다(웹뷰 구문 오류로 앱 전체가 죽지 않게)", () => {
-  const files = ["core.js", "scrypt.js", "diff.js", "merge3.js"].map((f) => [`web/js/${f}`, new URL(`js/${f}`, WEB)]);
+test("2-1: 로더와 래퍼 셋 파일·붙임 JS 에 lookbehind((?<!·(?<=)가 없다(웹뷰 구문 오류로 앱 전체가 죽지 않게)", () => {
+  const files = ["core.js", "diff.js", "merge3.js"].map((f) => [`web/js/${f}`, new URL(`js/${f}`, WEB)]);
   files.push(["web/core/ergo_note_wasm.js", new URL("core/ergo_note_wasm.js", WEB)]);
   for (const [name, url] of files) assert.ok(!/\(\?<[!=]/.test(fs.readFileSync(url, "utf8")), `${name} 에 lookbehind`);
   // 원래 있던 다른 파일의 lookbehind 는 이 시험이 건드리지 않는다(보고용 목록만): blocks/calcview.js·livescan.js·diagram-parse.js

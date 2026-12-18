@@ -1574,22 +1574,6 @@ impl Docs {
         self.open_as(&real, Some(&shown_text(Path::new(&path.text))))
     }
 
-    /// (폰 가져오기, R0748) 같은 파일이 이미 열려 있고 저장 안 한 편집이 있는가 — 가져오기가 '같은 내용' 이라며 그 문서를 열면 편집 중인 화면이 뜨고 방금 고른 파일 내용이 아니므로, 이런 파일은 같은 내용 맞춤에서 뺀다.
-    pub fn has_unsaved_edits_at(&self, path: &Path) -> bool {
-        let want = lex_key(&real_path(path));
-        self.open.values().any(|o| o.dirty() && o.path.as_deref().is_some_and(|p| lex_key(&real_path(p)) == want))
-    }
-
-    /// (폰 내보내기, R0748) 저장 대화상자(`approve_picked*`, saving)가 이 경로를 인정해 둔 채 아직 쓰이지 않았는가. 내보내기 명령이 남의 임시 파일을 지우지 않도록, 승인 안 된 경로는 손대기 전에 거른다.
-    pub fn save_approved(&self, path: &Resolved) -> bool {
-        self.save_ok.contains(&lex_key(&path.real))
-    }
-
-    /// 저장된 문서의 폴더(문서 폴더). 저장 안 한 문서는 `what` 으로 시작하는 오류 — csv·xlsx 가져오기가 복사해 들일 자리다(폰, R0748).
-    pub fn doc_folder(&self, id: &str, what: &str) -> Result<PathBuf, String> {
-        self.doc_dir(id, what)
-    }
-
     /// 웹뷰 요청의 다른 이름으로 저장: 저장 대화상자가 고른 경로이거나 그 문서 자신의 경로만(열기 인정으로는 안 된다).
     pub fn save_as_from_web(&mut self, id: &str, path: impl Into<Resolved>) -> Result<Json, String> {
         let path = path.into();
@@ -1933,24 +1917,6 @@ impl Docs {
         Ok(id)
     }
 
-    /// 이 파일이 지금 열려 있는 문서(`.odpad`)나 프로젝트 탭(`.mdproj`)인가 — 디자이너 동기화(R0739 4d)가 열린 계산서를 바깥 변경으로 덮지 않으려고 묻는다.
-    /// 실제 경로(정규화)로 견주고, 파일이 아직 없으면 글자 그대로 견준다
-    pub fn is_open_path(&self, path: &Path) -> bool {
-        let key = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-        let same = |p: &Path| fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf()) == key;
-        self.open.values().any(|o| o.path.as_deref().is_some_and(same)) || self.projects.values().any(|p| same(&p.path))
-    }
-
-    /// 디자이너 동기화(R0739 4d)가 받기·지우기를 미룰 파일인가 — '바쁨'(보드 설계서 4.3·7.2 둘째 줄). 계산서(`.odpad`)·프로젝트(`.mdproj`)는 열려 있으면 바쁨(닫을 때까지 미룸, 지금 그대로).
-    /// 판(`.odboard`)은 늘 열려 있어(마지막 프로젝트 탭을 되살림) 그대로면 다른 기기의 고침이 영영 안 온다 — 저장 안 한 편집이 있거나 잠긴 판만 바쁨이다(안전한 쪽: 조금이라도 더러우면 미룸).
-    /// 깨끗한 판은 받고, 화면이 `board_check` 로 바뀐 파일을 알아채 다시 읽는다. 계산 중(문서 잠금)이면 플러그인 쪽 `try_lock` 이 바쁨으로 답한다.
-    pub fn is_busy_path(&self, path: &Path) -> bool {
-        let key = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-        let same = |p: &Path| fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf()) == key;
-        self.open.values().any(|o| o.path.as_deref().is_some_and(same) && !(is_board(o) && !o.dirty() && o.locked.is_none()))
-            || self.projects.values().any(|p| same(&p.path))
-    }
-
     /// 새 판(보드 설계서 7.1 1단계): 카드도 선도 없는 보드를 지닌 경로 없는 문서(CLI `new x.odboard` 와 같은 바탕). 화면이 바로 저장 자리를 묻고 `.odboard` 로 저장한다.
     pub fn new_board(&mut self) -> Result<Json, String> {
         let mut doc = blank_doc();
@@ -1961,7 +1927,7 @@ impl Docs {
     }
 
     /// 열린 판의 파일이 바깥에서 바뀌었나(보드 설계서 4.3 '깨끗한 열린 판 다시 읽기'). 화면이 판을 보는 동안 몇 초마다 부른다.
-    /// 답: `{"state":"same"}` 그대로 · `{"state":"busy"}` 저장 안 한 편집이 있어 다시 읽지 않음(저장 때 바깥 변경을 묻는다) · `{"state":"missing"}` 파일이 없어짐(다른 기기가 지움 — 동기화는 휴지통으로 옮긴다)
+    /// 답: `{"state":"same"}` 그대로 · `{"state":"busy"}` 저장 안 한 편집이 있어 다시 읽지 않음(저장 때 바깥 변경을 묻는다) · `{"state":"missing"}` 파일이 없어짐(바깥에서 지움)
     /// · `{"state":"other"}` 판이 아니거나 경로 없는 문서 · 다시 읽은 요약에 `"state":"reloaded"`.
     /// 다시 읽기 전 확인(설계서 7.2 둘째 줄): 저장 안 한 편집이 없고(걸음 = 저장 걸음) 잠기지 않았을 때만. 다시 읽으면 되돌리기 기록과 저널은 비운다(파일이 새 바탕이다).
     pub fn board_check(&mut self, id: &str) -> Result<Json, String> {

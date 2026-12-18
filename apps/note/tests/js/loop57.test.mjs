@@ -24,16 +24,6 @@ test("2: 휴지통 후보와 같은 이름 새 파일이 함께면 숨김을 옮
   assert.deepEqual(followExternal(["a/x.md"], new Set(["a/x.md"]), new Set(["b/x.md"])), { list: ["b/x.md"], changed: true }, "휴지통 후보 없으면 전처럼 옮김");
 });
 
-// ---------- 3. vaultcrypto: 손상된 머리는 검증 단계에서 거절 ----------
-test("3: verifyKeys 가 손상된 소금·kdf 를 거절", async () => {
-  const { createVaultHeader, verifyKeys } = await import(web("vaultcrypto.js"));
-  const { header, keys } = await createVaultHeader("pw", { name: "scrypt", N: 16, r: 1, p: 1 });
-  await verifyKeys(keys, header);
-  await assert.rejects(verifyKeys(keys, { ...header, salt: "!" }));
-  await assert.rejects(verifyKeys(keys, { ...header, salt: "" }));
-  await assert.rejects(verifyKeys(keys, { ...header, kdf: { name: "scrypt", N: 0, r: 1, p: 1 } }));
-});
-
 // ---------- 4. diagram-geom: 되돌아오는 꼭짓점은 지우지 않는다 ----------
 test("4: 같은 축 되돌아오는 점 보존", async () => {
   const { cleanPts, roundPath } = await import(web("blocks/diagram-geom.js"));

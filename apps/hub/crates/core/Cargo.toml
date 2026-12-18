@@ -23,14 +23,7 @@ encoding_rs = "0.8" # 콘솔 출력 cp949 해독(calamine 이 이미 끌어옴)
 # W3·W4 도면 복사·검색 — 엑셀(xlsx) 안 파일(zip) 읽고 쓰기(calamine 이 이미 쓰는 판·기능 그대로). 한글 정규화·새 엑셀 내보내기는 위 unicode-normalization·rust_xlsxwriter 를 같이 쓴다
 zip = { version = "9", default-features = false, features = ["deflate"] }
 
-# 할 일 동기화(R0688) — 노트 동기화 서버와 같은 종단간 암호·계약. 판은 ErgoNote 와 같이 고정한다(core/Cargo.toml). 계산은 RustCrypto, 인자 상한은 todosync/scrypt.rs
-scrypt = { version = "=0.12.0", default-features = false }
-hmac = "=0.13.0"
-aes-gcm = { version = "=0.11.1", features = ["zeroize"] }
-base64 = "=0.23.1"
-zeroize = "1"
-getrandom = "0.4" # 소금·IV 난수
-# 서버 통신 — 사용자가 넣은 주소로만, https(시험은 127.0.0.1 http). rustls+ring+webpki-roots 만 켠다(gzip·쿠키 없음)
+# GitHub 릴리스 확인(update_github) — 서버 통신은 이것 하나. rustls+ring+webpki-roots 만 켠다(gzip·쿠키 없음)
 ureq = { version = "=3.5.2", default-features = false, features = ["rustls"] }
 
 [target.'cfg(windows)'.dependencies]

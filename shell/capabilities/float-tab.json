@@ -1,7 +1,7 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "float-tab",
-  "description": "탭 새 창(float-tab-*, R0748)만: 허브 탭을 따로 띄운 창이라 같은 도구 코드가 돌아 hub:default(작업 공간·도구·설정·동기화·앱 대표색) 가 필요하지만, 떠 있는 창 명령 묶음(hub:float)은 주지 않고 이 창 화면이 실제로 부르는 것만 낱개로 준다: 창 정보(float_info)·보이기(float_ready)·닫기 응답(float_close_ack)·닫기(float_close_me)·맨 위 고정(float_set_ontop)·저장 응답(float_flush_done) + 이 창에 있는 할 일 탭이 부르는 바탕화면 시계 켜기·끄기(float_clock_set_on)·회의 창 띄우기(float_meeting_open). 도구 모음 열기·탭 새 창 열기·닫기·플로팅 모두 끄기·시계·회의·알람 창 전용 명령은 없다. 틀 없는 창이라 머리 줄 끌기·두 번 누르기 최대화(껍데기 명령 win_drag·win_toggle_max)와 크기 바꾸기·최소화·닫기를 더한다. 허브 화면과 같은 껍데기 전용 출처의 hub/float/ 화면이라 파일 대화상자·클립보드·바깥 주소 권한은 없다. core 권한은 `core:default` 가 아니라 이벤트 듣기·듣기 해제만 풀어 쓴다(내보내기 emit·emit_to 가 없다 — 새 창 스크립트가 `float:tab-closed`·`float:flush` 같은 앱 알림을 흉내 낼 수 없다, R0748 결함 찾기 2회차 5).",
+  "description": "탭 새 창(float-tab-*, R0748)만: 허브 탭을 따로 띄운 창이라 같은 도구 코드가 돌아 hub:default(작업 공간·도구·설정·앱 대표색) 가 필요하지만, 떠 있는 창 명령 묶음(hub:float)은 주지 않고 이 창 화면이 실제로 부르는 것만 낱개로 준다: 창 정보(float_info)·보이기(float_ready)·닫기 응답(float_close_ack)·닫기(float_close_me)·맨 위 고정(float_set_ontop)·저장 응답(float_flush_done) + 이 창에 있는 할 일 탭이 부르는 바탕화면 시계 켜기·끄기(float_clock_set_on)·회의 창 띄우기(float_meeting_open). 도구 모음 열기·탭 새 창 열기·닫기·플로팅 모두 끄기·시계·회의·알람 창 전용 명령은 없다. 틀 없는 창이라 머리 줄 끌기·두 번 누르기 최대화(껍데기 명령 win_drag·win_toggle_max)와 크기 바꾸기·최소화·닫기를 더한다. 허브 화면과 같은 껍데기 전용 출처의 hub/float/ 화면이라 파일 대화상자·클립보드·바깥 주소 권한은 없다. core 권한은 `core:default` 가 아니라 이벤트 듣기·듣기 해제만 풀어 쓴다(내보내기 emit·emit_to 가 없다 — 새 창 스크립트가 `float:tab-closed`·`float:flush` 같은 앱 알림을 흉내 낼 수 없다, R0748 결함 찾기 2회차 5).",
   "windows": [
     "float-tab-*"
   ],

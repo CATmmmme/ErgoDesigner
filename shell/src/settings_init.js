@@ -9,18 +9,9 @@
 // '바뀐 칸' = 값이 실제로 달라진 칸 — 같은 값 setItem·없는 칸 removeItem 은 보내지도 대기에 쌓지도 않는다(설정창 [저장] 이 안 건드린 칸도 다시 쓰므로, 켜 둔 PC 의 옛 값이 다른 PC 의 새 값을 덮지 않게).
 // 같은 탭이 다시 불러올 때(새로고침)는 sessionStorage 표식으로 채우기를 건너뛴다 — 그동안 쓴 값은 이미 localStorage 와 볼트에 같이 있다(대기 칸 다시 보내기는 한다).
 (function () {
-  let cfg = __ERGO_SETTINGS__;
-  // 폰(R0739 4e): 앱이 한 웹뷰 안 iframe 이라 같은 스크립트를 모든 프레임에 붙이고 `{frames:{note:cfg, pad:cfg}}` 를 준다 — 프레임 경로(`/note/`·`/pad/`)가 맞는 iframe 만 그 영역으로 돈다(껍데기·찾기·설정·허브 화면은 건드리지 않는다)
-  const framed = !!cfg && !!cfg.frames;
-  // 폰: 앱을 켤 때 한 번 만든 이 스크립트가 같은 프로세스 안에서 웹뷰가 새로 만들어질 때(글자 크기·화면 크기 바뀜으로 액티비티가 다시 만들어짐 — wry 가 저장해 둔 시작 스크립트를 다시 씀)에도 다시 돈다.
-  // 그때 켤 때의 값을 다시 채우면 그동안 바꾼 칸이 되돌아간다 → 이 켜짐의 표식(`nonce`)을 localStorage 에 남겨 같은 표식이면 채우기를 건너뛴다(앱을 새로 켜면 표식이 달라져 볼트 값을 다시 채운다)
-  const nonce = framed && typeof cfg.nonce === "string" ? cfg.nonce : "";
-  if (framed) {
-    const m = /^\/(note|pad)\//.exec(location.pathname);
-    cfg = m && window.top !== window ? cfg.frames[m[1]] : null;
-  }
+  const cfg = __ERGO_SETTINGS__;
   try {
-    if (!cfg || (!framed && window.top !== window) || !window.__ergo || typeof window.__ergo.invoke !== "function") return;
+    if (!cfg || window.top !== window || !window.__ergo || typeof window.__ergo.invoke !== "function") return;
     const ls = window.localStorage;
     const P = Object.getPrototypeOf(ls);
     const set = P.setItem, remove = P.removeItem;
@@ -46,8 +37,6 @@
     const mark = "__ergoSettings:" + cfg.area;
     let done = false;
     try { done = window.sessionStorage.getItem(mark) === "1"; } catch { /* 표식을 못 읽으면 다시 채운다 */ }
-    const startKey = "__ergoSettingsStart:" + cfg.area;
-    if (!done && nonce) { try { done = ls.getItem(startKey) === nonce; } catch { /* 못 읽으면 다시 채운다 */ } } // 같은 켜짐에서 웹뷰만 새로 만들어졌다 — 이미 채웠고 그 뒤 바뀐 칸은 볼트와 같이 있다
     const has = (k) => Object.prototype.hasOwnProperty.call(cfg.values || {}, k);
     // 칸 하나를 볼트로 — 성공하면 그 칸의 대기를 지우고(그 칸이 아직 같은 대기 값일 때만: only), 실패하면 그 칸만 대기 목록에 둔다
     const push = (k, v, only) => send("ergo_settings_set", { area: cfg.area, key: k, value: v }).then(() => dropPending(k, only), () => { if (only === undefined) addPending(k, v); });
@@ -69,7 +58,6 @@
       for (const k of Object.keys(pend)) push(k, pend[k], pend[k]); // 앞서 못 보낸 칸만 다시
     }
     try { window.sessionStorage.setItem(mark, "1"); } catch { /* 표식을 못 써도 다음에 다시 채울 뿐 */ }
-    if (nonce) { try { set.call(ls, startKey, nonce); } catch { /* 표식을 못 써도 웹뷰가 다시 만들어질 때 다시 채울 뿐 */ } }
     // 칸 쓰기를 볼트에도(바뀐 칸만) — 채우기 뒤에 걸어 채우기 자체는 되돌아 쓰지 않는다. hold 에서는 보내지 않고 대기 목록에만 쌓는다
     const sent = (k, v) => { if (mode === "hold") addPending(k, v); else push(k, v); };
     // 값이 안 바뀐 setItem·없는 칸의 removeItem 은 '바뀐 칸'이 아니다 — 보내지 않는다(설정창 [저장] 은 안 건드린 칸도 다시 쓴다: 켜 둔 PC 의 옛 값이 다른 PC 의 새 값을 덮지 않게, 3회차 1번)

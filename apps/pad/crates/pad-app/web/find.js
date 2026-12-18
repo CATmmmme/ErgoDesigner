@@ -162,7 +162,7 @@
   }
   const nextIndex = (index, count, direction = 1) => count ? (index + direction + count) % count : -1;
 
-  function create({ document, getRegions, flush, apply, reveal, focusRegion, say, sense, readOnly = () => false }) {
+  function create({ document, getRegions, flush, apply, reveal, focusRegion, say, sense }) {
     const $ = (id) => document.getElementById(id), bar = $("find-bar");
     if (!bar) return null;
     const query = $("find-query"), replacement = $("find-replacement");
@@ -206,10 +206,8 @@
       const skipped = hits.filter(h => !h.writable).length;
       $("find-count").textContent = (hits.length ? `${index + 1} / ${hits.length}개 일치` : "0개 일치") + (skipped ? ` · ${skipped}곳은 바꿀 수 없음` : "");
       $("find-preview").textContent = hit ? `${hit.writable ? "" : "바꿀 수 없음 · "}${hit.text}` : "";
-      const ro = readOnly(); // 폰 판(6단계): 찾기만 되고 바꾸기는 꺼 둔다
-      replacement.disabled = ro;
-      $("find-one").disabled = ro || working || senseMode || !hit?.writable; // 뜻 영역을 보는 중엔 화면에 없는 글자 일치를 바꾸지 않는다(R0747 결함 5)
-      $("find-all").disabled = ro || working || !hits.some((h) => h.writable);
+      $("find-one").disabled = working || senseMode || !hit?.writable; // 뜻 영역을 보는 중엔 화면에 없는 글자 일치를 바꾸지 않는다(R0747 결함 5)
+      $("find-all").disabled = working || !hits.some((h) => h.writable);
       kindUi();
     }
     function refresh() {
@@ -319,7 +317,6 @@
       else $("regions").focus();
     }
     async function replace(all) {
-      if (readOnly()) return say("보기만이라 고칠 수 없습니다", "info");
       if (working || (senseMode && !all)) return;
       // 꺼질 단추에 초점이 있으면 body 로 떨어져 Esc 가 띠를 못 닫는다.
       if (document.activeElement === $("find-one") || document.activeElement === $("find-all")) query.focus();
