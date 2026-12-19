@@ -1,4 +1,5 @@
 선정기 팩의 wasm(설치한 팩 안 app/pack.wasm)에 들어간 남의 코드·자료의 고지(R0647 M8-S7). 이 wasm 은 OdysseySelector 의 Rust 코드(우리 쪽, 이 제품과 같은 곳에서 관리)를 wasm32-unknown-unknown 으로 번역한 것이고 외부 크레이트 의존이 없다(`cargo tree --target wasm32-unknown-unknown -e normal` 실측, 팩 여섯 모두 pack-core·pycompat 뿐 — 2026-11-22). 아래는 그 코드가 옮겨 쓰거나 품은 남의 것이다.
+팩 키트(apps/pad/packkit/rust 의 pycompat·pack-core — 팩 작성자가 쓰는 공개 사본, MIT)도 같은 코드라 아래 1·2·4~8번이 그대로 걸린다.
 
 1. ARM optimized-routines 의 pow·exp·log 알고리즘과 표 — MIT OR Apache-2.0 WITH LLVM-exception (우리는 MIT 로 쓴다), Copyright (c) Arm Limited
    OdysseySelector rust/pycompat/src/glibc_pow.rs·glibc_explog.rs 가 `math/pow.c`·`math/exp.c`·`math/log.c` 를 Rust 로 옮겼고, glibc_pow_data.rs·glibc_log_data.rs 는 `math/pow_log_data.c`·`exp_data.c`·`log_data.c` 의 표(N = 128)를 옮긴 생성 파일이다. 파이썬 `**`·`math.exp`·`math.log` 와 마지막 자리까지 같게 하려는 이식이다. 각 파일 머리에 같은 출처·라이선스가 적혀 있다.
@@ -10,6 +11,25 @@
 
 3. Rust 표준 라이브러리 (wasm32-unknown-unknown 대상으로 wasm 에 정적으로 이어짐) — MIT OR Apache-2.0
    core·alloc·std 와 그것이 품은 compiler-builtins·libm·dlmalloc 등 제3자 부분(각각 MIT 또는 Apache-2.0 계열)이 들어간다. 출처 https://github.com/rust-lang/rust (툴체인 문서 share/doc/rust/COPYRIGHT-library.html). MIT·Apache-2.0 전문은 아래 [6] 에 같은 글이 있다. (wasm 파일 안의 이 부분을 직접 열어 확인하지는 않았다 — 같은 툴체인으로 만든 해석 보조(solver.txt 2번)와 같은 부분이라고 보고 적었다.)
+
+4. CPython `math.hypot` 의 본체 `vector_norm` — PSF License Version 2, Copyright (c) 2001 Python Software Foundation; All Rights Reserved
+   OdysseySelector rust/pycompat/src/math.rs 의 `vector_norm` 이 CPython `Modules/mathmodule.c` 의 같은 이름 함수를 Rust 로 옮겼다(파이썬 `math.hypot` 과 비트까지 같게).
+   바꾼 점: C 를 Rust 로 옮겼다. 손실 없는 곱의 오차 항(CPython `dl_mul`)은 Rust `f64::mul_add`(FMA)로 구한다. 라이선스 전문은 아래 'PSF License Version 2'(CPython 3.14 LICENSE.txt 의 그 절 그대로).
+
+5. CPython `math.fsum` 의 본체 `math_fsum` — PSF License Version 2, Copyright (c) 2001 Python Software Foundation; All Rights Reserved
+   OdysseySelector rust/pycompat/src/sum.rs 의 `fsum` 이 CPython `Modules/mathmodule.c` 의 `math_fsum` 을 Rust 로 옮겼다.
+   바꾼 점: C 를 Rust 로 옮겼다. 입력은 이미 실수로 바뀐 값만 받는다(파이썬 객체를 실수로 바꾸는 부분은 옮기지 않았다). 라이선스 전문은 아래 'PSF License Version 2'.
+
+6. CPython 서식 지정 미니 언어 `Python/formatter_unicode.c` — PSF License Version 2, Copyright (c) 2001 Python Software Foundation; All Rights Reserved
+   OdysseySelector rust/pycompat/src/spec.rs(`format(값, 서식)`)가 그 파일을 같은 순서로 Rust 로 옮겼다.
+   바꾼 점: C 를 Rust 로 옮겼다. 실수·정수·문자열만 다루고, 로캘 서식 `n` 은 C 로캘(자리 구분자 없음)로 고정했다. 오류 메시지는 주요 문구만 같다. 라이선스 전문은 아래 'PSF License Version 2'.
+
+7. CPython `Lib/_pydecimal.py` 의 `Decimal.__format__`·`_parse_format_specifier` — PSF License Version 2, Copyright (c) 2004 Python Software Foundation. All rights reserved.
+   OdysseySelector rust/pycompat/src/pydecimal.rs 의 서식 부분이 그 함수들을 Rust 로 옮겼다. 파일 머리에도 같은 고지가 있다.
+   바꾼 점: 파이썬을 Rust 로 옮겼다. 유한한 값만 다루고, 로캘 서식 `n` 은 C 로캘(자리 구분자 없음)로 고정했다. 라이선스 전문은 아래 'PSF License Version 2'.
+
+8. FreeBSD msun `s_erf.c` 의 `erf` 식·계수 — Sun Microsystems 고지(조건: 이 고지를 남길 것)
+   OdysseySelector rust/pycompat/src/math.rs 의 `erf` 가 그 식과 계수를 옮겼다. 파일 머리에도 같은 고지가 있다. 고지 글은 아래(Rust `libm` 0.2.16 의 erf.rs 가 옮겨 둔 원문 머리 주석 그대로).
 
 ---------------------------------------------------------------------------
 ARM optimized-routines LICENSE 의 MIT 절 (https://github.com/ARM-software/optimized-routines/blob/master/LICENSE 그대로)
@@ -36,3 +56,63 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+---------------------------------------------------------------------------
+PSF License Version 2 (CPython 3.14 LICENSE.txt 의 그 절 그대로)
+---------------------------------------------------------------------------
+PYTHON SOFTWARE FOUNDATION LICENSE VERSION 2
+--------------------------------------------
+
+1. This LICENSE AGREEMENT is between the Python Software Foundation
+("PSF"), and the Individual or Organization ("Licensee") accessing and
+otherwise using this software ("Python") in source or binary form and
+its associated documentation.
+
+2. Subject to the terms and conditions of this License Agreement, PSF hereby
+grants Licensee a nonexclusive, royalty-free, world-wide license to reproduce,
+analyze, test, perform and/or display publicly, prepare derivative works,
+distribute, and otherwise use Python alone or in any derivative version,
+provided, however, that PSF's License Agreement and PSF's notice of copyright,
+i.e., "Copyright (c) 2001 Python Software Foundation; All Rights Reserved"
+are retained in Python alone or in any derivative version prepared by Licensee.
+
+3. In the event Licensee prepares a derivative work that is based on
+or incorporates Python or any part thereof, and wants to make
+the derivative work available to others as provided herein, then
+Licensee hereby agrees to include in any such work a brief summary of
+the changes made to Python.
+
+4. PSF is making Python available to Licensee on an "AS IS"
+basis.  PSF MAKES NO REPRESENTATIONS OR WARRANTIES, EXPRESS OR
+IMPLIED.  BY WAY OF EXAMPLE, BUT NOT LIMITATION, PSF MAKES NO AND
+DISCLAIMS ANY REPRESENTATION OR WARRANTY OF MERCHANTABILITY OR FITNESS
+FOR ANY PARTICULAR PURPOSE OR THAT THE USE OF PYTHON WILL NOT
+INFRINGE ANY THIRD PARTY RIGHTS.
+
+5. PSF SHALL NOT BE LIABLE TO LICENSEE OR ANY OTHER USERS OF PYTHON
+FOR ANY INCIDENTAL, SPECIAL, OR CONSEQUENTIAL DAMAGES OR LOSS AS
+A RESULT OF MODIFYING, DISTRIBUTING, OR OTHERWISE USING PYTHON,
+OR ANY DERIVATIVE THEREOF, EVEN IF ADVISED OF THE POSSIBILITY THEREOF.
+
+6. This License Agreement will automatically terminate upon a material
+breach of its terms and conditions.
+
+7. Nothing in this License Agreement shall be deemed to create any
+relationship of agency, partnership, or joint venture between PSF and
+Licensee.  This License Agreement does not grant permission to use PSF
+trademarks or trade name in a trademark sense to endorse or promote
+products or services of Licensee, or any third party.
+
+8. By copying, installing or otherwise using Python, Licensee
+agrees to be bound by the terms and conditions of this License
+Agreement.
+
+---------------------------------------------------------------------------
+FreeBSD msun s_erf.c 의 Sun Microsystems 고지
+---------------------------------------------------------------------------
+Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
+
+Developed at SunPro, a Sun Microsystems, Inc. business.
+Permission to use, copy, modify, and distribute this
+software is freely granted, provided that this notice
+is preserved.

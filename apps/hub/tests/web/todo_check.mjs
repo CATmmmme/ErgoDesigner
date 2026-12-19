@@ -133,7 +133,7 @@ try {
   await clickText(".td-pages .btn", "달력"); await settle(700);
   check("달력: 월 제목", (await T(".td-cal-title"))[0] === "2026년 11월", (await T(".td-cal-title")).join());
   check("달력: 날짜 칸 42개·막대 있음", (await q(".td-week .td-day")) >= 35 && (await q(".td-bar")) >= 3, `${await q(".td-day")} ${await q(".td-bar")}`);
-  check("달력: 네 칸(달력·날짜 없음·메모판·그날 목록)이 놓임", (await T(".td-pane-title")).join("|") === "달력|날짜 없음|메모판|그날 목록" || (await q(".td-pane")) === 4, (await T(".td-pane-title")).join("|"));
+  check("달력: 네 칸(달력·날짜 없음·메모판·그날 목록)이 놓임 — 숨긴 칸 없는 기본 상태(메모판 숨기기는 todo_layout_hide_check)", (await T(".td-pane-title")).join("|") === "달력|날짜 없음|메모판|그날 목록" && (await q(".td-pane:not([hidden])")) === 4, (await T(".td-pane-title")).join("|"));
   check("달력: 라벨 있는 할 일 막대에 라벨 색(--lab)", (await cssVar(".td-bar[data-kind=task]", "점검표 작성", "--lab")) === "#ef4444", String(await cssVar(".td-bar[data-kind=task]", "점검표 작성", "--lab")));
   check("달력: 그날 목록 줄에 라벨 색(--lab)", (await cssVar(".td-dayrow", "점검표 작성", "--lab")) === "#ef4444", String(await cssVar(".td-dayrow", "점검표 작성", "--lab")));
   check("달력: 일정 막대에 종류 색(--pc)", /^#[0-9a-f]{6}$/i.test((await cssVar(".td-bar.plan", "연차", "--pc")) || ""), String(await cssVar(".td-bar.plan", "연차", "--pc")));

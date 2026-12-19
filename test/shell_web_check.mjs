@@ -25,16 +25,19 @@ async function page(url, mock) {
   await A.send("Page.navigate", { url: base + url }); await sleep(900);
   await A.send("Page.removeScriptToEvaluateOnNewDocument", { identifier: id });
 }
-const settingsMock = (vault, apps) => `window.__calls=[];window.__ergo={report(){return Promise.resolve()},invoke(c,a){window.__calls.push([c,a]);if(c==='app_setting_set'&&window.__reject===a.id)return Promise.reject('거절됨');const R={
+const CAD0 = { supported: true, unsupported_text: '', installed: { status: 'none', version: null, text: '설치되어 있지 않아요' }, latest: null, action: 'none', job: { busy: false, phase: '', version: '', names: [], message: '', tail: [] }, designer: '0.1.5' };
+const cadWith = (o) => ({ ...CAD0, ...o, job: { ...CAD0.job, ...(o.job || {}) } });
+const settingsMock = (vault, apps) => `window.__cad0=${JSON.stringify(CAD0)};window.__calls=[];window.__ergo={report(){return Promise.resolve()},invoke(c,a){window.__calls.push([c,a]);if(c==='app_setting_set'&&window.__reject===a.id)return Promise.reject('거절됨');const R={
  update_state:{app:'ErgoDesigner',version:'0.1.1',folder:{update_dir:'',update_on_start:true},last_text:'',install:{ok:true},pending:null},
  vault_state:{saved:${vault ? "'/v'" : "null"},active:${vault ? "'/v'" : "null"},areas:[],failed:[]},
  prefs_state:{theme:'dark',tray_close:true,tray_icon:true,tab_note:true,tab_pad:true},
  prefs_set:{theme:'dark',tray_close:true,tray_icon:true,tab_note:true,tab_pad:true,...(a&&{[a.key]:a.value})},
  app_settings_state:{apps:${apps || "[{id:'note',title:'노트',open:false,state:null},{id:'pad',title:'패드',open:false,state:null},{id:'hub',title:'허브',open:false,state:null}]"}},
  pad_folder_state:{effective:${vault ? "'/v/패드'" : "'/p'"},saved:null,vault:${vault ? "'/v'" : "null"},forced:false,exists:true},
- drawbom_import_state:window.__db,drawbom_import_request:{available:true,requested:true},sync_state:{configured:false},palette_run:null,update_check:{result:window.__upd,last_text:'마지막 확인 — 시험'}};return c in R?Promise.resolve(R[c]):Promise.resolve(null)}};try{localStorage.clear()}catch{}`;
+ drawbom_import_state:window.__db,drawbom_import_request:{available:true,requested:true},sync_state:{configured:false},palette_run:null,update_check:{result:window.__upd,last_text:'마지막 확인 — 시험'},cad_plugin_state:window.__cad||window.__cad0,cad_plugin_check:window.__cadCheck||window.__cad||window.__cad0};return c in R?Promise.resolve(R[c]):Promise.resolve(null)}};try{localStorage.clear()}catch{}`;
 // 눈에 보이는 구역(hidden 속성도, 갈래 숨김 클래스도 아닌 것)
 const vis = `[...document.querySelectorAll('section')].filter((s) => getComputedStyle(s).display !== 'none').map((s) => s.id || s.className)`;
+const NOTICE_TEXT = "import('/ui/toast.js').then((m) => m.toastHistory().at(-1)?.text ?? '')";
 const click = (cat) => A.ev(`document.querySelector('#set-cats [data-cat=${cat}]').click()`).then(() => sleep(100));
 try {
   // 1) 갈래·찾기가 화면이 접은 구역(볼트가 있으면 패드 폴더)을 펼치지 않는다 — 결함 찾기 1
@@ -220,6 +223,84 @@ try {
     assert.deepEqual(await look(), { on: false, ask: false, note: "DrawBOM 저장 위치에 지금 닿지 않아요.", sent: 0 });
     await open({ available: true, requested: true, moved: true, text: "미뤘습니다", time: "어제" });
     assert.deepEqual(await look(), { on: true, ask: false, note: "지난 결과(어제): 미뤘습니다", sent: 0 });
+  }
+  // golden_·edge_·regression_: 캐드 플러그인 칸(0.1.6) — 깔린 판·새 판·단추 이름과 눌림 · 켜진 캐드를 기다리는 안내 · 실패 글 · 윈도 밖 · 찾기
+  {
+    const open = async (state, check) => {
+      await A.size(1000, 800);
+      await page("tabs/settings.html", `window.__cad=${JSON.stringify(state)};${check ? `window.__cadCheck=${JSON.stringify(check)};` : ""}` + settingsMock(false));
+      await click("cad");
+    };
+    const look = () => A.ev(`(() => { const $ = (id) => document.getElementById(id); const show = (id) => !$(id).hidden; return { inst: $('cad-installed').textContent, latest: $('cad-latest').textContent, act: $('cad-act').textContent, actOn: !$('cad-act').disabled, checkOn: !$('cad-check').disabled, cancel: show('cad-cancel'), wait: show('cad-wait') ? $('cad-wait').textContent : '', unsup: show('cad-unsupported'), result: show('cad-result') ? $('cad-result-text').textContent : '', tail: $('cad-tail').textContent, bad: $('cad-result').classList.contains('bad'), status: $('cad-status').textContent, checks: window.__calls.filter(([c]) => c === 'cad_plugin_check').length }; })()`);
+    const L = (v) => ({ version: v, name: `ergo-cad-plugin-${v}.zip`, size: 1000 });
+    // 안 깔림 + 새 판 있음 → [설치], 이 갈래를 처음 열면 새 판을 한 번 확인한다
+    await open(cadWith({}), cadWith({ latest: L("0.2.0"), action: "install" }));
+    await sleep(300);
+    assert.ok((await A.ev(vis)).includes("cad-section"), "갈래 '캐드 플러그인' 에 구역이 보인다");
+    assert.ok(!(await A.ev(vis)).includes("pad-section") && !(await A.ev(vis)).includes("vault-h"), "다른 갈래 구역은 숨는다");
+    let v = await look();
+    assert.deepEqual([v.inst, v.act, v.actOn, v.checks], ["설치되어 있지 않아요", "설치", true, 1], JSON.stringify(v));
+    assert.match(v.latest, /0\.2\.0/);
+    await click("cad"); await sleep(100);
+    assert.equal((await look()).checks, 1, "갈래를 다시 열어도 자동 확인은 한 번뿐");
+    await A.ev(`document.getElementById('cad-act').click()`); await sleep(150);
+    assert.equal(await A.ev(`window.__calls.filter(([c]) => c === 'cad_plugin_install').length`), 1);
+    // 깔린 판이 낮음 → [업데이트] · 같음 → [다시 설치] · 판을 모름 → [업데이트]
+    await open(cadWith({ installed: { status: "ok", version: "0.1.0", text: "설치된 판 0.1.0" }, latest: L("0.2.0"), action: "update" }));
+    v = await look();
+    assert.deepEqual([v.inst, v.act, v.actOn], ["설치된 판 0.1.0", "업데이트", true]);
+    assert.match(v.latest, /0\.2\.0/);
+    await open(cadWith({ installed: { status: "ok", version: "0.2.0", text: "설치된 판 0.2.0" }, latest: L("0.2.0"), action: "current" }));
+    v = await look();
+    assert.deepEqual([v.act, v.actOn], ["다시 설치", true]);
+    await open(cadWith({ installed: { status: "ok", version: null, text: "설치되어 있어요(판 번호를 적기 전에 설치한 것이라 판을 몰라요)" }, latest: L("0.2.0"), action: "update" }));
+    v = await look();
+    assert.deepEqual([v.act, v.actOn], ["업데이트", true]);
+    assert.match(v.inst, /판을 몰라요/);
+    // edge_: 새 판을 모르면(오프라인·릴리스에 없음) 설치를 못 누르고 까닭이 보인다 / 설치 기록이 깨졌으면 못 누른다
+    await open(cadWith({}), { ...cadWith({}), check_error: "GitHub 에 연결하지 못했습니다" });
+    v = await look();
+    assert.deepEqual([v.actOn, v.checkOn], [false, true]);
+    assert.match(v.latest, /확인하지 못했어요.*GitHub/);
+    await open(cadWith({}));
+    assert.match((await look()).latest, /아직 없어요/, "확인했는데 릴리스에 설치 파일이 없으면 그렇게 말한다");
+    await open(cadWith({ installed: { status: "broken", version: null, text: "설치 기록이 깨져 있어요" }, latest: L("0.2.0"), action: "blocked" }));
+    v = await look();
+    assert.deepEqual([v.actOn, v.inst], [false, "설치 기록이 깨져 있어요"]);
+    assert.match(await A.ev(`document.getElementById('cad-act').title`), /깨져/);
+    // golden_: 켜진 캐드를 기다리는 중 — 이름과 acad.exe 안내, 취소 단추, 설치·확인은 못 누름 / 설치 중에는 취소가 없다
+    await open(cadWith({ installed: { status: "ok", version: "0.1.0", text: "설치된 판 0.1.0" }, latest: L("0.2.0"), action: "update", job: { busy: true, phase: "waiting", version: "0.2.0", names: ["AutoCAD", "인벤터"] } }));
+    v = await look();
+    assert.deepEqual([v.cancel, v.actOn, v.checkOn], [true, false, false]);
+    assert.ok(v.wait.includes("AutoCAD·인벤터") && v.wait.includes("acad.exe"), v.wait);
+    await A.ev(`document.getElementById('cad-cancel').click()`); await sleep(100);
+    assert.equal(await A.ev(`window.__calls.filter(([c]) => c === 'cad_plugin_cancel').length`), 1);
+    await open(cadWith({ latest: L("0.2.0"), action: "install", job: { busy: true, phase: "installing", version: "0.2.0" } }));
+    v = await look();
+    assert.deepEqual([v.cancel, v.wait, v.actOn], [false, "", false]);
+    assert.match(v.status, /0\.2\.0 판을 설치하는 중/);
+    // edge_: 실패한 일은 글과 설치기의 마지막 줄을 보이고(붉은 테두리), 성공은 붉지 않다
+    await open(cadWith({ latest: L("0.2.0"), action: "install", job: { phase: "error", message: "설치하다 실패한 줄이 있어요.", tail: ["[실패] 파일 못 넣음", "설치 결과: 성공 3, 실패 1"] } }));
+    v = await look();
+    assert.deepEqual([v.result, v.tail, v.bad], ["설치하다 실패한 줄이 있어요.", "[실패] 파일 못 넣음\n설치 결과: 성공 3, 실패 1", true]);
+    await open(cadWith({ installed: { status: "ok", version: "0.2.0", text: "설치된 판 0.2.0" }, latest: L("0.2.0"), action: "current", job: { phase: "done", version: "0.2.0", message: "0.2.0 판을 설치했어요." } }));
+    v = await look();
+    assert.deepEqual([v.result, v.bad], ["0.2.0 판을 설치했어요.", false]);
+    assert.equal(await A.ev(NOTICE_TEXT), "0.2.0 판을 설치했어요.", "끝난 일은 알림으로도 한 번 알린다");
+    // regression_: 윈도가 아니면 설치할 수 없다고 말하고 새 판을 부르지 않는다
+    await open(cadWith({ supported: false, unsupported_text: "캐드 플러그인은 윈도에서만 설치해요." }));
+    await sleep(200);
+    v = await look();
+    assert.deepEqual([v.unsup, v.actOn, v.checkOn, v.checks], [true, false, false, 0]);
+    // 찾기: 다른 갈래에 있어도 'AutoCAD' 로 찾으면 이 구역이 나온다. 가로로 넘치지 않는다(좁은 창)
+    await page("tabs/settings.html", settingsMock(false));
+    await A.ev(`(() => { const i = document.getElementById('set-search'); i.value = 'AutoCAD'; i.dispatchEvent(new Event('input')); })()`); await sleep(100);
+    assert.ok((await A.ev(vis)).includes("cad-section"));
+    await A.size(420, 800);
+    await click("cad");
+    await A.ev(`(() => { const i = document.getElementById('set-search'); i.value = ''; i.dispatchEvent(new Event('input')); })()`); await sleep(100);
+    assert.equal(await A.ev(`document.getElementById('cad-section').getBoundingClientRect().right <= window.innerWidth`), true, "좁은 창에서도 구역이 창 안에 든다");
+    await A.shot("settings-cad-420");
   }
   console.log("shell_web_check: 통과");
 } finally { A.close(); proc.kill(); server.close(); }

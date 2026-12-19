@@ -10,7 +10,9 @@ const GAP = 6;
 
 const nodeAt = (tree, path) => { let n = tree; for (const c of path) n = n[c]; return n; };
 
-/** panes: {key: 노드}. `state` = {tree, collapsed}. onSave(state)로 저장(설정 `calendar_layout`) */
+const HIDEABLE = "notes";   // 칸 머리 메뉴로 숨기고 보일 수 있는 칸(Rust `layout::HIDEABLE`)
+
+/** panes: {key: 노드}. `state` = {tree, collapsed, hidden}. onSave(state)로 저장(설정 `calendar_layout`) */
 export function createLayout(app, panes, state, onSave) {
   const root = h("div", { class: "td-lay" });
   const els = {}, heads = {}, foldBtns = {};
@@ -26,19 +28,26 @@ export function createLayout(app, panes, state, onSave) {
     head.addEventListener("pointerdown", (e) => startDrag(e, key));
     head.addEventListener("dblclick", () => toggle(key));
     head.addEventListener("contextmenu", (e) => { e.preventDefault(); openMenu({ x: e.clientX, y: e.clientY }, [
-      { text: state.collapsed.includes(key) ? "펼치기" : "접기", onClick: () => toggle(key) }, { text: "기본 배치로", onClick: reset }]); });
+      { text: state.collapsed.includes(key) ? "펼치기" : "접기", onClick: () => toggle(key) },
+      { text: `${TITLES[HIDEABLE]} ${isHidden(HIDEABLE) ? "보이기" : "숨기기"}`, onClick: () => setHidden(HIDEABLE, !isHidden(HIDEABLE)) },
+      { text: "기본 배치로", onClick: reset }]); });
     root.append(els[key]);
   }
   root.append(overlay);
 
   const save = () => onSave(state);
+  const isHidden = (key) => (state.hidden || []).includes(key);
+  async function setHidden(key, hide) {
+    const s = new Set(state.hidden || []); if (hide) s.add(key); else s.delete(key);
+    state.hidden = [...s].sort(); await save(); arrange();
+  }
   async function toggle(key) {
     const s = new Set(state.collapsed); if (s.has(key)) s.delete(key); else s.add(key);
     state.collapsed = [...s].sort(); await save(); arrange();
   }
   async function reset() {
     const r = await app.call("layout_normalize", {});
-    if (r) { state.tree = r.tree; state.collapsed = r.collapsed; await save(); arrange(); }
+    if (r) { state.tree = r.tree; state.collapsed = r.collapsed; state.hidden = r.hidden || []; await save(); arrange(); }
   }
 
   async function arrange() {
@@ -50,9 +59,10 @@ export function createLayout(app, panes, state, onSave) {
     for (const k of Object.keys(els)) {
       const closed = state.collapsed.includes(k);
       els[k].classList.toggle("closed", closed);
+      els[k].hidden = isHidden(k);   // 숨긴 칸은 놓지 않는다(Rust 가 사각형도 안 준다)
       foldBtns[k].textContent = closed ? "+" : "−";
     }
-    const r = await app.call("layout_rects", { tree: state.tree, collapsed: state.collapsed, w, h: hgt, header, gap: GAP });
+    const r = await app.call("layout_rects", { tree: state.tree, collapsed: state.collapsed, hidden: state.hidden || [], w, h: hgt, header, gap: GAP });
     if (!r || my !== seq) return;
     rects = r.rects;
     bars = r.bars;

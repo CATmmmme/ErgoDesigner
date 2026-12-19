@@ -1,4 +1,4 @@
-// 설정 탭(R0714 3차) — 한 볼트(R0739, src/vault.rs)·패드 폴더(고르기·지우기, src/pad_folder.rs)와 자기 업데이트: 확인 폴더·시작 확인·지금 확인·업데이트·건너뛰기. 명령은 껍데기가 이 웹뷰에만 준다(capabilities/tab-settings.json).
+// 설정 탭(R0714 3차) — 캐드 플러그인 설치·업데이트(src/cad_plugin.rs, R0752 0.1.6)·한 볼트(R0739, src/vault.rs)·패드 폴더(고르기·지우기, src/pad_folder.rs)와 자기 업데이트: 확인 폴더·시작 확인·지금 확인·업데이트·건너뛰기. 명령은 껍데기가 이 웹뷰에만 준다(capabilities/tab-settings.json).
 // 정하는 규칙(어느 판이 새 판인가·zip 검증·교체)은 모두 Rust 쪽이고 여기는 보이기만 한다.
 // 알림(저장했습니다·확인 결과·오류)은 공용 토스트(`../ui/toast.js`, R0721) — 옆 줄(#status)에는 진행 중 글(확인하는 중…)만 둔다.
 import { toast } from "../ui/toast.js";
@@ -180,6 +180,67 @@ $("skip").addEventListener("click", async () => {
   try { tell(await invoke("update_skip", { version: found.version })); showFound(null); } catch (e) { tell(String(e), "error"); }
 });
 
+// 캐드 플러그인(TT, src/cad_plugin.rs) — 깔린 판(install-state.json)·릴리스의 새 판·[설치]/[업데이트]. 받기·검사·설치는 Rust 쪽 백그라운드이고 여기는 1초마다 상태를 읽어 보이기만 한다.
+const CAD_BUSY_CANCELABLE = ["listing", "downloading", "checking", "waiting"];
+const CAD_ACT = { install: "설치", update: "업데이트", current: "다시 설치" };
+let cadTimer = 0, cadShown = "", cadChecked = false, cadLooked = false;
+function cadStatusText(j) {
+  switch (j.phase) {
+    case "listing": return "릴리스를 확인하는 중…";
+    case "downloading": return `${j.version} 판을 받아 검증하는 중… (몇 분 걸릴 수 있습니다)`;
+    case "checking": return "받은 파일을 검사하는 중…";
+    case "waiting": return "AutoCAD·인벤터가 닫히길 기다리는 중…";
+    case "installing": return `${j.version} 판을 설치하는 중… (AutoCAD·인벤터를 켜지 마세요)`;
+    default: return "";
+  }
+}
+function renderCad(st, checkError) {
+  const j = st.job;
+  $("cad-installed").textContent = st.installed.text;
+  $("cad-latest").textContent = st.latest ? `릴리스의 새 판 ${st.latest.version}` : checkError ? `새 판을 확인하지 못했어요 — ${checkError}` : cadChecked ? "릴리스에 캐드 플러그인 설치 파일이 아직 없어요" : "새 판을 아직 확인하지 않았어요 — [새 판 확인]을 눌러 주세요";
+  const un = $("cad-unsupported");
+  un.hidden = st.supported;
+  un.textContent = st.unsupported_text;
+  const label = CAD_ACT[st.action];
+  $("cad-act").textContent = label || (st.installed.status === "none" ? "설치" : "업데이트");
+  $("cad-act").disabled = !st.supported || j.busy || !label; // blocked(설치 기록이 깨짐)·none(새 판을 모름)이면 못 누른다
+  $("cad-act").title = st.action === "blocked" ? "설치 기록 파일이 깨져 있어 설치기가 멈춥니다" : st.action === "none" ? "먼저 [새 판 확인]으로 새 판을 찾아 주세요" : "";
+  $("cad-check").disabled = !st.supported || j.busy;
+  $("cad-cancel").hidden = !(j.busy && CAD_BUSY_CANCELABLE.includes(j.phase));
+  $("cad-status").textContent = j.busy ? cadStatusText(j) : "";
+  const wait = $("cad-wait");
+  wait.hidden = !(j.busy && j.phase === "waiting");
+  wait.textContent = wait.hidden ? "" : `${j.names.join("·")} 이(가) 켜져 있어요. 열어 둔 작업을 저장하고 닫으면 이어서 설치합니다. 창이 안 보이는데도 계속 켜져 있다고 나오면 작업 관리자에서 acad.exe 를 끝내 주세요.`;
+  // 끝난 일은 한 번만 알린다
+  const done = !j.busy && (j.phase === "done" || j.phase === "error");
+  $("cad-result").hidden = !done;
+  $("cad-result").classList.toggle("bad", j.phase === "error");
+  $("cad-result-text").textContent = done ? j.message : "";
+  $("cad-tail").textContent = done ? j.tail.join("\n") : "";
+  if (done && cadShown !== j.phase + j.message) { cadShown = j.phase + j.message; toast(j.message, { level: j.phase === "done" ? "ok" : "error" }); }
+  return j.busy;
+}
+async function refreshCad(check) {
+  let st, err = "";
+  try {
+    st = await invoke(check ? "cad_plugin_check" : "cad_plugin_state");
+    err = st.check_error || "";
+    if (check) cadChecked = true;
+  } catch (e) { toast(String(e), { level: "error" }); return; }
+  const busy = renderCad(st, err);
+  if (busy && !cadTimer) cadTimer = setInterval(async () => { try { if (!renderCad(await invoke("cad_plugin_state"), "")) { clearInterval(cadTimer); cadTimer = 0; } } catch { clearInterval(cadTimer); cadTimer = 0; } }, 1000);
+  if (!busy && cadTimer) { clearInterval(cadTimer); cadTimer = 0; }
+}
+$("cad-check").addEventListener("click", async () => { $("cad-status").textContent = "릴리스를 확인하는 중…"; await refreshCad(true); if (!cadTimer) $("cad-status").textContent = ""; });
+$("cad-act").addEventListener("click", async () => {
+  $("cad-act").disabled = true; // 두 번 눌러도 한 번만 시작한다(Rust 쪽도 한 번에 하나)
+  try { await invoke("cad_plugin_install"); } catch (e) { toast(String(e), { level: "error" }); }
+  await refreshCad(false);
+});
+$("cad-cancel").addEventListener("click", () => invoke("cad_plugin_cancel").then(() => { $("cad-status").textContent = "취소하는 중…"; }).catch((e) => toast(String(e), { level: "error" })));
+// 이 갈래를 처음 열면 새 판을 한 번 확인한다(윈도가 아니면 확인하지 않는다)
+function cadFirstLook() { if (cadLooked) return; cadLooked = true; invoke("cad_plugin_state").then((st) => { if (st.supported && !st.job.busy) return refreshCad(true); }).catch(() => {}); }
+
 // 앱별 설정(R0746 나2 2단계, 설계 연동.md §20) — 노트·패드·허브 탭이 알린 줄(껍데기 app_settings.rs 가 거름)을 갈래마다 그린다. 그리기·보내기는 폰 설정 화면과 같은 한 벌(ui/appsettings.js, R0748 폰 2단계).
 const APP_TITLE = { note: "노트", pad: "패드", hub: "허브" };
 const APPS = Object.keys(APP_TITLE);
@@ -197,7 +258,7 @@ let curCat = null, navReady = false;
 window.__ergoAppSettingsChanged = () => { refreshApps().catch(() => {}); }; // 앱이 줄을 알렸다(껍데기가 부른다)
 
 // 갈래·찾기(R0746 나2) — 구역 하나가 갈래 안의 한 묶음이다. 갈래는 자료(볼트)·화면·창·노트·패드·허브(앱별 설정)·업데이트
-const CATS = [{ id: "data", label: "자료" }, { id: "look", label: "화면·창" }, { id: "note", label: "노트" }, { id: "pad", label: "패드" }, { id: "hub", label: "허브" }, { id: "update", label: "업데이트" }];
+const CATS = [{ id: "data", label: "자료" }, { id: "look", label: "화면·창" }, { id: "note", label: "노트" }, { id: "pad", label: "패드" }, { id: "hub", label: "허브" }, { id: "cad", label: "캐드 플러그인" }, { id: "update", label: "업데이트" }];
 let store = null;
 try { store = window.localStorage; } catch { /* 저장소를 못 쓰면 첫 갈래 */ }
 let saved = null;
@@ -209,7 +270,7 @@ const nav = mountSettingsNav({
   cats: CATS, nav: $("set-cats"), search: $("set-search"), empty: $("set-empty"), store, start: saved,
   sections: secs,
   // 앱 갈래를 처음 보면 그 앱 탭을 보이지 않게 만들어 둔다(찾는 중에는 만들지 않는다)
-  onShow: ({ cur, q }) => { curCat = cur; if (!q && APPS.includes(cur)) askApp(); },
+  onShow: ({ cur, q }) => { curCat = cur; if (!q && APPS.includes(cur)) askApp(); if (!q && cur === "cad") cadFirstLook(); },
 });
 navReady = true;
 // 화면이 구역을 접거나 펴면(볼트가 생기고 없어짐 — 패드 폴더 구역) '맞는 설정 없음' 판단을 다시 한다(결함 찾기 2회차 4)
@@ -218,4 +279,5 @@ for (const el of navSections) foldWatch.observe(el, { attributes: true, attribut
 // 앱 안에서 '설정'을 눌렀다(껍데기 `page_report("settings_open")`) — 그 앱 갈래로
 window.__ergoSettingsGo = (app) => { if (CATS.some((c) => c.id === app)) nav.select(app); };
 
+refreshCad(false).catch(() => {});
 refresh().then(() => window.__ergo.report("settings_ready"));

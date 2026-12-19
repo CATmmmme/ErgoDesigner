@@ -11,6 +11,8 @@ use super::Obj;
 pub const TITLES: [(&str, &str); 4] = [("calendar", "달력"), ("undated", "날짜 없음"), ("notes", "메모판"), ("day", "그날 목록")];
 /// 설정 섹션 키 — 원본 `KEY`
 pub const KEY: &str = "calendar_layout";
+/// 숨길 수 있는 칸(사용자 2026-12-18 "메모판 숨기기"). 나머지 셋은 늘 보여 칸이 하나도 안 남는 일이 없다
+pub const HIDEABLE: [&str; 1] = ["notes"];
 
 fn is_title(s: &str) -> bool {
     TITLES.iter().any(|(k, _)| *k == s)
@@ -93,11 +95,22 @@ pub fn leaves(tree: &Value) -> Vec<String> {
     }
 }
 
-fn default_state(legacy: Option<f64>, day_ratio: f64) -> Value {
-    json!({"tree": default_tree(legacy, day_ratio), "collapsed": []})
+fn default_state(legacy: Option<f64>, day_ratio: f64, hidden: Vec<String>) -> Value {
+    json!({"tree": default_tree(legacy, day_ratio), "collapsed": [], "hidden": hidden})
 }
 
-/// 원본 `normalize` — 저장된 값 → `{tree, collapsed}`. 틀리면(없음·깊이 3 초과·칸 중복/누락) 기본 배치
+/// 저장된 `hidden` — 숨길 수 있는 칸 이름만, 정렬·중복 없이. 배열이 아니면 빈 목록
+fn saved_hidden(value: Option<&Value>) -> Vec<String> {
+    let mut hidden: Vec<String> = match value.and_then(|v| v.get("hidden")) {
+        Some(Value::Array(a)) => a.iter().filter_map(Value::as_str).filter(|s| HIDEABLE.contains(s)).map(str::to_string).collect(),
+        _ => vec![],
+    };
+    hidden.sort();
+    hidden.dedup();
+    hidden
+}
+
+/// 원본 `normalize` — 저장된 값 → `{tree, collapsed, hidden}`. 틀리면(없음·깊이 3 초과·칸 중복/누락) 기본 배치(숨긴 칸은 그대로 둔다)
 pub fn normalize(value: Option<&Value>, legacy: Option<f64>, day_ratio: f64) -> Value {
     fn node(v: Option<&Value>, depth: u32) -> Option<Value> {
         let v = v?;
@@ -112,13 +125,13 @@ pub fn normalize(value: Option<&Value>, legacy: Option<f64>, day_ratio: f64) -> 
         let (a, b) = (node(o.get("a"), depth + 1)?, node(o.get("b"), depth + 1)?);
         Some(split(axis, a, b, o.get("ratio")))
     }
-    let Some(tree) = value.and_then(|v| v.get("tree")).and_then(|t| node(Some(t), 0)) else { return default_state(legacy, day_ratio) };
+    let Some(tree) = value.and_then(|v| v.get("tree")).and_then(|t| node(Some(t), 0)) else { return default_state(legacy, day_ratio, saved_hidden(value)) };
     let mut ls = leaves(&tree);
     ls.sort();
     let mut want: Vec<String> = TITLES.iter().map(|(k, _)| k.to_string()).collect();
     want.sort();
     if ls != want {
-        return default_state(legacy, day_ratio);
+        return default_state(legacy, day_ratio, saved_hidden(value));
     }
     let mut closed: Vec<String> = match value.and_then(|v| v.get("collapsed")) {
         Some(Value::Array(a)) => a.iter().filter_map(Value::as_str).filter(|s| is_title(s)).map(str::to_string).collect(),
@@ -126,13 +139,16 @@ pub fn normalize(value: Option<&Value>, legacy: Option<f64>, day_ratio: f64) -> 
     };
     closed.sort();
     closed.dedup();
-    json!({"tree": tree, "collapsed": closed})
+    json!({"tree": tree, "collapsed": closed, "hidden": saved_hidden(value)})
 }
 
 /// 원본 `remove` — 잎 `key` 를 뺀 나무(비면 None)
 pub fn remove(tree: &Value, key: &str) -> Option<Value> {
     if let Some(s) = tree.as_str() {
         return (s != key).then(|| tree.clone());
+    }
+    if !tree.is_object() {
+        return None; // null·깨진 값은 잎이 없다 — 없으면 `tree["a"]` 가 다시 null 이라 끝없이 되풀이한다
     }
     let (a, b) = (remove(&tree["a"], key), remove(&tree["b"], key));
     match (a, b) {
@@ -204,8 +220,17 @@ pub struct Bar {
     pub shown: bool,
 }
 
-/// 원본 `rectangles` — 칸마다 (x, y, w, h) 와 경계 막대. 모두 접힌 가지는 머리 높이만 차지(원래 방향·비율은 펼칠 때 복원)
-pub fn rectangles(tree: &Value, closed: &[String], rect: Rect, header: f64, gap: f64) -> (Vec<(String, Rect)>, Vec<Bar>) {
+/// 원본 `rectangles` — 칸마다 (x, y, w, h) 와 경계 막대. 모두 접힌 가지는 머리 높이만 차지(원래 방향·비율은 펼칠 때 복원).
+/// 숨긴 칸(`hidden`)은 나무에서 빼고 놓는다 — 그 칸은 사각형이 없고 남은 칸이 자리를 채운다(나무 자체는 그대로라 보이면 옛 자리로 돌아온다)
+pub fn rectangles(tree: &Value, closed: &[String], hidden: &[String], rect: Rect, header: f64, gap: f64) -> (Vec<(String, Rect)>, Vec<Bar>) {
+    let shown;
+    let tree = if hidden.is_empty() {
+        tree
+    } else {
+        let Some(t) = hidden.iter().try_fold(tree.clone(), |t, k| remove(&t, k)) else { return (vec![], vec![]) };
+        shown = t;
+        &shown
+    };
     let mut out: Vec<(String, Rect)> = vec![];
     let mut bars: Vec<Bar> = vec![];
     fn all_closed(n: &Value, closed: &[String]) -> bool {
@@ -259,9 +284,9 @@ fn rect_of(v: &Value) -> Option<Rect> {
     Some((g(0)?, g(1)?, g(2)?, g(3)?))
 }
 
-/// 화면용 한 묶음 — 칸 사각형·경계 막대(`api::layout_rects`)
-pub fn rects_value(tree: &Value, closed: &[String], w: f64, h: f64, header: f64, gap: f64) -> Value {
-    let (rs, bars) = rectangles(tree, closed, (0.0, 0.0, w, h), header, gap);
+/// 화면용 한 묶음 — 칸 사각형·경계 막대(`api::layout_rects`). 숨긴 칸은 `rects` 에 없다
+pub fn rects_value(tree: &Value, closed: &[String], hidden: &[String], w: f64, h: f64, header: f64, gap: f64) -> Value {
+    let (rs, bars) = rectangles(tree, closed, hidden, (0.0, 0.0, w, h), header, gap);
     let mut rects = Map::new();
     for (k, r) in rs {
         rects.insert(k, rect_json(r));
@@ -298,16 +323,16 @@ mod tests {
 
     #[test]
     fn rectangles_of_a_missing_tree_is_empty_not_endless() {
-        let (rects, bars) = rectangles(&Value::Null, &[], (0.0, 0.0, 100.0, 100.0), 36.0, 6.0);
+        let (rects, bars) = rectangles(&Value::Null, &[], &[], (0.0, 0.0, 100.0, 100.0), 36.0, 6.0);
         assert!(rects.is_empty() && bars.is_empty());
-        let (rects, _) = rectangles(&json!({"axis": "v", "a": "calendar"}), &[], (0.0, 0.0, 100.0, 100.0), 36.0, 6.0);
+        let (rects, _) = rectangles(&json!({"axis": "v", "a": "calendar"}), &[], &[], (0.0, 0.0, 100.0, 100.0), 36.0, 6.0);
         assert_eq!(rects.len(), 1); // 한쪽만 있는 가지도 멈춘다
     }
 
     #[test]
     fn golden_no_legacy_means_default_layout() {
         let state = normalize(None, None, 0.75);
-        assert_eq!(state, json!({"tree": default_tree(None, 0.75), "collapsed": []}));
+        assert_eq!(state, json!({"tree": default_tree(None, 0.75), "collapsed": [], "hidden": []}));
         assert_eq!(leaves(&state["tree"]), ["calendar", "undated", "notes", "day"]);
         assert_eq!(state["tree"]["a"]["b"]["ratio"], json!(0.5));
     }
@@ -330,7 +355,7 @@ mod tests {
             for (target, _) in TITLES {
                 for edge in ["left", "right", "top", "bottom"] {
                     let result = dock(&tree, source, target, edge);
-                    let state = json!({"tree": result, "collapsed": ["notes"]});
+                    let state = json!({"tree": result, "collapsed": ["notes"], "hidden": ["notes"]});
                     let text = serde_json::to_string(&state).unwrap();
                     let back: Value = serde_json::from_str(&text).unwrap();
                     assert_eq!(normalize(Some(&back), None, 0.75), state);
@@ -371,12 +396,12 @@ mod tests {
     #[test]
     fn regression_fold_reclaims_space_and_restore_remembers_ratio() {
         let tree = default_tree(Some(0.7), 0.75);
-        let (full, _) = rectangles(&tree, &[], (0.0, 0.0, 1200.0, 800.0), 36.0, 6.0);
-        let (folded, bars) = rectangles(&tree, &["notes".to_string()], (0.0, 0.0, 1200.0, 800.0), 36.0, 6.0);
+        let (full, _) = rectangles(&tree, &[], &[], (0.0, 0.0, 1200.0, 800.0), 36.0, 6.0);
+        let (folded, bars) = rectangles(&tree, &["notes".to_string()], &[], (0.0, 0.0, 1200.0, 800.0), 36.0, 6.0);
         assert_eq!(rect_of_key(&folded, "notes").3, 36.0);
         assert!(rect_of_key(&folded, "undated").3 > rect_of_key(&full, "undated").3);
         assert!(!bars.iter().find(|b| b.path == "ab").unwrap().shown);
-        let (restored, _) = rectangles(&tree, &[], (0.0, 0.0, 1200.0, 800.0), 36.0, 6.0);
+        let (restored, _) = rectangles(&tree, &[], &[], (0.0, 0.0, 1200.0, 800.0), 36.0, 6.0);
         assert_eq!(restored, full);
         assert_eq!(tree["a"]["b"]["ratio"], json!(0.7));
     }
@@ -384,13 +409,13 @@ mod tests {
     #[test]
     fn edge_fold_side_pane_is_header_strip_and_all_closed() {
         let tree = default_tree(None, 0.75);
-        let (rects, _) = rectangles(&tree, &["calendar".to_string()], (0.0, 0.0, 1200.0, 800.0), 36.0, 6.0);
+        let (rects, _) = rectangles(&tree, &["calendar".to_string()], &[], (0.0, 0.0, 1200.0, 800.0), 36.0, 6.0);
         assert_eq!(rect_of_key(&rects, "calendar").3, 36.0);
         assert!(rect_of_key(&rects, "notes").2 > 200.0);
         let all: Vec<String> = TITLES.iter().map(|(k, _)| k.to_string()).collect();
-        let (rects, _) = rectangles(&tree, &all, (0.0, 0.0, 1200.0, 800.0), 36.0, 6.0);
+        let (rects, _) = rectangles(&tree, &all, &[], (0.0, 0.0, 1200.0, 800.0), 36.0, 6.0);
         assert!(rects.iter().all(|(_, r)| r.3 == 36.0));
-        let (tiny, _) = rectangles(&tree, &[], (0.0, 0.0, 1.0, 1.0), 36.0, 6.0);
+        let (tiny, _) = rectangles(&tree, &[], &[], (0.0, 0.0, 1.0, 1.0), 36.0, 6.0);
         assert!(tiny.iter().all(|(_, r)| r.2 >= 0.0 && r.3 >= 0.0));
     }
 
@@ -416,5 +441,87 @@ mod tests {
         assert_eq!(drag_ratio(500.0, 100.0, 0.0, 80, 80, 0.1, 0.9), None);
         assert_eq!(norm_ratio(Some(&json!(0.123456)), RATIO_LO, RATIO_HI), Some(0.1235));
         assert_eq!(norm_ratio(Some(&json!("x")), RATIO_LO, RATIO_HI), None);
+    }
+
+    fn shown(rs: &[(String, Rect)]) -> Vec<&str> {
+        let mut v: Vec<&str> = rs.iter().map(|(k, _)| k.as_str()).collect();
+        v.sort();
+        v
+    }
+    fn hide_notes() -> Vec<String> {
+        vec!["notes".to_string()]
+    }
+
+    #[test]
+    fn golden_hidden_notes_leaves_three_panes_that_fill_the_space() {
+        let tree = default_tree(Some(0.7), 0.75);
+        let area = (0.0, 0.0, 1200.0, 800.0);
+        let (full, _) = rectangles(&tree, &[], &[], area, 36.0, 6.0);
+        let (hid, bars) = rectangles(&tree, &[], &hide_notes(), area, 36.0, 6.0);
+        assert_eq!(shown(&hid), ["calendar", "day", "undated"]);
+        assert_eq!(bars.len(), 2); // 나무 가지 둘(좌우·달력/날짜 없음) — 메모판 가지는 사라졌다
+        // 날짜 없음이 메모판 몫까지 차지한다: 높이가 전체 칸 높이(= 달력과 같음)가 된다
+        assert_eq!(rect_of_key(&hid, "undated").3, rect_of_key(&hid, "calendar").3);
+        assert!(rect_of_key(&hid, "undated").3 > rect_of_key(&full, "undated").3);
+        // 칸이 놓인 면적(칸 사이 틈 빼고)은 숨기기 전과 같은 크기를 덮는다 — 왼쪽 묶음 폭은 그대로
+        assert_eq!(rect_of_key(&hid, "day"), rect_of_key(&full, "day"));
+        assert_eq!(rect_of_key(&hid, "calendar").2, rect_of_key(&full, "calendar").2);
+    }
+
+    #[test]
+    fn regression_unhide_restores_the_original_layout_and_keeps_the_tree() {
+        let tree = default_tree(Some(0.7), 0.75);
+        let before = tree.clone();
+        let area = (0.0, 0.0, 1200.0, 800.0);
+        let (full, _) = rectangles(&tree, &[], &[], area, 36.0, 6.0);
+        let (_, _) = rectangles(&tree, &[], &hide_notes(), area, 36.0, 6.0);
+        let (back, _) = rectangles(&tree, &[], &[], area, 36.0, 6.0);
+        assert_eq!(back, full);
+        assert_eq!(tree, before, "숨겨도 나무는 바뀌지 않는다");
+        assert_eq!(tree["a"]["b"]["ratio"], json!(0.7));
+    }
+
+    #[test]
+    fn regression_hidden_survives_save_and_reload_and_default_layout_shows_it() {
+        let mut state = normalize(None, None, 0.75);
+        state["hidden"] = json!(["notes"]);
+        state["collapsed"] = json!(["day"]);
+        let saved: Value = serde_json::from_str(&serde_json::to_string(&state).unwrap()).unwrap();
+        assert_eq!(normalize(Some(&saved), None, 0.75), state, "다시 켜도(저장→읽기) 숨김이 그대로");
+        // `기본 배치로` = 저장값 없이 normalize — 메모판이 다시 보인다
+        assert_eq!(normalize(None, None, 0.75)["hidden"], json!([]));
+        // 옛 설정(hidden 칸 없음)은 모두 보임
+        assert_eq!(normalize(Some(&json!({"tree": default_tree(None, 0.75)})), None, 0.75)["hidden"], json!([]));
+    }
+
+    #[test]
+    fn edge_hidden_values_are_filtered_and_never_hide_everything() {
+        let t = default_tree(None, 0.75);
+        for (raw, want) in [
+            (json!(["notes", "notes"]), json!(["notes"])),
+            (json!(["calendar", "undated", "day", "x", 3, null]), json!([])), // 메모판 밖 칸은 못 숨긴다
+            (json!("notes"), json!([])),
+            (json!(null), json!([])),
+        ] {
+            let got = normalize(Some(&json!({"tree": t, "hidden": raw})), None, 0.75);
+            assert_eq!(got["hidden"], want);
+        }
+        // 나무가 깨져 기본 배치로 돌아가도 숨김은 지킨다
+        let broken = normalize(Some(&json!({"tree": "notes", "hidden": ["notes"]})), None, 0.75);
+        assert_eq!(broken["tree"], default_tree(None, 0.75));
+        assert_eq!(broken["hidden"], json!(["notes"]));
+        // 깨진 나무·숨김 조합도 멈춘다(끝없이 되풀이하지 않음)
+        for bad in [Value::Null, json!({"axis": "v", "a": "calendar"}), json!({"axis": "v"})] {
+            let (rs, bars) = rectangles(&bad, &[], &hide_notes(), (0.0, 0.0, 100.0, 100.0), 36.0, 6.0);
+            assert!(rs.len() <= 1 && bars.len() <= 1);
+        }
+        // 숨긴 칸과 접은 칸이 함께 있어도 접은 칸은 머리 높이
+        let (rs, _) = rectangles(&t, &hide_notes(), &hide_notes(), (0.0, 0.0, 1200.0, 800.0), 36.0, 6.0);
+        assert_eq!(shown(&rs), ["calendar", "day", "undated"]);
+        // 숨긴 칸은 끌어 놓을 자리에서도 빠진다(사각형이 없으니)
+        let (rs, _) = rectangles(&t, &[], &hide_notes(), (0.0, 0.0, 1200.0, 800.0), 36.0, 6.0);
+        let rects = rects_value(&t, &[], &hide_notes(), 1200.0, 800.0, 36.0, 6.0);
+        assert!(rects["rects"].get("notes").is_none() && rects["rects"].get("calendar").is_some());
+        assert_eq!(rs.len(), 3);
     }
 }

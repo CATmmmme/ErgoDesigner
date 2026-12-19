@@ -1,0 +1,9 @@
+[package]
+name = "pycompat"
+version = "0.1.0"
+description = "CPython 3.14 과 같은 숫자·글자 동작(repr·서식·반올림·sum·정수 나눗셈·오류)을 내는 Rust 도우미"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]

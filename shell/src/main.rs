@@ -34,6 +34,7 @@
 #![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
 mod app_settings;
 mod bench;
+mod cad_plugin;
 mod colors;
 mod drawbom_shortcuts;
 mod drawbom_switch;
@@ -260,6 +261,10 @@ fn main() {
             update::update_check,
             update::update_skip,
             update::update_apply,
+            cad_plugin::cad_plugin_state,
+            cad_plugin::cad_plugin_check,
+            cad_plugin::cad_plugin_install,
+            cad_plugin::cad_plugin_cancel,
             winctl::win_drag,
             winctl::win_toggle_max,
             winctl::win_minimize,

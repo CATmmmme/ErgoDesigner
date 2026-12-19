@@ -54,6 +54,15 @@ pub fn fetch(version: &str, o: &CheckOpts) -> Result<PathBuf, String> {
     fetch_at(&GITHUB, version, o)
 }
 
+/// 최신 릴리스에 올라 있는 첨부 파일의 (이름, 크기) 목록 — 받지 않는다. 판 번호가 이름에 든 따로 올린 파일(캐드 플러그인 `ergo-cad-plugin-<판>.zip`)을 찾을 때 쓴다.
+pub fn asset_list(o: &CheckOpts) -> Result<Vec<(String, u64)>, String> {
+    asset_list_at(&GITHUB, o)
+}
+
+fn asset_list_at(net: &Net, o: &CheckOpts) -> Result<Vec<(String, u64)>, String> {
+    Ok(latest(net, o)?.into_iter().map(|a| (a.name, a.size)).collect())
+}
+
 /// 최신 릴리스에 따로 올린 파일 `name` 을 [`fetch`] 처럼 받는다. 릴리스에 그 파일이 없으면 `None`.
 pub fn fetch_asset(name: &str, o: &CheckOpts) -> Result<Option<PathBuf>, String> {
     fetch_asset_at(&GITHUB, name, o)
@@ -447,5 +456,18 @@ mod tests {
         let (base, h) = serve(|b| vec![release(b, body.len())]);
         assert_eq!(fetch_asset_at(&net(&base), "ergo-model-blink-v1.zip", &opts("0.1.4")), Ok(None));
         assert_eq!((h.join().unwrap().len(), dirs()), (1, before));
+    }
+
+    /// 최신 릴리스의 첨부 목록(이름·크기)만 읽는다 — 받지 않는다(요청 한 번). 응답이 릴리스가 아니면 오류.
+    #[test]
+    fn asset_list_reads_names_and_sizes_without_downloading() {
+        let (base, h) = serve(|_| vec![reply("200 OK", "", RELEASE.as_bytes())]);
+        let list = asset_list_at(&net(&base), &opts("0.1.4")).unwrap();
+        assert_eq!(list, vec![("blink-v1.zip".to_string(), 5), ("ErgoDesigner-0.1.4.zip".to_string(), 1971)]);
+        assert_eq!(h.join().unwrap().len(), 1);
+        let (base, _) = serve(|_| vec![reply("200 OK", "", b"{}")]);
+        assert!(asset_list_at(&net(&base), &opts("0.1.4")).unwrap_err().contains("릴리스 정보가 아닙니다"));
+        let (base, _) = serve(|_| vec![reply("404 Not Found", "", b"")]);
+        assert!(asset_list_at(&net(&base), &opts("0.1.4")).unwrap_err().contains("404"));
     }
 }

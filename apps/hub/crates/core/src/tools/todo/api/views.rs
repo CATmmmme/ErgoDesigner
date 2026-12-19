@@ -374,11 +374,12 @@ fn month_grid_cmd(env: &mut Env, a: &Value) -> R {
     Ok(month_grid_cmd_inner(env, gym(a, "ym", env.today), gi(a, "step").unwrap_or(0)))
 }
 
-/// 인자: `tree`·`collapsed`·`w`·`h`·`header`·`gap`
+/// 인자: `tree`·`collapsed`·`hidden`(없으면 모두 보임)·`w`·`h`·`header`·`gap`
 fn layout_rects(a: &Value) -> R {
     let tree = a.get("tree").cloned().unwrap_or(Value::Null);
     let closed = gstrs(a, "collapsed");
-    Ok(layout::rects_value(&tree, &closed, f(a, "w"), f(a, "h"), f(a, "header"), f(a, "gap")))
+    let hidden = gstrs(a, "hidden");
+    Ok(layout::rects_value(&tree, &closed, &hidden, f(a, "w"), f(a, "h"), f(a, "header"), f(a, "gap")))
 }
 
 /// 경계 막대 끌기 — 새 비율. 인자 `start_a`·`delta`·`avail`

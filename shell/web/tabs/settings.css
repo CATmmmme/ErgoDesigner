@@ -62,3 +62,5 @@ fieldset.areas legend { color: var(--text-muted); padding: 0 6px; }
 .ar-num:focus-visible, .ar-select:focus-visible, .ar-text:focus-visible, .ar-range:focus-visible, .ar-switch:focus-visible, .ar-swatch:focus-visible, .ar-color:focus-visible, .ar-opt input:focus-visible { outline: 2px solid var(--acc-ink); outline-offset: 2px; }
 .ar-row input[type="text"] { flex: 1 1 200px; }
 .copyright { margin-top: 24px; }
+#cad-tail { margin: 6px 0 0; padding: 8px 10px; max-height: 180px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; background: var(--bg); border-radius: var(--r); }
+#cad-tail:empty { display: none; }

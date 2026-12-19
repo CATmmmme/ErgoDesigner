@@ -4,3 +4,4 @@ dist/
 *.zip
 __pycache__/
 *.pyc
+!crates/core/tests/data/*.zip

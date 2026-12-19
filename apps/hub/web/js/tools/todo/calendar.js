@@ -55,13 +55,13 @@ export function createCalendar(app) {
   // ── 메모판 칸(같은 메모, 다른 보기 기억 키) ──
   const notes = createCanvasView(app, { key: "calendar_notes_canvas", compact: true });
 
-  const state = { tree: null, collapsed: [] };
-  const layout = createLayout(app, { calendar: calBox, undated: undBox, notes: notes.el, day: dayBox }, state, async (s) => { await app.save({ calendar_layout: { tree: s.tree, collapsed: s.collapsed } }, { replace: true }); });
+  const state = { tree: null, collapsed: [], hidden: [] };
+  const layout = createLayout(app, { calendar: calBox, undated: undBox, notes: notes.el, day: dayBox }, state, async (s) => { await app.save({ calendar_layout: { tree: s.tree, collapsed: s.collapsed, hidden: s.hidden } }, { replace: true }); });
   el.append(layout.el);
   layout.el.addEventListener("td-arranged", () => { if (!app.loading) drawGrid(); notes.resize?.(); });
   (async () => {
     const r = await app.call("layout_normalize", { value: set.calendar_layout ?? null, legacy: typeof set.undated_notes_ratio === "number" ? set.undated_notes_ratio : null, day_ratio: 0.75 });
-    if (r) { state.tree = r.tree; state.collapsed = r.collapsed; layout.arrange(); }
+    if (r) { state.tree = r.tree; state.collapsed = r.collapsed; state.hidden = r.hidden || []; layout.arrange(); }
   })();
 
   // ───── 보기·이동 ─────
