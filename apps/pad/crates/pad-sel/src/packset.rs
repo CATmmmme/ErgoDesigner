@@ -2,10 +2,10 @@
 //! 파이썬 보조가 없으므로 옛 `Selector` 의 '보조 끄기' 단계는 없다 — 바뀔 때마다 대조 결과 캐시를 비우고, 호출자(앱)가 새 엔진을 문서에 다시 건다([`PackSet::engine`]).
 //! 서명·`files`·`pack_api` 대조는 [`PackStore`] 가 호스트 목록([`Manifest::wasm_host`])으로 한다.
 use crate::bound::PackCatalog;
-use crate::pack::{Consent, Hold, Installed, LoadedPack, PackError, PackInfo, PackStore, Stage};
+use crate::pack::{BatchConsent, BatchPrep, BatchReady, BatchRun, Consent, Hold, Installed, LoadedPack, PackError, PackInfo, PackStore, Stage};
 use crate::wasm::{Backend, WasmPacks, WasmRouted};
 use crate::Manifest;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 /// 팩 카탈로그로 도구를 알리고 wasm 으로 계산하는 엔진.
@@ -85,5 +85,24 @@ impl PackSet {
         let mut cache = self.cache();
         *cache = None;
         self.store.remove(name)
+    }
+
+    /// 팩 여러 개 가져오기 1단계: 파일마다 확인하고 풀어 둔다(잠금 밖 — 오래 걸려도 계산을 막지 않는다). 사용자 확인이 필요하면 `Ask`(바꾼 것 없음).
+    pub fn batch_stage(&self, odpacks: &[PathBuf], consent: &BatchConsent) -> Result<BatchPrep, PackError> {
+        self.store.batch_stage(odpacks, &Manifest::wasm_host(), consent)
+    }
+
+    /// 2단계: 이름 바꾸기로 한꺼번에 넣는다(설치 상태는 이 잠금 안에서 다시 판단한다). 틀어지면 넣기 전으로 되돌린다.
+    pub fn batch_commit(&self, ready: BatchReady) -> Result<BatchRun, PackError> {
+        let mut cache = self.cache();
+        *cache = None;
+        ready.commit()
+    }
+
+    /// 이름들로 팩을 한 번에 지운다(하나라도 없으면 아무것도 지우지 않는다).
+    pub fn remove_packs(&self, names: &[String]) -> Result<(), PackError> {
+        let mut cache = self.cache();
+        *cache = None;
+        self.store.remove_many(names)
     }
 }

@@ -789,8 +789,6 @@ function paintSel(row) {
     tablesOpen: row.hbTables, onTable: (key, open) => row.hbTables.set(key, open), cardOpen: row.hbTables, onCard: (key, open) => row.hbTables.set(key, open), // 표 펼침과 카드 '자세히'·근거 펼침은 한 Map(키가 달라 겹치지 않는다)
     pick: { open: row.hbOpen, query: row.hbQuery, navOpen: row.hbNavOpen, onNav: (open) => { row.hbNavOpen = open; }, onGroup: (name, open) => row.hbOpen.set(name, open), onPick: (id) => pickCard(row, id), onDraw: (box, buttons, filter) => { drawn = { box, buttons, filter }; } },
     more: { open: !!row.moreOpen, onToggle: (open) => { row.moreOpen = open; }, refsOpen: row.refsOpen },
-    // 호환 형번 절(R0741): 접힌 채로 두고, 펼칠 때만 `selector_compat` 로 받는다(재계산이 만들지 않는다 — 결함 찾기 7). 도구 정의에 compat 선언이 있는 도구만.
-    compat: { available: !!tool?.compat, open: !!row.compat?.open, state: () => compatView(row), onToggle: (open) => toggleCompat(row, open) },
     labels: selView.labelsOf(tool),
     evidence: evidenceOpts(row, spec),
     board: boardUI?.selBoard(row) ?? null, // 판의 편람 카드: 줄·열 칩·한 구간·별표(보드 2단계, board.js)
@@ -805,8 +803,6 @@ function paintSel(row) {
   const head = wbEv ? window.padWbEvidence.drawLive(document, wbEv, { onChange: () => wbOpenWorkbench(row.view.id), onBook }) : onBook && window.padWbEvidence ? window.padWbEvidence.drawBookHead(document, { onBook }) : null;
   row.selEv.replaceChildren(...(head ? [head] : []));
   row.selRes.replaceChildren(...parts);
-  row.compatBox = parts.find((n) => n && String(n.className).split(" ").includes("sel-compat")) || null;
-  syncCompat(row);
   restoreEvidenceFocus(row, evFocus);
   row.cardPickEl = drawn && drawn.box;
   row.hbFilter = drawn && drawn.filter;
@@ -949,55 +945,6 @@ async function toggleGraph(row) {
   paintGraph(row); // 응답이 오기 전에 입력이 바뀌었으면 여기서 낡음으로 바뀐다
 }
 
-// 호환 형번 절(R0741 결함 찾기 7): 재계산은 호환 절을 만들지 않는다(응답 120~300 KB·wasmi 50~90 ms) — 사용자가 절을 펼칠 때만 `selector_compat` 로 한 번 받는다.
-// 받은 값(row.compat.data)은 영역이 엔진에 보낸 입력(c.key)과 같을 때만 보인다. 펼쳐 둔 채 입력이 바뀌면 잠깐 뒤(입력 중에 매번 부르지 않게) 다시 받고, 그동안은 낡음 글을 보인다.
-// 접힌 동안은 절 안에 DOM 을 만들지 않는다(selectorview.js drawCompat). 인쇄·내보내기는 Rust 가 따로 받아 싣는다.
-const compatKey = (row) => JSON.stringify(row.result?.selector?.inputs ?? null);
-function compatView(row) {
-  const c = row.compat;
-  if (!c) return { state: "closed", data: null, error: null };
-  const fresh = c.data && c.key === compatKey(row);
-  return { state: c.data && !fresh ? "stale" : c.loading ? "loading" : "open", data: fresh ? c.data : null, error: c.error };
-}
-const paintCompat = (row) => row.compatBox?.paintCompat?.();
-function toggleCompat(row, open) {
-  const c = row.compat;
-  if (!c) return;
-  c.open = open;
-  if (open) fetchCompat(row);
-}
-// 펼쳐 둔 절이 낡았으면 받는다. `wait` 가 참이면(재계산 뒤) 입력이 멎기를 기다린다.
-function syncCompat(row, wait = true) {
-  const c = row.compat;
-  if (!c || !c.open || !row.result?.selector?.inputs) return;
-  if (c.data && c.key === compatKey(row)) return;
-  clearTimeout(c.timer);
-  if (c.loading && c.asked === compatKey(row)) return;
-  c.timer = setTimeout(() => fetchCompat(row), wait ? 250 : 0);
-}
-async function fetchCompat(row) {
-  const c = row.compat;
-  if (!c || !c.open) return;
-  const key = compatKey(row);
-  if (c.data && c.key === key) return paintCompat(row);
-  if (c.loading && c.asked === key) return;
-  clearTimeout(c.timer);
-  const ticket = ++c.ticket;
-  Object.assign(c, { loading: true, error: null, asked: key });
-  paintCompat(row);
-  const docId = row.docId ?? current?.id;
-  try {
-    const res = await invoke("selector_compat", { id: docId, region: row.view.id });
-    if (row.compat !== c || c.ticket !== ticket) return;
-    Object.assign(c, { loading: false, data: res?.compat ?? null, key: JSON.stringify(res?.input ?? null), error: null });
-  } catch (e) {
-    if (row.compat !== c || c.ticket !== ticket) return;
-    // 계산하지 않은 편집이 쌓여 Rust 가 거절했다(수동 계산 모드): 오류가 아니라 '입력이 바뀜'.
-    Object.assign(c, { loading: false, data: null, error: /^(?:Error: )?stale_input:/.test(String(e)) ? "입력이 바뀜 — 계산하지 않은 편집이 있습니다. 먼저 계산하세요" : String(e) });
-  }
-  paintCompat(row);
-}
-
 // 후보 목록(R0741): 사용자가 '후보 목록' 단추를 누를 때만 엔진의 후보 진입점을 `partial` 로 부른다(selector_partial — 입력에 든 칸만 넣은 조건으로 보고, 모자란 조건에 기대는 항목은 '판정 못 함').
 // 단추는 tool.json `partial` 선언이 있는 도구(`selector_tools` 의 partial)에만 보이고, 줄 그리기는 selView.drawCandidateList 가 한다(정렬·여유 계산은 엔진 몫).
 // 낡음 처리는 후보 그래프와 같다(영역 입력이 바뀌면 안내 글로, outdateGraph·paintGraph 가 함께 돈다). 인쇄·내보내기에는 Rust 가 인쇄 때 한 번 받아 전부 싣는다(print.js — 화면은 단추로 펼칠 때만).
@@ -1083,7 +1030,7 @@ function sync3d(row, spec, tool) {
     tool: { id: tool.id, scene: tool.scene, inputs: tool.scene_inputs || [], defaults: Object.fromEntries((tool.inputs || []).filter((i) => typeof i.value === "number").map((i) => [i.key, i.value])) },
     inputs,
     matches,
-    open: tool.id === "mechbook", // 메커니즘북은 도식을 먼저 보여준다(다른 도구는 접힘으로 시작)
+    open: true, // 도식은 처음부터 펼쳐 보인다(사용자 2026-12-18 — 메커니즘북은 11-20 부터). 사용자가 접으면 그대로 접혀 있다
     // 응답이 온 순간 이 영역이 살아 있고 그 문서가 화면에 있을 때만 쓴다(아니면 모듈이 이미 취소한 요청이라 어차피 버려진다).
     readScene: async (t, p) => {
       const text = await invoke("selector_scene", { tool: t, path: p });
@@ -1135,16 +1082,17 @@ function buildSel(row) {
   fig.addEventListener("toggle", () => { row.figOpen = fig.open; });
   row.selFig.append(mk("summary", "sel-fig-sum", "구조 그림"), row.selFigBody);
   row.selSide = mk("div", "sel-side");
-  row.selSide.append(row.selForm, row.selFig);
+  row.selSide.append(row.selFig, row.selForm); // 그림이 입력칸보다 위
   row.selMain = mk("div", "sel-main");
   row.selCalc = mk("div", "sel-calc"); // 구매품북 계산 칸(하중·회전수·수명…): 카드 위, 칸이 없으면 숨김
   row.selCalc.hidden = true;
   row.calcPins = [];
-  // 입력칸 → 도식·후보 그래프·후보 목록 → 결과 차례 [사용자 2026-12-15]. 뒤의 셋은 한 칸(sel-out)이라 넓으면 입력칸 오른쪽에 같이 선다.
+  // 도식(3D·구조 그림) → 입력칸 → 결과 요약 → 긴 목록 차례(사용자 2026-12-18, 2026-12-15 의 '입력칸이 목록보다 먼저'를 잇는다). 도식 칸(sel-3d)은 넓어도 맨 위 한 줄을 다 쓰고, 입력칸·결과는 그 아래 두 칸이다.
   row.sel3dHost = mk("div", "sel-3d"); // 머리띠를 다시 그려도 지워지지 않게 따로 둔다
   row.selOut = mk("div", "sel-out");
-  row.selOut.append(row.selEv, row.sel3dHost, row.selRes);
-  row.selMain.append(row.selSide, row.selCalc, row.selOut);
+  row.selTail = mk("div", "sel-3d sel-tail"); // 후보 그래프·후보 목록 단추와 펼친 그릇은 긴 목록이라 결과 아래
+  row.selOut.append(row.selEv, row.selRes, row.selTail);
+  row.selMain.append(row.sel3dHost, row.selSide, row.selCalc, row.selOut);
   row.selWrap = mk("div", "sel-wrap");
   row.selWrap.append(row.selBar, row.selMain);
   row.selFail = mk("div", "sel-fail");
@@ -1172,8 +1120,7 @@ function buildSel(row) {
   row.graphPanel.hidden = true;
   row.graphBox = mk("div", "sel-graph-box");
   row.graphBox.append(row.graphBtn, row.graphPanel);
-  row.sel3dHost.append(row.graphBox);
-  row.compat = { open: false, loading: false, ticket: 0, data: null, key: null, error: null, asked: null, timer: null }; // 호환 형번 절(R0741): 펼칠 때만 받는다
+  row.selTail.append(row.graphBox);
   // 후보 목록(R0741, 일부 조건만 넣은 후보): 단추는 tool.json `partial` 선언이 있는 도구에만 보인다.
   row.part = { state: "closed", ticket: 0, data: null, key: null, error: null, sig: null };
   row.partBtn = mk("button", "chip sel-part-toggle", "후보 목록");
@@ -1185,7 +1132,7 @@ function buildSel(row) {
   row.partPanel.hidden = true;
   row.partBox = mk("div", "sel-graph-box");
   row.partBox.append(row.partBtn, row.partPanel);
-  row.sel3dHost.append(row.partBox);
+  row.selTail.append(row.partBox);
   row.body.append(row.selTop, row.selFail, row.selWrap);
   renderSelInputs(row);
   paintSel(row);
@@ -1207,11 +1154,11 @@ async function loadMechInfo() {
   kinds.get("mechanism")?.setInfo?.(await invoke("selector_mech_info").catch(() => ({})));
 }
 // 도구 목록이 왔다(또는 바뀌었다): 선택기를 채우고 이미 그려진 셀렉터 영역의 이름표·안내글을 새로 그린다.
-function useTools(list) {
+function useTools(list, { keepPanel = false } = {}) {
   toolList = Array.isArray(list) ? list : [];
   figCache.clear(); // 팩을 넣거나 지웠을 수 있다 — 그림도 다시 받는다
   figGen += 1;
-  window.padPanel?.closeAll("doc"); // 팩이 바뀌면 열린 작업대·책 창의 도구가 낡았다
+  if (!keepPanel) window.padPanel?.closeAll("doc"); // 팩이 바뀌면 열린 작업대·책 창의 도구가 낡았다(팩 목록 판은 도구를 쥐지 않아 남긴다)
   const options = toolList.filter((t) => !window.padWbState?.specOf(t)).map((t) => {
     const o = document.createElement("option");
     o.value = t.id;
@@ -1787,11 +1734,9 @@ const virtual = window.padVirtual?.create({
   unmount(row) {
     drop3d(row); // 장면 요소를 떼기 전에 문맥·듣개를 놓는다(같은 요소를 다시 붙이지 않는다 — 다시 보이면 새로 만든다)
     row.el.replaceChildren();
-    for (const key of ["body", "out", "input", "field", "stat", "text", "note", "stepsEl", "selEd", "selForm", "selCalc", "selTop", "sel3dHost", "selRes", "selEv", "selOut", "selFail", "selWrap", "selBar", "selMain", "selSide", "selFig", "selFigBody", "selFind", "selCondBtn", "hbFilter", "cardPickEl", "graphBox", "graphBtn", "graphPanel", "partBox", "partBtn", "partPanel"]) row[key] = null;
+    for (const key of ["body", "out", "input", "field", "stat", "text", "note", "stepsEl", "selEd", "selForm", "selCalc", "selTop", "sel3dHost", "selTail", "selRes", "selEv", "selOut", "selFail", "selWrap", "selBar", "selMain", "selSide", "selFig", "selFigBody", "selFind", "selCondBtn", "hbFilter", "cardPickEl", "graphBox", "graphBtn", "graphPanel", "partBox", "partBtn", "partPanel"]) row[key] = null;
     row.figShown = null;
     row.part = null;
-    clearTimeout(row.compat?.timer);
-    row.compat = row.compatBox = null;
     row.graph = null; // 다시 보이면 buildSel 이 새로 만든다(늦은 후보 응답은 row.graph 가 달라 버려진다)
     row.pins = [];
     row.pinKey = row.pinTool = row.painted = row.bandSig = null;
@@ -2286,38 +2231,51 @@ $("undo").onclick = () => step("doc_undo");
 $("redo").onclick = () => step("doc_redo");
 
 const packSuperseded = new Map(); // 팩 이름 → 이 실행 중 가져오기로 대신한 팩들(팩 목록 표의 '대신한 팩' 칸 — pack_list 응답에는 없다)
-// 띠의 팩 가져오기: 파일 고르기·서명 확인은 Rust 몫이고 경로는 웹으로 오가지 않는다. 취소는 null, 거절 사유는 notice.
-$("pack-import").onclick = () =>
-  run(async () => {
-    const r = await invoke("pack_import");
-    if (!r) return;
-    if (r.notice) return say(r.notice, true);
+// 팩 가져오기 결과 하나를 마무리한다: 도구 목록 다시 받기 → 한 줄 알림 → 파일마다 한 줄인 결과 판. 취소(null)는 아무 일도 없다.
+async function packBatchDone(r) {
+  if (!r) return;
+  if (r.error) return say(String(r.error), true);
+  const c = r.counts || {};
+  if (!(r.lines || []).length) return say(r.empty ? "이 폴더에 .odpack 팩 파일이 없습니다" : "넣을 팩 파일이 없습니다", true);
+  if (c.installed || c.removed) {
     useTools(await invoke("selector_tools"));
     await loadMechInfo();
-    const d = r.installed;
-    const n = Array.isArray(d.tools) ? d.tools.length : d.tools;
-    const old = Array.isArray(d.superseded) && d.superseded.length ? ` — ${d.superseded.join("·")} 팩을 대신했습니다` : "";
-    if (old) packSuperseded.set(d.name, d.superseded);
-    say(`${d.title || d.name} 팩(${n}개 계산 항목)을 ${d.replaced ? "바꿔 " : ""}넣었습니다${old}`, "ok");
-  });
-// 띠의 팩 목록: 팩마다 한 줄 + '<이름> 지우기'. 지우기는 한 번 더 확인한 뒤 이름만 Rust 로 보낸다.
+  }
+  for (const l of r.lines) if (l.status === "installed" && Array.isArray(l.superseded) && l.superseded.length) packSuperseded.set(l.name, l.superseded);
+  const parts = [`팩 ${c.installed || 0}개를 넣었습니다`];
+  if (c.failed) parts.push(`${c.failed}개는 넣지 못했습니다`);
+  if (c.removed) parts.push(`옛 팩 ${c.removed}개를 뺐습니다`);
+  say(parts.join(" · "), c.failed ? "warn" : "ok");
+  if (window.padWbLists?.openPackResult) {
+    window.padPanel?.closeAll("replace");
+    window.padWbLists.openPackResult({ document, result: r, returnFocus: $("pack-import") });
+  }
+}
+// 띠의 팩 가져오기: 파일을 여러 개 골라 한 번에 넣는다. 파일 고르기·서명 확인은 Rust 몫이고 경로는 웹으로 오가지 않는다. 취소는 null.
+const importPacks = (mode) => run(async () => packBatchDone(await invoke("pack_import_many", { mode })));
+$("pack-import").onclick = () => importPacks("files");
+// 창에 끌어다 놓은 팩(단독판): 확인·설치는 Rust 가 하고 끝나면 결과가 알림으로 온다.
+listen("pack-import-done", (e) => packBatchDone(e.payload).catch((err) => say(String(err), true))).catch((e) => say(String(e), true));
+// 띠의 팩 목록: 팩마다 한 줄 + 칸 고르기. 고른 팩은 [고른 것 빼기] 한 번 + 한 번 더 확인으로 이름만 Rust 로 보내 한꺼번에 뺀다(질문 창 길은 한 팩씩).
 $("pack-list").onclick = () =>
   run(async () => {
     const packs = await invoke("pack_list");
     if (window.padWbLists) { // 표 판(R0716 ②-C): 목록이 비었어도 같은 판에서 안내한다. 옛 질문 창 길은 이 모듈이 없는 시험 부팅에만 남는다.
       window.padPanel?.closeAll("replace");
-      window.padWbLists.openPacks({ document, packs, superseded: packSuperseded, returnFocus: $("pack-list"), remove: async (name) => {
-        await invoke("pack_remove", { name });
-        useTools(await invoke("selector_tools"));
-        await loadMechInfo();
-        return invoke("pack_list");
-      } });
+      window.padWbLists.openPacks({ document, packs, superseded: packSuperseded, returnFocus: $("pack-list"),
+        importFiles: () => importPacks("files"), importFolder: () => importPacks("folder"),
+        remove: async (names) => {
+          await invoke("pack_remove_many", { names });
+          useTools(await invoke("selector_tools"), { keepPanel: true });
+          await loadMechInfo();
+          return invoke("pack_list");
+        } });
       return;
     }
     const dialog = { returnFocus: $("pack-list"), expandedBy: $("pack-list") };
     if (!packs.length) return void (await ask("넣은 팩이 없습니다. 띠의 팩 가져오기 단추로 .odpack 파일을 넣으세요.", ["닫기"], dialog));
     const title = (p) => p.title || p.name;
-    const line = (p) => `${title(p)} ${p.version} · ${Array.isArray(p.tools) ? p.tools.length : p.tools}개 계산 항목 · ${p.state} · ${p.signer}`;
+    const line = (p) => `${title(p)} ${p.version} · ${Array.isArray(p.tools) ? p.tools.length : p.tools}개 계산 항목 · ${p.state}${p.signer ? ` · ${p.signer}` : ""}`;
     const pick = await ask(packs.map(line).join("\n"), [...packs.map((p) => `${title(p)} 지우기`), "닫기"], { ...dialog, stacked: true, indexed: true, focusIndex: packs.length });
     const p = packs[pick];
     if (!p || (await ask(`${title(p)} 팩을 지울까요? 이 팩의 계산 항목을 쓴 영역은 '지원 안 함'이 됩니다.`, ["지우기", "취소"], { ...dialog, focusIndex: 1 })) !== "지우기") return;

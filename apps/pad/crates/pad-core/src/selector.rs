@@ -51,11 +51,6 @@ pub trait SelectorEngine: Send + Sync {
     fn has_workbench(&self, _tool_id: &str) -> bool {
         false
     }
-    /// 이 도구의 `tool.json` 에 `compat` 선언(다른 제조사 호환 형번, R0741)이 있는가. 있는 도구에만 `compat: true` 를 엔진에 보낸다 — 재계산에는 안 보내고,
-    /// 호환 절을 펼칠 때·인쇄·내보내기 때만 따로 부른다(`Docs::compat_job`). 옛 팩·옛 도구는 모르는 키를 거절하므로 보내지 않는다. 모르면 false.
-    fn has_compat(&self, _tool_id: &str) -> bool {
-        false
-    }
     /// 화면의 '셀렉터 영역 넣기'·핀 이름표용 도구 목록: `[{id, title, maker, status, inputs:[{key, kind, label, unit, value}]}]`
     /// (엔진 `data/tools/*/tool.json` 에서 읽는다. `value` 는 그 핀의 엔진 기본값). 모르면 빈 목록 — 계산에는 쓰지 않는다.
     fn tool_list(&self) -> Vec<serde_json::Value> {
@@ -107,9 +102,6 @@ impl<E: SelectorEngine> SelectorEngine for CachedSelector<E> {
     }
     fn has_workbench(&self, tool_id: &str) -> bool {
         self.inner.has_workbench(tool_id)
-    }
-    fn has_compat(&self, tool_id: &str) -> bool {
-        self.inner.has_compat(tool_id)
     }
     fn calc(&self, tool_id: &str, input: &str) -> Result<String, String> {
         let sha = self.inner.tool(tool_id).and_then(|t| t.catalog_sha256).unwrap_or_default();
@@ -581,8 +573,6 @@ fn evaluate_inner(job: &SelectorJob, env: &dyn Environment, units: &UnitTable, s
             Err(e) => return e,
         }
     };
-    // 호환 절(`compat: true`)은 재계산 길에 얹지 않는다(R0741 결함 찾기 7) — 응답이 120~300 KB·wasmi 50~90 ms 라 입력을 칠 때마다 만들 값이 아니다.
-    // 호환 절을 펼칠 때(`selector_compat`)와 인쇄·내보내기 때만 `Docs` 가 같은 입력(`scene_inputs`)에 `compat: true` 를 더해 따로 부른다.
     let wire = match &request {
         None => body.clone(),
         Some(r) => {

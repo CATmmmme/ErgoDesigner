@@ -290,6 +290,21 @@ test("그림: 카드의 figure_svg 가 있으면 mf 그릇 안에 그리고, 없
   assert.equal(byClass(box, "hb-fig")[0].children[0].attrs["aria-label"], `${rep.card.title} 그림`);
 });
 
+test("regression: 편람 카드는 그림(3D·치수)이 제목 바로 아래, 선정 이유·쓴 값 상자와 표보다 위", () => {
+  const rep = clone(FX.report);
+  rep.card.figure_svg = SVG('<rect width="5" height="5" class="mf-fill"/>');
+  rep.card.figure_dims_svg = SVG('<line x1="0" y1="0" x2="5" y2="0"/>');
+  const cls = (n) => String(n.className).split(" ");
+  for (const opts of [{}, { evidence: { used: [], reason: "" } }]) {
+    const box = view.drawCard(doc, rep, { DOMParser: FakeParser, ...opts });
+    const kids = box.children.map(cls);
+    const at = (name) => kids.findIndex((c) => c.includes(name));
+    assert.equal(at("hb-head"), 0);
+    assert.equal(at("hb-figs"), 1, `그림 줄이 머리 바로 아래: ${kids.map((c) => c[0])}`);
+    for (const later of ["hb-reason-field", "hb-used", "hb-summary", "hb-table-box"]) if (at(later) >= 0) assert.ok(at(later) > 1, `${later} 는 그림 아래`);
+  }
+});
+
 test("치수 그림: figure_dims_svg 는 같은 정화 경로로 '치수' 이름과 함께 3D 그림 옆(.hb-figs)에 그리고, 없으면 예전과 같다", () => {
   const rep = clone(FX.report);
   rep.card.figure_svg = SVG('<rect width="5" height="5" class="mf-fill"/>');

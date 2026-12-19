@@ -113,3 +113,28 @@ fn endless_bulk_memory_work_ends_at_the_fuel_limit_within_seconds_on_wasmtime() 
         }
     }
 }
+
+/// 요청 이름별 연료 한도(`wasm.tool_limits`): 그 요청만 팩 한도 대신 자기 값을 쓰고, 다른 요청은 팩 한도 그대로다.
+/// `loop` 는 끝없이 도는 요청이라 한도에서 끝난다 — 낮춘 값이면 연료 오류로 곧 끝나고, 올린 값이면 벽시계 상한까지 간다.
+#[test]
+fn a_tool_budget_replaces_the_pack_limit_for_that_request_only() {
+    for b in backends() {
+        let slice = 1_000_000;
+        // 팩 한도는 넉넉(벽시계 300 ms 에서 끝남), `loop` 만 500 만 연료로 낮춘다.
+        let wide = Limits { max_fuel: 1 << 60, fuel_slice: slice, max_wall: Duration::from_millis(300), ..b.limits() };
+        let tight = mini(b, wide, 1).with_tool_fuel([("loop".to_owned(), 5_000_000)].into());
+        let start = Instant::now();
+        assert_eq!(code_of(&tight.run("loop", "{}")), "pack_fuel_limit", "{b:?}: 낮춘 한도에서 연료 오류로 끝나야 한다");
+        assert!(start.elapsed() < Duration::from_millis(250), "{b:?}: 벽시계까지 가지 않고 곧 끝난다: {:?}", start.elapsed());
+        assert_eq!(tight.run("echo", "{}"), "{}", "{b:?}: 다른 요청은 영향 없음");
+        // 팩 한도는 아주 작고(100 만), `loop` 만 크게 올린다 — 올린 요청은 연료 오류가 아니라 벽시계 상한에서 끝난다.
+        let small = Limits { max_fuel: 1_000_000, fuel_slice: slice, max_wall: Duration::from_millis(300), ..b.limits() };
+        let raised = mini(b, small, 1).with_tool_fuel([("loop".to_owned(), 1 << 60)].into());
+        assert_eq!(code_of(&raised.run("loop", "{}")), "pack_timeout", "{b:?}: 올린 한도라 연료로는 안 끝난다");
+        let plain = mini(b, small, 1);
+        assert_eq!(code_of(&plain.run("loop", "{}")), "pack_fuel_limit", "{b:?}: 덧칸이 없으면 팩 한도");
+        // 올린 요청 뒤의 일반 요청이 올린 한도를 물려받지 않는다(같은 인스턴스를 되쓰는 풀에서도).
+        assert_eq!(raised.run("echo", "{}"), "{}", "{b:?}");
+        assert_eq!(code_of(&raised.run("loop", "{}")), "pack_timeout", "{b:?}");
+    }
+}

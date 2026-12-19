@@ -513,13 +513,29 @@ fn card_tables(card: &Json, title: &str, tables: &[&Json], used: &[&UsedRow], hi
     }
 }
 
-/// 카드 하나: 제목 → 선정 이유 → 분류·찾기 조건 경고 → 그림 안내 → 요약 → 설명 → 장점·단점·쓰는 곳 → 수치 → 쓴 값 → 표 → 어긋난 값 → 근거(화면 `drawCard` 순서에 증빙을 끼운 것).
+/// 카드 하나: 제목 → 그림(3D·2D 치수, 안 옮기면 안내 줄) → 선정 이유 → 분류·찾기 조건 경고 → 요약 → 설명 → 장점·단점·쓰는 곳 → 수치 → 쓴 값 → 표 → 어긋난 값 → 근거(화면 `drawCard` 순서에 증빙을 끼운 것 — 도식이 입력·표보다 위).
 fn card(card: &Json, report: &Json, depth: u8, unsure: Option<&str>, spec: &SelectorSpec, board: Option<&Ctx>, full: bool, items: &mut Vec<Item>) {
     let hide = hidden(report);
     let title = txt(card.get("title"));
     let mut head = Vec::new();
     if !title.is_empty() {
         head.push(Block::Heading(depth.clamp(1, 6), plain(&title)));
+    }
+    // 그림은 제목 바로 아래(화면 `drawCard` 와 같은 자리). 3D 등각 그림: 판 문서는 치수 그림처럼 그림 항목으로(결함 찾기 2회차 1 — PDF 가 그림을 잃었다), 판이 아닌 문서는 예전 안내 줄 그대로.
+    // 2D 치수 그림(R0737 1a, 설계 증빙) — HTML 은 그림으로, 그 밖 형식은 '[그림: 이름]' 한 줄(Item::Svg 규약).
+    let figure = txt(card.get("figure_svg"));
+    if !figure.is_empty() {
+        if full && figure.trim_start().starts_with("<svg") {
+            push(items, std::mem::take(&mut head));
+            items.push(Item::Svg { name: format!("{title} 그림"), svg: figure });
+        } else {
+            head.push(para("[그림은 옮기지 못했습니다]"));
+        }
+    }
+    let dims = txt(card.get("figure_dims_svg"));
+    if dims.trim_start().starts_with("<svg") {
+        push(items, std::mem::take(&mut head));
+        items.push(Item::Svg { name: format!("{title} 치수"), svg: dims });
     }
     head.extend(reason_line(spec));
     let find = |key: &str| arr(report.get("items")).iter().find(|i| i.get("key").and_then(Json::as_str) == Some(key));
@@ -539,16 +555,6 @@ fn card(card: &Json, report: &Json, depth: u8, unsure: Option<&str>, spec: &Sele
     let off = find("sel").map(|i| txt(i.get("note"))).unwrap_or_default();
     if !off.is_empty() {
         head.push(para(&off));
-    }
-    // 3D 등각 그림: 판 문서는 치수 그림처럼 그림 항목으로(결함 찾기 2회차 1 — PDF 가 그림을 잃었다), 판이 아닌 문서는 예전 안내 줄 그대로.
-    let figure = txt(card.get("figure_svg"));
-    if !figure.is_empty() {
-        if full && figure.trim_start().starts_with("<svg") {
-            push(items, std::mem::take(&mut head));
-            items.push(Item::Svg { name: format!("{title} 그림"), svg: figure });
-        } else {
-            head.push(para("[그림은 옮기지 못했습니다]"));
-        }
     }
     let summary = txt(card.get("summary"));
     if !summary.is_empty() && summary != title {
@@ -571,11 +577,6 @@ fn card(card: &Json, report: &Json, depth: u8, unsure: Option<&str>, spec: &Sele
     }
     head.extend(calc_lines(report, hide)); // 계산 칸(R0737 1b)이 있으면 요약 줄들
     push(items, head);
-    // 2D 치수 그림(R0737 1a, 설계 증빙) — HTML 은 그림으로, 그 밖 형식은 '[그림: 이름]' 한 줄(Item::Svg 규약). 3D 그림은 위 안내 줄 그대로.
-    let dims = txt(card.get("figure_dims_svg"));
-    if dims.trim_start().starts_with("<svg") {
-        items.push(Item::Svg { name: format!("{title} 치수"), svg: dims });
-    }
     let tables: Vec<&Json> = objs(card.get("tables")).collect();
     let used = distinct_used(spec);
     used_block(spec, board, &[], Some(&tables), items);
@@ -732,91 +733,6 @@ fn assumed_text(a: &Json, pins: &[(String, String)]) -> String {
         _ => plain,
     });
     format!("{} {value}", label_text(&key, pins))
-}
-
-/// 결과 항목 가운데 유닛별 중간값(`u1_Pm` 꼴)을 뺀 것 — 호환 절 형번마다 항목 표는 fs·L·Lh 같은 대표 항목만 싣는다(유닛별 줄은 화면의 펼침에서만).
-fn main_items(result: &Json, hide: bool) -> Json {
-    // 유닛별 줄 키는 `u<번호>_…`(예 `u2_Lh`).
-    let per_unit = |key: &str| key.strip_prefix('u').and_then(|rest| rest.split_once('_')).is_some_and(|(n, _)| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()));
-    let keep: Vec<Json> = arr(result.get("items")).iter().filter(|i| !per_unit(i.get("key").and_then(Json::as_str).unwrap_or_default())).cloned().collect();
-    let mut out = serde_json::json!({ "items": keep });
-    if hide {
-        hide_explain(&mut out);
-    }
-    out
-}
-
-/// 호환 형번 절(R0741, 화면 `drawCompat`): 형번마다 한 줄 — 같은 치수·그 밖 치수(같음/다름/짝 없음)·상대 제조사 식으로 같은 하중 조건에서 다시 계산한 판정 한 줄(또는 계산 못 한 까닭).
-/// 그 아래에 형번마다 항목 표(fs·L·Lh 같은 대표 항목)와 주의·해석 메모(고른 값 포함 — 결함 찾기 2)를 싣는다. 절 전체에 같은 해석[AI 제안] 글은 표 뒤에 한 번만 싣는다.
-/// 치수 칸이 비어 판정 못 하는 형번은 '호환 형번 없음' 과 가른다(결함 찾기 5). 계산하지 않는다 — 응답의 글·값을 그대로 옮긴다.
-fn compat_blocks(report: &Json) -> Vec<Item> {
-    let hide = hidden(report);
-    let mut out = Vec::new();
-    if let Some(why) = report.get("compat_error").and_then(Json::as_str) {
-        push(&mut out, vec![para(&format!("호환 형번을 구하지 못했습니다: {why}"))]);
-    }
-    let Some(c) = report.get("compat").filter(|c| c.is_object()) else { return out };
-    let to = txt(c.get("to"));
-    let found: Vec<&Json> = objs(c.get("items")).collect();
-    if found.is_empty() {
-        let line = if c.get("undecidable") == Some(&Json::Bool(true)) {
-            format!("호환 판정 못 함(치수 없음) — 이 형번은 카탈로그 치수표의 레일 치수 칸이 비어 있어 {to} 형번과 견줄 수 없습니다")
-        } else {
-            format!("호환 {to} 형번 없음 — 레일 폭·높이·취부 구멍이 모두 같은 {to} 형번이 카탈로그에 없습니다")
-        };
-        push(&mut out, vec![para(&line)]);
-        return out;
-    }
-    let notes: Vec<String> = arr(c.get("notes")).iter().map(|t| txt(Some(t))).filter(|t| !t.is_empty()).collect();
-    let (ai, basis): (Vec<String>, Vec<String>) = notes.iter().cloned().partition(|t| t.contains("[AI 제안]"));
-    let mut head = vec![bold(&format!("호환 {to} 형번 · {}개 (레일 치수 같음)", found.len()))];
-    head.extend(basis.iter().filter(|t| !hide || is_warning_note(t)).map(|t| para(t))); // 호환 판정 근거 글(사유) — 설명 숨김이면 경고·판정 글만 남긴다
-    push(&mut out, head);
-    let rows = found
-        .iter()
-        .map(|it| {
-            let dims: Vec<String> = objs(it.get("compared"))
-                .map(|k| format!("{} {}={} {} mm", txt(k.get("label")), txt(k.get("thk_symbol")), txt(k.get("iko_symbol")), num3(k.get("value"))))
-                .collect();
-            let others: Vec<String> = objs(it.get("others"))
-                .map(|o| {
-                    let mark = match o.get("same") {
-                        Some(Json::Bool(true)) => "같음",
-                        Some(Json::Bool(false)) => "다름",
-                        _ => "짝 없음",
-                    };
-                    let thk = o.get("thk").filter(|t| t.is_object()).map(|t| format!("THK {} {}", txt(t.get("symbol")), num3(t.get("value"))));
-                    let iko = o.get("iko").filter(|k| k.is_object()).map(|k| {
-                        let syms: Vec<String> = arr(k.get("symbols")).iter().map(|s| format!("{} {}", txt(Some(s)), num3(s.as_str().and_then(|n| k.get("values").and_then(|v| v.get(n)))))).collect();
-                        format!("IKO {}", syms.join(" · "))
-                    });
-                    format!("{} {} ({})", txt(o.get("name")), mark, thk.into_iter().chain(iko).collect::<Vec<_>>().join(" / "))
-                })
-                .collect();
-            let (verdict, line) = match it.get("result").filter(|r| r.is_object()) {
-                Some(r) => (Some(txt(r.get("verdict_label"))).filter(|l| !l.is_empty()).unwrap_or_else(|| txt(r.get("verdict"))), txt(r.get("headline"))),
-                None => (String::new(), format!("계산 못 함: {}", txt(it.get("error")))),
-            };
-            let aliases: Vec<String> = arr(it.get("aliases")).iter().map(|a| txt(Some(a))).filter(|a| !a.is_empty()).collect();
-            let model = if aliases.is_empty() { txt(it.get("model")) } else { format!("{} ({})", txt(it.get("model")), aliases.join(", ")) };
-            vec![model, dims.join(" · "), others.join(" · "), verdict, line]
-        })
-        .collect();
-    out.extend(grid_of(["형번", "같은 치수", "그 밖 치수", "판정", "같은 조건 계산"].map(String::from).to_vec(), rows).map(Item::Table));
-    // 형번마다: 대표 항목 표 + 주의 + 이 형번에만 해당하는 해석 메모(절 전체에 같은 글은 위·아래에 이미 있다).
-    for it in &found {
-        let Some(r) = it.get("result").filter(|r| r.is_object()) else { continue };
-        push(&mut out, vec![bold(&format!("{} 같은 조건 계산", txt(it.get("model"))))]);
-        out.extend(items_table(&main_items(r, hide), false).map(Item::Table));
-        let lines: Vec<String> = arr(r.get("cautions"))
-            .iter()
-            .chain(arr(r.get("notes")).iter().filter(|n| (!hide || n.as_str().is_some_and(is_warning_note)) && !notes.iter().any(|t| Some(t.as_str()) == n.as_str())))
-            .map(|t| t.as_str().map_or_else(|| t.to_string(), str::to_owned))
-            .collect();
-        push(&mut out, if lines.is_empty() { Vec::new() } else { vec![bullets(lines)] });
-    }
-    push(&mut out, if ai.is_empty() || hide { Vec::new() } else { vec![bullets(ai)] });
-    out
 }
 
 /// 후보 목록(R0741 결함 찾기 8, 화면 `drawCandidateList`): 인쇄·내보내기는 화면과 달리 전부 싣는다. 머리(넣은 조건 수·계열 좁힘·가정한 칸·모자란 조건) + 형번 표(판정·여유·사유).
@@ -1046,7 +962,6 @@ pub(super) fn region(spec: &SelectorSpec, out: &SelectorOut, headline: Option<&s
                 used_block(spec, board, tools, None, items);
             }
             push(items, notes(out, true).into_iter().chain(pins_line(spec)).collect());
-            items.extend(compat_blocks(report));
             items.extend(cand_blocks(report, &pin_labels));
         }
     }

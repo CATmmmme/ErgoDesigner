@@ -96,7 +96,7 @@ test("판에서 영역 넣기(결함 찾기 1회차 4): 카드에 든 영역 뒤
   assert.deepEqual(M.routeInsert(model, { op: "insert_region", below: "r2", kind: "text" }, { x: 0, y: 0 }, "memo"), { op: "insert_region", below: "r2", kind: "text", card: "c1" });
   // 고른 영역이 없거나(부품·설계북 창) 카드 밖 영역이면 보이는 자리에 새 카드
   assert.deepEqual(M.routeInsert(model, { op: "insert_region", kind: "selector", tool_id: "lm" }, { x: 10.4, y: 20.6 }, "parts"),
-    { op: "add_card", kind: "parts", x: 10, y: 21, width: 420, height: 280, regions: [{ kind: "selector", tool_id: "lm" }] });
+    { op: "add_card", kind: "parts", x: 10, y: 21, width: 420, height: 440, regions: [{ kind: "selector", tool_id: "lm" }] });
   assert.equal(M.routeInsert(model, { op: "insert_region", after: "rX", kind: "cite", spec: { a: 1 } }, { x: 0, y: 0 }, "cite").op, "add_card");
   assert.deepEqual(M.routeInsert(model, { op: "insert_region", after: null }, { x: 0, y: 0 }, "calc").regions, [{}]);
   const kinds = { isPick: (t) => t === "lm", isBook: (t) => t === "designbook" };

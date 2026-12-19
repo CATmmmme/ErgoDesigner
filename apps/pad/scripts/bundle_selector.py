@@ -11,12 +11,12 @@
 - 셀렉터 체크아웃의 HEAD 가 --rev 와 같고 추적 파일이 깨끗해야 한다. 자료·tool.json·그림은 작업 폴더가 아니라 `git archive <커밋>` 으로 푼 사본(<out>.src, 끝나면 지움)에서만 모은다.
 - 팩 소개: 팩 wasm 이 스스로 밝히는 `pack_info()`(도구·자료 글로브·카탈로그 파일 이름)를 패드 호스트로 읽는다(`--info-cmd`, 기본 `cargo run -q --release -p pad-sel --features wasmtime --example wasm_info --`,
   환경변수 PAD_WASM_INFO 로 바꿀 수 있다). 도구 이름·글로브를 손으로 옮겨 적지 않는다. 이 소개와 `webapp/tools/*/tool.json` 의 도구 목록이 팩마다 같아야 한다.
-- 팩 구성: `webapp/tools/packs.json` 한 곳이 원본이다(tool.json 의 `maker` → 팩 이름). 한 maker 가 두 팩에 있거나 어느 팩에도 없으면 실패한다. 팩마다 `replaces`(이 팩이 대신하는 옛 팩 이름, 패드가 한 번 묻고 옛 팩을 지운다)·`limits`(wasm 한도 덮어쓰기)를 pack.json 에 옮긴다.
+- 팩 구성: `webapp/tools/packs.json` 한 곳이 원본이다(tool.json 의 `maker` → 팩 이름). 한 maker 가 두 팩에 있거나 어느 팩에도 없으면 실패한다. 팩마다 `replaces`(이 팩이 대신하는 옛 팩 이름, 패드가 한 번 묻고 옛 팩을 지운다)·`limits`(wasm 한도 덮어쓰기)·`tool_limits`(요청 이름별 연료 상한, 그 요청만 팩 한도 대신 쓴다)를 pack.json 에 옮긴다.
 - 입력 계약(`input_keys`)은 셀렉터 도구 모듈의 WEB_KEYS 라 그 저장소 파이썬 모듈(`bridge`)에서 읽는다 — 그래서 셀렉터의 `.venv` 파이썬으로 돌린다(wasm 을 읽는 데는 파이썬이 안 든다).
 - 지문 `abi_api_sha256`(scripts/pack_api.json): 셀렉터 `rust/pack-core/src/abi.rs` 의 sha256 과 `ABI_VERSION` 값. 호스트·팩 사이 약속이 바뀌었는데 번호가 그대로면 묶기가 실패한다.
 - 결과 배치: <out>/packs/<이름>/{pack.json, app/pack.wasm, app/<자료>…, data/tools/<도구 이름>/{tool.json,figure.json}, data/scene/…}, <out>/bundle.json(어디서 무엇을 만들었는지)
   + <out>/tool_packs.json(도구 id → 팩 이름 표 — 부품 → PARTS, 설계북 → BOOK. packs.json 에 `"private": true` 인 팩은 뺀다). 패드는 이 표를 `crates/pad-sel/data/tool_packs.json` 에 두고 exe 에 넣는다 — 묶을 때마다 `cp <out>/tool_packs.json <패드>/crates/pad-sel/data/tool_packs.json`.
-  (pack.json 은 서명 전 — scripts/make_packs.py 가 서명해 .odpack 으로 만든다)
+  (scripts/make_packs.py 가 이 폴더로 서명 없는 .odpack 을 만든다)
 - 교재(교재 팩 설계서 S2, docs/교재-팩.md 1-2): 지정 커밋 사본에 `webapp/books/` 가 있으면 BOOK 팩의 `app/books/` 로 그대로 복사한다 — 팩 규약(`pack_api` 4·ABI)은 그대로이고 팩 안 경로 규칙(`app/…`)만으로 들어간다.
   `webapp/books/books.json` 이 색인이고(패드는 거기 적힌 html 만 내준다), 장마다 적힌 `sha256`(있으면 `bytes` 도)을 파일에서 다시 계산해 대조한다 — 어긋나면 묶기가 멈춘다. 폴더가 없으면 아무것도 바뀌지 않는다.
 - 산출물은 저장소에 커밋하지 않는다: --out 이 이 저장소 안이면 거절한다.
@@ -76,6 +76,8 @@ BUILD_SCRIPT = "scripts/build_packs_wasm.sh"
 KST = timezone(timedelta(hours=9))
 #: pack.json `wasm.limits` 기본 — 모든 팩이 같은 값(wasmtime 기본)이고 packs.json 의 `limits` 가 팩마다 덮는다(부품 팩은 `max_memory_mib` 128). 근거: M8-S2 에서 이 값으로 다섯 팩의 셀렉터 말뭉치 620건(도구마다 16건 안팎)이 한도 오류 없이 파이썬과 같게 돌았다
 #: (연료는 wasmtime 실측 최대 4.46×10^8 의 약 22배). `call_stack_kib` 는 넣지 않는다 — S2 도 호출 스레드를 따로 키우지 않고 통과했다(내 선정기만 값 스택이 커서 `MYSEL_PACK` 에 따로 둔다). 값이 바뀌면 설계도 근거도 바꾼다.
+#: pack.json `wasm.tool_limits` 한 요청의 연료 상한 — 패드 `wasm_decl::MAX_TOOL_FUEL` 과 같은 값
+MAX_TOOL_FUEL = 500_000_000_000
 WASM_LIMITS = {"max_fuel": 10_000_000_000, "max_memory_mib": 64, "max_call_depth": 200, "max_stack_kib": 256}
 
 
@@ -213,10 +215,14 @@ def read_packs(tree: Path) -> list[dict]:
         limits = row.get("limits", {})
         if not isinstance(limits, dict) or any(k not in WASM_LIMITS for k in limits) or not all(isinstance(v, int) and not isinstance(v, bool) and v > 0 for v in limits.values()):
             fail(f"{where}: limits 가 올바르지 않다(키는 {', '.join(WASM_LIMITS)} 중 하나, 값은 양의 정수)")
+        tool_limits = row.get("tool_limits", {})
+        if (not isinstance(tool_limits, dict) or not all(isinstance(v, dict) and set(v) == {"max_fuel"} and isinstance(v["max_fuel"], int)
+                                                          and not isinstance(v["max_fuel"], bool) and 0 < v["max_fuel"] <= MAX_TOOL_FUEL for v in tool_limits.values())):
+            fail(f"{where}: tool_limits 가 올바르지 않다(요청 이름 → {{\"max_fuel\": 1..{MAX_TOOL_FUEL}}})")
         private = row.get("private", False)
         if not isinstance(private, bool):
             fail(f"{where}: private 는 true·false 여야 한다")
-        packs.append({"name": name, "title": title, "crate": crate, "wasm": wasm, "makers": makers, "replaces": replaces, "limits": limits, "private": private})
+        packs.append({"name": name, "title": title, "crate": crate, "wasm": wasm, "makers": makers, "replaces": replaces, "limits": limits, "tool_limits": tool_limits, "private": private})
     packs.append(MYSEL_PACK)
     names = {p["name"].lower() for p in packs}
     for p in packs:
@@ -674,9 +680,15 @@ def bundle(tree: Path, out: Path, sel: dict, wasm: dict[str, Path], infos: dict[
                 shutil.copyfile(scene, folder / "data" / ref)
         rows = file_rows(folder, [p for p in folder.rglob("*") if p.is_file()])
         contracts = [t for t in tools[name] if t != MYSEL_TOOL]   # 내 선정기의 입력은 정의마다 다르다
+        # 파이썬 모듈이 없는 러스트 전용 도구(tool.json `"native_only": true`)는 tool.json 의 입력 키가 계약이다 — 그 밖의 도구는 파이썬 계약이 있어야 한다.
+        native = {s["name"]: sorted(i["key"] for i in s["spec"].get("inputs", []) if isinstance(i, dict) and i.get("key"))
+                  for s in specs.values() if s["pack"] == name and s["spec"].get("native_only") is True}
+        input_keys = {**input_keys, **{t: k for t, k in native.items() if t not in input_keys}}
         if missing := [t for t in contracts if t not in input_keys]:
             fail(f"{name}: 입력 계약(WEB_KEYS)을 못 찾은 도구 {missing}")
         wasm_sha = sha256_file(wasm[name])
+        if (unknown := sorted(set(pack.get("tool_limits", {})) - set(infos[name]["tools"]))):
+            fail(f"{PACKS_FILE}: {name} 의 tool_limits 에 이 팩이 부르지 않는 요청이 있다: {', '.join(unknown)}")
         write_json(folder / "pack.json", {
             "pack_format": PACK_FORMAT, "name": name, "title": pack["title"], "makers": pack["makers"], **({"replaces": pack["replaces"]} if pack["replaces"] else {}),
             "version": version, "serial": serial, "selector": {"commit": sel["commit"], "tag": sel["tag"]},
@@ -684,6 +696,7 @@ def bundle(tree: Path, out: Path, sel: dict, wasm: dict[str, Path], infos: dict[
             "tools": tools[name], "catalogs": {}, "input_keys": {t: input_keys[t] for t in contracts},
             "wasm": {"abi": abi, "sha256": wasm_sha, "calls": infos[name]["tools"], "catalog_dir": catalog_dir, "catalogs": catalogs,
                      "data_globs": infos[name].get("data_globs", []), "limits": {**WASM_LIMITS, **pack["limits"]},
+                     **({"tool_limits": pack["tool_limits"]} if pack.get("tool_limits") else {}),
                      **({"call_stack_kib": pack["call_stack_kib"]} if "call_stack_kib" in pack else {})},
             "files": rows})
         summary[name] = {"tools": len(tools[name]), "files": len(rows), "bytes": sum(r["bytes"] for r in rows), "wasm_bytes": wasm[name].stat().st_size, "wasm_sha256": wasm_sha,

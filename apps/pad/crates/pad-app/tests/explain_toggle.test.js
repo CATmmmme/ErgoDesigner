@@ -31,17 +31,16 @@ const ITEM = { key: "fs", name: "정적안전계수", note: "식 하나로 구�
 const WAIT = { key: "life", name: "수명", status: "pending", status_label: "판정 못 함", unit: "km", value_state: "unavailable", value_text: "", source_refs: [] };
 const REPORT = { items: [ITEM, WAIT], notes: ["풀이: 하중을 모멘트로 환산했다.", AI], cautions: ["주의: 입력 하나가 한계에 가깝다."], pending: ["대기: 수명 조건이 모자란다."] };
 const result = (extra = {}) => ({ text: "적합", selector: { validity: "complete", verdict: "pass", complete: true, verdict_label: "적합", verdict_color: "ok", report: { ...REPORT, ...extra } } });
-const COMPAT = { v: 1, from: "THK", to: "IKO", count: 1, notes: ["호환 = 레일 치수가 같음.", AI], items: [{ maker: "IKO", series: "XX", model: "XX 11", aliases: [], compared: [], others: [], error: null, result: { verdict: "ok", verdict_label: "적합", verdict_color: "ok", headline: "XX 11", items: [ITEM], notes: ["형번 메모 글"], cautions: ["형번 주의 글"] } }] };
 const CANDS = { rows: [{ model: "XX 11", verdict: "ok", verdict_label: "적합", margin: 1.2, missing: [] }, { model: "XX 12", verdict: "none", verdict_label: "판정 못 함", missing: ["load"] }], partial: { given: ["a"], missing: { load: ["load"] }, assumed: [{ key: "Yd_mm", value: 0 }] } };
 
 test("기본(보임)은 옛 그리기와 같다: 켠 상태·opts.explain=true 를 같게 그리고, 한 번 껐다 켜도 같다", () => {
   assert.equal(view.explainOn(), true);
-  const base = dump(view.drawResult(doc, result({ compat: COMPAT, cand_list: CANDS }), {}));
-  assert.equal(dump(view.drawResult(doc, result({ compat: COMPAT, cand_list: CANDS }), { explain: true })), base);
+  const base = dump(view.drawResult(doc, result({ cand_list: CANDS }), {}));
+  assert.equal(dump(view.drawResult(doc, result({ cand_list: CANDS }), { explain: true })), base);
   view.setExplain(false);
-  assert.notEqual(dump(view.drawResult(doc, result({ compat: COMPAT, cand_list: CANDS }), {})), base);
+  assert.notEqual(dump(view.drawResult(doc, result({ cand_list: CANDS }), {})), base);
   view.setExplain(true);
-  assert.equal(dump(view.drawResult(doc, result({ compat: COMPAT, cand_list: CANDS }), {})), base);
+  assert.equal(dump(view.drawResult(doc, result({ cand_list: CANDS }), {})), base);
 });
 
 test("숨김: 항목 표의 출처 열·항목 메모·보고 notes 가 빠지고 값·단위·판정·주의·대기는 남는다", () => {
@@ -56,21 +55,6 @@ test("숨김: 항목 표의 출처 열·항목 메모·보고 notes 가 빠지�
   assert.ok(classes(on, "sel-name").some((n) => n.title));
   const heads = (n) => classes(n, "sel-item").length;
   assert.equal(heads(on), heads(off), "항목 줄 수는 같다");
-});
-
-test("숨김: 호환 형번 절은 근거·해석·형번 메모를 빼고 표·값·주의를 둔다 · 접힌 줄 글에서도 '해석[AI 제안] 포함' 이 빠진다", () => {
-  const on = view.drawCompat(doc, { compat: COMPAT }, { calcOpen: true, explain: true });
-  const off = view.drawCompat(doc, { compat: COMPAT }, { calcOpen: true, explain: false });
-  assert.match(text(on), /AI 제안/);
-  assert.match(text(on), /호환 = 레일 치수가 같음/);
-  assert.match(text(on), /형번 메모 글/);
-  assert.doesNotMatch(text(off), /AI 제안|호환 = 레일|형번 메모 글/);
-  assert.ok(text(off).includes("형번 주의 글"), "주의는 남는다");
-  assert.ok(text(off).includes("XX 11") && text(off).includes("3.1"));
-  const folded = (o) => text(view.drawCompat(doc, {}, { state: () => ({ state: "idle" }), available: true, explain: o }));
-  assert.match(folded(true), /해석\[AI 제안\] 포함/);
-  assert.doesNotMatch(folded(false), /AI 제안/);
-  assert.match(folded(false), /펼치면 계산합니다/);
 });
 
 test("숨김: 후보 목록은 가정 줄만 빼고 머리 줄·여유·판정 못 함·사유 칸은 그대로", () => {
@@ -184,19 +168,6 @@ test("숨김: 보고 notes 는 경고·판정 글만 남아 주의 갈래로 접
   assert.ok(text(parts(false)).includes(warn2));
   assert.equal(classes(parts(false), "n-note").length, 0);
   assert.ok(classes(parts(true), "n-note").length === 4);
-});
-
-test("숨김: 호환 절·형번 메모도 경고·판정 글은 남고 해석·사유 글은 빠진다", () => {
-  const w1 = "적용 범위 밖 입력 — 값은 참고용으로 계산했으나 적합 판정에서 제외합니다(note-0183 H).";
-  const w2 = "{} 가 음수 - 식 그대로 계산한 값이다(반대 방향 하중). 수명 계산에는 크기를 쓰는지 확인할 것.";
-  const c = JSON.parse(JSON.stringify(COMPAT));
-  c.notes = ["호환 = 레일 치수가 같음.", w1, AI];
-  c.items[0].result = { ...c.items[0].result, notes: ["형번 풀이 글", w2, AI] };
-  const off = text(view.drawCompat(doc, { compat: c }, { calcOpen: true, explain: false }));
-  assert.ok(off.includes(w1) && off.includes(w2), "경고 글 남음");
-  assert.doesNotMatch(off, /호환 = 레일|형번 풀이 글|AI 제안/);
-  const on = text(view.drawCompat(doc, { compat: c }, { calcOpen: true, explain: true }));
-  assert.ok(on.includes("호환 = 레일") && on.includes("형번 풀이 글") && on.includes(w1) && on.includes(w2));
 });
 
 test("숨김: 후보 목록 사유('판정 못 함: 사유')·카드 줄별 근거(mark_notes)는 남는다", () => {

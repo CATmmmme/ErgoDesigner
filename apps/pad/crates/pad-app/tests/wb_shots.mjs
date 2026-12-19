@@ -134,15 +134,16 @@ for (const theme of ['dark', 'light']) {
     await until('새 문서', `document.querySelector('#tabs')?.children.length > 0`);
 
     // ---- 장면 1: 옛 팩 대체 확인 창 ----
-    await ev(`window.__packPath = ${JSON.stringify(packOf('PARTS'))}`);
+    await ev(`window.__packPaths = ${JSON.stringify([packOf('PARTS')])}`);
     await click('#pack-import');
     await until('확인 창', `!!document.querySelector('.wb-shot-native')`);
-    check(`${tag} 장면 1: 확인 창 글이 세 팩 이름·도구 수를 말함`, /MISUMI·NSK·THK/.test(await text('.wb-shot-native')) && /도구 30개/.test(await text('.wb-shot-native')), await text('.wb-shot-native'));
+    const askAll = await text('.wb-shot-native');
+    check(`${tag} 장면 1: 확인 창 글이 옛 팩 세 개를 모두 말함`, ['MISUMI', 'NSK', 'THK'].every((n) => (askAll).includes(`옛 팩 ${n} 를 빼고`)), askAll);
     await shot(1, 'pack-replace-ask');
     await measure(1, '팩 대체 확인', '.wb-shot-native');
     const askText = await text('.wb-shot-native > div:nth-child(2)');
     await click('.wb-shot-native button[data-yes="true"]');
-    await until('가져옴', `/넣었습니다/.test(document.body.innerText)`);
+    await until('가져옴', `/팩 \\d+개를 넣었습니다|팩 넣기 결과/.test(document.body.innerText)`);
     const packsNow = JSON.parse(await ev(`window.__TAURI__.core.invoke('pack_list').then(JSON.stringify)`));
     check(`${tag} 장면 1: 가져온 뒤 PARTS 가 있고 옛 셋(THK·NSK·MISUMI)은 지워짐`, packsNow.some((p) => p.name === 'PARTS') && !packsNow.some((p) => ['THK', 'NSK', 'MISUMI'].includes(p.name)), JSON.stringify(packsNow.map((p) => p.name)));
     rows.push({ tag, scene: 1, name: '확인 창 글', 값: { 글: askText, 남은_팩: packsNow.map((p) => p.name) } });

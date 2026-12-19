@@ -1,5 +1,5 @@
-//! 팩(.odpack) 확인·설치·목록·지우기·시작 정리. 서명된 작은 가짜 팩은 scripts/make_test_packs.py 가 tests/fixtures/packs/ 에 만든다
-//! (시험 키 `test` = 오디세이 키 역, `other` = 개인 키 역). 바꾼 팩은 같은 pack.json·서명을 다시 묶어 만든다.
+//! 팩(.odpack) 확인·설치·목록·지우기·시작 정리. 작은 가짜 팩은 scripts/make_test_packs.py 가 tests/fixtures/packs/ 에 만든다 — 서명이 있는 것
+//! (시험 키 `test` = 오디세이 키 역, `other` = 개인 키 역)과 서명 없는 것(`NOSIGA`·`UNS*`·`UNEW`·`RNEWU`·`TESTA-s400`, 서명은 필요 없다). 바꾼 팩은 같은 pack.json·서명을 다시 묶어 만든다.
 mod common;
 use common::TestResult;
 use flate2::{Compression, read::GzDecoder, write::GzEncoder};
@@ -358,20 +358,29 @@ fn trust_never_overrides_a_wrong_signature() -> TestResult {
 // ---- 첫 항목·크기 ----
 
 #[test]
-fn first_two_entries_must_be_pack_json_and_signature() -> TestResult {
+fn first_entry_must_be_pack_json() -> TestResult {
     let w = work("order");
     let s = store(&w.join("packs"));
+    // 서명이 pack.json 앞에 오면 팩 꼴이 아니다.
     let p = rebuild(&w, "TESTA-s100.odpack", |items| items.swap(0, 1))?;
     let e = rejected(install(&s, &p, Consent::default()));
     assert!(
-        matches!(&e, PackError::Format(m) if m.contains("첫 두 항목")),
+        matches!(&e, PackError::NotPack(m) if m.contains("첫 항목")),
         "{e:?}"
     );
+    // 항목이 하나도 없는 묶음.
+    let p = rebuild(&w, "TESTA-s100.odpack", |items| items.clear())?;
+    assert!(matches!(
+        rejected(install(&s, &p, Consent::default())),
+        PackError::NotPack(_)
+    ));
+    // 서명 항목이 빠지면 서명 없는 팩으로 읽는다 — 몸통 파일이 없으니 내용이 pack.json 과 다르다고 거절한다.
     let p = rebuild(&w, "TESTA-s100.odpack", |items| items.truncate(1))?;
     assert!(matches!(
         rejected(install(&s, &p, Consent::default())),
-        PackError::Format(_)
+        PackError::Content(_)
     ));
+    assert!(names(&w.join("packs")).is_empty());
     Ok(())
 }
 
@@ -784,8 +793,12 @@ fn scan_flags_each_kind_of_damage() -> TestResult {
     )?;
     assert!(first_state(&s, &engine()).starts_with("손상: 팩 서명을 믿을 수 없음"));
     fs::write(&json_path, &original)?;
+    // 서명 파일을 없애면 서명 없는 팩이 된다(서명은 필요 없다) — files 대조는 그대로라 정상이다. 서명 글만 망가뜨리면 손상이다.
     fs::remove_file(root.join("TESTA/pack.json.minisig"))?;
-    assert!(first_state(&s, &engine()).starts_with("손상: "));
+    assert_eq!(first_state(&s, &engine()), "정상");
+    assert_eq!(s.list(&engine())[0].signer, "");
+    fs::write(root.join("TESTA/pack.json.minisig"), "not a signature")?;
+    assert!(first_state(&s, &engine()).starts_with("손상: 팩 서명을 믿을 수 없음"));
     Ok(())
 }
 
@@ -928,9 +941,9 @@ fn older_consent_is_bound_to_the_name_and_both_serials() -> TestResult {
     Ok(())
 }
 
-/// 같은 이름 팩을 다른 쪽이 서명한 팩으로는 바꾸지 않는다(C).
+/// 같은 이름 팩은 서명한 쪽이 아니라 이름과 판 번호로 가린다: 다른 키가 서명한 높은 판은 들어가고, 낮은 판은 여전히 묻는다.
 #[test]
-fn replacing_a_pack_signed_by_someone_else_is_refused() -> TestResult {
+fn regression_same_name_is_judged_by_name_and_serial_not_by_signer() -> TestResult {
     let w = work("signer-change");
     let root = w.join("packs");
     let s = store(&root);
@@ -940,21 +953,25 @@ fn replacing_a_pack_signed_by_someone_else_is_refused() -> TestResult {
         Consent::default(),
     ));
     install_trusting(&s, "TESTP-s1.odpack"); // 개인 키를 믿은 적 있다
-    let e = rejected(install(
+    // 개인 키가 서명한 높은 판(300)이 오디세이 키가 서명한 100 을 바꿔 끼운다.
+    let i = installed(install(
         &s,
         &fixture("TESTA-s300.odpack"),
         Consent::default(),
     ));
-    assert!(
-        matches!(&e, PackError::SignerChanged { name, installed, incoming }
-            if name == "TESTA" && installed == "오디세이" && incoming.starts_with("개인 ")),
-        "{e:?}"
-    );
+    assert_eq!((i.name.as_str(), i.replaced), ("TESTA", true));
     assert_eq!(
         fs::read_to_string(root.join("TESTA/app/tools/alpha.py"))?,
-        "# TESTA 100\n"
+        "# TESTA 300\n"
     );
-    assert_eq!(s.list(&engine())[0].signer, "오디세이");
+    assert!(s.list(&engine()).iter().any(|p| p.name == "TESTA" && p.signer.starts_with("개인 ")));
+    // 낮은 판은 서명한 쪽과 상관없이 허락을 묻는다.
+    let h = held(install(
+        &s,
+        &fixture("TESTA-s200.odpack"),
+        Consent::default(),
+    ));
+    assert!(matches!(h, Hold::NeedsOlder { installed_serial: 300, incoming_serial: 200, .. }), "{h:?}");
     no_leftovers(&root);
     Ok(())
 }
@@ -1162,9 +1179,9 @@ fn module_prefix_overlap_is_refused_but_package_parent_is_fine() -> TestResult {
     Ok(())
 }
 
-/// 본문만 손상된 설치 팩도 서명이 유효한 pack.json 의 판·서명한 쪽으로 보호한다.
+/// 본문만 손상된 설치 팩도 읽을 수 있는 pack.json 의 판으로 보호한다(서명한 쪽은 보지 않는다).
 #[test]
-fn body_damaged_pack_keeps_serial_and_signer_protection() -> TestResult {
+fn body_damaged_pack_keeps_serial_protection() -> TestResult {
     let w = work("body-damaged");
     let root = w.join("packs");
     let s = store(&root);
@@ -1197,15 +1214,15 @@ fn body_damaged_pack_keeps_serial_and_signer_protection() -> TestResult {
         Consent::default(),
     ));
     assert_eq!(s.list(&engine())[0].state, "정상");
-    // 서명한 쪽 바뀜도 막는다.
+    // 서명한 쪽은 보지 않는다: 손상된 팩을 다른 키가 서명한 높은 판으로 고쳐 넣을 수 있다.
     install_trusting(&s, "TESTP-s1.odpack");
     fs::write(root.join("TESTA/app/tools/alpha.py"), "# damaged\n")?;
-    let e = rejected(install(
+    installed(install(
         &s,
         &fixture("TESTA-s300.odpack"),
         Consent::default(),
     ));
-    assert!(matches!(e, PackError::SignerChanged { .. }), "{e:?}");
+    assert_eq!(s.list(&engine())[0].state, "정상");
     Ok(())
 }
 
@@ -1531,20 +1548,20 @@ fn replace_on_a_clean_folder_installs_without_asking() -> TestResult {
 }
 
 #[test]
-fn replace_is_refused_when_the_signer_differs() -> TestResult {
-    // 오디세이가 서명한 옛 팩을 개인 키 팩이 대신하려 한다 — 믿음 확인에 가기 전에 거절한다.
+fn regression_replace_does_not_look_at_the_signer() -> TestResult {
+    // 오디세이 키가 서명한 옛 팩을 개인 키 팩이 대신한다 — 서명한 쪽이 달라도 이름·도구로만 가린다. 처음 보는 개인 키라 믿음은 따로 묻는다(서명이 있는 팩만).
     let (root, s) = with_old_two("replace-signer");
-    let e = rejected(wasm_install(&s, "ROTHER-s1.odpack"));
-    assert!(matches!(&e, PackError::Replace(m) if m.contains("WASMA") && m.contains("서명")), "{e}");
-    // 개인 키를 믿는다고, 대신하기도 허락한다고 해도 소용없다.
+    let hold = held(wasm_install(&s, "ROTHER-s1.odpack"));
+    let Hold::NeedsTrust { fingerprint, .. } = &hold else { panic!("믿음을 먼저 물어야 함: {hold:?}") };
+    assert_eq!(dir_names(&root), ["WASMA", "WASMB"]);
     let consent = Consent {
-        trust_fingerprint: Some("0".repeat(16)),
+        trust_fingerprint: Some(fingerprint.clone()),
         replace: Some(("ROTHER".into(), 1, vec!["WASMA".into(), "WASMB".into()])),
         ..Consent::default()
     };
-    let e = rejected(s.install(&fixture("ROTHER-s1.odpack"), &host(), consent));
-    assert!(matches!(e, PackError::Replace(_)), "{e}");
-    assert_eq!(dir_names(&root), ["WASMA", "WASMB"]);
+    let done = installed(s.install(&fixture("ROTHER-s1.odpack"), &host(), consent));
+    assert_eq!(done.superseded, ["WASMA", "WASMB"]);
+    assert_eq!(dir_names(&root), ["ROTHER"]);
     no_leftovers(&root);
     Ok(())
 }
@@ -1652,5 +1669,138 @@ fn copy_dir(from: &Path, to: &Path) -> std::io::Result<()> {
             fs::copy(e.path(), dest)?;
         }
     }
+    Ok(())
+}
+
+// ---- 서명은 필요 없다(서명 없는 팩) ----
+// 서명 없는 시험 팩은 make_test_packs.py 의 `unsigned` 묶음(NOSIGA 50·100·200 서명 없음/300 서명 있음, TESTA-s400 서명 없음, UNSA·UNSB·UNEW·RNEWU·RNEWV).
+
+#[test]
+fn regression_an_unsigned_pack_installs_lists_and_scans_without_any_question() -> TestResult {
+    let w = work("unsigned-ok");
+    let root = w.join("packs");
+    let s = PackStore::with_keys(&root, &[]); // 우리 키도 믿는 키도 없다
+    let i = installed(install(&s, &fixture("NOSIGA-s100.odpack"), Consent::default()));
+    assert_eq!((i.name.as_str(), i.version.as_str(), i.replaced), ("NOSIGA", "v100", false));
+    assert_eq!(fs::read_to_string(root.join("NOSIGA/app/tools/nu.py"))?, "# NOSIGA 100\n");
+    assert!(!root.join("NOSIGA/pack.json.minisig").exists() && !w.join("trusted_keys.json").exists());
+    let list = s.list(&engine());
+    assert_eq!((list[0].state.as_str(), list[0].signer.as_str()), ("정상", "")); // 서명자 표시는 없다
+    assert!(s.scan(&engine()).iter().all(|p| p.is_ok()));
+    no_leftovers(&root);
+    Ok(())
+}
+
+#[test]
+fn regression_unsigned_and_signed_packs_overwrite_each_other_by_name_and_serial() -> TestResult {
+    let w = work("unsigned-overwrite");
+    let root = w.join("packs");
+    let s = store(&root);
+    installed(install(&s, &fixture("NOSIGA-s100.odpack"), Consent::default()));
+    // 높은 판은 들어간다(서명 없음 → 서명 없음, 서명 없음 → 서명 있음).
+    assert!(installed(install(&s, &fixture("NOSIGA-s200.odpack"), Consent::default())).replaced);
+    assert!(installed(install(&s, &fixture("NOSIGA-s300.odpack"), Consent::default())).replaced);
+    assert_eq!(s.list(&engine())[0].signer, "오디세이");
+    // 낮은 판은 서명 여부와 상관없이 묻는다.
+    let h = held(install(&s, &fixture("NOSIGA-s200.odpack"), Consent::default()));
+    assert!(matches!(h, Hold::NeedsOlder { installed_serial: 300, incoming_serial: 200, .. }), "{h:?}");
+    // 서명 있는 TESTA 를 서명 없는 높은 판이 바꿔 끼운다(서명한 쪽 바뀜으로 막지 않는다).
+    installed(install(&s, &fixture("TESTA-s100.odpack"), Consent::default()));
+    assert!(installed(install(&s, &fixture("TESTA-s400.odpack"), Consent::default())).replaced);
+    let a = s.list(&engine()).into_iter().find(|p| p.name == "TESTA").unwrap_or_else(|| panic!("TESTA 가 없음"));
+    assert_eq!((a.version.as_str(), a.signer.as_str(), a.state.as_str()), ("v400", "", "정상"));
+    // 같은 판을 또 넣으면 '이미 있음'.
+    assert!(matches!(held(install(&s, &fixture("TESTA-s400.odpack"), Consent::default())), Hold::AlreadyInstalled { .. }));
+    no_leftovers(&root);
+    Ok(())
+}
+
+#[test]
+fn regression_unsigned_packs_replace_old_packs_whether_those_are_signed_or_not() -> TestResult {
+    // 서명 없는 UNEW 가 서명 없는 UNSA·UNSB 를, 서명 없는 RNEWU 가 서명 있는 WASMA·WASMB 를, 서명 있는 RNEWV 가 서명 없는 UNSA·UNSB 를 대신한다.
+    for (name, new, olds) in [
+        ("unsigned-replace-uu", "UNEW-s1.odpack", ["UNSA-s1.odpack", "UNSB-s1.odpack"]),
+        ("unsigned-replace-us", "RNEWU-s1.odpack", ["WASMA-s1.odpack", "WASMB-s1.odpack"]),
+        ("unsigned-replace-su", "RNEWV-s1.odpack", ["UNSA-s1.odpack", "UNSB-s1.odpack"]),
+    ] {
+        let w = work(name);
+        let s = wasm_store(&w);
+        for old in olds {
+            installed(wasm_install(&s, old));
+        }
+        let (hold, consent) = replace_hold(wasm_install(&s, new));
+        assert!(matches!(&hold, Hold::NeedsReplace { replaced, .. } if replaced.len() == 2), "{name}: {hold:?}");
+        let done = installed(s.install(&fixture(new), &host(), consent));
+        assert_eq!(done.superseded.len(), 2, "{name}");
+        let stem = new.trim_end_matches("-s1.odpack");
+        assert_eq!(dir_names(&w.join("packs")), [stem], "{name}");
+        let scanned = s.scan(&host());
+        assert!(scanned.len() == 1 && scanned[0].is_ok(), "{name}: {scanned:?}");
+        no_leftovers(&w.join("packs"));
+    }
+    Ok(())
+}
+
+#[test]
+fn regression_an_old_signed_pack_still_opens_and_keeps_its_signer_label() -> TestResult {
+    let w = work("signed-still-opens");
+    let s = store(&w.join("packs"));
+    installed(install(&s, &fixture("TESTA-s100.odpack"), Consent::default()));
+    let list = s.list(&engine());
+    assert_eq!((list[0].state.as_str(), list[0].signer.as_str()), ("정상", "오디세이"));
+    // 서명이 든 팩은 시작 정리·목록을 몇 번 거쳐도 그대로 열린다.
+    s.cleanup();
+    assert_eq!(s.list(&engine())[0].state, "정상");
+    Ok(())
+}
+
+#[test]
+fn edge_a_signed_pack_with_a_broken_signature_is_still_refused_and_unsigned_tamper_is_caught_by_files() -> TestResult {
+    let w = work("signed-broken");
+    let root = w.join("packs");
+    let s = store(&root);
+    // 서명은 있는데 pack.json 이 바뀌어 맞지 않는다 → 거절.
+    let p = rebuild(&w, "TESTA-s100.odpack", |items| {
+        let j = String::from_utf8_lossy(&items[0].data).replace("TESTA 시험 팩", "TESTA 바뀐 팩");
+        items[0].data = j.into_bytes();
+    })?;
+    assert!(matches!(rejected(install(&s, &p, Consent::default())), PackError::BadSignature(_)));
+    // 서명 파일이 비었다 → 서명이 없는 것으로 넘기지 않고 거절.
+    let p = rebuild(&w, "TESTA-s100.odpack", |items| items[1].data.clear())?;
+    let e = rejected(install(&s, &p, Consent::default()));
+    assert!(matches!(&e, PackError::BadSignature(m) if m.contains("비어")), "{e:?}");
+    // 서명 없는 팩은 서명 대신 files 의 sha256 이 내용 변조를 막는다.
+    let p = rebuild(&w, "NOSIGA-s100.odpack", |items| {
+        let at = pos(items, "app/tools/nu.py");
+        items[at].data = b"# tampered\n".to_vec();
+    })?;
+    let e = rejected(install(&s, &p, Consent::default()));
+    assert!(matches!(e, PackError::Content(_)), "{e:?}");
+    assert!(names(&root).is_empty());
+    no_leftovers(&root);
+    Ok(())
+}
+
+#[test]
+fn edge_an_unsigned_pack_still_gets_the_shape_pack_api_and_path_checks() -> TestResult {
+    let w = work("unsigned-checks");
+    let root = w.join("packs");
+    let s = store(&root);
+    // pack_api 가 다르면 거절.
+    let p = rebuild(&w, "NOSIGA-s100.odpack", |items| {
+        let j = String::from_utf8_lossy(&items[0].data).replace("\"pack_api\": 1", "\"pack_api\": 2");
+        items[0].data = j.into_bytes();
+    })?;
+    assert!(matches!(rejected(install(&s, &p, Consent::default())), PackError::Incompatible { pack: 2, engine: 1 }));
+    // pack.json 이 JSON 이 아니면 팩 파일이 아니다.
+    let p = rebuild(&w, "NOSIGA-s100.odpack", |items| items[0].data = b"not json".to_vec())?;
+    assert!(matches!(rejected(install(&s, &p, Consent::default())), PackError::NotPack(_)));
+    // files 에 없는 몸통 파일이 끼면 거절(서명 없는 팩에서 둘째 항목이 몸통 파일일 때도).
+    let p = rebuild(&w, "NOSIGA-s100.odpack", |items| items.insert(1, item("app/extra.txt", b"x")))?;
+    assert!(matches!(rejected(install(&s, &p, Consent::default())), PackError::Content(m) if m.contains("files 에 없는 항목")));
+    // 빠진 몸통 파일도 거절.
+    let p = rebuild(&w, "NOSIGA-s100.odpack", |items| { items.pop(); })?;
+    assert!(matches!(rejected(install(&s, &p, Consent::default())), PackError::Content(_)));
+    assert!(names(&root).is_empty());
     Ok(())
 }

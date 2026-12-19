@@ -33,8 +33,6 @@ struct Bundle {
     list: Vec<Value>,
     /// `tool.json` 에 `workbench` 절(넓은 작업대, R0716 ②-B)이 있는 도구. 영역의 작업대 상태는 이 도구에만 엔진으로 간다.
     workbench: BTreeSet<String>,
-    /// `tool.json` 에 `compat` 선언(다른 제조사 호환 형번, R0741)이 있는 도구. 영역을 계산할 때 이 도구에만 `compat: true` 를 보낸다.
-    compat: BTreeSet<String>,
     /// 읽는 시점 대조(M8-R1 A1)에서 서명된 `files` 와 달라진 팩이 있어 못 읽은 도구 → 이유. 그 도구는 `tools`·`list` 에 없다.
     damaged: BTreeMap<String, String>,
 }
@@ -126,11 +124,9 @@ fn listing(name: &str, spec: &Value, input_keys: Option<&[String]>) -> Option<Va
     if spec["workbench"].is_object() {
         out["workbench"] = spec["workbench"].clone();
     }
-    // 다른 제조사 호환 형번(`compat`, R0741)·일부 조건만 넣은 후보 목록(`partial`)을 받는 도구. 화면이 읽는 참/거짓 표지뿐이다(없으면 키도 없다).
-    for key in ["compat", "partial"] {
-        if spec[key].is_object() {
-            out[key] = json!(true);
-        }
+    // 일부 조건만 넣은 후보 목록(`partial`)을 받는 도구. 화면이 읽는 참/거짓 표지뿐이다(없으면 키도 없다).
+    if spec["partial"].is_object() {
+        out["partial"] = json!(true);
     }
     if spec["scene"].is_object() {
         out["scene"] = spec["scene"].clone();
@@ -234,7 +230,6 @@ impl Source {
 fn load_sources(sources: Vec<Source>, version: String, pack_of: BTreeMap<String, String>) -> Result<Bundle, String> {
     let (mut tools, mut list, mut tool_versions, mut damaged) = (BTreeMap::new(), Vec::new(), BTreeMap::new(), BTreeMap::new());
     let mut workbench = BTreeSet::new();
-    let mut compat = BTreeSet::new();
     for source in sources {
         let contract = |name: &str| -> Option<Vec<String>> {
             source.input_keys[name].as_array().map(|a| a.iter().filter_map(|k| k.as_str().map(str::to_owned)).collect())
@@ -273,16 +268,13 @@ fn load_sources(sources: Vec<Source>, version: String, pack_of: BTreeMap<String,
                 if l.get("workbench").is_some() {
                     workbench.insert(name.clone());
                 }
-                if l.get("compat").is_some() {
-                    compat.insert(name.clone());
-                }
                 if name != MYSEL_TOOL {
                     list.push(l);
                 }
             }
         }
     }
-    Ok(Bundle { version, tools, pack_of, tool_versions, list, workbench, compat, damaged })
+    Ok(Bundle { version, tools, pack_of, tool_versions, list, workbench, damaged })
 }
 
 #[cfg(feature = "py-oracle")]
@@ -346,7 +338,7 @@ impl PackCatalog {
         let sources = packs.iter().filter(|p| p.is_ok()).filter_map(Source::of_pack).collect();
         // 필수 쪽이 없어(`required` 아님) 실패하지 않는다.
         let bundle = load_sources(sources, crate::engine::WASM_HOST_VERSION.to_owned(), pack_names_with_known(packs))
-            .unwrap_or_else(|_| Bundle { version: crate::engine::WASM_HOST_VERSION.to_owned(), tools: BTreeMap::new(), pack_of: BTreeMap::new(), tool_versions: BTreeMap::new(), list: Vec::new(), workbench: BTreeSet::new(), compat: BTreeSet::new(), damaged: BTreeMap::new() });
+            .unwrap_or_else(|_| Bundle { version: crate::engine::WASM_HOST_VERSION.to_owned(), tools: BTreeMap::new(), pack_of: BTreeMap::new(), tool_versions: BTreeMap::new(), list: Vec::new(), workbench: BTreeSet::new(), damaged: BTreeMap::new() });
         Self { bundle }
     }
 
@@ -386,10 +378,6 @@ impl SelectorEngine for PackCatalog {
         self.bundle.workbench.contains(tool_id)
     }
 
-    fn has_compat(&self, tool_id: &str) -> bool {
-        self.bundle.compat.contains(tool_id)
-    }
-
     fn calc(&self, tool_id: &str, _input: &str) -> Result<String, String> {
         Err(self.missing(tool_id))
     }
@@ -424,10 +412,6 @@ impl SelectorEngine for BoundSelector {
 
     fn has_workbench(&self, tool_id: &str) -> bool {
         self.bundle().is_some_and(|b| b.workbench.contains(tool_id))
-    }
-
-    fn has_compat(&self, tool_id: &str) -> bool {
-        self.bundle().is_some_and(|b| b.compat.contains(tool_id))
     }
 
     fn calc(&self, tool_id: &str, input: &str) -> Result<String, String> {
@@ -602,23 +586,19 @@ mod tests {
         assert!(listing("ballscrew", &s, None).is_some_and(|l| l.get("workbench").is_none()), "객체가 아니면 싣지 않는다");
     }
 
-    // R0741: `compat`·`partial` 선언(객체)이 있는 도구만 목록에 참 표지가 서고, 없거나 객체가 아니면 키가 없다(옛 응답 모양 그대로).
+    // `partial` 선언(객체)이 있는 도구만 목록에 참 표지가 서고, 없거나 객체가 아니면 키가 없다(옛 응답 모양 그대로).
     #[test]
-    fn listing_flags_compat_and_partial_only_when_declared_as_objects() {
-        assert!(listing("lmguide", &spec(), None).is_some_and(|l| l.get("compat").is_none() && l.get("partial").is_none()));
+    fn listing_flags_partial_only_when_declared_as_object() {
+        assert!(listing("lmguide", &spec(), None).is_some_and(|l| l.get("partial").is_none()));
         let mut s = spec();
-        s["compat"] = json!({"to": "IKO"});
         s["partial"] = json!({"sort": "margin_asc"});
-        let l = listing("lmguide", &s, None);
-        assert_eq!((l.as_ref().map(|l| l["compat"].clone()), l.as_ref().map(|l| l["partial"].clone())), (Some(json!(true)), Some(json!(true))));
-        s["compat"] = json!(true);
+        assert_eq!(listing("lmguide", &s, None).map(|l| l["partial"].clone()), Some(json!(true)));
         s["partial"] = json!("글");
-        assert!(listing("lmguide", &s, None).is_some_and(|l| l.get("compat").is_none() && l.get("partial").is_none()), "객체가 아니면 싣지 않는다");
+        assert!(listing("lmguide", &s, None).is_some_and(|l| l.get("partial").is_none()), "객체가 아니면 싣지 않는다");
     }
 
     #[test]
     fn edge_catalog_without_packs_has_no_workbench_tool() {
         assert!(!PackCatalog::from_packs(&[]).has_workbench("ballscrew"));
-        assert!(!PackCatalog::from_packs(&[]).has_compat("lmguide"));
     }
 }

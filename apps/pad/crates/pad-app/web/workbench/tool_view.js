@@ -221,7 +221,7 @@
     // ---- 구조 그림·쓴 줄 목록(오른쪽) ----
     const figBox = ce(document, "div", "wb-figbox");
     const usedBox = ce(document, "div", "wb-usedbox");
-    side.append(...(lookup ? [usedBox, figBox] : [figBox]));
+    side.append(...(lookup ? [figBox, usedBox] : [figBox])); // 그림이 쓴 줄 목록보다 위 [사용자 2026-12-18]
     function paintUsed() {
       if (!lookup) return;
       const used = local.used;

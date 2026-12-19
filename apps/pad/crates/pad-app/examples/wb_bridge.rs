@@ -2,9 +2,9 @@
 //! 시험 전용 — Tauri 가 없고, 대화상자·창 명령은 없다. 쓰는 곳은 tests/wb_shots.mjs·tests/board_shots.mjs.
 //! 규약: 표준 입력 한 줄 `{"id":n,"cmd":"…","args":{…}}` → 표준 출력 한 줄 `{"id":n,"ok":…}` 또는 `{"id":n,"err":"…"}`. 시작하면 `{"ready":true}` 한 줄.
 //! 인자: `--data <자료 루트>`(저널·팩·서식이 이 아래로만 간다 — 진짜 앱 자료 폴더를 열지 않는다). 지금 문서를 건드리는 명령은 앱 명령과 이름·인자가 같다.
-//! 다리 전용 명령: `pack_probe {path}`(믿음·낮은 판은 허락, 옛 팩 대신하기는 묻는다 → `{ask: 글}` 또는 `{installed|notice}`), `pack_decide {yes}`, `print_snapshot {id}`, `doc_export {id, format, path}`(저장 대화상자가 그 경로를 고른 셈 치고 인정한 뒤 앱 명령 `doc_export` 와 같은 길 — 호환 절·후보 목록도 싣는다).
-use pad_app::{Docs, ExtrasPlan, PackHost, PackImport, Shared, scenes::SceneReader};
-use pad_sel::pack::{Consent, PackStore};
+//! 다리 전용 명령: `pack_probe {path}`(믿음·낮은 판은 허락, 옛 팩 대신하기는 묻는다 → `{ask: 글}` 또는 `{installed|notice}`), `pack_decide {yes}`, `pack_probe_many {paths|folder}`(모은 확인이 있으면 `{ask: 글}`, 없으면 결과) · `pack_decide_many {yes}`, `pack_remove_many {names}`, `print_snapshot {id}`, `doc_export {id, format, path}`(저장 대화상자가 그 경로를 고른 셈 치고 인정한 뒤 앱 명령 `doc_export` 와 같은 길 — 호환 절·후보 목록도 싣는다).
+use pad_app::{BatchImport, Docs, ExtrasPlan, PackHost, PackImport, Shared, odpacks_in, scenes::SceneReader};
+use pad_sel::pack::{BatchConsent, Consent, PackStore};
 use serde_json::{Value, json};
 use std::io::{BufRead, Write};
 use std::path::PathBuf;
@@ -23,6 +23,7 @@ struct Bridge {
     host: PackHost,
     scenes: SceneReader,
     pending: Option<(PathBuf, Consent)>,
+    pending_batch: Option<(Vec<PathBuf>, BatchConsent)>,
 }
 
 impl Bridge {
@@ -42,6 +43,23 @@ impl Bridge {
                     consent.trust_fingerprint = allowed.trust_fingerprint.or(consent.trust_fingerprint);
                     consent.older = allowed.older.or(consent.older);
                     consent.replace = allowed.replace.or(consent.replace);
+                }
+            }
+        }
+        Err("팩 확인이 끝나지 않습니다".into())
+    }
+
+    /// 여러 개 한 번에 넣기: 확인이 필요하면 모은 글 하나를 돌려주고 멈춘다(`pack_decide_many` 가 이어 간다).
+    fn install_many(&mut self, files: Vec<PathBuf>, mut consent: BatchConsent, answered: bool) -> Result<Value, String> {
+        for _ in 0..5 {
+            match self.host.import_batch(&self.shared, &files, &consent)? {
+                BatchImport::Done(done) => return Ok(done),
+                BatchImport::Ask { text, consent: allowed } => {
+                    if !answered && consent == BatchConsent::default() {
+                        self.pending_batch = Some((files, allowed));
+                        return Ok(json!({ "ask": text }));
+                    }
+                    consent = allowed;
                 }
             }
         }
@@ -78,7 +96,6 @@ impl Bridge {
             "selector_preview" => with_docs(st, |d| d.preview_job(&s(a, "tool")?, a.get("input").unwrap_or(&Value::Null)))?.run(),
             "selector_candidates" => with_docs(st, |d| d.candidates_job(&id()?, &s(a, "region")?))?.run(),
             "selector_partial" => with_docs(st, |d| d.partial_job(&id()?, &s(a, "region")?))?.run(),
-            "selector_compat" => with_docs(st, |d| d.compat_job(&id()?, &s(a, "region")?))?.run(),
             "selector_scene" => self.scenes.read(&s(a, "tool")?, &s(a, "path")?).map(|v| json!(v)),
             "selector_figure" => self.scenes.figure(&s(a, "tool")?).map(|v| json!(v)),
             "selector_mech_info" => Ok(self.scenes.mech_info()),
@@ -86,6 +103,28 @@ impl Bridge {
             "pack_list" => self.host.list(),
             "pack_remove" => self.host.remove(st, &s(a, "name")?).map(|()| Value::Null),
             "doc_latex_to_text" => pad_app::latex_to_source(&s(a, "latex")?).map(Value::String),
+            "pack_remove_many" => {
+                let names: Vec<String> = a.get("names").and_then(Value::as_array).map(|v| v.iter().filter_map(|x| x.as_str().map(str::to_owned)).collect()).unwrap_or_default();
+                self.host.remove_many(st, &names).map(|()| Value::Null)
+            }
+            // 팩 여러 개: `paths`(고른 셈 칠 파일들) 또는 `folder`(고른 셈 칠 폴더).
+            "pack_probe_many" => {
+                let files: Vec<PathBuf> = match a.get("folder").and_then(Value::as_str) {
+                    Some(dir) => odpacks_in(&PathBuf::from(dir))?,
+                    None => a.get("paths").and_then(Value::as_array).map(|v| v.iter().filter_map(|x| x.as_str().map(PathBuf::from)).collect()).unwrap_or_default(),
+                };
+                if files.is_empty() {
+                    return Ok(json!({"lines": [], "removed": [], "counts": {"installed": 0, "unchanged": 0, "failed": 0, "removed": 0}, "empty": true}));
+                }
+                self.install_many(files, BatchConsent::default(), false)
+            }
+            "pack_decide_many" => {
+                let (files, consent) = self.pending_batch.take().ok_or("대기 중인 팩 확인이 없습니다")?;
+                if a.get("yes").and_then(Value::as_bool) != Some(true) {
+                    return Ok(Value::Null);
+                }
+                self.install_many(files, consent, true)
+            }
             "pack_probe" => self.install(PathBuf::from(s(a, "path")?), Consent::default(), false),
             "pack_decide" => {
                 let (path, consent) = self.pending.take().ok_or("대기 중인 팩 확인이 없습니다")?;
@@ -131,7 +170,7 @@ fn main() -> Result<(), String> {
         d.set_template_dir(local.join("templates"));
         Ok(())
     })?;
-    let mut bridge = Bridge { shared, host, scenes, pending: None };
+    let mut bridge = Bridge { shared, host, scenes, pending: None, pending_batch: None };
     let mut out = std::io::stdout().lock();
     let _ = writeln!(out, "{{\"ready\":true}}");
     let _ = out.flush();

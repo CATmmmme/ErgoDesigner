@@ -239,6 +239,55 @@
       const fit = folded && !g.sized;
       s.height = fit ? "auto" : `${g.height}px`;
       s.maxHeight = fit ? `${g.height}px` : "";
+      if (folded || card._fig) fitSoon(card);
+    }
+    // 접힌 카드의 도식은 저장된 높이(위 상한)를 넘지 않는다 — 머리 줄·한 줄 요약·칩 띠를 먼저 두고 남은 높이에 도식을 맞춘다(비율 유지).
+    // 남은 높이로 FIG_MIN 만큼도 못 그리면 도식 대신 작은 표식. 저장된 높이는 바꾸지 않고 옆 카드도 밀지 않는다 [사용자 2026-12-19]
+    const FIG_MAX = 150, FIG_MIN = 72;
+    const FIG_HOST = ".region :is(.sel-3d:not(.sel-tail), .sel-fig, .hb-fig, .hb-figs)";
+    function fitFold(card) {
+      card._fitQ = 0;
+      const clear = () => { card.classList.remove("bd-fig-mini", "bd-fig-probe"); card.style.removeProperty("--fold-fig-h"); card._fig?.removeAttribute("data-fold-fig"); card._fig = null; };
+      if (!card.classList.contains("bd-folded")) { if (card._fig) clear(); return; }
+      clear();
+      const host = [...card._body.querySelectorAll(FIG_HOST)].find((e) => e.offsetHeight > 0 && e.querySelector("svg, img"));
+      if (!host) return;
+      const lim = parseFloat(card.style.maxHeight) || parseFloat(card.style.height);
+      if (!(lim > 0)) return;
+      const h0 = card.style.height;
+      card.style.height = "auto"; // 높이를 정한 접힌 카드도 내용 높이를 잰다
+      host.setAttribute("data-fold-fig", "");
+      card._fig = host;
+      const media = host.querySelector("svg, img"), kx = card.getBoundingClientRect().width / (card.offsetWidth || 1) || 1;
+      card.style.setProperty("--fold-fig-h", `${FIG_MAX}px`);
+      const over = host.offsetHeight - media.getBoundingClientRect().height / kx; // 도식 둘레(표식·라벨 줄)
+      card.classList.add("bd-fig-mini", "bd-fig-probe"); // 도식 자리를 표식으로 줄이고 빈 메모 띠도 접은 채 나머지 내용 높이를 잰다
+      const rest = lim - (card.offsetHeight - card._body.clientHeight + card._body.scrollHeight - host.offsetHeight); // 도식 자리를 뺀 나머지 내용이 차지하고 남는 높이
+      const room = Math.floor(rest - over);
+      card.classList.remove("bd-fig-probe");
+      if (room >= FIG_MIN) {
+        card.classList.remove("bd-fig-mini");
+        card.style.setProperty("--fold-fig-h", `${Math.min(FIG_MAX, room)}px`);
+        const extra = card._body.scrollHeight - card._body.clientHeight; // 잰 값과 실제가 어긋나 아직 넘치면(글 줄바꿈 등) 그만큼 더 줄인다
+        if (extra > 1) {
+          if (room - extra >= FIG_MIN) card.style.setProperty("--fold-fig-h", `${Math.min(FIG_MAX, room - extra)}px`);
+          else { card.classList.add("bd-fig-mini"); card.style.setProperty("--fold-fig-h", `${FIG_MAX}px`); }
+        }
+      }
+      card.style.height = h0;
+    }
+    function fitSoon(card) {
+      if (card._fitQ || !root.requestAnimationFrame) return;
+      card._fitQ = root.requestAnimationFrame(() => fitFold(card));
+      if (!card._fitObs && root.MutationObserver) { // 도식(3D 장면)이 늦게 오거나 다시 그려져도 맞춘다 — 카드 자신의 class·style 만 바꾸므로 되먹임이 없다
+        card._fitObs = new root.MutationObserver(() => { if (card.classList.contains("bd-folded")) fitSoon(card); });
+        card._fitObs.observe(card._body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["class", "hidden", "open"] });
+      }
+      if (!card._fitRo && root.ResizeObserver) { // 카드 폭이 바뀌면(크기 끌기·배율과 무관한 레이아웃 폭) 글이 다시 줄바꿈되므로 다시 맞춘다
+        card._fitW = card.offsetWidth;
+        card._fitRo = new root.ResizeObserver(() => { if (card.offsetWidth !== card._fitW) { card._fitW = card.offsetWidth; if (card.classList.contains("bd-folded")) fitSoon(card); } });
+        card._fitRo.observe(card);
+      }
     }
     const headTitle = (card) => {
       if (card.title) return card.title;
@@ -256,12 +305,12 @@
         const strip = cardEl._strips?.get(id); // 줄 밑 값 칩 띠(3단계)
         if (strip) want.push(strip.el);
       }
-      // 편 부품 카드의 후보 표는 영역 안 조건 줄 바로 뒤(조건 → 후보 표 → 결과) — 입력칸이 목록보다 먼저 [사용자 2026-12-15]. 접힌 부품 카드(영역을 가림)와 표 카드의 칩 줄은 카드 몸 맨 위.
+      // 편 부품 카드의 후보 표는 영역의 맨 끝(도식 → 조건 → 결과 요약 → 후보 표 → 후보 그래프·목록 단추) — 긴 목록은 도식·입력·결과 요약 아래다 [사용자 2026-12-18]. 접힌 부품 카드(영역을 가림)와 표 카드의 칩 줄은 카드 몸 맨 위.
       const panel = cardEl._panel, first = doc.rows.get(regionIds[0]);
       const inRow = !!panel && !!first?.selOut && cardEl.dataset.kind === "parts" && !cardEl.classList.contains("bd-folded");
-      if (panel && !inRow) want.unshift(panel);
+      if (panel && !inRow) { if (cardEl.dataset.kind === "parts" && first?.selOut) want.push(panel); else want.unshift(panel); } // 접힌 부품 카드는 도식·한 줄 요약(영역) 아래에 별표 줄만 [사용자 2026-12-19]
       for (const old of first?.selOut?.querySelectorAll(".bd-parts") ?? []) if (old !== panel) old.remove(); // 다른 카드에서 온 영역에 남은 표
-      if (inRow && panel.nextSibling !== first.sel3dHost) first.selOut.insertBefore(panel, first.sel3dHost);
+      if (inRow && panel.nextSibling !== first.selTail) first.selOut.insertBefore(panel, first.selTail);
       const keep = new Set(want);
       for (const child of [...body.children]) if (!keep.has(child)) child.remove(); // 다른 카드로 간 행은 아래 insertBefore 가 옮기고, 지운 영역의 행은 여기서 뗀다
       want.forEach((rowEl, i) => { if (body.children[i] !== rowEl) body.insertBefore(rowEl, body.children[i] || null); }); // 자리가 바뀐 행만 옮긴다(포커스 유지)

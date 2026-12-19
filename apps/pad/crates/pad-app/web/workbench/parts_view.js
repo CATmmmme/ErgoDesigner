@@ -143,21 +143,33 @@
     count.setAttribute("aria-live", "polite");
     const state = ce(document, "span", "wb-state");
     const condBtn = button(document, "wb-btn wb-cond-btn", "조건", () => { work.classList.toggle("cond-open"); condBtn.setAttribute("aria-expanded", String(work.classList.contains("cond-open"))); });
-    condBtn.setAttribute("aria-expanded", "false");
+    condBtn.setAttribute("aria-expanded", "true"); // 좁은 폭에서도 조건이 후보 목록보다 위에 펼쳐 시작한다 [사용자 2026-12-18]
     const cancelBtn = button(document, "wb-btn", "취소", () => cancel());
     cancelBtn.title = "이 작업대를 연 때의 조건·입력·고른 것으로 되돌립니다";
     const closeBtn = button(document, "wb-btn primary", "닫기", () => panel.close("close"));
     closeBtn.title = "지금 그대로 닫습니다 (Esc)";
     panel.head.append(count, state, ce(document, "span", "wb-grow"), condBtn, ...(P.dockButton ? [P.dockButton(panel)] : []), cancelBtn, closeBtn);
 
-    const work = ce(document, "div", "wb-work");
+    const work = ce(document, "div", "wb-work cond-open");
     const cond = ce(document, "aside", "wb-cond");
     cond.setAttribute("aria-label", "조건");
     const cand = ce(document, "section", "wb-cand");
     cand.setAttribute("aria-label", "후보");
     const side = ce(document, "aside", "wb-side");
     side.setAttribute("aria-label", "고른 것과 비교");
-    work.append(cond, cand, side);
+    // 3D 도식(사용자 2026-12-19): 장면이 있는 부품 도구는 작업대 맨 위(조건·후보보다 위)에 선정기 카드와 같은 도식을 둔다. 도식 → 조건 → 후보 → 고른 것 차례.
+    const S3 = root.padSelector3d;
+    let fig3 = null;
+    if (S3 && tool.scene) {
+      const host = ce(document, "div", "sel-3d wb-fig3d");
+      const handle = S3.create({
+        document, host, tool: { id: tool.id, scene: tool.scene, inputs: tool.scene_inputs || [], defaults: Object.fromEntries((tool.inputs || []).filter((i) => typeof i.value === "number").map((i) => [i.key, i.value])) },
+        inputs: ctx.region(id)?.result?.selector?.inputs || {}, matches: [], open: true,
+        readScene: (tid, path) => ctx.invoke("selector_scene", { tool: tid, path }),
+      });
+      fig3 = { host, handle };
+    }
+    work.append(...(fig3 ? [fig3.host] : []), cond, cand, side);
     panel.body.append(work);
 
     // ---- 동기: 변경 → 150 ms → set_selector → selector_workbench ----
@@ -575,6 +587,7 @@
       state.textContent = slow ? "계산 중…" : run.stale ? "입력이 바뀜" : "";
       work.classList.toggle("busy", slow);
       work.setAttribute("aria-busy", String(run.busy)); // 흐림·글은 1초 뒤여도 바쁨 표지는 즉시 — 화면 시험·보조 기기가 끝남을 기다리는 표지
+      if (fig3) fig3.handle.update(ctx.region(id)?.result?.selector?.inputs || {}, { matches: [] }); // 입력이 바뀌면 도식이 따라 움직인다
       paintFacets();
       if (fit) fit.paint();
       keepFocus(() => { paintCand(); paintSide(); });
@@ -595,10 +608,10 @@
     }
     function onClose(reason) {
       if (run.done) return true;
-      if (reason === "replace" || reason === "doc") { run.done = true; sync.dispose(); off(); return true; }
+      if (reason === "replace" || reason === "doc") { run.done = true; sync.dispose(); off(); fig3?.handle.destroy(); return true; }
       if (run.closing) return false;
       run.closing = true;
-      finalize().catch(() => {}).then(() => { run.done = true; sync.dispose(); off(); panel.close(reason); });
+      finalize().catch(() => {}).then(() => { run.done = true; sync.dispose(); off(); fig3?.handle.destroy(); panel.close(reason); });
       return false;
     }
     async function cancel() {
@@ -610,6 +623,7 @@
       if (!same) await ctx.edit({ op: "set_selector", region: id, inputs: orig.inputs, selection: orig.selection, workbench: orig.workbench });
       run.done = true;
       off();
+      fig3?.handle.destroy();
       panel.close("cancel");
     }
     const off = ctx.onDocChange(docChanged);

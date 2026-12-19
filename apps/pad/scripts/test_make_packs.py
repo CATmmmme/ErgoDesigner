@@ -204,3 +204,35 @@ def test_parse_tauri_cli_missing_executable_or_script_is_a_clear_error(tmp_path)
         mp.parse_tauri_cli('"C:/없는 곳/cargo-tauri.exe"')
     with pytest.raises(SystemExit, match="스크립트가 없다"):
         mp.parse_tauri_cli(f'{sys.executable} "{tmp_path / "없음.js"}"')
+
+
+def test_regression_default_is_an_unsigned_pack_with_the_same_bytes_every_time(env):
+    """서명은 필요 없다 — 키 없이 부르면 pack.json 이 첫 항목이고 서명 항목·signer_key 가 없다. 서명이 없으니 같은 입력은 바이트도 같다."""
+    engine_out, _, fake, tmp = env
+    a = mp.make_packs(engine_out, tmp / "o1")
+    b = mp.make_packs(engine_out, tmp / "o2")
+    assert [r["sha256"] for r in a] == [r["sha256"] for r in b] and fake.calls == []   # 서명 실행기는 부르지 않는다
+    members, data = read_odpack(tmp / "o1" / "THK-v1.odpack")
+    meta = json.loads(data["pack.json"])
+    assert [m.name for m in members] == ["pack.json", *(r["path"] for r in meta["files"])]
+    assert "signer_key" not in meta and "pack.json.minisig" not in data
+    for r in meta["files"]:
+        assert hashlib.sha256(data[r["path"]]).hexdigest() == r["sha256"]
+
+
+def test_edge_unsigned_still_refuses_a_folder_that_differs_from_pack_json_and_a_repo_output(env):
+    engine_out, _, fake, tmp = env
+    (engine_out / "packs/THK/app/extra.json").write_bytes(b"")
+    with pytest.raises(SystemExit, match="여분"):
+        mp.make_packs(engine_out, tmp / "o1")
+    with pytest.raises(SystemExit, match="저장소 안"):
+        mp.make_packs(engine_out, mp.PAD_ROOT.parents[1] / "out-x")
+    assert not (tmp / "o1").exists()
+
+
+def test_edge_signing_without_a_tauri_cli_is_refused_and_the_cli_needs_no_key(env, capsys):
+    engine_out, key, _, tmp = env
+    with pytest.raises(SystemExit, match="tauri-cli"):
+        mp.make_packs(engine_out, tmp / "o1", key)
+    assert mp.main(["--bundle", str(engine_out), "--out", str(tmp / "o2")]) == 0   # 키·tauri-cli 인자 없이 서명 없는 팩
+    assert sorted(p.name for p in (tmp / "o2").iterdir()) == ["NSK-v2.odpack", "THK-v1.odpack"]

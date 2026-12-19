@@ -45,6 +45,7 @@ mod hub_extras;
 mod links;
 mod open;
 mod pad_docs;
+mod pad_drop;
 mod pad_folder;
 mod palette;
 mod pick;
@@ -245,6 +246,7 @@ fn main() {
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(ergo_hub_plugin::init(ergo_hub_plugin::Options::tab().with_float(hub_extras::host())))
         .plugin(ergo_pad_plugin::init(pad))
+        .on_webview_event(pad_drop::on_webview_event) // 패드 탭에 끌어 놓은 팩을 한 번에 넣는다(탭은 자식 웹뷰라 창 사건이 아니라 웹뷰 사건으로 온다)
         .manage(shell)
         .manage(color_state)
         .manage(report::Store::default())

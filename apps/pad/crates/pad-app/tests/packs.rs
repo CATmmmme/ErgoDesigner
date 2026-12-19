@@ -218,7 +218,7 @@ fn p3_declined_trust_installs_nothing_and_tampered_pack_is_refused() -> TestResu
     Ok(())
 }
 
-/// 팩 없이 안내 표에 든 도구(`ballscrew` = PARTS 팩)와 표가 모르는 도구를 쓴 문서.
+/// 팩 없이 안내 표에 든 도구(`ballscrew` = THK 팩)와 표가 모르는 도구를 쓴 문서.
 const TABLE_FILE: &str = r#"{"id":"d2","meta":{"title":"팩 없는 도구","format_version":{"major":1,"minor":0},"units_system":"SI"},
  "sections":[{"id":"s1","kind":"flow","regions":[
   {"id":"A","type":"selector","calc_on":true,"tool_id":"ballscrew","inputs":{}},
@@ -233,21 +233,21 @@ fn regression_without_packs_the_open_warning_and_the_summary_name_the_pack_of_a_
     pad_file::write(&f.sheet, &doc)?;
     let opened = open(&f)?;
     let warnings: Vec<&str> = opened["warnings"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
-    assert!(warnings.iter().any(|w| w.contains("영역 2개는 PARTS 팩이") && w.contains("팩 가져오기")), "표에 든 도구는 팩 이름으로 안내: {warnings:?}");
+    assert!(warnings.iter().any(|w| w.contains("영역 2개는 THK 팩이") && w.contains("팩 가져오기")), "표에 든 도구는 팩 이름으로 안내: {warnings:?}");
     assert!(warnings.iter().any(|w| w.contains("영역 1개는 계산 항목 'no_such_tool' 의 팩이")), "표가 모르는 계산 항목은 그 이름: {warnings:?}");
     assert_eq!(opened["results"]["A"]["selector"]["validity"], "unsupported", "{opened}");
     let text = opened["results"]["A"]["text"].as_str().unwrap_or_default();
-    assert!(text.contains("PARTS 팩을 가져오세요"), "{text}");
+    assert!(text.contains("THK 팩을 가져오세요"), "{text}");
     // 화면 안내 요약: 안 가져온 팩의 도구도 팩 이름이 나오고, 도구 목록(고를 수 있는 것)에는 없다.
     let summary = f.host.summary();
-    assert_eq!(summary["pack_of"]["ballscrew"], "PARTS", "{summary}");
+    assert_eq!(summary["pack_of"]["ballscrew"], "THK", "{summary}");
     assert!(summary["pack_of"].get("no_such_tool").is_none() && summary["installed"].as_array().is_some_and(Vec::is_empty), "{summary}");
     let tools = f.docs.lock().map_err(|e| e.to_string())?.selector_tools();
     assert!(tools.as_array().is_some_and(Vec::is_empty), "팩이 없으면 고를 수 있는 도구는 없다: {tools}");
-    // 다른 팩(MINI)을 넣어도 PARTS 안내는 그대로(표 줄은 그 팩을 읽을 때만 버려진다).
+    // 다른 팩(MINI)을 넣어도 THK 안내는 그대로(표 줄은 그 팩을 읽을 때만 버려진다).
     let PackImport::Ask { consent, .. } = f.host.import_pack_file(&f.docs, &f.odpack, Consent::default())? else { return Err("믿음 확인에서 멈춰야 함".into()) };
     f.host.import_pack_file(&f.docs, &f.odpack, consent)?;
-    assert_eq!(f.host.summary()["pack_of"]["ballscrew"], "PARTS");
+    assert_eq!(f.host.summary()["pack_of"]["ballscrew"], "THK");
     assert_eq!(f.host.summary()["pack_of"]["mini"], "MINI");
     Ok(())
 }

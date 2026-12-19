@@ -3,6 +3,7 @@
 """
 import base64
 import io
+import json
 import subprocess
 import sys
 import tarfile
@@ -14,6 +15,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import make_test_packs as mtp  # noqa: E402
 
 OTHER_KEY = {"BOOKP-s1", "ROTHER-s1", "TESTA-s300", "TESTP-s1", "TESTU-s1"}
+# 서명이 필요 없다: 서명 없는 팩은 둘째 항목이 없고 pack.json 에 공개 키도 밝히지 않는다.
+UNSIGNED = {"NOSIGA-s50", "NOSIGA-s100", "NOSIGA-s200", "TESTA-s400", "UNSA-s1", "UNSB-s1", "UNEW-s1", "RNEWU-s1"}
 
 
 def key_id(minisign_text: str) -> str:
@@ -52,7 +55,8 @@ def test_regression_a_new_key_rebuilds_every_pack_even_for_one_group(run):
     first = run("k1")
     assert not [n for n in first if n.endswith(".key")] and "BOOKT-s1.odpack" in first   # 비밀 키는 팩 폴더에 없고, 인자 없이 부르면 교재 팩도 만든다
     again = run("k2", "wasm")
-    assert set(again) == set(first) and not [n for n in first if again[n] == first[n]]
+    # 서명 없는 팩은 키와 상관없어 바이트가 그대로다(서명한 팩만 새 키로 다시 서명된다).
+    assert set(again) == set(first) and not [n for n in first if again[n] == first[n] and n.removesuffix(".odpack") not in UNSIGNED]
 
 
 def test_edge_a_key_folder_inside_the_repo_and_an_unknown_group_are_refused(run):
@@ -65,8 +69,13 @@ def test_edge_a_key_folder_inside_the_repo_and_an_unknown_group_are_refused(run)
 def test_golden_every_committed_pack_names_the_key_the_tests_expect():
     pubs = {stem: key_id((mtp.OUT / f"{stem}.pub").read_text(encoding="utf-8")) for stem in mtp.STEMS}
     packs = sorted(mtp.OUT.glob("*.odpack"))
-    assert len(packs) == 34
+    assert len(packs) == 44
     for pack in packs:
         with tarfile.open(fileobj=io.BytesIO(pack.read_bytes()), mode="r:gz") as tar:
+            names = tar.getnames()
+            if pack.stem in UNSIGNED:
+                assert names[0] == "pack.json" and "pack.json.minisig" not in names, pack.name
+                assert "signer_key" not in json.loads(tar.extractfile("pack.json").read()), pack.name
+                continue
             signed = key_id(tar.extractfile("pack.json.minisig").read().decode())
         assert signed == pubs["other" if pack.stem in OTHER_KEY else "third" if pack.stem == "TESTQ-s1" else "test"], pack.name

@@ -11,6 +11,7 @@ pub mod book_state;
 pub mod books;
 pub mod brand;
 mod commands;
+pub use commands::import_dropped_packs;
 mod print;
 pub mod search;
 
@@ -204,15 +205,15 @@ pub fn init(options: Options) -> TauriPlugin<Wry> {
             commands::selector_tools,
             commands::selector_candidates,
             commands::selector_partial,
-            commands::selector_compat,
             commands::selector_workbench,
             commands::selector_preview,
             commands::selector_scene,
             commands::selector_figure,
             commands::selector_mech_info,
-            commands::pack_import,
+            commands::pack_import_many,
             commands::pack_list,
             commands::pack_remove,
+            commands::pack_remove_many,
             commands::selector_packs,
             commands::book_index,
             commands::book_state_get,

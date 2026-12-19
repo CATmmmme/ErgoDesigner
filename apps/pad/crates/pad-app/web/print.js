@@ -47,9 +47,7 @@ function drawSelector(document, region, results, selView, tools, sceneImage, wb)
   const r = results[region.id];
   const shown = r && r.error ? { ...r, error: resultText(region.id, r) } : r;
   row.append(selView.drawBand(document, tool, spec.tool_id, shown));
-  // 작업대 절이 있는 도구(R0716 ②-C): 조건 표·검토 표(안 봄 포함)·닫을 때의 후보 수·고른 형번을 표로 찍는다. 인쇄는 후보를 다시 부르지 않고 영역에 저장된 snapshot 만 쓴다.
-  const ev = wb && wb.state.evidenceOf(spec, tool, r);
-  if (ev) row.append(...wb.evidence.drawPrint(document, ev));
+  // 도식 → 조건 → 결과 차례(화면과 같다, 사용자 2026-12-18)
   if (sceneImage) { // 화면에서 펼쳐 둔 3D 도식의 정지 그림(지시선·치수 글은 안 담긴다)
     const img = document.createElement("img");
     img.className = "sel3d-print";
@@ -57,6 +55,9 @@ function drawSelector(document, region, results, selView, tools, sceneImage, wb)
     img.src = sceneImage;
     row.append(img);
   }
+  // 작업대 절이 있는 도구(R0716 ②-C): 조건 표·검토 표(안 봄 포함)·닫을 때의 후보 수·고른 형번을 표로 찍는다. 인쇄는 후보를 다시 부르지 않고 영역에 저장된 snapshot 만 쓴다.
+  const ev = wb && wb.state.evidenceOf(spec, tool, r);
+  if (ev) row.append(...wb.evidence.drawPrint(document, ev));
   for (const part of [selView.drawInputs(document, spec, tool), ...selView.drawResult(document, r, { evidence: { used: spec.used, reason: spec.reason }, labels: selView.labelsOf(tool) })]) { // 쓴 값·선정 이유는 증빙이라 인쇄에 찍힌다(입력 칸·단추 없음)
     if (part) row.append(part);
   }

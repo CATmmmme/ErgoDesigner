@@ -67,17 +67,17 @@ export const SHIM = `(() => {
     if ('err' in r) throw r.err;
     return r.ok;
   };
-  // OS 확인 창의 대역(글은 Rust 가 준 것): 바꾸기·취소 중 누른 쪽으로 풀린다.
+  // OS 확인 창의 대역(글은 Rust 가 준 것): 넣기·취소 중 누른 쪽으로 풀린다.
   const nativeAsk = (text) => new Promise((done) => {
     const box = document.createElement('div');
     box.className = 'wb-shot-native';
     box.setAttribute('role', 'alertdialog');
     box.style.cssText = 'position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(420px,calc(100vw - 32px));box-sizing:border-box;padding:18px;border-radius:12px;background:#2b2f36;color:#eee;border:1px solid #666;box-shadow:0 8px 32px #0008;z-index:99999;font:14px/1.5 system-ui,sans-serif';
-    const h = document.createElement('div'); h.textContent = '팩 바꾸기'; h.style.cssText = 'font-weight:700;margin-bottom:8px';
+    const h = document.createElement('div'); h.textContent = '팩 넣기'; h.style.cssText = 'font-weight:700;margin-bottom:8px';
     const p = document.createElement('div'); p.textContent = text; p.style.cssText = 'white-space:pre-wrap;margin-bottom:14px';
     const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;justify-content:flex-end';
     const mk = (label, yes) => { const b = document.createElement('button'); b.textContent = label; b.dataset.yes = String(yes); b.style.cssText = 'padding:6px 14px;border-radius:6px;border:1px solid #777;background:#3a3f48;color:#eee'; b.onclick = () => { box.remove(); done(yes); }; return b; };
-    row.append(mk('취소', false), mk('바꾸기', true));
+    row.append(mk('취소', false), mk('넣기', true));
     const note = document.createElement('div'); note.textContent = '(OS 확인 창 대역 — 글은 Rust 가 준 것)'; note.style.cssText = 'font-size:11px;opacity:.6;margin-top:8px';
     box.append(h, p, row, note);
     document.body.append(box);
@@ -91,11 +91,11 @@ export const SHIM = `(() => {
     if (cmd === 'dialog_pick' && window.__pickPath) return window.__pickPath; // 보드 4단계 내보내기 시험: 고른 셈 칠 저장 자리
     if (cmd === 'dialog_save_pdf') window.__pdfAsked = (window.__pdfAsked ?? 0) + 1; // 보드 4단계 시험: PDF 저장 창을 불렀는가
     if (cmd === 'dialog_open_doc' || cmd === 'dialog_save_doc' || cmd === 'dialog_save_pdf' || cmd === 'dialog_pick') return null;
-    if (cmd === 'pack_import') {
-      const path = window.__packPath;
-      if (!path) return null;
-      let r = await raw('pack_probe', { path });
-      if (r.ask) { const yes = await nativeAsk(r.ask); r = await raw('pack_decide', { yes }); if (r === null) return null; }
+    if (cmd === 'pack_import_many') { // 고른 셈 칠 파일들(__packPaths)이나 폴더(__packFolder). 확인이 필요하면 OS 확인 창 대역으로 한 번 묻는다.
+      const body = args?.mode === 'folder' ? { folder: window.__packFolder } : { paths: window.__packPaths };
+      if (!body.folder && !(body.paths && body.paths.length)) return null;
+      let r = await raw('pack_probe_many', body);
+      if (r.ask) { const yes = await nativeAsk(r.ask); r = await raw('pack_decide_many', { yes }); if (r === null) return null; }
       return r;
     }
     return raw(cmd, args);

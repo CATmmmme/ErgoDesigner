@@ -282,8 +282,8 @@ async function features(s) {
   await until('접힘 되돌림', `__bd.card('c2').classList.contains('bd-folded')`);
   await ev(`__bd.frames(3)`);
   check('[접힘] 되돌리면 선도 처음 자리', (await ev(`__bd.wires()`)).d === d0);
-  // 부품 카드를 접으면 근거(영역)는 숨고 후보 표는 남는다
-  check('[접힘] 접힌 부품 카드: 영역 숨김·후보 표 보임', await ev(`(() => { const c = __bd.card('c1'); const r = c.querySelector('.bd-body > .region'); return (!r || !r.checkVisibility()) && c.querySelector('.bd-ptable').checkVisibility(); })()`));
+  // 부품 카드를 접으면 도식·한 줄 요약(영역 머리)만 남고 입력칸·결과·긴 후보 목록은 가려진다 — 별표 줄만 표에 남는다
+  check('[접힘] 접힌 부품 카드: 입력·결과·후보 목록은 가림, 별표 줄만 보임', await ev(`(() => { const c = __bd.card('c1'); const hid = (q) => { const e = c.querySelector(q); return !e || !e.checkVisibility(); }; const rows = [...c.querySelectorAll('.bd-ptable tr[data-model]')].filter((r) => r.checkVisibility()); return hid('.bd-body > .region .sel-form') && hid('.bd-body > .region .sel-out') && hid('.bd-chips') && rows.every((r) => r.classList.contains('hb-marked')); })()`));
 
   // 잇기 풀기 → pick 선 0, 색 줄 없음
   await ev(`__bd.card('c2').querySelector('.bd-linkbtn').click()`);
@@ -389,7 +389,7 @@ async function regressions(s) {
   await ev(`__bd.card('c1').querySelector('.bd-ptable tr[data-model]:not(.hb-marked) .hb-star').click()`);
   await settle(1, a0);
   await sleep(500);
-  check('[실패 주입] 별표는 작업대를 다시 부르지 않고 표가 남음', wbCalls() === w0 && await ev(prow) === p0 && regionIn(path, 'actuator1').used.length === u0 + 1, `호출 ${wbCalls() - w0} 줄 ${p0}→${await ev(prow)}`);
+  check('[실패 주입] 별표는 작업대를 다시 부르지 않고 표가 남음', wbCalls() === w0 && await ev(prow) === p0 && regionIn(path, 'actuator1').used.length === u0 + 1, `호출 ${wbCalls() - w0} 줄 ${p0}→${await ev(prow)} 쓴 줄 ${u0}→${regionIn(path, 'actuator1').used.length}`);
   await ev(`${fchips}.find((b) => !b.classList.contains('on')).click()`);
   await until('다시 받기 실패', `/앞서 받은 후보/.test(__bd.card('c1').querySelector('.bd-parts').textContent)`, 20000).catch(() => {});
   check('[실패 주입] 다시 받다 실패하면 앞 후보·별표 줄을 두고 까닭을 보임', await ev(`/앞서 받은 후보/.test(__bd.card('c1').querySelector('.bd-parts').textContent)`) && await ev(prow) === p0 + 0 && await ev(`__bd.card('c1').querySelectorAll('.bd-ptable .hb-star.on').length`) === u0 + 1, `${await ev(prow)} ${await ev(`__bd.card('c1').querySelector('.bd-parts').textContent.slice(0, 60)`)}`);

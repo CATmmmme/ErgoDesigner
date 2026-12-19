@@ -57,7 +57,7 @@ test("단추: 후보 그래프를 그리는 도구에만 보이고, 접힘이 �
   assert.equal(row.graphBtn.attrs["aria-expanded"], "false");
   assert.equal(row.graphPanel.hidden, true, "접힘이 기본");
   assert.equal(app.cmds("selector_candidates").length, 0, "열기·재계산은 후보를 부르지 않는다");
-  assert.ok(byClass(row.sel3dHost, "sel-graph-toggle").length === 1 && row.sel3dHost.children.includes(row.graphBox), "도식 단추와 같은 줄(sel-3d)에 둔다");
+  assert.ok(byClass(row.selTail, "sel-graph-toggle").length === 1 && row.selTail.children.includes(row.graphBox), "긴 목록이라 결과 아래 꼬리 줄(sel-tail)에 둔다");
   // 후보 그래프가 없는 도구(엔진이 unknown_tool 로 답할 도구)는 단추가 안 보인다.
   const plain = await open({ tool: PLAIN, region: selRegion("plain") });
   assert.equal(plain.row("r1").graphBtn.hidden, true);
@@ -213,7 +213,7 @@ test("2차 1번: 후보를 기다리는 중에 편집이 쌓이면(calc.stale) �
 test("2차 3번: 후보를 기다리는 중에 팩 교체로 도구 목록이 바뀌면 늦게 온 옛 응답은 그리지 않는다", async () => {
   let release;
   let tools = [TOOL];
-  const app = await open({ rpc: { selector_tools: () => tools, selector_candidates: () => new Promise((r) => (release = r)), pack_import: () => ({ installed: { name: "p", title: "P", version: "1", tools: ["ballscrew"], replaced: true } }) } });
+  const app = await open({ rpc: { selector_tools: () => tools, selector_candidates: () => new Promise((r) => (release = r)), pack_import_many: () => ({ lines: [{ file: "p.odpack", name: "p", title: "P", version: "1", status: "installed", tools: 1, replaced: true, superseded: [] }], removed: [], counts: { installed: 1, unchanged: 0, failed: 0, removed: 0 } }) } });
   const row = app.row("r1");
   row.graphBtn.listeners.click();
   tools = [{ ...TOOL }];

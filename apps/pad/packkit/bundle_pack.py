@@ -1,4 +1,4 @@
-"""팩 키트 묶기: 팩 크레이트로 지은 wasm 과 자료·도구 정의를 서명 전 '팩 폴더'(<out>/packs/<NAME>/)로 묶는다. 표준 라이브러리만.
+"""팩 키트 묶기: 팩 크레이트로 지은 wasm 과 자료·도구 정의를 '팩 폴더'(<out>/packs/<NAME>/)로 묶는다. 표준 라이브러리만.
 
     python bundle_pack.py --name ACME --title "ACME 계산" --version 2026.12.18 --wasm <pack_x.wasm> --data <자료 뿌리> --tools <도구 폴더> --src <작업> --out <새 폴더>
 
@@ -8,7 +8,7 @@
   tool.json 의 `web_id`(없으면 `id`)는 폴더 이름과 같아야 하고(패드는 그 이름으로 도구를 찾는다), 그 이름들이 소개의 도구와 같아야 한다.
 - pack.json: `pack_format` 1, `requires.pack_api`(= ../scripts/pack_api.json), `wasm` 절(abi·sha256·calls·data_globs·한도), `files`(pack.json 을 뺀 모든 파일의 path·bytes·sha256).
 - 지문: `--src`(그 아래 rust/pack-core 로 wasm 을 지은 폴더, 꼭 준다)의 abi.rs·ABI_VERSION 지문이 pack_api.json 과 같아야 한다 — 다르면 이 패드가 받지 않는 팩이라 묶지 않는다.
-- 서명은 하지 않는다. 다음 단계: `PAD_PACK_KEY=<키> PAD_TAURI_CLI="…" bash ../scripts/sign_packs.sh <out> <새 출력>`(안에서 make_packs.py 가 규약·파일 목록을 다시 대조하고 서명한다).
+- 서명은 필요 없다. 다음 단계: `python ../scripts/make_packs.py --bundle <out> --out <새 출력>`(make_packs.py 가 규약·파일 목록을 다시 대조해 서명 없는 `.odpack` 을 만든다).
 - 지문·파일 목록·소개 읽기·글로브 펼치기는 ../scripts/bundle_selector.py 의 함수를 그대로 쓴다.
 """
 from __future__ import annotations

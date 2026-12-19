@@ -1,4 +1,4 @@
-//! 인쇄·내보내기가 싣는 호환 절(`compat`)·후보 목록(`cand_list`) (R0741 결함 찾기 7·8, 2회차 2).
+//! 인쇄·내보내기가 싣는 후보 목록(`cand_list`).
 //! 엔진을 부르는 일은 길다(영역마다 둘, wasmi 50~90 ms) — 문서 잠금을 쥔 채 부르면 그동안 화면의 모든 명령이 선다.
 //! 그래서 3단계로 나눈다: ① 잠금 안에서 [`Docs::extras_plan`] 이 영역들의 입력만 복사해 나오고, ② 잠금 밖에서 [`ExtrasPlan::run`] 이 같은 입력은 한 번만·영역들은 한꺼번에 엔진에 묻고,
 //! ③ 잠금 안에서 [`Docs::print_snapshot_with`]·[`Docs::export_doc_with`] 가 그 결과를 끼운다(③ 은 엔진을 부르지 않는다). 계산 사이에 문서가 바뀌어 입력이 달라졌으면 그 영역에는 옛 결과를 끼우지 않고 까닭 글을 남긴다.
@@ -30,7 +30,7 @@ pub struct Extras {
     /// 팩 결과 설명 숨기기(R0749): 켜면 내보내기가 보고서에 '설명 숨김' 표지를 단다(그리는 단계에서만 숨김 — 값·판정·주의·문서는 그대로).
     hide_explain: bool,
     asked: bool,
-    wants: HashMap<String, (bool, bool)>,
+    wants: HashMap<String, bool>,
     found: HashMap<se::Ask, Json>,
 }
 
@@ -38,19 +38,16 @@ impl ExtrasPlan {
     /// 엔진에 묻는다 — **문서 잠금을 쥔 채 부르지 않는다.** 같은 쌍은 한 번만, 영역들은 한꺼번에. 엔진(팩)이 도중에 바뀌었으면 전부 '팩이 바뀌었습니다' 로 둔다(입력의 단위 환산이 옛 팩 기준).
     pub fn run(self) -> Extras {
         let engine = &*self.engine;
-        let wants: HashMap<String, (bool, bool)> = self.asks.iter().map(|(tool, _)| (tool.clone(), se::wants(engine, tool))).collect();
+        let wants: HashMap<String, bool> = self.asks.iter().map(|(tool, _)| (tool.clone(), se::wants(engine, tool))).collect();
         let mut found = se::collect(engine, &self.asks);
         if self.epoch.load(Ordering::SeqCst) != self.at {
             for ((tool, _), piece) in &mut found {
-                let (compat, partial) = wants.get(tool).copied().unwrap_or_default();
+                let partial = wants.get(tool).copied().unwrap_or_default();
                 *piece = json!({});
-                if let Some(o) = piece.as_object_mut() {
-                    if compat {
-                        o.insert("compat_error".into(), PACK_CHANGED.into());
-                    }
-                    if partial {
-                        o.insert("cand_list_error".into(), PACK_CHANGED.into());
-                    }
+                if let Some(o) = piece.as_object_mut()
+                    && partial
+                {
+                    o.insert("cand_list_error".into(), PACK_CHANGED.into());
                 }
             }
         }
@@ -80,14 +77,11 @@ impl Extras {
 
     /// 영역 하나의 보고서에 끼운다(엔진을 부르지 않는다). 안 물었으면 그대로, 물었는데 이 입력의 결과가 없으면(그 사이 문서가 바뀜) 까닭 글만 남긴다.
     pub(crate) fn apply(&self, report: &mut Json, tool: &str, input: &str) {
-        let Some(&(compat, partial)) = self.wants.get(tool).filter(|_| self.asked) else { return };
+        let Some(&partial) = self.wants.get(tool).filter(|_| self.asked) else { return };
         match self.found.get(&(tool.to_owned(), input.to_owned())) {
             Some(piece) => se::merge(report, piece),
             None => {
                 let mut why = serde_json::Map::new();
-                if compat {
-                    why.insert("compat_error".into(), DOC_CHANGED.into());
-                }
                 if partial {
                     why.insert("cand_list_error".into(), DOC_CHANGED.into());
                 }
@@ -98,7 +92,7 @@ impl Extras {
 }
 
 impl Docs {
-    /// ① 인쇄·내보내기가 호환 절·후보 목록을 싣기 위해 엔진에 물을 일감을 복사한다. 엔진을 부르지 않는다(잠금 안에서 불러도 된다).
+    /// ① 인쇄·내보내기가 후보 목록을 싣기 위해 엔진에 물을 일감을 복사한다. 엔진을 부르지 않는다(잠금 안에서 불러도 된다).
     /// 신뢰하지 않는 문서이거나 엔진이 없으면 '물을 것 없음' — [`Extras::default`] 와 같은 결과를 낸다.
     pub fn extras_plan(&self, id: &str) -> Result<Option<ExtrasPlan>, String> {
         let open = self.open.get(id).ok_or_else(|| not_open(id))?;

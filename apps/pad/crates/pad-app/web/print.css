@@ -35,16 +35,6 @@ body { font: 14px "Segoe UI", sans-serif; margin: 0; color: #000; background: #f
 .sel-band.unsure .sel-headline, .sel-table.unsure .sel-value { opacity: 0.45; }
 .ref { font-size: 10px; border: 1px solid #999; padding: 0 3px; margin-right: 3px; white-space: nowrap; }
 .sel-notes { margin: 4px 0 0; padding-left: 1.2em; font-size: 11px; }
-/* 호환 형번 절(R0741): 전부 펼쳐 찍는다. 해석[AI 제안] 글(.sel-compat-ai)도 같이 찍힌다 — 사용자가 확인하기 전 값이라는 표시가 증빙에 남는다. */
-.sel-compat { margin-top: 6px; font-size: 12px; }
-.sel-compat summary { font-weight: 600; }
-.sel-compat-item { border-top: 1px solid #ccc; padding: 4px 0; break-inside: avoid; }
-.sel-compat-head { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
-.sel-compat-alias, .sel-compat-basis { font-size: 11px; }
-.sel-compat-dims, .sel-compat-headline, .sel-compat-err { margin: 2px 0; }
-.sel-compat-others { margin: 2px 0; padding-left: 1.2em; font-size: 11px; }
-.sel-compat-calc summary { font-size: 11px; }
-.sel-compat-item-notes, .sel-compat-calc-notes { margin: 2px 0 0; padding-left: 1.2em; font-size: 11px; }
 /* 후보 목록(R0741 결함 찾기 8): 인쇄는 화면과 달리 전부 찍는다 — 높이 제한 없이 줄을 촘촘히. 가정한 칸 줄(.sel-cand-assumed)도 같이 찍힌다. */
 .sel-cand { margin-top: 8px; font-size: 11px; }
 .sel-cand-title { margin: 0 0 2px; font-weight: 600; font-size: 12px; }

@@ -3,10 +3,10 @@
 use crate::Shared;
 use pad_core::{CachedSelector, SelectorEngine};
 use pad_sel::bound::pack_names_with_known;
-use pad_sel::pack::{Consent, Hold, PackInfo, PackStore};
+use pad_sel::pack::{BatchAsks, BatchConsent, BatchDone, BatchPrep, BatchRun, Consent, Hold, Outcome, PackInfo, PackStore};
 use pad_sel::packset::PackSet;
 use serde_json::{Value, json};
-use std::{path::Path, sync::Arc};
+use std::{path::{Path, PathBuf}, sync::Arc};
 
 const LOCK_ERR: &str = "문서 상태 잠금 실패";
 
@@ -35,6 +35,79 @@ pub enum PackImport {
     Notice(String),
     /// 사용자 확인이 필요하다: `text` 를 보여 주고 허락하면 `consent` 를 합쳐 다시 부른다.
     Ask { text: String, consent: Consent },
+}
+
+/// `PackHost::import_batch` 의 결과.
+#[derive(Debug)]
+pub enum BatchImport {
+    /// 한 번에 물을 것(믿음·낮은 판·옛 팩 빼기) — 허락하면 `consent` 를 담아 같은 파일 목록으로 다시 부른다.
+    Ask { text: String, consent: BatchConsent },
+    /// 끝났다: `{lines:[{file, name, title, status, tools, replaced, superseded, reason}], removed:[{name, title, tools}], counts:{installed, unchanged, failed, removed}}`. 경로는 싣지 않는다.
+    Done(Value),
+}
+
+/// 폴더 하나 안의 `.odpack` 파일(하위 폴더는 보지 않는다), 이름순. 많아도 `MAX_FOLDER_PACKS` 개까지만 — 실수로 큰 폴더를 골랐을 때 오래 걸리지 않게.
+pub const MAX_FOLDER_PACKS: usize = 100;
+
+pub fn odpacks_in(dir: &Path) -> Result<Vec<PathBuf>, String> {
+    let mut found: Vec<PathBuf> = std::fs::read_dir(dir)
+        .map_err(|_| "폴더를 읽지 못했습니다".to_string())?
+        .filter_map(Result::ok)
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
+        .map(|e| e.path())
+        .filter(|p| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("odpack")))
+        .collect();
+    found.sort();
+    found.truncate(MAX_FOLDER_PACKS);
+    Ok(found)
+}
+
+/// 묶음 확인 문구 하나 — 믿음·낮은 판·옛 팩 빼기를 한 창에 모아 보여 준다.
+fn batch_ask_text(asks: &BatchAsks) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    for t in &asks.trust {
+        let books_line = if t.books { format!("\n{BOOKS_LINE}") } else { String::new() };
+        parts.push(format!(
+            "{} 팩(계산 항목 {}개)은 처음 보는 만든 이(키 지문 {})가 서명했습니다.\n{SELF_USE_LINE}\n{CODE_RUNS_LINE}{books_line}\n이 만든 이를 믿고 받을까요?",
+            t.packs.join("·"),
+            t.tools,
+            t.fingerprint
+        ));
+    }
+    for o in &asks.older {
+        parts.push(format!(
+            "팩 {} 은 이미 더 새로운 판이 있습니다. 지금 {} (일련 {}) → 받을 {} (일련 {}) — 낮은 판으로 바꿀까요?",
+            o.name, o.installed_version, o.installed_serial, o.incoming_version, o.incoming_serial
+        ));
+    }
+    for r in &asks.remove {
+        parts.push(format!("옛 팩 {} 를 빼고 새 팩 {} 개를 넣습니다. (옛 팩의 계산 항목 {}개는 새 팩에서 그대로 씁니다.)", r.name, r.by.len(), r.tools));
+    }
+    parts.join("\n\n")
+}
+
+fn batch_json(done: &BatchDone) -> Value {
+    let (mut installed, mut unchanged, mut failed) = (0, 0, 0);
+    let lines: Vec<Value> = done
+        .lines
+        .iter()
+        .map(|l| match &l.outcome {
+            Outcome::Installed { title, version, tools, replaced, superseded } => {
+                installed += 1;
+                json!({"file": l.file, "name": l.name, "title": title, "version": version, "status": "installed", "tools": tools, "replaced": replaced, "superseded": superseded})
+            }
+            Outcome::Unchanged(why) => {
+                unchanged += 1;
+                json!({"file": l.file, "name": l.name, "status": "unchanged", "reason": why})
+            }
+            Outcome::Failed(why) => {
+                failed += 1;
+                json!({"file": l.file, "name": l.name, "status": "failed", "reason": why, "detail": l.detail})
+            }
+        })
+        .collect();
+    let removed: Vec<Value> = done.removed.iter().map(|r| json!({"name": r.name, "title": r.title, "tools": r.tools})).collect();
+    json!({"lines": lines, "removed": removed, "counts": {"installed": installed, "unchanged": unchanged, "failed": failed, "removed": removed.len()}})
 }
 
 fn ask_text(hold: &Hold) -> String {
@@ -96,6 +169,33 @@ impl PackHost {
                 None => Ok(PackImport::Notice(ask_text(&hold))),
             },
         }
+    }
+
+    /// 고른 `.odpack` 여러 개를 한 번에 넣는다. 파일마다 따로 확인하고(서명·pack_api), 틀린 파일은 그 줄만 실패로 남긴다.
+    /// 풀기·대조는 문서 잠금 밖이고, 이름 바꾸기와 엔진 교체는 문서 잠금 하나 아래서 한다(`import_pack_file` 과 같은 까닭). 중간에 틀어지면 넣기 전으로 되돌아간다.
+    pub fn import_batch(&self, docs: &Shared, odpacks: &[PathBuf], consent: &BatchConsent) -> Result<BatchImport, String> {
+        let ready = match self.packs.batch_stage(odpacks, consent).map_err(|e| e.to_string())? {
+            BatchPrep::Ask(asks) => return Ok(BatchImport::Ask { text: batch_ask_text(&asks), consent: asks.consent() }),
+            BatchPrep::Ready(ready) => ready,
+        };
+        let mut docs = docs.lock().map_err(|_| LOCK_ERR.to_string())?;
+        docs.bump_selector_gen();
+        match self.packs.batch_commit(*ready).map_err(|e| e.to_string())? {
+            BatchRun::Ask(asks) => Ok(BatchImport::Ask { text: batch_ask_text(&asks), consent: asks.consent() }), // 풀어 두는 사이 설치 상태가 바뀜
+            BatchRun::Done(done) => {
+                docs.set_selector(self.engine())?;
+                Ok(BatchImport::Done(batch_json(&done)))
+            }
+        }
+    }
+
+    /// 이름들로 팩을 한 번에 지운다(하나라도 없으면 아무것도 지우지 않는다). 지운 뒤 열린 문서를 다시 계산한다.
+    pub fn remove_many(&self, docs: &Shared, names: &[String]) -> Result<(), String> {
+        let mut docs = docs.lock().map_err(|_| LOCK_ERR.to_string())?;
+        docs.bump_selector_gen();
+        let removed = self.packs.remove_packs(names);
+        docs.set_selector(self.engine())?;
+        removed.map_err(|e| e.to_string())
     }
 
     /// 설치된 팩 목록 `[{name, title, version, tools, state, signer}]`.

@@ -2283,10 +2283,10 @@
           "markdownDescription": "Denies the save command without any pre-configured scope."
         },
         {
-          "description": "패드 화면의 문서·편집·저장·인쇄·팩·내 선정기·표 라이브러리·서식·앱 대표색 명령 전부(인쇄 준비 신호 포함)\n#### This default permission set includes:\n\n- `allow-app-colors`\n- `allow-app-color-set`\n- `allow-app-theme-set`\n- `allow-dialog-open-doc`\n- `allow-dialog-save-doc`\n- `allow-dialog-save-pdf`\n- `allow-dialog-pick`\n- `allow-doc-kind`\n- `allow-include-open`\n- `allow-doc-save-protected`\n- `allow-doc-kind-bin`\n- `allow-odsel-import`\n- `allow-template-list`\n- `allow-template-open`\n- `allow-library-dir-open`\n- `allow-mcdx-import`\n- `allow-mcdx-reorder-preview`\n- `allow-mcdx-reorder-apply`\n- `allow-dxf-import`\n- `allow-dxf-export`\n- `allow-image-import`\n- `allow-image-read`\n- `allow-image-put`\n- `allow-image-load`\n- `allow-mysel-list`\n- `allow-mysel-open`\n- `allow-mysel-run`\n- `allow-mysel-import`\n- `allow-mysel-attach-pdf`\n- `allow-mysel-export`\n- `allow-mysel-save`\n- `allow-doc-open`\n- `allow-project-open`\n- `allow-project-save`\n- `allow-project-close`\n- `allow-project-calc`\n- `allow-doc-new`\n- `allow-doc-apply`\n- `allow-calc-state`\n- `allow-calc-set-auto`\n- `allow-calc-now`\n- `allow-calc-capture`\n- `allow-files-sync`\n- `allow-files-approve-write`\n- `allow-csv-to-table`\n- `allow-doc-export`\n- `allow-xlsx-to-table`\n- `allow-table-to-xlsx`\n- `allow-table-to-csv`\n- `allow-calc-cancel`\n- `allow-doc-summary`\n- `allow-doc-trust`\n- `allow-ui-state-load`\n- `allow-ui-state-save`\n- `allow-selector-tools`\n- `allow-selector-candidates`\n- `allow-selector-workbench`\n- `allow-selector-preview`\n- `allow-selector-scene`\n- `allow-selector-figure`\n- `allow-selector-mech-info`\n- `allow-pack-import`\n- `allow-pack-list`\n- `allow-pack-remove`\n- `allow-selector-packs`\n- `allow-book-index`\n- `allow-book-state-get`\n- `allow-book-state-set`\n- `allow-book-status`\n- `allow-doc-latex-to-text`\n- `allow-doc-undo`\n- `allow-doc-redo`\n- `allow-doc-close`\n- `allow-doc-recover`\n- `allow-doc-discard`\n- `allow-doc-save`\n- `allow-doc-save-as`\n- `allow-doc-print-pdf`\n- `allow-doc-print-ready`\n- `allow-perf-enabled`\n- `allow-doc-take-pending`",
+          "description": "패드 화면의 문서·편집·저장·인쇄·팩·내 선정기·표 라이브러리·서식·앱 대표색 명령 전부(인쇄 준비 신호 포함)\n#### This default permission set includes:\n\n- `allow-app-colors`\n- `allow-app-color-set`\n- `allow-app-theme-set`\n- `allow-dialog-open-doc`\n- `allow-dialog-save-doc`\n- `allow-dialog-save-pdf`\n- `allow-dialog-pick`\n- `allow-doc-kind`\n- `allow-include-open`\n- `allow-doc-save-protected`\n- `allow-doc-kind-bin`\n- `allow-odsel-import`\n- `allow-template-list`\n- `allow-template-open`\n- `allow-library-dir-open`\n- `allow-mcdx-import`\n- `allow-mcdx-reorder-preview`\n- `allow-mcdx-reorder-apply`\n- `allow-dxf-import`\n- `allow-dxf-export`\n- `allow-image-import`\n- `allow-image-read`\n- `allow-image-put`\n- `allow-image-load`\n- `allow-mysel-list`\n- `allow-mysel-open`\n- `allow-mysel-run`\n- `allow-mysel-import`\n- `allow-mysel-attach-pdf`\n- `allow-mysel-export`\n- `allow-mysel-save`\n- `allow-doc-open`\n- `allow-project-open`\n- `allow-project-save`\n- `allow-project-close`\n- `allow-project-calc`\n- `allow-doc-new`\n- `allow-doc-apply`\n- `allow-calc-state`\n- `allow-calc-set-auto`\n- `allow-calc-now`\n- `allow-calc-capture`\n- `allow-files-sync`\n- `allow-files-approve-write`\n- `allow-csv-to-table`\n- `allow-doc-export`\n- `allow-xlsx-to-table`\n- `allow-table-to-xlsx`\n- `allow-table-to-csv`\n- `allow-calc-cancel`\n- `allow-doc-summary`\n- `allow-doc-trust`\n- `allow-ui-state-load`\n- `allow-ui-state-save`\n- `allow-selector-tools`\n- `allow-selector-candidates`\n- `allow-selector-workbench`\n- `allow-selector-preview`\n- `allow-selector-scene`\n- `allow-selector-figure`\n- `allow-selector-mech-info`\n- `allow-pack-import-many`\n- `allow-pack-list`\n- `allow-pack-remove`\n- `allow-pack-remove-many`\n- `allow-selector-packs`\n- `allow-book-index`\n- `allow-book-state-get`\n- `allow-book-state-set`\n- `allow-book-status`\n- `allow-doc-latex-to-text`\n- `allow-doc-undo`\n- `allow-doc-redo`\n- `allow-doc-close`\n- `allow-doc-recover`\n- `allow-doc-discard`\n- `allow-doc-save`\n- `allow-doc-save-as`\n- `allow-doc-print-pdf`\n- `allow-doc-print-ready`\n- `allow-perf-enabled`\n- `allow-doc-take-pending`",
           "type": "string",
           "const": "pad:default",
-          "markdownDescription": "패드 화면의 문서·편집·저장·인쇄·팩·내 선정기·표 라이브러리·서식·앱 대표색 명령 전부(인쇄 준비 신호 포함)\n#### This default permission set includes:\n\n- `allow-app-colors`\n- `allow-app-color-set`\n- `allow-app-theme-set`\n- `allow-dialog-open-doc`\n- `allow-dialog-save-doc`\n- `allow-dialog-save-pdf`\n- `allow-dialog-pick`\n- `allow-doc-kind`\n- `allow-include-open`\n- `allow-doc-save-protected`\n- `allow-doc-kind-bin`\n- `allow-odsel-import`\n- `allow-template-list`\n- `allow-template-open`\n- `allow-library-dir-open`\n- `allow-mcdx-import`\n- `allow-mcdx-reorder-preview`\n- `allow-mcdx-reorder-apply`\n- `allow-dxf-import`\n- `allow-dxf-export`\n- `allow-image-import`\n- `allow-image-read`\n- `allow-image-put`\n- `allow-image-load`\n- `allow-mysel-list`\n- `allow-mysel-open`\n- `allow-mysel-run`\n- `allow-mysel-import`\n- `allow-mysel-attach-pdf`\n- `allow-mysel-export`\n- `allow-mysel-save`\n- `allow-doc-open`\n- `allow-project-open`\n- `allow-project-save`\n- `allow-project-close`\n- `allow-project-calc`\n- `allow-doc-new`\n- `allow-doc-apply`\n- `allow-calc-state`\n- `allow-calc-set-auto`\n- `allow-calc-now`\n- `allow-calc-capture`\n- `allow-files-sync`\n- `allow-files-approve-write`\n- `allow-csv-to-table`\n- `allow-doc-export`\n- `allow-xlsx-to-table`\n- `allow-table-to-xlsx`\n- `allow-table-to-csv`\n- `allow-calc-cancel`\n- `allow-doc-summary`\n- `allow-doc-trust`\n- `allow-ui-state-load`\n- `allow-ui-state-save`\n- `allow-selector-tools`\n- `allow-selector-candidates`\n- `allow-selector-workbench`\n- `allow-selector-preview`\n- `allow-selector-scene`\n- `allow-selector-figure`\n- `allow-selector-mech-info`\n- `allow-pack-import`\n- `allow-pack-list`\n- `allow-pack-remove`\n- `allow-selector-packs`\n- `allow-book-index`\n- `allow-book-state-get`\n- `allow-book-state-set`\n- `allow-book-status`\n- `allow-doc-latex-to-text`\n- `allow-doc-undo`\n- `allow-doc-redo`\n- `allow-doc-close`\n- `allow-doc-recover`\n- `allow-doc-discard`\n- `allow-doc-save`\n- `allow-doc-save-as`\n- `allow-doc-print-pdf`\n- `allow-doc-print-ready`\n- `allow-perf-enabled`\n- `allow-doc-take-pending`"
+          "markdownDescription": "패드 화면의 문서·편집·저장·인쇄·팩·내 선정기·표 라이브러리·서식·앱 대표색 명령 전부(인쇄 준비 신호 포함)\n#### This default permission set includes:\n\n- `allow-app-colors`\n- `allow-app-color-set`\n- `allow-app-theme-set`\n- `allow-dialog-open-doc`\n- `allow-dialog-save-doc`\n- `allow-dialog-save-pdf`\n- `allow-dialog-pick`\n- `allow-doc-kind`\n- `allow-include-open`\n- `allow-doc-save-protected`\n- `allow-doc-kind-bin`\n- `allow-odsel-import`\n- `allow-template-list`\n- `allow-template-open`\n- `allow-library-dir-open`\n- `allow-mcdx-import`\n- `allow-mcdx-reorder-preview`\n- `allow-mcdx-reorder-apply`\n- `allow-dxf-import`\n- `allow-dxf-export`\n- `allow-image-import`\n- `allow-image-read`\n- `allow-image-put`\n- `allow-image-load`\n- `allow-mysel-list`\n- `allow-mysel-open`\n- `allow-mysel-run`\n- `allow-mysel-import`\n- `allow-mysel-attach-pdf`\n- `allow-mysel-export`\n- `allow-mysel-save`\n- `allow-doc-open`\n- `allow-project-open`\n- `allow-project-save`\n- `allow-project-close`\n- `allow-project-calc`\n- `allow-doc-new`\n- `allow-doc-apply`\n- `allow-calc-state`\n- `allow-calc-set-auto`\n- `allow-calc-now`\n- `allow-calc-capture`\n- `allow-files-sync`\n- `allow-files-approve-write`\n- `allow-csv-to-table`\n- `allow-doc-export`\n- `allow-xlsx-to-table`\n- `allow-table-to-xlsx`\n- `allow-table-to-csv`\n- `allow-calc-cancel`\n- `allow-doc-summary`\n- `allow-doc-trust`\n- `allow-ui-state-load`\n- `allow-ui-state-save`\n- `allow-selector-tools`\n- `allow-selector-candidates`\n- `allow-selector-workbench`\n- `allow-selector-preview`\n- `allow-selector-scene`\n- `allow-selector-figure`\n- `allow-selector-mech-info`\n- `allow-pack-import-many`\n- `allow-pack-list`\n- `allow-pack-remove`\n- `allow-pack-remove-many`\n- `allow-selector-packs`\n- `allow-book-index`\n- `allow-book-state-get`\n- `allow-book-state-set`\n- `allow-book-status`\n- `allow-doc-latex-to-text`\n- `allow-doc-undo`\n- `allow-doc-redo`\n- `allow-doc-close`\n- `allow-doc-recover`\n- `allow-doc-discard`\n- `allow-doc-save`\n- `allow-doc-save-as`\n- `allow-doc-print-pdf`\n- `allow-doc-print-ready`\n- `allow-perf-enabled`\n- `allow-doc-take-pending`"
         },
         {
           "description": "Enables the app_color_set command without any pre-configured scope.",
@@ -2643,6 +2643,12 @@
           "markdownDescription": "Enables the pack_import command without any pre-configured scope."
         },
         {
+          "description": "Enables the pack_import_many command without any pre-configured scope.",
+          "type": "string",
+          "const": "pad:allow-pack-import-many",
+          "markdownDescription": "Enables the pack_import_many command without any pre-configured scope."
+        },
+        {
           "description": "Enables the pack_list command without any pre-configured scope.",
           "type": "string",
           "const": "pad:allow-pack-list",
@@ -2653,6 +2659,12 @@
           "type": "string",
           "const": "pad:allow-pack-remove",
           "markdownDescription": "Enables the pack_remove command without any pre-configured scope."
+        },
+        {
+          "description": "Enables the pack_remove_many command without any pre-configured scope.",
+          "type": "string",
+          "const": "pad:allow-pack-remove-many",
+          "markdownDescription": "Enables the pack_remove_many command without any pre-configured scope."
         },
         {
           "description": "Enables the perf_enabled command without any pre-configured scope.",
@@ -3129,6 +3141,12 @@
           "markdownDescription": "Denies the pack_import command without any pre-configured scope."
         },
         {
+          "description": "Denies the pack_import_many command without any pre-configured scope.",
+          "type": "string",
+          "const": "pad:deny-pack-import-many",
+          "markdownDescription": "Denies the pack_import_many command without any pre-configured scope."
+        },
+        {
           "description": "Denies the pack_list command without any pre-configured scope.",
           "type": "string",
           "const": "pad:deny-pack-list",
@@ -3139,6 +3157,12 @@
           "type": "string",
           "const": "pad:deny-pack-remove",
           "markdownDescription": "Denies the pack_remove command without any pre-configured scope."
+        },
+        {
+          "description": "Denies the pack_remove_many command without any pre-configured scope.",
+          "type": "string",
+          "const": "pad:deny-pack-remove-many",
+          "markdownDescription": "Denies the pack_remove_many command without any pre-configured scope."
         },
         {
           "description": "Denies the perf_enabled command without any pre-configured scope.",

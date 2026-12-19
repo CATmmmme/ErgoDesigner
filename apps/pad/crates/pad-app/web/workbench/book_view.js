@@ -333,6 +333,26 @@
       }
       return box;
     }
+    // ---- 3D 도식(사용자 2026-12-19): 장면이 있는 도구(메커니즘북 등)의 카드 맨 위에 선정기 카드와 같은 도식 모듈을 쓴다. 값 칸을 바꾸면 그 입력으로 움직이고 도구가 바뀌면 새로 만든다.
+    const S3 = root.padSelector3d;
+    const fig3 = { tool: null, host: null, handle: null };
+    const dropFig3 = () => { if (fig3.handle) fig3.handle.destroy(); fig3.tool = fig3.host = fig3.handle = null; };
+    function figFor(p, report) {
+      const t = p.tool_;
+      if (!S3 || !t || !t.scene) { dropFig3(); return null; }
+      const inputs = { [p.key]: run.value, ...run.values };
+      const matches = arr(report.items).map((i) => /^match_([a-z_]+)$/.exec(i && i.key)?.[1]).filter(Boolean); // 찾기 결과가 맞는 기구 목록(카드와 같은 계약)
+      if (fig3.tool !== t.id) {
+        dropFig3();
+        fig3.host = ce(document, "div", "sel-3d wb-fig3d");
+        fig3.tool = t.id;
+        fig3.handle = S3.create({
+          document, host: fig3.host, tool: { id: t.id, scene: t.scene, inputs: t.scene_inputs || [], defaults: Object.fromEntries(arr(t.inputs).filter((i) => typeof i.value === "number").map((i) => [i.key, i.value])) },
+          inputs, matches, open: true, readScene: (tid, path) => ctx.invoke("selector_scene", { tool: tid, path }),
+        });
+      } else fig3.handle.update(inputs, { matches });
+      return fig3.host;
+    }
     // ---- 카드 펼침 보기(R0742) ----
     let gallery = null;
     const scroller = () => (root.getComputedStyle && root.getComputedStyle(card).overflowY === "visible" ? work : card); // 좁은 폭은 카드 칸이 아니라 바깥 .wb-work 가 스크롤한다
@@ -388,6 +408,7 @@
       offExplain();
       if (root.removeEventListener) { root.removeEventListener("popstate", onPop); root.removeEventListener("keydown", onEsc, true); }
       stopGallery();
+      dropFig3();
       if (run.pushed && hist) { run.pushed = false; hist.back(); }
     });
     // 보기 전환 줄: [← 펼침으로] ····· [펼침|상세] — 카드 도구 부에만
@@ -441,15 +462,16 @@
       if (run.error) { const e = ce(document, "p", "wb-note error", run.error); e.setAttribute("role", "alert"); parts_.push(e); }
       const report = run.report;
       if (report && report.ok !== false) {
-        if (isObj(report.card) && arr(report.card.views).length) parts_.push(drawChapter(report, p));
+        if (isObj(report.card) && arr(report.card.views).length) { dropFig3(); parts_.push(drawChapter(report, p)); }
         else if (selView) {
+          const fig = figFor(p, report); // 도식 → 값 칸 → 결과 → 목록 차례(사용자 2026-12-19)
           const res = { text: report.headline || "", selector: { validity: "complete", verdict: report.verdict, complete: true, verdict_label: report.verdict_label, verdict_color: report.verdict_color, report } };
           const drawn = selView.drawResult(document, res, { math: root.padMath });
           const box = ce(document, "div", "wb-generic");
           const fields = valueFields(p, report);
           const body = (isObj(report.card) ? drawn : [selView.drawBand(document, p.tool_, p.tool, res), ...drawn]).filter(Boolean);
-          if (fields && !isObj(report.card)) box.append(...body.slice(0, 1), fields, ...body.slice(1));
-          else box.append(...body);
+          if (fields && !isObj(report.card)) box.append(...body.slice(0, 1), ...(fig ? [fig] : []), fields, ...body.slice(1));
+          else box.append(...(fig ? [fig] : []), ...body);
           parts_.push(box);
         }
       }

@@ -26,6 +26,7 @@ pub fn spec_of(pack: &LoadedPack) -> Option<PackSpec> {
         data_root: app,
         data_globs: wasm.data_globs.clone(),
         limits: wasm.limits,
+        tool_fuel: wasm.tool_fuel.clone(),
         call_stack: wasm.call_stack_kib.map(|k| (k as usize) << 10),
         expect_wasm_sha256: Some(wasm.sha256.clone()),
         listed: Some(Listed::new(pack.dir.clone(), &meta.files)),

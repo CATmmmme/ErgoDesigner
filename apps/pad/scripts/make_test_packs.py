@@ -1,14 +1,13 @@
-"""pad-sel 시험용 키·서명된 작은 가짜 팩(.odpack)을 `crates/pad-sel/tests/fixtures/packs/` 에 만든다.
+"""pad-sel 시험용 키·작은 가짜 팩(.odpack)을 `crates/pad-sel/tests/fixtures/packs/` 에 만든다. 대부분은 시험 키로 서명한 팩이고(서명이 있는 옛 팩·깨진 서명 시험),
+서명 없는 팩(`unsigned` 묶음)도 만든다 — 서명은 필요 없고 기본 꼴은 서명 없음이다.
 
 시험 키는 앱 키(`crates/pad-sel/src/pack.pub`)와 다르다. 서명은 tauri-cli 의 `signer sign` 이 하고(`.sig` = minisign 글을 base64 로 감싼 것),
-여기서 껍질을 벗겨 `pack.json.minisig` 로 넣는다(설계서 pack_design 2.3). 실행: `py -3 scripts/make_test_packs.py [base|wasm|replace|book|mini]`(없으면 모두)
+여기서 껍질을 벗겨 `pack.json.minisig` 로 넣는다(설계서 pack_design 2.3). 실행: `py -3 scripts/make_test_packs.py [base|wasm|replace|book|mini|unsigned]`(없으면 모두)
 
 비밀 키는 저장소에 두지 않는다: 환경 변수 PAD_TEST_KEYS 폴더(없으면 임시 폴더의 `ergo-pad-test-keys`)에 만들고, 있으면 그대로 쓴다. 그 키가 저장소의 `.pub` 과 다르면
-한 묶음만 시켰어도 모든 팩을 다시 만들고 `.pub` 도 바꾼다 — 키가 섞인 팩이 남지 않는다. 팩은 매번 바이트가 달라진다(서명에 시각이 들어간다).
+한 묶음만 시켰어도 모든 팩을 다시 만들고 `.pub` 도 바꾼다 — 키가 섞인 팩이 남지 않는다. 서명한 팩은 매번 바이트가 달라진다(서명에 시각이 들어간다).
 
-진짜 팩(M8-S6): `py -3 scripts/make_test_packs.py bundle <묶음 출력> <새 폴더>` — scripts/bundle_selector.py 가 만든 묶음을 시험 키(암호 없음)로 서명해
-`<이름>-<판>.odpack` 과 그 공개 키 `test.pub` 을 만든다(`make_packs.make_packs` 를 그대로 부른다). 진짜 팩 시험에는 그 `test.pub` 을 환경 변수 PAD_PACKS_TEST_PUB 로 준다.
-시험 키는 앱 키가 아니라서 앱은 개인 키 팩처럼 '이 키를 믿을까요' 로 받는다.
+진짜 팩(M8-S6)은 서명 없이 만든다: `py -3 scripts/make_packs.py --bundle <묶음 출력> --out <새 폴더>`(scripts/bundle_selector.py 가 만든 묶음).
 """
 import base64
 import gzip
@@ -54,8 +53,9 @@ def sign(key: Path, data: bytes) -> bytes:
         return base64.b64decode((Path(tmp) / "pack.json.sig").read_text())
 
 
-def build(name: str, serial: int, tools: list[str], key: Path, *, claim: str | None = None,
+def build(name: str, serial: int, tools: list[str], key: Path | None, *, claim: str | None = None,
           pack_api: int = 1, files: dict[str, bytes] | None = None, wasm: dict | None = None, more: dict | None = None) -> Path:
+    """`key` 가 None 이면 서명 없는 팩(둘째 항목 없음, `claim` 도 못 쓴다)."""
     if files is None:
         files = {f"app/tools/{tools[0]}.py": f"# {name} {serial}\n".encode(),
                  f"data/tools/{tools[0]}/tool.json": json.dumps({"id": tools[0]}).encode()}
@@ -66,12 +66,13 @@ def build(name: str, serial: int, tools: list[str], key: Path, *, claim: str | N
         "files": [{"path": p, "bytes": len(b), "sha256": hashlib.sha256(b).hexdigest()} for p, b in sorted(files.items())],
     }
     if claim:
+        assert key is not None, "서명 없는 팩은 공개 키를 밝히지 않는다"
         meta["signer_key"] = claim
     if wasm is not None:
         meta["wasm"] = wasm
     meta.update(more or {})
     meta_bytes = json.dumps(meta, ensure_ascii=False, sort_keys=True).encode()
-    members = [("pack.json", meta_bytes), ("pack.json.minisig", sign(key, meta_bytes)), *sorted(files.items())]
+    members = [("pack.json", meta_bytes), *([("pack.json.minisig", sign(key, meta_bytes))] if key is not None else []), *sorted(files.items())]
     dest = OUT / f"{name}-s{serial}.odpack"
     with dest.open("wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", mtime=0, filename="") as gz:
         with tarfile.open(fileobj=gz, mode="w", format=tarfile.GNU_FORMAT) as tar:
@@ -194,23 +195,30 @@ def build_mini_replacer(ours: Path, our_line: str) -> None:
           more={"maker": "MINI", "version": "v-minir-1", "input_keys": {"mini": ["x"]}, "replaces": ["MINI"]})
 
 
-def sign_bundle(bundle: Path, out: Path) -> list[dict]:
-    """묶음 출력(packs/ 가 든 폴더)을 시험 키로 서명해 out 에 .odpack 을 만든다. out 은 저장소 밖 새 폴더."""
-    sys.path.insert(0, str(Path(__file__).resolve().parent))
-    import make_packs
-    key, pub = ensure_key("test")
-    os.environ.setdefault(make_packs.PASSWORD_ENV, "")   # 시험 키는 암호가 없다
-    made = make_packs.make_packs(bundle.resolve(strict=True), out.resolve(), key, ["node", TAURI_CLI])
-    (out / "test.pub").write_text(pub, encoding="utf-8", newline="\n")
-    return made
+def build_unsigned_packs(ours: Path) -> None:
+    """서명 없는 팩과 서명 있는 팩이 섞이는 시험 팩. 서명은 필요 없으니 서명 없는 쪽이 기본이고, 서명이 있는 쪽은 `ours`(오디세이 키 역)로 한 것."""
+    nl = chr(10).encode()
+    for serial in (50, 100, 200):
+        build("NOSIGA", serial, ["nu"], None, files={"app/tools/nu.py": f"# NOSIGA {serial}".encode() + nl, "data/tools/nu/tool.json": b'{"id": "nu"}'})  # 서명 없는 옛 형식 팩 — 판 비교·덮어쓰기
+    build("NOSIGA", 300, ["nu"], ours, files={"app/tools/nu.py": b"# NOSIGA 300" + nl, "data/tools/nu/tool.json": b'{"id": "nu"}'})  # 같은 이름을 서명 있는 팩으로 덮음
+    build("TESTA", 400, ["alpha"], None)  # 서명 있는 TESTA 를 서명 없는 팩으로 덮음
+    mini = (REPO / "crates/pad-sel/tests/fixtures/wasm/minipack.wasm").read_bytes()
+    sha = hashlib.sha256(mini).hexdigest()
+    def files(tool: str) -> dict[str, bytes]:
+        return {"app/pack.wasm": mini, "app/cat/CAT_A.json": b"{}", "app/cat/CAT_B.json": b"{}", f"data/tools/{tool}/tool.json": json.dumps({"id": tool}).encode()}
+
+    def section(calls: list[str]) -> dict:
+        return {"abi": 1, "sha256": sha, "calls": calls, "catalog_dir": "cat", "catalogs": ["CAT_A", "CAT_B"]}
+
+    full = ["echo", "cats", "trap"]
+    build("UNSA", 1, ["echo", "cats"], None, pack_api=4, files=files("echo"), wasm=section(["echo", "cats"]))
+    build("UNSB", 1, ["trap"], None, pack_api=4, files=files("trap"), wasm=section(["trap"]))
+    build("UNEW", 1, full, None, pack_api=4, files=files("echo"), wasm=section(full), more={"replaces": ["UNSA", "UNSB"]})  # 서명 없는 팩이 서명 없는 옛 둘을 대신함
+    build("RNEWU", 1, full, None, pack_api=4, files=files("echo"), wasm=section(full), more={"replaces": ["WASMA", "WASMB"]})  # 서명 없는 팩이 서명 있는 옛 둘을 대신함
+    build("RNEWV", 1, full, ours, pack_api=4, files=files("echo"), wasm=section(full), more={"replaces": ["UNSA", "UNSB"]})  # 서명 있는 팩이 서명 없는 옛 둘을 대신함
 
 
 def main() -> None:
-    if sys.argv[1:2] == ["bundle"]:
-        if len(sys.argv) != 4:
-            raise SystemExit("쓰는 법: make_test_packs.py bundle <묶음 출력> <새 폴더>")
-        print(json.dumps(sign_bundle(Path(sys.argv[2]), Path(sys.argv[3])), ensure_ascii=False, indent=1))
-        return
     OUT.mkdir(parents=True, exist_ok=True)
     keys = {stem: ensure_key(stem) for stem in STEMS}
     (ours, our_line), (other, other_line), (third, third_line) = ((key, pub.splitlines()[1]) for key, pub in keys.values())
@@ -220,6 +228,7 @@ def main() -> None:
         "replace": lambda: (build_replace_packs(ours, other, other_line), build_mini_replacer(ours, our_line)),
         "book": lambda: build_book_pack(ours, our_line, other, other_line),
         "mini": lambda: build_mini_pack(ours, our_line),
+        "unsigned": lambda: build_unsigned_packs(ours),
     }
     want = sys.argv[1:] or list(steps)
     if unknown := set(want) - set(steps):
