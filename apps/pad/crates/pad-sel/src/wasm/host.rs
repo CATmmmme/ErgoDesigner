@@ -3,6 +3,7 @@
 //!
 //! 팩 ABI v1(셀렉터 `docs/설계도.md` 'Rust 이전' — `wasm32-unknown-unknown` cdylib, 호스트 import 0개, 글자는 UTF-8 JSON, 글자 반환은 `(ptr<<32)|len` 한 `u64`):
 //! `pack_abi_version()->u32` · `pack_alloc(len)->ptr` · `pack_free(ptr,len)` · `pack_info()->u64` · `pack_load_catalog(name, data)->u64(0 이면 성공)` · `pack_call(tool, input)->u64`.
+use std::collections::BTreeMap;
 use std::sync::{Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
@@ -97,6 +98,8 @@ pub(super) trait Machine: Send {
     fn info(&mut self) -> Result<u64, Fail>;
     /// 이 시각을 넘기면 도는 호출을 끊고 `Fail::Timeout` 으로 돌려준다(이미 넘겼으면 부르기 전에 돌려준다). 호출 앞마다 새로 정한다 — 인스턴스를 쥔 쪽이 요청 하나의 마감을 넘긴다.
     fn set_deadline(&mut self, at: Instant);
+    /// 다음 호출들의 연료 총량 상한을 정한다(`Some`) 또는 인스턴스를 만들 때의 값으로 되돌린다(`None`) — 요청 이름별 연료 한도(`wasm.tool_limits`)가 요청마다 건다.
+    fn set_fuel_limit(&mut self, max: Option<u64>);
     /// 지난번 부른 뒤로 쓴 연료(읽으면 0 으로 돌린다).
     fn take_fuel(&mut self) -> u64;
     fn memory_bytes(&self) -> usize;
@@ -217,6 +220,8 @@ pub(super) struct Pool {
     max: usize,
     /// 요청 하나의 벽시계 상한(`Limits::max_wall`) — 풀 대기에서 계산 끝까지 한 마감을 쓴다.
     wall: Duration,
+    /// 요청 이름 → 그 요청만의 연료 한도(`wasm.tool_limits`). 없는 요청은 인스턴스의 기본 한도.
+    tool_fuel: BTreeMap<String, u64>,
     state: Mutex<PoolState>,
     freed: Condvar,
 }
@@ -261,7 +266,11 @@ impl Drop for Lease<'_> {
 
 impl Pool {
     pub(super) fn new(compiled: Box<dyn Compiled>, catalogs: Vec<(String, Vec<u8>)>, max: usize, wall: Duration) -> Pool {
-        Pool { compiled, catalogs, max: max.max(1), wall, state: Mutex::new(PoolState { idle: Vec::new(), live: 0, created: 0 }), freed: Condvar::new() }
+        Pool { compiled, catalogs, max: max.max(1), wall, tool_fuel: BTreeMap::new(), state: Mutex::new(PoolState { idle: Vec::new(), live: 0, created: 0 }), freed: Condvar::new() }
+    }
+
+    pub(super) fn set_tool_fuel(&mut self, fuel: BTreeMap<String, u64>) {
+        self.tool_fuel = fuel;
     }
 
     fn state(&self) -> MutexGuard<'_, PoolState> {
@@ -321,6 +330,7 @@ impl Pool {
         let mut lease = self.lease(deadline)?;
         let machine = lease.machine()?;
         machine.set_deadline(deadline);
+        machine.set_fuel_limit(self.tool_fuel.get(tool).copied());
         let text = exchange(machine.as_mut(), Export::Call, tool, input.as_bytes())?.ok_or_else(|| Fail::Abi("pack_call 이 빈 결과를 냈다".into()))?;
         let fuel = machine.take_fuel();
         lease.healthy = true;

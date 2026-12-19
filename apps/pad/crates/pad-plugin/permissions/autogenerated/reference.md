@@ -62,15 +62,15 @@
 - `allow-selector-tools`
 - `allow-selector-candidates`
 - `allow-selector-partial`
-- `allow-selector-compat`
 - `allow-selector-workbench`
 - `allow-selector-preview`
 - `allow-selector-scene`
 - `allow-selector-figure`
 - `allow-selector-mech-info`
-- `allow-pack-import`
+- `allow-pack-import-many`
 - `allow-pack-list`
 - `allow-pack-remove`
+- `allow-pack-remove-many`
 - `allow-selector-packs`
 - `allow-book-index`
 - `allow-book-state-get`
@@ -1635,12 +1635,12 @@ Denies the odsel_import command without any pre-configured scope.
 <tr>
 <td>
 
-`ergo-pad-plugin:allow-pack-import`
+`ergo-pad-plugin:allow-pack-import-many`
 
 </td>
 <td>
 
-Enables the pack_import command without any pre-configured scope.
+Enables the pack_import_many command without any pre-configured scope.
 
 </td>
 </tr>
@@ -1648,12 +1648,12 @@ Enables the pack_import command without any pre-configured scope.
 <tr>
 <td>
 
-`ergo-pad-plugin:deny-pack-import`
+`ergo-pad-plugin:deny-pack-import-many`
 
 </td>
 <td>
 
-Denies the pack_import command without any pre-configured scope.
+Denies the pack_import_many command without any pre-configured scope.
 
 </td>
 </tr>
@@ -1706,6 +1706,32 @@ Enables the pack_remove command without any pre-configured scope.
 <td>
 
 Denies the pack_remove command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`ergo-pad-plugin:allow-pack-remove-many`
+
+</td>
+<td>
+
+Enables the pack_remove_many command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`ergo-pad-plugin:deny-pack-remove-many`
+
+</td>
+<td>
+
+Denies the pack_remove_many command without any pre-configured scope.
 
 </td>
 </tr>
@@ -1862,32 +1888,6 @@ Enables the selector_candidates command without any pre-configured scope.
 <td>
 
 Denies the selector_candidates command without any pre-configured scope.
-
-</td>
-</tr>
-
-<tr>
-<td>
-
-`ergo-pad-plugin:allow-selector-compat`
-
-</td>
-<td>
-
-Enables the selector_compat command without any pre-configured scope.
-
-</td>
-</tr>
-
-<tr>
-<td>
-
-`ergo-pad-plugin:deny-selector-compat`
-
-</td>
-<td>
-
-Denies the selector_compat command without any pre-configured scope.
 
 </td>
 </tr>

@@ -70,7 +70,7 @@ class Golden(Case):
         self.assertEqual(meta["wasm"]["calls"], INFO["tools"])
         self.assertEqual(meta["wasm"]["data_globs"], INFO["data_globs"])
         self.assertEqual(meta["wasm"]["sha256"], bs.sha256_file(self.wasm))
-        make_packs.check_contract(meta, "ACME")      # 서명 대본이 서명 전에 보는 것 그대로
+        make_packs.check_contract(meta, "ACME")      # make_packs 가 만들기 전에 보는 것 그대로
         make_packs.check_rows(folder, meta["files"])
 
     def test_golden_cli_prints_summary(self):

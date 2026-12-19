@@ -133,6 +133,8 @@ test("판 모델: 계산·표·시트 카드 기본 크기와 종류 이름", ()
   assert.deepEqual(M.sizeOf("table"), [380, 240]);
   assert.deepEqual(M.sizeOf("sheet"), [480, 300]);
   assert.deepEqual(M.sizeOf("calc"), [300, 180]);
+  // regression_: 새 선정기·부품 카드는 접혀도 도식이 보이는 높이로 놓인다(실제 팩 실측 필요 높이 420·430 + 여유)
+  assert.ok(M.sizeOf("selector")[1] >= 430 && M.sizeOf("parts")[1] >= 440);
   const op = M.addCardOp("table", { x: 10, y: 20 });
   assert.deepEqual(op, { op: "add_card", kind: "table", x: 10, y: 20, width: 380, height: 240 });
   assert.equal(M.cardKindOf({ kind: "math" }), "calc");

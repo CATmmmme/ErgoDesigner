@@ -217,6 +217,23 @@ fn card_dims_figure_goes_out_as_svg_in_html_and_a_line_elsewhere() -> TestResult
 }
 
 #[test]
+fn regression_card_figures_come_before_summary_and_tables_in_the_export() -> TestResult {
+    // 화면 `drawCard` 와 같은 차례: 제목 → 그림(3D·치수) → 요약·설명 → 표. 도식이 표(긴 목록)보다 위.
+    let doc = doc()?;
+    let mut report = card_report(vec![json!(["1", "2"])]);
+    report["card"]["figure_svg"] = json!("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 4 4\"><rect width=\"4\" height=\"4\"/></svg>");
+    report["card"]["figure_dims_svg"] = json!("<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 4 4\"><text class=\"hb-dim\" fill=\"#123456\">D 40</text></svg>");
+    let reports = |id: &str| (id == "card").then(|| out(report.clone(), Validity::Complete));
+    let result = |_: &str| None;
+    let input = export::Input { doc: &doc, result: &result, selector: &reports, tools: &[], title: "t" };
+    let md = String::from_utf8(export::to_markdown(&input).bytes)?;
+    let at = |needle: &str| md.find(needle).ok_or_else(|| format!("{needle} 없음: {md}"));
+    let (fig, dims, summary, table) = (at("그림은 옮기지 못했습니다")?, at("그림: SUS304 판재 치수")?, at("스테인리스 판재 한 줄")?, at("| 두께")?);
+    assert!(fig < dims && dims < summary && summary < table, "그림 {fig} → 치수 {dims} → 요약 {summary} → 표 {table}: {md}");
+    Ok(())
+}
+
+#[test]
 fn card_table_judgement_and_calc_go_out_in_the_table_and_notes() -> TestResult {
     // R0737 1b: 줄 판정 열·calc 열·줄별 근거·계산 요약 — 화면 selectorview.js judgeText·drawCalc 와 같은 글. 계산 키가 없는 표는 예전과 같다.
     let doc = doc()?;
@@ -254,12 +271,6 @@ fn hidden_run(format: &str, hide: bool) -> Result<String, Box<dyn StdError>> {
     ]);
     let mut calc = calc_report();
     calc["notes"] = json!(["해석 메모", "위험 속도 판정 안 함: Nc 결과 또는 최고 회전수가 없다."]); // 사유 글 하나 + 선정기 실제 경고 문장 하나
-    // 호환 형번 절: 절 근거 글·형번 메모는 사유 글 하나씩과 선정기 실제 경고 문장 하나씩, [AI 제안] 해석 글 하나
-    calc["compat"] = json!({"v": 1, "from": "THK", "to": "IKO", "count": 1,
-        "notes": ["호환 판정 근거는 레일 치수 동일", "위험 속도 판정 안 함: Nc 결과 또는 최고 회전수가 없다.", "해석[AI 제안]: 모멘트 이름 짝짓기를 가정했다"],
-        "items": [{"model": "XX 11", "series": "XX", "aliases": [], "compared": [], "others": [], "error": null,
-            "result": {"verdict": "ok", "verdict_label": "적합", "headline": "같은 조건 계산", "items": [], "cautions": ["형번 주의 글"],
-                "notes": ["형번 사유 글", "허용 하중 판정 안 함: 좌굴 결과 또는 최대 하중이 없다.", "해석[AI 제안]: 하중계수는 1.5 구간"]}}]});
     if hide {
         export::hide_explain(&mut card);
         export::hide_explain(&mut calc);
@@ -287,7 +298,7 @@ fn hidden_explanation_drops_only_the_four_kinds_in_every_text_format() -> TestRe
         let clean = |t: &str| t.replace(['\\', '&'], "");
         let (on, off) = (clean(&on), clean(&off));
         // 숨김에서 빠지는 것: 항목 표 출처(식 번호 글)·보고 notes·[AI 제안] 표지·줄별 근거·계산 근거·카드 근거 목록
-        for gone in ["A15-43", "해석 메모", "AI 제안", "P = X·Fr + Y·Fa", "재료 편람", "호환 판정 근거는", "형번 사유 글"] {
+        for gone in ["A15-43", "해석 메모", "AI 제안", "P = X·Fr + Y·Fa", "재료 편람"] {
             assert!(on.contains(gone), "{format}: 보임에는 있어야 한다 {gone}\n{on}");
             assert!(!off.contains(gone), "{format}: 숨김에서는 빠져야 한다 {gone}\n{off}");
         }
@@ -296,7 +307,7 @@ fn hidden_explanation_drops_only_the_four_kinds_in_every_text_format() -> TestRe
             assert!(off.contains(kept), "{format}: 남아야 한다 {kept}\n{off}");
         }
         // 결함 찾기 1회차: 줄별 근거(mark_notes, 판정 못 함 사유)·notes 의 경고 글·확인 전 근거 건수는 숨겨도 남는다
-        for kept in ["수명 여유", "P 2,500 N", "위험 속도 판정 안 함: Nc 결과 또는 최고 회전수가 없다.", "근거 1건", "허용 하중 판정 안 함: 좌굴 결과 또는 최대 하중이 없다.", "형번 주의 글"] {
+        for kept in ["수명 여유", "P 2,500 N", "위험 속도 판정 안 함: Nc 결과 또는 최고 회전수가 없다.", "근거 1건"] {
             assert!(off.contains(kept), "{format}: 숨김에서도 남아야 한다 {kept}\n{off}");
         }
         assert!(!on.contains("근거 1건"), "{format}: 보임은 근거 목록이 있어 건수 줄이 없다");

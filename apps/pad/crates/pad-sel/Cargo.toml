@@ -44,12 +44,6 @@ required-features = ["wasm"]
 name = "wasm_cache"
 required-features = ["wasmtime"]
 
-# 팩 합치기 시험(tests/packs_merge_real.rs): 문서(.odpad)를 읽고 평가한다. 시험에서만 쓴다.
-[dev-dependencies]
-pad-file = { path = "../pad-file" }
-pad-parse = { path = "../pad-parse" }
-pad-units = { path = "../pad-units" }
-
 [lints.clippy]
 unwrap_used = "deny"
 expect_used = "deny"

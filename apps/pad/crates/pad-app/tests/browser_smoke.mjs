@@ -1873,16 +1873,13 @@ async function sceneReleased(what, baseline) {
 }
 const toggle = '#regions .sel3d-toggle';
 const toggle3d = async () => { await evaluate(`document.querySelector('${toggle}').focus()`); await enter(); }; // 펼친 도식 때문에 단추가 화면 밖일 수 있어 키보드로(Enter 는 단추 클릭)
-CASES.push(['50 3D 도식: 키보드로 펼쳐 live·그린 조각·카드 안 맞춤·핀 값 반영(읽기 칸)·접으면 듣개를 놓는다(CSP 아래)', () => withBrowser(async () => {
+CASES.push(['50 3D 도식: 처음부터 펼친 live·그린 조각·카드 안 맞춤·핀 값 반영(읽기 칸)·접으면 듣개를 놓는다(CSP 아래)', () => withBrowser(async () => {
   await until('도식 단추', `!!document.querySelector('${toggle}') && !document.querySelector('${toggle}').hidden`);
-  const baseline = await pageListeners();
-  ok(await evaluate(`document.querySelector('${toggle}').textContent === '도식' && document.querySelector('${toggle}').getAttribute('aria-expanded') === 'false' && document.querySelector('${toggle}').tagName === 'BUTTON'`), '도식 단추: 이름·접힘·실제 단추');
-  ok(await evaluate(`!document.querySelector('${SCENE}')`) && (await evaluate('window.__sceneCalls.length')) === 0, '기본 접힘 — 펼치기 전에는 장면 읽기·요소 없음');
+  ok(await evaluate(`document.querySelector('${toggle}').textContent === '도식' && document.querySelector('${toggle}').tagName === 'BUTTON'`), '도식 단추: 이름·실제 단추');
+  await until('live', sceneReady, 20000); // 도식은 처음부터 펼친 채다 [사용자 2026-12-18]
+  ok(await evaluate(`document.querySelector('${toggle}').getAttribute('aria-expanded')`) === 'true', '기본 펼침 표지');
   await evaluate(`document.querySelector('${toggle}').focus()`);
   ok(await evaluate(`document.activeElement === document.querySelector('${toggle}')`), '단추가 키보드 초점을 받는다');
-  await enter();
-  await until('live', sceneReady, 20000);
-  ok(await evaluate(`document.querySelector('${toggle}').getAttribute('aria-expanded')`) === 'true', '펼침 표지');
   const read = await evaluate('window.__sceneCalls');
   ok(read.length === 1 && read[0].tool === 'demo_slide' && read[0].path === 'scene/demo_slide.json', `selector_scene 호출: ${JSON.stringify(read)}`);
   await until('핀 1 kgf', `${sceneKey()} === 1`);
@@ -1902,13 +1899,18 @@ CASES.push(['50 3D 도식: 키보드로 펼쳐 live·그린 조각·카드 안 �
   ok(await evaluate(keepScene));
   await toggle3d();
   await until('접힘', `document.querySelector('${toggle}').getAttribute('aria-expanded') === 'false' && !document.querySelector('${SCENE}')`);
+  const baseline = await pageListeners(); // 접힌 상태가 기준 — 다시 펼쳤다 접어도 듣개가 늘지 않는다
+  await toggle3d();
+  await until('다시 live', sceneReady, 20000);
+  await toggle3d();
+  await until('다시 접힘', `document.querySelector('${toggle}').getAttribute('aria-expanded') === 'false' && !document.querySelector('${SCENE}')`);
   await sceneReleased('접기', baseline);
   ok((await evaluate('window.__csp')).length === 0, `CSP 위반: ${await evaluate('window.__csp')}`);
   const p = problems();
   ok(p.length === 0, p.join(' | '));
 }, { doc: sceneSummary, count: 2 })]);
 
-CASES.push(['51 3D 도식: PDF 에는 펼친 도식만 정지 그림으로, 영역 줄이 옮겨지면 접고, 영역을 지우면 듣개를 놓는다', () => withBrowser(async () => {
+CASES.push(['51 3D 도식: PDF 에는 펼친 도식만 정지 그림으로, 영역 줄이 옮겨지면 새로 펼치고, 영역을 지우면 듣개를 놓는다', () => withBrowser(async () => {
   await until('도식 단추', `!!document.querySelector('${toggle}') && !document.querySelector('${toggle}').hidden`);
   const baseline = await pageListeners();
   const pdf = async () => {
@@ -1918,21 +1920,26 @@ CASES.push(['51 3D 도식: PDF 에는 펼친 도식만 정지 그림으로, 영�
     await until('PDF 요청', `window.__calls.filter((c) => c.cmd === 'doc_print_pdf').length === ${before + 1}`);
     return (await calls()).filter((c) => c.cmd === 'doc_print_pdf').at(-1).args;
   };
-  const closed = await pdf();
-  ok(!('sceneImages' in closed), `접힌 도식은 인쇄에 넣지 않음: ${Object.keys(closed)}`);
-  await toggle3d();
-  await until('live', sceneReady, 20000);
+  await until('live', sceneReady, 20000); // 도식은 처음부터 펼친 채라 처음 인쇄에 정지 그림이 간다 [사용자 2026-12-18]
   await sleep(300);
   const open = await pdf();
   ok(open.sceneImages && Object.keys(open.sceneImages).join() === 's1' && open.sceneImages.s1.startsWith('data:image/png;base64,') && open.sceneImages.s1.length > 1000, `펼친 도식의 정지 그림: ${Object.keys(open)}`);
+  await toggle3d();
+  await until('접힘', `document.querySelector('${toggle}').getAttribute('aria-expanded') === 'false' && !document.querySelector('${SCENE}')`);
+  const closed = await pdf();
+  ok(!('sceneImages' in closed), `접힌 도식은 인쇄에 넣지 않음: ${Object.keys(closed)}`);
+  await toggle3d();
+  await until('다시 live', sceneReady, 20000);
+  await sleep(300);
   // 영역 줄이 옮겨지면(떼었다 붙임) md-scene 은 그림을 다시 만들지 못하므로 접는다.
   await evaluate(`(() => { const el = document.querySelector('#regions [data-region-id="s1"]'); el.parentElement.append(el); })()`);
-  await until('옮김 뒤 접힘', `document.querySelector('${toggle}').getAttribute('aria-expanded') === 'false' && !document.querySelector('${SCENE}')`);
+  // 떼었다 붙이면 접었다가(문맥을 놓고 요소를 뗀다) 처음부터 펼치는 도식이라 새로 만들어 다시 펼친다
+  await until('옮김 뒤 다시 펼침', sceneReady, 20000);
+  ok(await evaluate(`document.querySelector('${toggle}').getAttribute('aria-expanded')`) === 'true', '옮긴 뒤 새로 펼침');
   // 손으로 옮긴 줄은 모델 순서와 달라졌다 — 5단계에서 섹션 목록(옛 sections.js sync)이 순서를 되돌리던 길이 걷혔으므로 시험이 직접 제자리에 놓고(떼었다 붙임이 접기만 다시 부른다) 가라앉은 뒤 다시 펼친다.
   await evaluate(`(() => { const el = document.querySelector('#regions [data-region-id="s1"]'); el.parentElement.prepend(el); })()`);
   await until('줄 순서 복원', `[...document.querySelectorAll('#regions .region')].map((e) => e.dataset.regionId).join() === 's1,m1'`);
   await sleep(300);
-  await toggle3d();
   await until('다시 live', sceneReady, 20000);
   ok(await evaluate(keepScene));
   await evaluate("document.querySelector('#regions [data-region-id=\"s1\"] .tools .del').click()");
@@ -2064,6 +2071,7 @@ CASES.push(['52f 편람 카드: 카드 보기(제목·수치·표·어긋난 값
   // 고르기: 묶음 제목을 눌러 펼치고 카드를 누르면 card 편집 하나
   ok(await evaluate(`!document.querySelector('#regions .hb-pick-item[data-card="s45c"]').closest('.hb-grp').open && document.querySelector('#regions .hb-pick-item[data-card="scm415"]').closest('.hb-grp').open`), '지금 카드가 없는 묶음은 접히고 지금 카드의 묶음은 펼쳐져 있다');
   await clickOn('#regions .hb-nav-toggle'); // 간추린 기본: 목록은 접혀 있다
+  await evaluate(`document.querySelector('#regions .hb-grp-sum').scrollIntoView({ block: 'center' })`); // 카드가 목록 위라 목록은 화면 아래일 수 있다
   await clickOn('#regions .hb-grp-sum');
   await until('묶음 펼침', `document.querySelector('#regions .hb-grp').open && !!document.querySelector('#regions .hb-pick-item[data-card="s45c"]').offsetParent`);
   await clickOn('#regions .hb-pick-item[data-card="s45c"]');
@@ -2181,6 +2189,7 @@ CASES.push(['58a 편람 카드 큰 표: 열 70개는 안내·흐림·굴림 칸 
   ok(await q(`document.documentElement.scrollWidth <= innerWidth`), '360: 가로 넘침 없음');
   await clickOn('#regions .hb-nav-toggle');
   await until('목록 펼침', `document.querySelector('#regions .hb-nav').offsetParent !== null`);
+  await evaluate(`document.querySelector('#regions .hb-grp-sum').scrollIntoView({ block: 'center' })`); // 카드가 목록 위라 목록은 화면 아래일 수 있다
   await clickOn('#regions .hb-grp-sum');
   await until('묶음 펼침', `!!document.querySelector('#regions .hb-pick-item[data-card="s45c"]')?.offsetParent`);
   await clickOn('#regions .hb-pick-item[data-card="s45c"]');
@@ -2687,8 +2696,10 @@ CASES.push(['52h 편람 카드 두 칸: 넓으면 목록|카드·좁으면(창�
   // 영역 폭이 기준: 창은 넓은데 영역만 좁히면 한 칸
   await evaluate(`document.getElementById('regions').style.width = '420px'; 0`);
   await sleep(300);
-  nav = await evaluate(geom('#regions .hb-nav-col')); main = await evaluate(geom('#regions .hb-main')); // 한 칸일 때 목록은 접혀 단추만 보이므로 목록 칸(단추 자리)으로 잰다
+  nav = await evaluate(geom('#regions .hb-nav-toggle')); main = await evaluate(geom('#regions .hb-main')); // 한 칸일 때 목록 칸은 자리를 만들지 않고(contents) 단추와 목록이 카드 앞·뒤로 흩어진다 — 단추로 잰다
   ok(main.top >= nav.bottom - 1 && Math.abs(main.left - nav.left) < 4, `좁은 영역은 한 칸 ${JSON.stringify([nav, main])}`);
+  const list = await evaluate(geom('#regions .hb-nav'));
+  ok(list.top >= main.bottom - 1, `regression_: 좁은 한 칸에서 목록이 열려 있어도 카드(그림·계산)가 목록 위 ${JSON.stringify([main, list])}`);
   await evaluate(`document.getElementById('regions').style.width = ''; 0`);
   await setWidth(360);
   await sleep(300);
@@ -2878,7 +2889,7 @@ function figFit() {
   return {
     shown: fig.checkVisibility(), open: fig.open, svgW: Math.round(s.width), svgH: Math.round(s.height), labels: labels.length, labelPx: +(13 * s.width / 480).toFixed(1),
     scroll: body.scrollWidth - body.clientWidth, doc: document.documentElement.scrollWidth - innerWidth,
-    overlapForm: overlap(f, fo), overlapRes: overlap(f, re), belowForm: f.top >= fo.bottom - 1, sameColumn: Math.abs(f.left - fo.left) < 2, resRight: re.left >= f.right - 1, resBelow: re.top >= f.bottom - 1,
+    overlapForm: overlap(f, fo), overlapRes: overlap(f, re), aboveForm: f.bottom <= fo.top + 1, sameColumn: Math.abs(f.left - fo.left) < 2, resRight: re.left >= f.right - 1, resBelow: re.top >= f.bottom - 1,
     svgIn: s.left >= b.left - 1 && s.right <= b.right + 1, capIn: r(cap).left >= b.left - 1 && r(cap).right <= b.right + 1,
     labelsIn: labels.every((l) => l.left >= b.left - 1 && l.right <= b.right + 1), labelOverlap,
     labelFill: getComputedStyle(svg.querySelector('.hb-label')).fill, bodyFill: getComputedStyle(svg.querySelector('.mf-fill')).fill, lineStroke: getComputedStyle(svg.querySelector('.mf-line')).stroke,
@@ -2890,7 +2901,7 @@ function realCalcDocOf(name) {
   const res = { text: rep.headline || '', selector: { validity: 'complete', verdict: rep.verdict || 'pass', complete: true, verdict_label: rep.verdict_label || '적합', verdict_color: rep.verdict_color || 'ok', report: rep } };
   return { id: 'd1', path: null, title: '', regions: [sview('s1', [{ pin: 'load', text: '2000 N' }], name), mview('m1', 'a', 'a')], results: { s1: res }, warnings: [], sceneTool: { ...TOOL, id: name, inputs: [{ key: 'load', kind: 'number', label: '축방향 하중', unit: 'N', value: 1000 }] }, scenes: {} };
 }
-CASES.push(['52l 계산 도구 구조 그림: 넓으면 입력 아래(왼쪽 칸)·좁으면 입력 아래 결과 위, 접으면 가려지고, 겹침·넘침·잘림·가로 굴림 0, 색 클래스가 먹고 판에 따라 바뀐다', () => withBrowser(async () => {
+CASES.push(['52l 계산 도구 구조 그림: 입력 위(왼쪽 칸)·넓으면 결과는 오른쪽·좁으면 그림 아래 결과 위, 접으면 가려지고, 겹침·넘침·잘림·가로 굴림 0, 색 클래스가 먹고 판에 따라 바뀐다', () => withBrowser(async () => {
   await until('그림 칸', `!!document.querySelector('#regions .sel-fig svg') && document.querySelector('#regions .sel-fig').checkVisibility()`);
   ok((await calls()).filter((c) => c.cmd === 'selector_figure').length === 1, '도구마다 한 번 부른다');
   const fills = {};
@@ -2904,9 +2915,9 @@ CASES.push(['52l 계산 도구 구조 그림: 넓으면 입력 아래(왼쪽 칸
       console.log('FIG', where);
       ok(m.shown && m.open && m.svgW > 100 && m.svgH > 60 && m.labels >= 7, `그림이 보인다 ${where}`);
       ok(m.scroll <= 1 && m.doc <= 0 && m.svgIn && m.capIn && m.labelsIn, `넘침·가로 굴림·잘림 0 ${where}`);
-      ok(!m.overlapForm && !m.overlapRes && m.belowForm && m.sameColumn, `입력 칸 아래 같은 칸 ${where}`);
+      ok(!m.overlapForm && !m.overlapRes && m.aboveForm && m.sameColumn, `regression_: 그림이 입력 칸 위(같은 칸) ${where}`);
       ok(m.labelOverlap === 0, `글끼리 겹침 0 ${where}`);
-      ok(width === 800 ? m.resRight : m.resBelow, `${width === 800 ? '넓으면 결과는 오른쪽 칸' : '좁으면 입력 아래·결과 위'} ${where}`);
+      ok(width === 800 ? m.resRight : m.resBelow, `${width === 800 ? '넓으면 결과는 오른쪽 칸' : '좁으면 그림 아래·결과 위'} ${where}`);
       ok(m.labelFill !== 'rgb(0, 0, 0)' && m.labelFill !== 'none' && m.bodyFill !== 'none' && m.bodyFill !== 'rgb(0, 0, 0)' && m.lineStroke !== 'none', `색 클래스가 먹는다 ${where}`);
       fills[`${theme}${width}${rw}`] = [m.labelFill, m.bodyFill];
     }
@@ -3715,7 +3726,6 @@ CASES.push(['T2 밝게(R0662) 판·대화 상자: 찾기 막대·메모 대화�
 CASES.push(['T3 밝게(R0662) 셀렉터 도식: 등각 선 묶음 카드·기구 입체 카드·메커니즘북 격자', async () => {
   await withBrowser(async () => {
     await until('도식 단추', `!!document.querySelector('${toggle}') && !document.querySelector('${toggle}').hidden`);
-    await toggle3d();
     await until('live', sceneReady, 20000);
     await sleep(500);
     // 밝게에서 대표색(lit) 부품의 몸통(슬라이더)은 같은 도식의 받침 몸통과 밝기가 갈려야 한다(WCAG 상대 휘도 비 ≥ 1.3) — 화면 색만 본다(내보내기는 T6 이 같은지 본다)
@@ -3798,7 +3808,6 @@ const invariantPng = async (label) => {
 CASES.push(['T6 내보내기는 테마와 무관(R0662·R0660 W1): 등각 도식·기구 카드의 PDF 정지 그림이 어둡게·밝게·분홍 대표색에서 같다', async () => {
   await withBrowser(async () => {
     await until('도식 단추', `!!document.querySelector('${toggle}') && !document.querySelector('${toggle}').hidden`);
-    await toggle3d();
     await until('live', sceneReady, 20000);
     await sleep(400);
     await invariantPng('등각 도식');

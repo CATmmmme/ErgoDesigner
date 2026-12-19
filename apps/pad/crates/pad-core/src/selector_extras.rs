@@ -1,6 +1,6 @@
-//! 선정기 영역의 호환 형번 절(`compat`)·일부 조건 후보 목록(`cand_list`)을 엔진에 따로 물어 보고서에 끼우는 길(R0741 결함 찾기 7·8, 2회차 2·3).
-//! 재계산은 이 둘을 만들지 않는다(응답 120~300 KB). 화면은 펼칠 때만 부르고, **인쇄·내보내기**는 전부 싣는다 — 앱(`pad_app`)과 명령줄(`pad_cli`)이 같은 글을 만들도록 여기 한 벌만 둔다.
-//! 엔진을 부르는 일은 길다(wasmi 50~90 ms·영역마다 둘) — 앱은 문서 잠금 밖에서 [`collect`] 를 돌린다. 이 모듈은 잠금·문서를 모른다.
+//! 선정기 영역의 일부 조건 후보 목록(`cand_list`)을 엔진에 따로 물어 보고서에 끼우는 길.
+//! 재계산은 이것을 만들지 않는다. 화면은 펼칠 때만 부르고, **인쇄·내보내기**는 싣는다 — 앱(`pad_app`)과 명령줄(`pad_cli`)이 같은 글을 만들도록 여기 한 벌만 둔다.
+//! 엔진을 부르는 일은 길다(wasmi 50~90 ms) — 앱은 문서 잠금 밖에서 [`collect`] 를 돌린다. 이 모듈은 잠금·문서를 모른다.
 use crate::SelectorEngine;
 use serde_json::{Value as Json, json};
 use std::{
@@ -30,25 +30,6 @@ pub fn partial_reply(input: &str, reply: &Json, rows: &[Json]) -> Json {
     json!({ "input": serde_json::from_str::<Json>(input).unwrap_or(Json::Null), "partial": reply["partial"], "rows": rows })
 }
 
-/// 호환 절 입력: 영역이 엔진에 보낸 입력 그대로에 `compat: true` 만 더한다(재계산 길에는 얹지 않는다 — 결함 찾기 7).
-pub fn compat_input(input: &str) -> Result<Arc<str>, String> {
-    let mut map: serde_json::Map<String, Json> = serde_json::from_str(input).map_err(|_| "호환 입력이 JSON 객체가 아닙니다".to_owned())?;
-    map.insert("compat".into(), Json::Bool(true));
-    Ok(Json::Object(map).to_string().into())
-}
-
-/// 호환 절 응답: 엔진 `calc` 응답의 `compat` 절만 `{input, compat}` 로 낸다. 엔진이 거절했거나 절이 없으면 사람이 읽을 오류.
-pub fn compat_reply(input: &str, text: &str) -> Result<Json, String> {
-    let reply: Json = serde_json::from_str(text).map_err(|_| "선정기 엔진 응답이 JSON 이 아닙니다".to_owned())?;
-    if reply["ok"] != true {
-        return Err(reply["error"]["message"].as_str().unwrap_or("호환 계산이 실패했습니다").to_owned());
-    }
-    if !reply["compat"].is_object() {
-        return Err("이 엔진은 호환 형번 절을 만들지 않았습니다".into());
-    }
-    Ok(json!({ "input": serde_json::from_str::<Json>(input).unwrap_or(Json::Null), "compat": reply["compat"] }))
-}
-
 /// 후보 목록 응답을 엔진 글에서 읽는다 — 판정이 하나라도 난 줄이 있을 때만 `Some`(전부 '판정 못 함' 이면 문서에 쓸 내용이 없다).
 fn cand_list(input: &str, text: &str) -> Result<Option<Json>, String> {
     let reply: Json = serde_json::from_str(text).map_err(|_| "선정기 엔진 응답이 JSON 이 아닙니다".to_owned())?;
@@ -60,34 +41,22 @@ fn cand_list(input: &str, text: &str) -> Result<Option<Json>, String> {
     Ok(list["rows"].as_array().is_some_and(|r| r.iter().any(|r| r["verdict"] != "unjudged")).then(|| json!({ "partial": list["partial"], "rows": list["rows"] })))
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Kind {
-    Compat,
-    Partial,
-}
-
-/// 묻는 일 하나(쌍 × 종류)의 결과 조각: `compat` · `compat_error` · `cand_list` · `cand_list_error` 중 해당하는 키 하나(후보 목록이 전부 '판정 못 함' 이면 빈 객체).
-fn ask_one(engine: &dyn SelectorEngine, kind: Kind, (tool, input): &Ask) -> Json {
-    match kind {
-        Kind::Compat => match compat_input(input).and_then(|wire| engine.calc(tool, &wire)).and_then(|text| compat_reply(input, &text)) {
-            Ok(reply) => json!({ "compat": reply["compat"] }),
-            Err(why) => json!({ "compat_error": why }),
-        },
-        Kind::Partial => match partial_input(input).and_then(|wire| engine.candidates(tool, &wire)).and_then(|text| cand_list(input, &text)) {
-            Ok(Some(list)) => json!({ "cand_list": list }),
-            Ok(None) => json!({}),
-            Err(why) => json!({ "cand_list_error": why }),
-        },
+/// 묻는 일 하나(쌍)의 결과 조각: `cand_list` · `cand_list_error` 중 해당하는 키 하나(후보 목록이 전부 '판정 못 함' 이면 빈 객체).
+fn ask_one(engine: &dyn SelectorEngine, (tool, input): &Ask) -> Json {
+    match partial_input(input).and_then(|wire| engine.candidates(tool, &wire)).and_then(|text| cand_list(input, &text)) {
+        Ok(Some(list)) => json!({ "cand_list": list }),
+        Ok(None) => json!({}),
+        Err(why) => json!({ "cand_list_error": why }),
     }
 }
 
-/// 이 도구는 호환 절·후보 목록을 지원하는가 — `(compat, partial)`. 엔진 도구 목록의 `partial` 선언과 `has_compat`.
-pub fn wants(engine: &dyn SelectorEngine, tool: &str) -> (bool, bool) {
-    (engine.has_compat(tool), engine.tool_list().iter().any(|t| t["id"] == tool && t["partial"] == true))
+/// 이 도구는 후보 목록을 지원하는가 — 엔진 도구 목록의 `partial` 선언.
+pub fn wants(engine: &dyn SelectorEngine, tool: &str) -> bool {
+    engine.tool_list().iter().any(|t| t["id"] == tool && t["partial"] == true)
 }
 
 /// 같은 쌍은 한 번만 묻고 영역들을 한꺼번에(동시 `PARALLEL` 개까지) 돌린다 — 영역이 여럿이어도 엔진 호출이 겹쳐 돈다(엔진이 안에서 줄 세우면 그만큼 순서대로).
-/// 반환은 쌍 → 조각(위 [`ask_one`] 두 개를 합친 객체). 도구가 지원하지 않는 종류는 묻지 않는다.
+/// 반환은 쌍 → 조각(위 [`ask_one`] 의 객체). 도구가 지원하지 않으면 묻지 않는다.
 pub fn collect(engine: &dyn SelectorEngine, asks: &[Ask]) -> HashMap<Ask, Json> {
     const PARALLEL: usize = 4;
     let mut unique: Vec<&Ask> = Vec::new();
@@ -97,20 +66,17 @@ pub fn collect(engine: &dyn SelectorEngine, asks: &[Ask]) -> HashMap<Ask, Json> 
         }
     }
     let list = engine.tool_list();
-    let mut units: Vec<(usize, Kind)> = Vec::new();
+    let mut units: Vec<usize> = Vec::new();
     for (i, (tool, _)) in unique.iter().enumerate() {
-        if engine.has_compat(tool) {
-            units.push((i, Kind::Compat));
-        }
         if list.iter().any(|t| t["id"] == tool.as_str() && t["partial"] == true) {
-            units.push((i, Kind::Partial));
+            units.push(i);
         }
     }
     let next = AtomicUsize::new(0);
     let done: Mutex<Vec<(usize, Json)>> = Mutex::new(Vec::new());
     let work = || {
-        while let Some(&(i, kind)) = units.get(next.fetch_add(1, Ordering::SeqCst)) {
-            let piece = ask_one(engine, kind, unique[i]);
+        while let Some(&i) = units.get(next.fetch_add(1, Ordering::SeqCst)) {
+            let piece = ask_one(engine, unique[i]);
             if let Ok(mut done) = done.lock() {
                 done.push((i, piece));
             }

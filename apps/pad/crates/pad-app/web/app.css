@@ -206,6 +206,7 @@ math-field.bad { border: 0; border-bottom: 2px solid var(--error); }
 .sel-wrap.is-card .sel-form { grid-template-columns: repeat(auto-fill, minmax(min(18em, 100%), 1fr)); gap: 4px 12px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
 @container (min-width: 560px) {
   .sel-wrap:not(.is-card):not(.is-wb) .sel-main { grid-template-columns: minmax(16em, 24em) minmax(0, 1fr); align-items: start; }
+  .sel-wrap:not(.is-card):not(.is-wb) .sel-main > .sel-3d { grid-column: 1 / -1; }
 }
 /* 구매품북 계산 칸(R0737 1b): 카드 위 '하중·상황' 묶음 — 조건 칸과 같은 칸 모양·색(기존 토큰만). */
 .sel-calc { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(18em, 100%), 1fr)); gap: 4px 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }
@@ -378,13 +379,16 @@ select.sel-in { font-family: inherit; width: 100%; text-overflow: ellipsis; }
 
 /* 편람 카드 두 칸(R-sel-layout): 왼쪽 목록(묶음별 details) 오른쪽 카드. 좁으면 목록이 위, 목록은 화면 절반까지만 굴러간다. 목록은 늘 접힌 채 '다른 카드 고르기' 단추로 연다(방금 넣은 영역·찾는 글이 있을 때만 펼침). 펼치면 넓은 폭(영역 640px 이상)에서는 목록|카드 두 칸 — 목록 칸이 카드 높이에 맞춰 늘어나되 56em 까지만, 넘치면 목록 칸만 굴러간다 — 좁으면 목록이 카드 위에 쌓인다. */
 .hb-two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px 16px; }
-.hb-main { min-width: 0; }
+.hb-main { min-width: 0; order: 1; }
+/* 좁은 한 칸에서는 카드가 위, 긴 카드 목록은 카드 아래(단추 → 카드 → 목록) [사용자 2026-12-18]. 단추와 목록을 한 칸 격자의 자식으로 내어 순서(order)로 가른다. */
+.hb-two > .hb-nav-col { display: contents; }
+.hb-two > .hb-nav-col > .hb-nav { order: 2; }
 .hb-nav { border: 1px solid var(--line); border-radius: 4px; overflow-y: auto; overflow-x: hidden; max-height: 50vh; }
 .hb-nav-note, .hb-nav-empty { margin: 0; padding: 6px 8px; color: var(--text-muted); }
-.hb-grp-sum, .sel-more-sum, .sel-compat-sum, .sel-compat-calc-sum, .sel-fig-sum, .hb-more-box-sum, .hb-refs-sum { display: flex; align-items: center; gap: 6px; cursor: pointer; list-style: none; min-block-size: var(--section-tap); }
-.hb-grp-sum::-webkit-details-marker, .sel-more-sum::-webkit-details-marker, .sel-compat-sum::-webkit-details-marker, .sel-compat-calc-sum::-webkit-details-marker, .sel-fig-sum::-webkit-details-marker, .hb-more-box-sum::-webkit-details-marker, .hb-refs-sum::-webkit-details-marker { display: none; }
-.hb-grp-sum::before, .sel-more-sum::before, .sel-compat-sum::before, .sel-compat-calc-sum::before, .sel-fig-sum::before, .hb-more-box-sum::before, .hb-refs-sum::before { content: "▸"; color: var(--text-muted); }
-.hb-grp[open] > .hb-grp-sum::before, .sel-more[open] > .sel-more-sum::before, .sel-compat-more[open] > .sel-compat-sum::before, .sel-compat-calc[open] > .sel-compat-calc-sum::before, .sel-fig[open] > .sel-fig-sum::before, .hb-more-box[open] > .hb-more-box-sum::before, .hb-refs[open] > .hb-refs-sum::before { content: "▾"; }
+.hb-grp-sum, .sel-more-sum, .sel-fig-sum, .hb-more-box-sum, .hb-refs-sum { display: flex; align-items: center; gap: 6px; cursor: pointer; list-style: none; min-block-size: var(--section-tap); }
+.hb-grp-sum::-webkit-details-marker, .sel-more-sum::-webkit-details-marker, .sel-fig-sum::-webkit-details-marker, .hb-more-box-sum::-webkit-details-marker, .hb-refs-sum::-webkit-details-marker { display: none; }
+.hb-grp-sum::before, .sel-more-sum::before, .sel-fig-sum::before, .hb-more-box-sum::before, .hb-refs-sum::before { content: "▸"; color: var(--text-muted); }
+.hb-grp[open] > .hb-grp-sum::before, .sel-more[open] > .sel-more-sum::before, .sel-fig[open] > .sel-fig-sum::before, .hb-more-box[open] > .hb-more-box-sum::before, .hb-refs[open] > .hb-refs-sum::before { content: "▾"; }
 .hb-grp-sum { padding: 4px 8px; font-weight: 600; border-bottom: 1px solid var(--line); }
 .hb-grp-name { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .hb-grp-n { color: var(--text-muted); font-weight: 400; }
@@ -395,6 +399,7 @@ select.sel-in { font-family: inherit; width: 100%; text-overflow: ellipsis; }
 .hb-pick-sum2 { overflow-wrap: anywhere; color: var(--text-muted); font-size: 0.9em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
 @container (min-width: 640px) {
   .hb-two.open { grid-template-columns: minmax(11em, 16em) minmax(0, 1fr); }
+  .hb-two.open > .hb-main { order: 0; }
   .hb-two.open > .hb-nav-col { display: flex; flex-direction: column; min-height: 18em; max-height: 56em; }
   .hb-two.open > .hb-nav-col > .hb-nav { flex: 1 1 auto; min-height: 0; max-height: none; }
 }
@@ -413,7 +418,7 @@ select.sel-in { font-family: inherit; width: 100%; text-overflow: ellipsis; }
 .sel-kpi-bar > i { display: block; height: 100%; background: var(--ok); }
 .sel-kpi-bar > i.over { background: var(--error); }
 .sel-more { border-top: 1px solid var(--line); }
-.sel-more-sum, .sel-compat-sum, .sel-compat-calc-sum, .sel-fig-sum, .hb-more-box-sum, .hb-refs-sum { color: var(--text-muted); }
+.sel-more-sum, .sel-fig-sum, .hb-more-box-sum, .hb-refs-sum { color: var(--text-muted); }
 /* 계산 도구 구조 그림(R-toolfigs): 입력 칸 아래 접힘 칸. 그림은 칸 폭에 맞춰 줄어들고(가로로 굴리지 않는다) 색은 `.mf` 토큰(mechanism_figure.css)이 건다. 인쇄에는 안 들어간다(drawResult 밖). */
 .sel-side { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; }
 .sel-fig { border-top: 1px solid var(--line); }
@@ -441,27 +446,6 @@ select.sel-in { font-family: inherit; width: 100%; text-overflow: ellipsis; }
 .sel-ref-fold .ref { display: block; width: fit-content; max-width: 100%; margin: 1px 0; }
 .sel-ref-sum { width: fit-content; max-width: 100%; color: var(--text-muted); cursor: pointer; font-size: 0.85em; }
 .sel-more-body .sel-notes { margin-top: 8px; }
-/* 호환 형번 절(R0741): 접힌 한 줄 요약 + 형번마다 한 묶음. 해석[AI 제안] 글은 접힌 줄 밖에 늘 보인다(.sel-compat-ai) — 색은 글자 토큰(--text)이라 어둡게·밝게 모두 같은 토큰을 따른다. */
-.sel-compat { border-top: 1px solid var(--line); margin-top: 4px; }
-.sel-compat-none { margin: 4px 0; color: var(--text-muted); overflow-wrap: anywhere; }
-.sel-compat-body { padding: 0 0 4px; }
-.sel-compat-basis { margin: 2px 0 6px; color: var(--text-muted); font-size: 0.9em; overflow-wrap: anywhere; }
-.sel-compat-item { border-top: 1px solid var(--line); padding: 6px 0; min-width: 0; }
-.sel-compat-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-.sel-compat-model { overflow-wrap: anywhere; }
-.sel-compat-alias { color: var(--text-muted); font-size: 0.9em; overflow-wrap: anywhere; }
-.sel-compat-dims, .sel-compat-headline, .sel-compat-err { margin: 2px 0; overflow-wrap: anywhere; }
-.sel-compat-err { color: var(--warn-ink); }
-.sel-compat-others { margin: 2px 0; padding: 0; list-style: none; color: var(--text-muted); font-size: 0.9em; }
-.sel-compat-others li { overflow-wrap: anywhere; }
-.sel-compat-mark { color: var(--text); }
-.sel-compat-others .o-diff .sel-compat-mark { color: var(--warn-ink); }
-.sel-compat-calc { margin-top: 2px; }
-.sel-compat-item-notes, .sel-compat-calc-notes { margin: 2px 0 0; padding-left: 1.2em; font-size: 0.9em; }
-.sel-compat-item-notes .n-caution { color: var(--warn-ink); }
-.sel-compat-calc-sum { color: var(--text-muted); font-size: 0.9em; }
-.sel-compat-ai { color: var(--text); margin-top: 2px; }
-.sel-compat-ai .n-ai { overflow-wrap: anywhere; }
 /* 후보 목록(R0741): 단추는 후보 그래프 단추 옆(셋째 칸), 줄은 판정 칩·여유·모자란 조건. 후보가 수백 개여도 그릇 안에서 넘긴다. */
 .sel-part-toggle { order: 3; }
 .sel-part-panel { grid-row: 4; }

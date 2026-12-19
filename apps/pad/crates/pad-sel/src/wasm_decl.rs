@@ -9,6 +9,7 @@
 //! - `calls` 팩이 맡는 요청 이름(`<도구>`·`<도구>:candidates`) — 길은 이 이름 단위로 정해진다.
 //! - `catalog_dir`·`catalogs` 카탈로그를 이름으로 올리는 팩(NSK 꼴): `app/<catalog_dir>/<이름>.json` 을 이름(확장자 없이) 순서대로 `pack_load_catalog` 에 넘긴다. `files` 에 그 파일들이 있어야 한다.
 //! - `data_globs` 팩이 읽는 자료 파일(`app/` 기준 상대 경로, 마지막 조각만 `*.확장자` 가능). 팩 소개(`pack_info`)의 `data_globs` 와 같아야 한다.
+//! - `tool_limits` 요청 이름 하나만 연료 한도를 따로 올리거나 내릴 때(`{"link_synth": {"max_fuel": 300000000000}}`) — 그 요청에만 팩 한도 대신 이 값이 쓰이고 다른 요청은 팩 한도 그대로다. 상한 [`MAX_TOOL_FUEL`], 키는 `calls` 안의 이름만.
 //! - `limits` 기본 한도(연료·메모리·호출 깊이·값 스택)를 이 팩만 넓힐 때. 서명한 글이라도 상한을 둔다. `call_stack_kib` 는 호출을 돌릴 호스트 스레드의 스택(큰 재귀를 도는 팩).
 use serde_json::Value;
 
@@ -21,6 +22,8 @@ pub const PACK_ABI: u32 = 1;
 /// 팩별 한도 덧칸의 상한. 연료 2×10^11(wasmi 기본 2×10^10 의 10배) · 메모리 256 MiB · 호출 깊이 20,000 · 값 스택 1 MiB —
 /// wasmtime 은 값 스택 설정이 호스트 스레드 스택(여기서는 2 MiB 대) 안이어야 하고 4 MiB 를 거부한다(셀렉터 설계도 M7 ④).
 pub const MAX_FUEL: u64 = 200_000_000_000;
+/// 요청 하나의 연료 한도 덧칸(`tool_limits`)의 상한 5×10^11 — 팩 전체 상한([`MAX_FUEL`])의 2.5배. 오래 도는 도구 하나(링크 설계)가 쓰는 값이고, 호출 하나의 벽시계 상한(30초)이 마지막 상한으로 남는다.
+pub const MAX_TOOL_FUEL: u64 = 500_000_000_000;
 pub const MAX_MEMORY_MIB: u64 = 256;
 pub const MAX_CALL_DEPTH: u64 = 20_000;
 pub const MAX_STACK_KIB: u64 = 1024;
@@ -108,7 +111,33 @@ pub struct WasmSection {
     pub catalogs: Vec<String>,
     pub data_globs: Vec<String>,
     pub limits: WasmLimits,
+    /// 요청 이름 → 그 요청만의 연료 한도(`tool_limits`). 없는 요청은 팩 한도.
+    pub tool_fuel: std::collections::BTreeMap<String, u64>,
     pub call_stack_kib: Option<u64>,
+}
+
+/// `tool_limits` 읽기: `{요청 이름: {"max_fuel": N}}`. 요청 이름은 `calls` 안에 있어야 하고 `max_fuel` 만 받는다(1~[`MAX_TOOL_FUEL`]).
+pub fn tool_limits(v: &Value, calls: &[String]) -> Result<std::collections::BTreeMap<String, u64>, String> {
+    let obj = match v {
+        Value::Null => return Ok(Default::default()),
+        Value::Object(o) => o,
+        _ => return Err("tool_limits 가 객체가 아님".into()),
+    };
+    let mut out = std::collections::BTreeMap::new();
+    for (name, row) in obj {
+        if !calls.contains(name) {
+            return Err(format!("tool_limits '{name}' 은 wasm.calls 에 없는 요청"));
+        }
+        let row_obj = row.as_object().ok_or_else(|| format!("tool_limits.{name} 가 객체가 아님"))?;
+        if let Some(k) = row_obj.keys().find(|k| k.as_str() != "max_fuel") {
+            return Err(format!("tool_limits.{name} 에 모르는 키 '{k}'"));
+        }
+        match row["max_fuel"].as_u64() {
+            Some(x) if (1..=MAX_TOOL_FUEL).contains(&x) => out.insert(name.clone(), x),
+            _ => return Err(format!("tool_limits.{name}.max_fuel 은 1~{MAX_TOOL_FUEL} 의 정수여야 합니다")),
+        };
+    }
+    Ok(out)
 }
 
 /// `calls`·`data_globs` 같은 문자열 목록 읽기(개발 설정도 쓴다).
@@ -164,7 +193,7 @@ impl WasmSection {
     /// `tools` 는 pack.json 의 도구 id — `calls` 의 이름이 모두 그 도구의 것이어야 한다(다른 팩·엔진 도구를 가로채지 못하게).
     pub fn parse(v: &Value, tools: &[String]) -> Result<Self, String> {
         let obj = v.as_object().ok_or("wasm 절이 객체가 아님")?;
-        if let Some(k) = obj.keys().find(|k| !["abi", "sha256", "calls", "catalog_dir", "catalogs", "data_globs", "limits", "call_stack_kib"].contains(&k.as_str())) {
+        if let Some(k) = obj.keys().find(|k| !["abi", "sha256", "calls", "catalog_dir", "catalogs", "data_globs", "limits", "tool_limits", "call_stack_kib"].contains(&k.as_str())) {
             return Err(format!("wasm 에 모르는 키 '{k}'"));
         }
         if v["abi"].as_u64() != Some(u64::from(PACK_ABI)) {
@@ -192,7 +221,8 @@ impl WasmSection {
         };
         let (limits, call_stack_kib) = (WasmLimits::parse(&v["limits"])?, call_stack_kib(&v["call_stack_kib"])?);
         check_call_stack(call_stack_kib, limits.max_stack_kib)?;
-        Ok(Self { abi: PACK_ABI, sha256, calls, catalog_dir, catalogs, data_globs: data_globs(&v["data_globs"])?, limits, call_stack_kib })
+        let tool_fuel = tool_limits(&v["tool_limits"], &calls)?;
+        Ok(Self { abi: PACK_ABI, sha256, calls, catalog_dir, catalogs, data_globs: data_globs(&v["data_globs"])?, limits, tool_fuel, call_stack_kib })
     }
 }
 
@@ -218,6 +248,32 @@ mod tests {
         assert_eq!(WasmLimits::parse(&Value::Null), Ok(WasmLimits::default()));
         for bad in [json!({"max_fuel": 0}), json!({"max_fuel": MAX_FUEL + 1}), json!({"max_stack_kib": 4096}), json!({"max_memory_mib": 257}), json!({"max_fuel": "1"}), json!({"max_fuels": 1}), json!([1])] {
             assert!(WasmLimits::parse(&bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn tool_limits_name_a_call_of_the_pack_and_are_capped() {
+        let tools = vec!["t".to_owned()];
+        let section = |extra: Value| {
+            let mut v = json!({"abi": 1, "sha256": "a".repeat(64), "calls": ["t", "t:candidates"]});
+            if let Some(o) = v.as_object_mut() {
+                o.extend(extra.as_object().cloned().unwrap_or_default());
+            }
+            WasmSection::parse(&v, &tools)
+        };
+        let ok = section(json!({"tool_limits": {"t": {"max_fuel": 300_000_000_000u64}}}));
+        assert_eq!(ok.map(|s| s.tool_fuel.get("t").copied()), Ok(Some(300_000_000_000)));
+        assert!(section(json!({})).is_ok_and(|s| s.tool_fuel.is_empty()), "없으면 팩 한도");
+        for bad in [
+            json!({"tool_limits": {"other": {"max_fuel": 5}}}),
+            json!({"tool_limits": {"t": {"max_fuel": 0}}}),
+            json!({"tool_limits": {"t": {"max_fuel": MAX_TOOL_FUEL + 1}}}),
+            json!({"tool_limits": {"t": {"max_memory_mib": 5}}}),
+            json!({"tool_limits": {"t": {"max_fuel": "9"}}}),
+            json!({"tool_limits": {"t": 5}}),
+            json!({"tool_limits": [1]}),
+        ] {
+            assert!(section(bad.clone()).is_err(), "{bad}");
         }
     }
 

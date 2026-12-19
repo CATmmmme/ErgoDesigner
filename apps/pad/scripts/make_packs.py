@@ -1,16 +1,15 @@
-"""묶음(scripts/bundle_selector.py 의 출력)의 팩 폴더마다 서명한 `<이름>-<판>.odpack` 을 만든다(설계서 docs/reviews/2026-11-09_pack_design.md 2.1·2.3·5절, M8-S6).
+"""묶음(scripts/bundle_selector.py 의 출력)의 팩 폴더마다 `<이름>-<판>.odpack` 을 만든다(설계서 docs/reviews/2026-11-09_pack_design.md 2.1·2.3·5절, M8-S6).
 
-    py -3 scripts/make_packs.py --bundle <묶음 출력> --out <새 폴더> --key <비밀 키 파일> [--tauri-cli "<명령>"]
+    py -3 scripts/make_packs.py --bundle <묶음 출력> --out <새 폴더>
     (`--engine-out` 은 옛 이름 — 같은 뜻으로 받는다)
 
-- 서명 전에 팩이 지금 패드 규약과 맞는지 본다: `requires.pack_api` 가 scripts/pack_api.json 과 같고, `wasm.sha256` 이 `app/pack.wasm` 행과 같다.
-
-- 서명은 tauri-cli 의 `signer sign`(암호는 환경변수 TAURI_SIGNING_PRIVATE_KEY_PASSWORD). `.sig` 는 minisign 글을 base64 로 감싼 것이라 껍질을 벗겨 pack.json.minisig 로 넣는다.
-- pack.json 에는 서명한 공개 키(비밀 키 옆 `<키>.pub` 를 풀어 둘째 줄 base64 한 줄)를 `signer_key` 로 늘 넣고 서명한다 — 우리 키든 개인 키든 같다(pad-sel 계약).
-  개인 팩도 같은 스크립트에 `--key` 만 바꿔 쓴다(note-0366).
-- 묶음: tar.gz(순서·mtime·uid 고정, gzip mtime 0). 첫 두 항목 pack.json·pack.json.minisig, 그 뒤 pack.json 의 files 순서대로 일반 파일만(폴더·링크 항목 없음).
-  tauri 서명의 trusted comment 에 시각이 들어가므로 같은 입력도 서명을 새로 하면 바이트가 달라진다 — 서명 글만 같으면 묶음 바이트는 같다.
-- 출력·비밀 키가 이 저장소 안이면 거절한다.
+- **서명은 필요 없다** — 팩은 개인이 만들어 개인이 쓴다. 기본은 서명 없이 만든다(pack.json 하나와 files 의 파일들). 서명 키·tauri-cli 는 받지 않아도 된다.
+- 만들기 전에 팩이 지금 패드 규약과 맞는지 본다: `requires.pack_api` 가 scripts/pack_api.json 과 같고, `wasm.sha256` 이 `app/pack.wasm` 행과 같고, 폴더의 파일이 pack.json files 와 똑같다(여분·빠짐·크기·sha256).
+- 묶음: tar.gz(순서·mtime·uid 고정, gzip mtime 0). 첫 항목 pack.json, 그 뒤 pack.json 의 files 순서대로 일반 파일만(폴더·링크 항목 없음). 같은 입력이면 바이트도 같다.
+- 선택으로 서명하려면(시험 팩·개인 키 시험용) `--key <비밀 키 파일> [--tauri-cli "<명령>"]` 을 더한다: tauri-cli 의 `signer sign`(암호는 환경변수 TAURI_SIGNING_PRIVATE_KEY_PASSWORD)이 `.sig`
+  (minisign 글을 base64 로 감싼 것)를 만들고, 껍질을 벗겨 둘째 항목 pack.json.minisig 로 넣고, pack.json 에 서명한 공개 키(비밀 키 옆 `<키>.pub` 둘째 줄)를 `signer_key` 로 넣는다(pad-sel 계약).
+  서명 글의 trusted comment 에 시각이 들어가므로 같은 입력도 서명을 새로 하면 바이트가 달라진다.
+- 출력(과 키)이 이 저장소 안이면 거절한다.
 """
 from __future__ import annotations
 
@@ -81,9 +80,10 @@ def check_rows(pack_dir: Path, rows: list[dict]) -> None:
             fail(f"{pack_dir.name}: 파일이 pack.json 과 다르다 {r['path']}")
 
 
-def write_odpack(dest: Path, pack_dir: Path, pack_json: bytes, minisig: bytes, rows: list[dict]) -> None:
-    """pack.json, pack.json.minisig, 그 뒤 files 순서대로 일반 파일 항목만(mtime·uid·이름 고정). 긴 이름은 GNU 확장."""
-    members = [("pack.json", pack_json), ("pack.json.minisig", minisig), *((r["path"], (pack_dir / r["path"]).read_bytes()) for r in rows)]
+def write_odpack(dest: Path, pack_dir: Path, pack_json: bytes, minisig: bytes | None, rows: list[dict]) -> None:
+    """pack.json, (서명하면 pack.json.minisig), 그 뒤 files 순서대로 일반 파일 항목만(mtime·uid·이름 고정). 긴 이름은 GNU 확장."""
+    members = [("pack.json", pack_json), *([("pack.json.minisig", minisig)] if minisig is not None else []),
+               *((r["path"], (pack_dir / r["path"]).read_bytes()) for r in rows)]
     with dest.open("xb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", filename="", mtime=0, compresslevel=9) as gz, \
             tarfile.open(fileobj=gz, mode="w", format=tarfile.GNU_FORMAT) as tar:
         for path, data in members:
@@ -104,20 +104,23 @@ def check_contract(meta: dict, name: str) -> None:
         fail(f"{name}: pack.json 의 wasm.sha256 이 app/pack.wasm 행과 다르거나 행이 없다")
 
 
-def make_packs(bundle: Path, out: Path, key: Path, tauri_cli: list[str]) -> list[dict]:
-    """bundle/packs/<이름>/ 마다 서명해 out/<이름>-<판>.odpack 을 만든다. 돌려주는 값 = [{name, version, sha256, bytes, file}]."""
-    if inside_repo(out) or inside_repo(key):
+def make_packs(bundle: Path, out: Path, key: Path | None = None, tauri_cli: list[str] | None = None) -> list[dict]:
+    """bundle/packs/<이름>/ 마다 out/<이름>-<판>.odpack 을 만든다. `key` 가 없으면 서명 없이(기본), 있으면 서명해서. 돌려주는 값 = [{name, version, sha256, bytes, file}]."""
+    if inside_repo(out) or (key is not None and inside_repo(key)):
         fail("출력 폴더·비밀 키가 패드 저장소 안이다 — 산출물과 비밀 키는 저장소에 두지 않는다")
-    if not key.is_file():
+    if key is not None and not key.is_file():
         fail(f"비밀 키 파일이 없다: {key}")
+    if key is not None and not tauri_cli:
+        fail("서명하려면 tauri-cli 가 필요하다(PATH 의 cargo-tauri 나 --tauri-cli)")
     folders = sorted(p for p in (bundle / "packs").glob("*") if (p / "pack.json").is_file())
     if not folders:
         fail(f"{bundle / 'packs'} 에 팩이 없다 — scripts/bundle_selector.py 의 출력 폴더를 준다")
-    signer_key = public_key_line(key)
+    signer_key = public_key_line(key) if key is not None else None
     planned = []
     for folder in folders:
         meta = json.loads((folder / "pack.json").read_text(encoding="utf-8"))
-        meta["signer_key"] = signer_key
+        if signer_key is not None:
+            meta["signer_key"] = signer_key
         if meta["name"] != folder.name or not VERSION.match(meta["version"]):
             fail(f"{folder.name}: pack.json 의 name·version 이 올바르지 않다")
         dest = out / f"{meta['name']}-{meta['version']}.odpack"
@@ -130,11 +133,13 @@ def make_packs(bundle: Path, out: Path, key: Path, tauri_cli: list[str]) -> list
     result = []
     for folder, meta, dest in planned:
         pack_json = (json.dumps(meta, ensure_ascii=False, indent=1) + "\n").encode("utf-8")
-        work = out / f".sign-{meta['name']}"
-        minisig = sign(tauri_cli, key, pack_json, work)
-        for leftover in work.iterdir():   # 서명 중간 파일은 이 스크립트가 만든 것
-            leftover.unlink()
-        work.rmdir()
+        minisig = None
+        if key is not None:
+            work = out / f".sign-{meta['name']}"
+            minisig = sign(tauri_cli, key, pack_json, work)
+            for leftover in work.iterdir():   # 서명 중간 파일은 이 스크립트가 만든 것
+                leftover.unlink()
+            work.rmdir()
         write_odpack(dest, folder, pack_json, minisig, meta["files"])
         blob = dest.read_bytes()
         result.append({"name": meta["name"], "version": meta["version"], "sha256": hashlib.sha256(blob).hexdigest(), "bytes": len(blob), "file": str(dest)})
@@ -158,13 +163,13 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--bundle", "--engine-out", dest="bundle", required=True, type=Path, help="scripts/bundle_selector.py 의 출력 폴더(packs/ 가 든 곳)")
     ap.add_argument("--out", required=True, type=Path, help=".odpack 을 둘 폴더(이 저장소 밖)")
-    ap.add_argument("--key", required=True, type=Path, help="tauri signer 비밀 키 파일(옆에 <키>.pub 가 있어야 함)")
-    ap.add_argument("--tauri-cli", default=os.environ.get("PAD_TAURI_CLI", ""), help='tauri-cli 명령 한 줄(기본은 환경변수 PAD_TAURI_CLI, 없으면 PATH 의 cargo-tauri)')
+    ap.add_argument("--key", type=Path, help="(선택) 서명할 때만: tauri signer 비밀 키 파일(옆에 <키>.pub 가 있어야 함). 없으면 서명 없이 만든다")
+    ap.add_argument("--tauri-cli", default=os.environ.get("PAD_TAURI_CLI", ""), help='(--key 와 함께) tauri-cli 명령 한 줄(기본은 환경변수 PAD_TAURI_CLI, 없으면 PATH 의 cargo-tauri)')
     args = ap.parse_args(argv)
-    tauri_cli = parse_tauri_cli(args.tauri_cli)
-    if not tauri_cli:
+    tauri_cli = parse_tauri_cli(args.tauri_cli) if args.key else None
+    if args.key and not tauri_cli:
         fail("tauri-cli 가 없다(PATH 의 cargo-tauri 도 --tauri-cli 도 없음)")
-    result = make_packs(args.bundle.resolve(strict=True), args.out.resolve(), args.key.resolve(), tauri_cli)
+    result = make_packs(args.bundle.resolve(strict=True), args.out.resolve(), args.key.resolve() if args.key else None, tauri_cli)
     print(json.dumps(result, ensure_ascii=False, indent=1))
     return 0
 

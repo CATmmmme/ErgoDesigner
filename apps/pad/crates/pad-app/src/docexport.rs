@@ -38,7 +38,7 @@ impl Docs {
         let shown = Shown::of(&open.engine, &self.units);
         let result = |region: &str| shown.results.get(region).and_then(|e| shown.result(region, e)["text"].as_str().map(str::to_owned));
         let tools = if allowed { self.selector.as_ref().map(|e| e.tool_list()).unwrap_or_default() } else { Vec::new() };
-        // 호환 절·후보 목록은 재계산이 만들지 않으므로(R0741 결함 찾기 7·8) 내보낼 때 싣는다 — 잠금 밖에서 미리 구한 `extras` 를 끼울 뿐 엔진을 부르지 않는다(신뢰한 문서만 물었다).
+        // 후보 목록은 재계산이 만들지 않으므로 내보낼 때 싣는다 — 잠금 밖에서 미리 구한 `extras` 를 끼울 뿐 엔진을 부르지 않는다(신뢰한 문서만 물었다).
         let regions: std::collections::HashMap<String, String> = {
             let mut m = std::collections::HashMap::new();
             each_region(&open.engine.document().sections, &mut |_, r| {
@@ -96,12 +96,12 @@ impl Docs {
     }
 
     /// 문서를 `format`(docx·tex·md·html·odpadz·odboardz)으로 `path` 에 쓴다. odpadz 는 디스크에 저장된 문서 파일 + 가리키는 자산을 묶는다(저장 안 한 문서·저장 안 한 변경·바깥에서 바뀐 파일은 거절). 응답 `{path, format, bytes, skipped: [{region, kind}]}`(못 옮긴 영역).
-    /// 호환 절·후보 목록은 싣지 않는다(엔진을 부르지 않는다) — 싣는 내보내기는 `extras_plan`(잠금 안) → `ExtrasPlan::run`(**잠금 밖**) → [`Docs::export_doc_with`](잠금 안) 3단계로 한다(R0741 2회차 2).
+    /// 후보 목록은 싣지 않는다(엔진을 부르지 않는다) — 싣는 내보내기는 `extras_plan`(잠금 안) → `ExtrasPlan::run`(**잠금 밖**) → [`Docs::export_doc_with`](잠금 안) 3단계로 한다(R0741 2회차 2).
     pub fn export_doc(&mut self, id: &str, format: &str, path: impl Into<Resolved>) -> Result<Json, String> {
         self.export_doc_with(id, format, path, &Extras::default())
     }
 
-    /// [`Docs::export_doc`] 에 잠금 밖에서 미리 구한 호환 절·후보 목록(`extras`)을 끼운다. 엔진을 부르지 않는다.
+    /// [`Docs::export_doc`] 에 잠금 밖에서 미리 구한 후보 목록(`extras`)을 끼운다. 엔진을 부르지 않는다.
     pub fn export_doc_with(&mut self, id: &str, format: &str, path: impl Into<Resolved>, extras: &Extras) -> Result<Json, String> {
         let path = path.into();
         let to = if matches!(format, "odpadz" | "odboardz") { None } else { Some(convert(format).ok_or_else(|| format!("모르는 내보내기 형식입니다: {format}"))?) };

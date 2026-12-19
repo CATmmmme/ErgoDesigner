@@ -144,6 +144,11 @@
 .wb-ptable-box { box-sizing: border-box; flex: 1; min-height: 0; overflow: auto; padding: 12px 16px; }
 .wb-packtable td, .wb-packtable th { white-space: nowrap; } /* 칸이 좁아도 글자가 세로로 꺾이지 않고, 넘치면 .wb-scroll 이 옆으로 굴린다 */
 .wb-packtable .chip { white-space: nowrap; }
+.wb-packresult .wb-wrap { white-space: normal; min-width: 16em; } /* 못 넣은 까닭은 길 수 있어 줄을 바꾼다 */
+.wb-packresult details { margin-top: 4px; }
+.wb-packresult summary { cursor: pointer; }
+.wb-packresult details code { display: block; font-size: 11px; word-break: break-all; } /* 원인 글(영어일 수 있음)은 접어 두고, 펼치면 긴 글도 칸 안에서 꺾는다 */
+.wb-packtable input[type="checkbox"] { width: 16px; height: 16px; margin: 0; vertical-align: middle; }
 .wb-ptitle { margin: 0 0 8px; }
 
 /* 들어갈 자리 도식(fit_view.js): 단면 옆모습. 색은 토큰만, 끼임·미달은 경고 색 */
@@ -183,6 +188,10 @@
   .wb-work.cond-open .wb-cond, .wb-work.toc-open .wb-toc { display: block; }
   .wb-cond, .wb-cand, .wb-side, .wb-card, .wb-toc { overflow: visible; min-height: auto; }
   .wb-side { border: 0; border-block-start: 1px solid var(--border-strong); }
+  /* 계산 도구 작업대: 좁으면 구조 그림이 맨 위, 그 아래 입력·결과 [사용자 2026-12-18] */
+  .wb-toolwork { display: flex; flex-direction: column; }
+  .wb-toolwork > * { flex: none; }
+  .wb-toolwork > .wb-side { order: -1; border-block-start: 0; border-block-end: 1px solid var(--border-strong); }
   .wb-cond-btn, .wb-toc-btn { display: inline-block; }
   /* 후보 표가 좁은 폭에서는 칸 여백·칩·고르기 단추를 줄이고, 넘치면 .wb-scroll 이 옆으로 굴린다. 머리글·칩은 글자가 세로로 꺾이지 않게 한 줄로 둔다(R0737 polish). */
   .wb-table th, .wb-table td { padding: 4px 4px; }
@@ -263,3 +272,13 @@ body.wb-docked .app { padding-inline-end: var(--wb-dock-w); }
 .cg-seg-b + .cg-seg-b { border-inline-start: 1px solid var(--border-strong); }
 .cg-seg-b.on { background: var(--primary-bg); color: var(--primary-ink); }
 .cg-hello { margin-block-start: 8px; }
+
+/* 설계북 창 메커니즘 장의 3D 도식(사용자 2026-12-19): 기구는 왼쪽 목차에서 고르므로 카드의 기구 격자는 숨기고 큰 도식만 보인다. */
+.wb-fig3d { margin: 6px 0 10px; }
+.wb-fig3d .mg { display: none; }
+/* 부품 작업대: 도식은 세 칸 위 한 줄(좁은 폭은 위에서 아래로 쌓이는 맨 위). 높이는 줄여 후보 칸이 눌리지 않게 한다. */
+.wb-work > .wb-fig3d { grid-column: 1 / -1; min-width: 0; margin: 0; padding: 6px 12px; border-block-end: 1px solid var(--border-strong); }
+.wb-work:has(> .wb-fig3d) { grid-template-rows: auto minmax(0, 1fr); }
+.wb-work > .wb-fig3d .sel3d-panel { max-width: none; margin: 4px 0; }
+.wb-work > .wb-fig3d .sel3d-panel .mf-svg { max-height: 190px; }
+.wb-work > .wb-fig3d .sel3d-panel .mf-plate { max-width: 560px; margin-inline: auto; }

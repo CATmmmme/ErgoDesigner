@@ -46,6 +46,8 @@ pub struct PackSpec {
     pub data_globs: Vec<String>,
     /// 팩별 한도 덧칸(없는 칸은 실행기 기본).
     pub limits: WasmLimits,
+    /// 요청 이름 → 그 요청만의 연료 한도(pack.json `wasm.tool_limits`). 개발 설정은 없다.
+    pub tool_fuel: std::collections::BTreeMap<String, u64>,
     /// 호출을 돌릴 호스트 스레드의 스택(바이트). 없으면 값 스택 + 호스트 여유([`wasm_decl::HOST_STACK_MARGIN_KIB`])만큼의 스레드에서 돈다 — 부른 스레드에서는 돌지 않는다.
     pub call_stack: Option<usize>,
     /// 설치된 팩이 서명한 `wasm.sha256` — 읽은 wasm 이 이 값과 다르면 시작하지 않는다(설치 대조 뒤 파일이 바뀐 경우). 개발 설정은 없다.
@@ -57,7 +59,7 @@ pub struct PackSpec {
 impl PackSpec {
     /// 카탈로그 폴더 방식(NSK 꼴)의 명세. 자료 글로브·한도 덧칸·호출 스택은 비어 있다.
     pub fn new(name: &str, wasm: PathBuf, catalog_dir: PathBuf, catalogs: Vec<String>, tools: BTreeSet<String>) -> PackSpec {
-        PackSpec { name: name.to_owned(), wasm, catalog_dir, catalogs, tools, data_root: PathBuf::new(), data_globs: Vec::new(), limits: WasmLimits::default(), call_stack: None, expect_wasm_sha256: None, listed: None }
+        PackSpec { name: name.to_owned(), wasm, catalog_dir, catalogs, tools, data_root: PathBuf::new(), data_globs: Vec::new(), limits: WasmLimits::default(), tool_fuel: Default::default(), call_stack: None, expect_wasm_sha256: None, listed: None }
     }
 
     /// 이 팩에 적용할 한도: `base`(실행기 기본 또는 호출자가 정한 값)에 덧칸을 얹는다.
@@ -141,7 +143,7 @@ pub fn read_dev_config(dir: &Path) -> Result<Vec<PackSpec>, String> {
                     return Err(format!("도구 '{tool}' 가 겹침 — 팩 '{first}' 와 '{name}' 이 둘 다 맡음(한 도구는 한 팩만)"));
                 }
             }
-            Ok(PackSpec { name, wasm: at(wasm), catalog_dir: at(catalog_dir), catalogs, tools, data_root, data_globs, limits, call_stack, expect_wasm_sha256: None, listed: None })
+            Ok(PackSpec { name, wasm: at(wasm), catalog_dir: at(catalog_dir), catalogs, tools, data_root, data_globs, limits, tool_fuel: Default::default(), call_stack, expect_wasm_sha256: None, listed: None })
         })
         .collect()
 }
@@ -340,6 +342,7 @@ impl WasmPack {
         let mut pack = Self::assemble(&spec.name, &spec.tools, &spec.catalogs, Some(&spec.data_globs), &wasm, catalogs, identity, backend, limits, max_instances)?;
         pack.timings.read = read;
         pack.call_stack = spec.call_stack;
+        pack.pool.set_tool_fuel(spec.tool_fuel.clone());
         Ok(pack)
     }
 
@@ -394,6 +397,13 @@ impl WasmPack {
     pub fn read_info(wasm: &[u8], backend: Backend) -> Result<String, String> {
         let compiled = backend.compile(wasm, backend.limits()).map_err(|f| f.message())?;
         Pool::new(compiled, Vec::new(), 1, backend.limits().max_wall).seed(info_text).map_err(|f| f.message())
+    }
+
+    /// 요청 이름별 연료 한도를 정한다(`wasm.tool_limits`) — 그 요청에는 팩 한도 대신 이 값이 쓰인다. 시험·측정이 바이트에서 올린 팩에도 쓴다.
+    #[must_use]
+    pub fn with_tool_fuel(mut self, fuel: std::collections::BTreeMap<String, u64>) -> WasmPack {
+        self.pool.set_tool_fuel(fuel);
+        self
     }
 
     /// 호출 스레드의 스택 크기(바이트)를 정한다 — 값 스택이 큰 팩을 바이트에서 바로 올릴 때(명세 없이) 쓴다.

@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-pack-import-many"
+description = "Enables the pack_import_many command without any pre-configured scope."
+commands.allow = ["pack_import_many"]
+
+[[permission]]
+identifier = "deny-pack-import-many"
+description = "Denies the pack_import_many command without any pre-configured scope."
+commands.deny = ["pack_import_many"]

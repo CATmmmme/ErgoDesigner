@@ -48,7 +48,7 @@ FAKE_PACKS = {"packs": [
     {"name": "PARTS", "title": "부품", "crate": "pack-parts", "makers": ["THK", "NSK", "MISUMI"], "replaces": ["THK", "NSK", "MISUMI"], "limits": {"max_memory_mib": 128}},
     {"name": "BOOK", "title": "설계북", "crate": "pack-designbook", "makers": ["공용", "HANDBOOK"], "replaces": ["HANDBOOK"]},
     {"name": "MAKERX", "title": "MAKERX", "crate": "pack-makerx", "makers": ["MAKERX"], "private": True},
-    {"name": "CYL", "title": "실린더 설계", "crate": "pack-cyl", "makers": ["CYL"]},
+    {"name": "CYL", "title": "실린더 설계", "crate": "pack-cyl", "makers": ["CYL"], "tool_limits": {"t_cyl": {"max_fuel": 300_000_000_000}}},
 ]}
 #: 팩 → 도구(도구 이름 = t_<소문자 maker>, 공용은 t_book) · 도구 → maker.
 PACK_TOOLS = {"PARTS": ["t_thk", "t_nsk", "t_misumi"], "BOOK": ["t_book", "t_handbook"], "MAKERX": ["t_makerx"], "CYL": ["t_cyl"]}
@@ -102,6 +102,12 @@ def with_row(**change) -> dict:
     (with_row(limits={"max_memory": 1}), "limits 가 올바르지 않다"),
     (with_row(limits={"max_memory_mib": 0}), "limits 가 올바르지 않다"),
     (with_row(limits={"max_memory_mib": True}), "limits 가 올바르지 않다"),
+    (with_row(tool_limits=[]), "tool_limits 가 올바르지 않다"),
+    (with_row(tool_limits={"t_x": 5}), "tool_limits 가 올바르지 않다"),
+    (with_row(tool_limits={"t_x": {"max_fuel": 0}}), "tool_limits 가 올바르지 않다"),
+    (with_row(tool_limits={"t_x": {"max_fuel": True}}), "tool_limits 가 올바르지 않다"),
+    (with_row(tool_limits={"t_x": {"max_fuel": bs.MAX_TOOL_FUEL + 1}}), "tool_limits 가 올바르지 않다"),
+    (with_row(tool_limits={"t_x": {"max_fuel": 5, "max_memory_mib": 9}}), "tool_limits 가 올바르지 않다"),
 ])
 def test_read_packs_refuses_a_broken_or_overlapping_layout(tmp_path, data, why):
     write_packs(tmp_path, data)
@@ -526,6 +532,9 @@ def test_bundle_builds_one_folder_per_pack_in_packs_json_with_wasm_data_replaces
     assert {r["path"] for r in meta["files"]} == {p.relative_to(parts).as_posix() for p in parts.rglob("*") if p.is_file() and p.name != "pack.json"}   # 폴더 = files 행
     book = json.loads((out / "packs/BOOK/pack.json").read_text(encoding="utf-8"))
     assert (book["title"], book["makers"], book["replaces"], book["tools"]) == ("설계북", ["공용", "HANDBOOK"], ["HANDBOOK"], ["t_book", "t_handbook"])
+    cyl = json.loads((out / "packs/CYL/pack.json").read_text(encoding="utf-8"))
+    assert cyl["wasm"]["tool_limits"] == {"t_cyl": {"max_fuel": 300_000_000_000}} and cyl["wasm"]["limits"] == bs.WASM_LIMITS   # 요청별 연료 상한은 pack.json 으로 가고 팩 한도는 그대로
+    assert "tool_limits" not in book["wasm"] and "tool_limits" not in meta["wasm"]
     assert book["wasm"]["limits"] == bs.WASM_LIMITS and (out / "packs/BOOK/app/mdesign/catalog/BOOK/C.json").is_file()
     makerx = json.loads((out / "packs/MAKERX/pack.json").read_text(encoding="utf-8"))
     assert "replaces" not in makerx and makerx["title"] == "MAKERX" and makerx["tools"] == ["t_makerx"] and makerx["wasm"]["limits"] == bs.WASM_LIMITS   # 대신할 팩이 없으면 키를 쓰지 않는다
@@ -574,6 +583,22 @@ def test_bundle_stops_when_the_wasm_abi_or_the_tool_list_or_the_fingerprint_does
         bs.bundle(*args, extra_tool, keys, None, 1)
     with pytest.raises(SystemExit, match="입력 계약\\(WEB_KEYS\\)을 못 찾은 도구 \\['t_book'\\]"):
         bs.bundle(*args, fake_infos(), {k: v for k, v in keys.items() if k != "t_book"}, None, 1)
+
+
+def test_native_only_tool_takes_its_input_contract_from_tool_json_and_others_still_need_the_python_one(tmp_path, monkeypatch):
+    tree = fake_tree(tmp_path)
+    monkeypatch.setattr(bs, "check_pack_api", lambda computed: 4)
+    wasm = bs.collect_wasm(make_wasm_dir(tmp_path / "wasm"), None, bs.read_packs(tree))
+    spec_file = next(f for f in (tree / "webapp/tools").glob("*/tool.json") if json.loads(f.read_text(encoding="utf-8")).get("web_id", json.loads(f.read_text(encoding="utf-8")).get("id")) == "t_book")
+    spec = json.loads(spec_file.read_text(encoding="utf-8"))
+    keys = {t: ["x"] for t in MAKER_OF if t != "t_book"}
+    # 러스트 전용 표지가 없으면 파이썬 계약이 없는 도구는 막힌다.
+    with pytest.raises(SystemExit, match="입력 계약\\(WEB_KEYS\\)을 못 찾은 도구 \\['t_book'\\]"):
+        bs.bundle(tree, tmp_path / "o1", SEL, wasm, fake_infos(), keys, None, 1)
+    spec_file.write_text(json.dumps({**spec, "native_only": True, "inputs": [{"key": "b"}, {"key": "a"}]}), encoding="utf-8")
+    assert bs.bundle(tree, tmp_path / "o2", SEL, wasm, fake_infos(), keys, None, 1) == 0
+    meta = json.loads((tmp_path / "o2/packs/BOOK/pack.json").read_text(encoding="utf-8"))
+    assert meta["input_keys"]["t_book"] == ["a", "b"]
 
 
 def test_main_refuses_an_existing_output_and_an_output_inside_the_pad_repo(tmp_path):
@@ -818,3 +843,14 @@ def test_main_reads_the_info_of_every_pack_and_passes_it_on(tmp_path, monkeypatc
     sel.mkdir()
     assert bs.main(["--selector", str(sel), "--rev", "v9", "--out", str(tmp_path / "o"), "--wasm-dir", str(wasm_dir)]) == 0
     assert seen["names"] == PACK_NAMES and seen["args"][4] == fake_infos()
+
+
+def test_bundle_refuses_a_tool_budget_for_a_request_the_pack_does_not_call(tmp_path, monkeypatch):
+    tree = fake_tree(tmp_path)
+    rows = [dict(r) for r in FAKE_PACKS["packs"]]
+    rows[3] = {**rows[3], "tool_limits": {"t_nope": {"max_fuel": 5}}}
+    write_packs(tree, {"packs": rows})
+    monkeypatch.setattr(bs, "check_pack_api", lambda computed: 4)
+    wasm = bs.collect_wasm(make_wasm_dir(tmp_path / "wasm"), None, bs.read_packs(tree))
+    with pytest.raises(SystemExit, match="t_nope"):
+        bs.bundle(tree, tmp_path / "out", SEL, wasm, fake_infos(), {t: ["x", "y"] for t in MAKER_OF}, None, 202611221000)

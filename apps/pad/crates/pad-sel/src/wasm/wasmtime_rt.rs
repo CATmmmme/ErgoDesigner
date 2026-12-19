@@ -153,7 +153,7 @@ impl Compiled for WasmtimeCompiled {
             Some(Extern::Memory(m)) => m,
             _ => return Err(Fail::Abi("내보내기 'memory' 가 없다".into())),
         };
-        Ok(Box::new(WasmtimeMachine { store, memory, abi, alloc, free, call, load, info, limits: l, used: 0, deadline: Instant::now() + l.max_wall }))
+        Ok(Box::new(WasmtimeMachine { store, memory, abi, alloc, free, call, load, info, limits: l, used: 0, deadline: Instant::now() + l.max_wall, fuel_cap: None }))
     }
 }
 
@@ -170,12 +170,14 @@ struct WasmtimeMachine {
     used: u64,
     /// 이 시각을 넘기면 호출을 끊는다(`Machine::set_deadline`).
     deadline: Instant,
+    /// 요청 이름별 연료 한도가 있으면 그 값(`Machine::set_fuel_limit`) — 없으면 `limits.max_fuel`.
+    fuel_cap: Option<u64>,
 }
 
 impl WasmtimeMachine {
     /// 호출마다 연료를 `max_fuel` 로 채워 부른다(호출 하나의 총량 상한). 쓴 연료는 `used` 에 쌓는다(트랩으로 끝난 호출도).
     fn invoke(&mut self, func: Func, args: &[Val], out: &mut [Val]) -> Result<(), Fail> {
-        let max = self.limits.max_fuel;
+        let max = self.fuel_cap.unwrap_or(self.limits.max_fuel);
         let left = self.deadline.checked_duration_since(Instant::now()).filter(|d| !d.is_zero()).ok_or(Fail::Timeout)?;
         self.store.set_fuel(max).map_err(|e| Fail::Abi(e.to_string()))?;
         // 마감까지 남은 시간을 칸 수로(올림 없이 한 칸 더) — 시계가 도는 동안 그 칸 수가 지나면 `Trap::Interrupt`.
@@ -244,6 +246,10 @@ impl Machine for WasmtimeMachine {
 
     fn set_deadline(&mut self, at: Instant) {
         self.deadline = at;
+    }
+
+    fn set_fuel_limit(&mut self, max: Option<u64>) {
+        self.fuel_cap = max;
     }
 
     fn take_fuel(&mut self) -> u64 {

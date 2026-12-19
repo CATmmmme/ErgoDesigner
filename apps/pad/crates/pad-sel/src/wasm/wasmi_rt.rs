@@ -78,6 +78,7 @@ impl Compiled for WasmiCompiled {
             limits: l,
             used: 0,
             deadline: Instant::now() + l.max_wall,
+            fuel_cap: None,
         }))
     }
 }
@@ -95,6 +96,8 @@ struct WasmiMachine {
     used: u64,
     /// 이 시각을 넘기면 호출을 끊는다 — 연료 조각 사이에서 본다(`Machine::set_deadline`).
     deadline: Instant,
+    /// 요청 이름별 연료 한도가 있으면 그 값(`Machine::set_fuel_limit`) — 없으면 `limits.max_fuel`.
+    fuel_cap: Option<u64>,
 }
 
 impl WasmiMachine {
@@ -114,7 +117,7 @@ impl WasmiMachine {
                 Ok(ResumableCall::OutOfFuel(pending)) => {
                     let next = l.fuel_slice.max(pending.required_fuel());
                     granted = granted.saturating_add(next);
-                    if granted > l.max_fuel {
+                    if granted > self.fuel_cap.unwrap_or(l.max_fuel) {
                         break Err(Fail::Fuel);
                     }
                     if Instant::now() >= self.deadline {
@@ -192,6 +195,10 @@ impl Machine for WasmiMachine {
 
     fn set_deadline(&mut self, at: Instant) {
         self.deadline = at;
+    }
+
+    fn set_fuel_limit(&mut self, max: Option<u64>) {
+        self.fuel_cap = max;
     }
 
     fn take_fuel(&mut self) -> u64 {

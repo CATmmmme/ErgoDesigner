@@ -1504,41 +1504,52 @@ test("대입값 보이기: 글 영역에는 단추와 줄이 없고, 오류 결�
 
 // ---- 선정기 팩(띠의 팩 가져오기·팩 목록) ----
 const PACK_TOOL = { id: "thk_x", title: "THK X", maker: "THK", status: "검증 완료", inputs: [] };
-const installed = (extra = {}) => ({ installed: { name: "thk", title: "THK", version: "1.0", tools: ["thk_x", "thk_y"], replaced: false, ...extra } });
+const line = (extra = {}) => ({ file: "thk.odpack", name: "thk", title: "THK", version: "1.0", status: "installed", tools: 2, replaced: false, superseded: [], ...extra });
+const batchDone = (lines, removed = []) => ({ lines, removed, counts: { installed: lines.filter((l) => l.status === "installed").length, unchanged: lines.filter((l) => l.status === "unchanged").length, failed: lines.filter((l) => l.status === "failed").length, removed: removed.length } });
 
-test("팩: 가져오기 메뉴는 pack_import 만 부르고(경로 인자 없음) 끝나면 도구 목록을 다시 받아 선택기를 채운다", async () => {
+test("팩: 가져오기 단추는 pack_import_many 만 부르고(mode 만, 경로 인자 없음) 끝나면 도구 목록을 다시 받아 선택기를 채운다", async () => {
   let tools = [];
-  const app = boot({ rpc: { selector_tools: () => tools, pack_import: () => ((tools = [PACK_TOOL]), installed()) } });
+  const app = boot({ rpc: { selector_tools: () => tools, pack_import_many: () => ((tools = [PACK_TOOL]), batchDone([line()])) } });
   await settle();
   assert.deepEqual(app.get("pick-tool").children.map((o) => o.textContent), ["선정기 없음 — 팩을 가져오세요"], "팩이 없으면 빈 목록 안내");
   await app.get("pack-import").onclick();
   await settle();
-  assert.deepEqual(app.cmds("pack_import").map((c) => c.args), [undefined]);
+  assert.deepEqual(app.cmds("pack_import_many").map((c) => c.args), [{ mode: "files" }]);
   assert.deepEqual(app.get("pick-tool").children.map((o) => [o.value, o.textContent]), [["", "선정기 영역 넣기…"], ["thk_x", "THK X (THK)"]]);
-  assert.equal(app.note().textContent, "THK 팩(2개 계산 항목)을 넣었습니다");
+  assert.equal(app.note().textContent, "팩 1개를 넣었습니다");
 });
 
-test("팩: 옛 팩을 대신해 넣으면 어느 팩을 대신했는지 한 줄로 알린다", async () => {
-  const app = boot({ rpc: { pack_import: () => installed({ name: "PARTS", title: "부품", superseded: ["THK", "NSK", "MISUMI"] }) } });
+test("팩: 여러 개를 한 번에 넣으면 개수와 실패·옛 팩 뺌을 한 줄로 알린다", async () => {
+  const app = boot({ rpc: { pack_import_many: () => batchDone([line(), line({ file: "nsk.odpack", name: "nsk", title: "NSK" }), line({ file: "bad.odpack", name: null, status: "failed", reason: "서명이 맞지 않음" })], [{ name: "PARTS", title: "부품", tools: 30 }]) } });
   await settle();
   await app.get("pack-import").onclick();
   await settle();
-  assert.equal(app.note().textContent, "부품 팩(2개 계산 항목)을 넣었습니다 — THK·NSK·MISUMI 팩을 대신했습니다");
+  assert.equal(app.note().textContent, "팩 2개를 넣었습니다 · 1개는 넣지 못했습니다 · 옛 팩 1개를 뺐습니다");
 });
 
-test("팩: 취소는 아무 일도 없고, 거절 사유는 오류 글로 보이며 도구 목록을 다시 받지 않는다", async () => {
+test("팩: 취소는 아무 일도 없고, 넣을 것이 없으면 오류 글로 보이며 도구 목록을 다시 받지 않는다", async () => {
   let give = null;
-  const app = boot({ rpc: { pack_import: () => give } });
+  const app = boot({ rpc: { pack_import_many: () => give } });
   await settle();
   const before = app.cmds("selector_tools").length;
   await app.get("pack-import").onclick();
   await settle();
   assert.equal(app.note().textContent, "");
-  give = { notice: "이 ErgoPad 판과 맞지 않는 팩입니다" };
+  give = { lines: [], removed: [], counts: { installed: 0, unchanged: 0, failed: 0, removed: 0 }, empty: true };
   await app.get("pack-import").onclick();
   await settle();
   assert.equal(app.note().className, "error");
-  assert.match(app.note().textContent, /맞지 않는 팩/);
+  assert.match(app.note().textContent, /\.odpack 팩 파일이 없습니다/);
+  assert.equal(app.cmds("selector_tools").length, before);
+});
+
+test("팩: 파일이 모두 실패해도 도구 목록은 다시 받지 않고 실패 알림만 나온다", async () => {
+  const app = boot({ rpc: { pack_import_many: () => batchDone([line({ status: "failed", reason: "서명이 맞지 않음" })]) } });
+  await settle();
+  const before = app.cmds("selector_tools").length;
+  await app.get("pack-import").onclick();
+  await settle();
+  assert.equal(app.note().textContent, "팩 0개를 넣었습니다 · 1개는 넣지 못했습니다");
   assert.equal(app.cmds("selector_tools").length, before);
 });
 

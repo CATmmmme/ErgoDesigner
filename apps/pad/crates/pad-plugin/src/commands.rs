@@ -3,8 +3,8 @@
 //! 대화상자는 웹뷰가 아니라 여기서 열고, 고른 경로만 `Docs` 가 인정 경로로 받는다(웹뷰에 dialog·fs 권한이 없다).
 //! `Window` 는 부른 웹뷰가 속한 창이다 — 단독판에서는 주 창, ErgoDesigner 에서는 탭 웹뷰가 담긴 껍데기 창(대화상자 부모·`doc-trust-changed` 알림용).
 use crate::{LaunchArgs, Options, books::Books, print};
-use pad_app::{CancelFlag, Docs, Extras, ExtrasPlan, IncludeStep, PackHost, PackImport, PrintWaits, Resolved, Shared, mysel::MySel, scenes::SceneReader, with_scene_images};
-use pad_sel::pack::Consent;
+use pad_app::{BatchImport, CancelFlag, Docs, Extras, ExtrasPlan, IncludeStep, PackHost, PrintWaits, Resolved, Shared, mysel::MySel, scenes::SceneReader, with_scene_images};
+use pad_sel::pack::BatchConsent;
 use serde_json::{Value, json};
 use std::path::PathBuf;
 use tauri::{AppHandle, Emitter, Manager, State, Window};
@@ -30,7 +30,7 @@ pub fn with_docs<T>(state: &Shared, f: impl FnOnce(&mut Docs) -> Result<T, Strin
     f(&mut docs)
 }
 
-/// 인쇄·내보내기가 싣는 호환 절·후보 목록(R0741 2회차 2): 일감 복사(잠금 안) → 엔진에 묻기(**잠금 밖** — 영역마다 엔진을 두 번 부르므로 잠금을 쥔 채면 그동안 화면의 모든 명령이 선다).
+/// 인쇄·내보내기가 싣는 후보 목록: 일감 복사(잠금 안) → 엔진에 묻기(**잠금 밖** — 영역마다 엔진을 부르므로 잠금을 쥔 채면 그동안 화면의 모든 명령이 선다).
 /// 돌려받은 `Extras` 는 `print_snapshot_with`·`export_doc_with`(잠금 안, 엔진을 부르지 않는다)에 넘긴다.
 pub fn extras_for(state: &Shared, id: &str) -> Result<Extras, String> {
     let plan = with_docs(state, |d| d.extras_plan(id))?;
@@ -205,7 +205,7 @@ fn card_at(card: Option<&Value>) -> Option<(i64, i64)> {
 #[tauri::command(async)]
 pub fn doc_export(state: State<Shared>, id: String, format: String, path: String, explain: Option<bool>) -> Result<Value, String> {
     let path = Resolved::from(&path);
-    // md·html·docx·tex 만 호환 절·후보 목록을 싣는다(묶음 odpadz·odboardz 는 문서 파일 그대로) — 엔진은 잠금 밖에서 부른다.
+    // md·html·docx·tex 만 후보 목록을 싣는다(묶음 odpadz·odboardz 는 문서 파일 그대로) — 엔진은 잠금 밖에서 부른다.
     // `explain`(R0749): 팩 결과 설명(AI 제안·가정·출처·사유 글)을 싣는가 — 없으면 싣는다(기본 보임). 거짓이면 그리는 단계에서만 뺀다.
     let extras = if matches!(format.as_str(), "odpadz" | "odboardz") { Ok(Extras::default()) } else { extras_for(&state, &id) };
     extras.and_then(|e| with_docs(&state, |d| d.export_doc_with(&id, &format, path, &e.with_explain(explain.unwrap_or(true)))))
@@ -473,14 +473,6 @@ pub async fn selector_partial(state: State<'_, Shared>, id: String, region: Stri
     job.run()
 }
 
-/// 호환 형번 절(R0741 결함 찾기 7, 셀렉터 영역의 접힌 '호환 형번' 을 펼칠 때): 영역이 엔진에 보낸 입력에 `compat: true` 만 더해 엔진을 한 번 부른다.
-/// 재계산은 호환 절을 만들지 않는다(응답 120~300 KB·wasmi 50~90 ms). 응답 `{input, compat}` — `input` 은 영역 입력 그대로(화면이 지금 입력과 같은지 가린다). 낡음 막이·잠금 규칙은 후보 그래프와 같다.
-#[tauri::command]
-pub async fn selector_compat(state: State<'_, Shared>, id: String, region: String) -> Result<Value, String> {
-    let job = with_docs(&state, |d| d.compat_job(&id, &region))?;
-    job.run()
-}
-
 /// 넓은 작업대(R0716 ②-B): 영역의 조건(작업대 상태)으로 후보 표·판정·남은 개수를 엔진에 묻는다. `compare` 는 비교에 올린 형번(화면 상태 — 문서에 없다, 16개 이하).
 /// 응답 `{input, request, workbench}`: `input` = 영역이 마지막 재계산에서 엔진에 보낸 도구 단위 입력(화면이 지금 영역 입력과 같은지 가린다), `request` = 보낸 작업대 요청,
 /// `workbench` = 엔진의 `workbench` 절(`total`·`left`·`pass`·`fail`·`rows`·`facet_counts`·`hints`·`pick`·`compare`). 낡음 막이는 후보 그래프와 같다(`stale_input: …`·`팩이 바뀌었습니다`).
@@ -517,32 +509,73 @@ pub fn selector_mech_info(scenes: State<SceneReader>) -> Value {
     scenes.mech_info()
 }
 
-/// 팩 가져오기: `.odpack` 고르기는 여기(Rust 대화상자)서 하고 경로는 웹으로 나가지 않는다. 취소(고르기·확인)는 null.
-/// 사용자 확인이 필요하면(처음 보는 개인 키의 믿음, 낮은 판, 옛 팩 대신하기) 이 안에서 확인 창을 띄우고 허락하면 이어 간다.
-/// 응답: `{installed: {name, title, version, tools, replaced, superseded}}` 또는 `{notice: 글}`.
+/// 팩 한 번에 가져오기: 파일(여러 개)이나 폴더 고르기는 여기(Rust 대화상자)서 하고 경로는 웹으로 나가지 않는다. 취소(고르기·확인)는 null.
+/// `mode` = "files"(여러 파일 고르기) 또는 "folder"(폴더 안 `.odpack` 모두). 파일마다 따로 확인하고, 사용자 확인이 필요하면(처음 보는 개인 키의 믿음, 낮은 판, 옛 팩 빼기)
+/// 모아서 확인 창 하나로 묻는다. 응답: `{lines:[{file,name,title,status,tools,replaced,superseded,reason}], removed:[{name,title,tools}], counts:{installed,unchanged,failed,removed}}`
+/// (빈 폴더는 lines 가 비고 `empty: true`).
 #[tauri::command]
-pub async fn pack_import(window: Window, state: State<'_, Shared>, host: State<'_, PackHost>) -> Result<Option<Value>, String> {
-    let file = with_parent(window.dialog().file(), &window).add_filter("ErgoPad 팩", &["odpack"]).blocking_pick_file();
-    let Some(path) = file.map(to_path).transpose()? else { return Ok(None) };
-    pack_import_asked(&window, &state, &host, &path).await
+pub async fn pack_import_many(window: Window, state: State<'_, Shared>, host: State<'_, PackHost>, mode: String) -> Result<Option<Value>, String> {
+    let files: Vec<PathBuf> = match mode.as_str() {
+        "files" => {
+            let picked = with_parent(window.dialog().file(), &window).add_filter("ErgoPad 팩", &["odpack"]).blocking_pick_files();
+            let Some(list) = picked else { return Ok(None) };
+            list.into_iter().map(to_path).collect::<Result<_, _>>()?
+        }
+        "folder" => {
+            let Some(dir) = with_parent(window.dialog().file(), &window).blocking_pick_folder().map(to_path).transpose()? else { return Ok(None) };
+            let found = pad_app::odpacks_in(&dir)?;
+            if found.is_empty() {
+                return Ok(Some(json!({"lines": [], "removed": [], "counts": {"installed": 0, "unchanged": 0, "failed": 0, "removed": 0}, "empty": true})));
+            }
+            found
+        }
+        other => return Err(format!("알 수 없는 가져오기 방식: {other}")),
+    };
+    pack_batch_asked(&window, &state, &host, &files).await
 }
 
-/// `pack_import` 의 확인·설치 되풀이.
-async fn pack_import_asked(window: &Window, state: &Shared, host: &PackHost, path: &std::path::Path) -> Result<Option<Value>, String> {
-    let mut consent = Consent::default();
+/// 끌어다 놓은 `.odpack`(폴더면 그 안의 `.odpack`)를 한 번에 넣는다 — 단독판 창의 끌어 놓기에서 부른다. 끝나면 `pack-import-done` 알림에 결과(취소는 null, 실패는 `{error}`)를 싣는다.
+/// 팩이 아닌 것만 놓였으면 false 를 돌려 다른 처리(계산서 열기)에 넘긴다.
+pub fn import_dropped_packs(window: &Window, dropped: &[PathBuf]) -> bool {
+    let mut files: Vec<PathBuf> = Vec::new();
+    for p in dropped {
+        if p.is_dir() {
+            files.extend(pad_app::odpacks_in(p).unwrap_or_default());
+        } else if p.extension().is_some_and(|x| x.eq_ignore_ascii_case("odpack")) {
+            files.push(p.clone());
+        }
+    }
+    if files.is_empty() {
+        return false;
+    }
+    let window = window.clone();
+    tauri::async_runtime::spawn(async move {
+        let result = {
+            let state = window.state::<Shared>();
+            let host = window.state::<PackHost>();
+            pack_batch_asked(&window, &state, &host, &files).await
+        };
+        let payload = match result {
+            Ok(v) => v.unwrap_or(Value::Null),
+            Err(e) => json!({ "error": e }),
+        };
+        let _ = window.emit("pack-import-done", payload);
+    });
+    true
+}
+
+/// `pack_import_many` 의 확인·설치 되풀이(확인 창은 한 번에 모아서 — 같은 질문에 대한 허락은 다시 묻지 않는다).
+async fn pack_batch_asked(window: &Window, state: &Shared, host: &PackHost, files: &[PathBuf]) -> Result<Option<Value>, String> {
+    let mut consent = BatchConsent::default();
     for _ in 0..4 {
-        match host.import_pack_file(state, path, consent.clone())? {
-            PackImport::Installed(done) => return Ok(Some(json!({ "installed": done }))),
-            PackImport::Notice(text) => return Ok(Some(json!({ "notice": text }))),
-            PackImport::Ask { text, consent: allowed } => {
-                let replacing = allowed.replace.is_some();
-                let yes = confirm(window, if replacing { "팩 바꾸기" } else { "팩 받기" }, text, if replacing { "바꾸기" } else { "믿고 받기" }).await?;
+        match host.import_batch(state, files, &consent)? {
+            BatchImport::Done(done) => return Ok(Some(done)),
+            BatchImport::Ask { text, consent: allowed } => {
+                let yes = confirm(window, "팩 넣기", text, "넣기").await?;
                 if !yes {
                     return Ok(None);
                 }
-                consent.trust_fingerprint = allowed.trust_fingerprint.or(consent.trust_fingerprint);
-                consent.older = allowed.older.or(consent.older);
-                consent.replace = allowed.replace.or(consent.replace);
+                consent = allowed;
             }
         }
     }
@@ -559,6 +592,12 @@ pub async fn pack_list(host: State<'_, PackHost>) -> Result<Value, String> {
 #[tauri::command]
 pub async fn pack_remove(state: State<'_, Shared>, host: State<'_, PackHost>, name: String) -> Result<(), String> {
     host.remove(&state, &name)
+}
+
+/// 이름들로 팩을 한 번에 지운다(하나라도 없으면 아무것도 지우지 않는다). 확인은 화면이 이미 한 번 물었다.
+#[tauri::command]
+pub async fn pack_remove_many(state: State<'_, Shared>, host: State<'_, PackHost>, names: Vec<String>) -> Result<(), String> {
+    host.remove_many(&state, &names)
 }
 
 /// 팩 안내용 요약 `{pack_of: {도구: 팩}, installed: [팩 이름]}` — 도구 목록이 비었을 때 어느 팩이 필요한지 알린다.

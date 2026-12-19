@@ -22,14 +22,15 @@ if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 const HB = JSON.parse(readFileSync(join(HERE, 'fixtures', 'handbook_card.json'), 'utf8'));
 const num = (key, label, unit, value) => ({ key, kind: 'number', label, unit, value });
 const TOOLS = [
-  { id: 'demo_sel', title: '가짜 선정기', status: '검증 완료', partial: true, cand_graph: true, inputs: [num('load', '하중', 'N', 1000), num('speed', '회전수', 'rpm', 100), num('life', '수명', 'h', 10000), num('temp', '온도', '°C', 20)] },
-  { id: 'demo_pick', title: '가짜 부품', status: '검증 완료', inputs: [num('load', '하중', 'N', 1000)],
+  { id: 'demo_sel', title: '가짜 선정기', status: '검증 완료', scene: { path: 'scene/demo.json' }, scene_inputs: [], partial: true, cand_graph: true, inputs: [num('load', '하중', 'N', 1000), num('speed', '회전수', 'rpm', 100), num('life', '수명', 'h', 10000), num('temp', '온도', '°C', 20)] },
+  { id: 'demo_pick', title: '가짜 부품', status: '검증 완료', scene: { path: 'scene/demo.json' }, scene_inputs: [], inputs: [num('load', '하중', 'N', 1000)],
     workbench: { kind: 'pick', family: '가짜', pick_key: 'model', facets: [{ key: 'T', label: '종류', type: 'enum' }, { key: 'W', label: '폭', type: 'range', unit: 'mm' }], groups: [{ id: 'g', label: '하중', level: 'basic', keys: ['load'], enables: ['fs'] }], checks: [{ id: 'fs', label: '안전율' }] } },
   { id: 'matbook', title: '재료북', status: '검증 완료', inputs: [{ key: 'card', kind: 'chips', label: '카드', unit: '', value: 'ss400', options: HB.report.items.filter((i) => i.key.startsWith('match_')).map((i) => ({ value: i.key.slice(6), label: i.name })) }] },
 ];
 const item = (i) => ({ key: `k${i}`, name: `항목 ${i}`, status: 'pass', status_label: '통과', unit: 'h', value_state: 'finite', value_text: String(i), comparison: 'ge', allowed_text: '1', source_refs: [] });
+const HB_REPORT = { ...HB.report, card: { ...HB.report.card, figure_svg: '<svg viewBox="0 0 40 20" xmlns="http://www.w3.org/2000/svg"><rect x="2" y="2" width="36" height="16"/></svg>' } }; // 편람 카드 그림(도식) — 표보다 위에 와야 한다
 const resultOf = (tool) => tool === 'matbook'
-  ? { text: HB.report.headline, selector: { validity: 'complete', verdict: 'info', verdict_label: '참고', verdict_color: 'info', complete: true, inputs: {}, report: HB.report } }
+  ? { text: HB_REPORT.headline, selector: { validity: 'complete', verdict: 'info', verdict_label: '참고', verdict_color: 'info', complete: true, inputs: {}, report: HB_REPORT } }
   : { text: '가짜 결과', selector: { validity: 'complete', verdict: 'pass', complete: true, verdict_label: '적합', verdict_color: 'ok', inputs: {}, report: { items: Array.from({ length: 12 }, (_, i) => item(i + 1)), cautions: ['가짜 주의'] } } };
 const ROWS = Array.from({ length: 40 }, (_, i) => ({ model: `가짜-${i + 1}`, attrs: { T: i % 2 ? '갑' : '을', W: 10 + i }, checks: {} }));
 const WB = { total: 40, left: 40, rows: ROWS, facet_counts: { T: { 갑: 20, 을: 20 } }, hints: [], compare: [] };
@@ -245,17 +246,62 @@ const okResize = (r, dx, dy) => r.ops === 1 && near(r.after.w, r.before.w + dx) 
   await p.close();
 }
 
+// ---- 접혀도 도식은 보인다(도식 한 장 + 한 줄 요약, 입력·긴 목록은 가림) ----
+{
+  const p = await open(full());
+  // 가짜 도식(실제 3D 모듈 없이 틀만): 선정기·부품 카드의 도식 칸 / 편람 카드의 그림 칸 — 접힌 카드 폭(약 340px)보다 훨씬 큰 그림이어도 폭에 맞춰져야 한다
+  const BIG = '<svg class="mf-svg" viewBox="0 0 1600 1200" width="1600" height="1200"><rect width="1600" height="1200"/></svg>';
+  const fig3d = `<div class="sel3d"><button class="chip sel3d-toggle" type="button">도식</button><div class="pad-scene3d sel3d-panel"><figure class="mf si"><div class="mf-plate">${BIG}</div><div class="mf-controls"><button class="mf-play" type="button">재생</button></div></figure></div></div>`;
+  for (const id of ['sf', 'pf']) await p.ev(`(() => { const h = __t.card('${id}').querySelector('.sel-3d:not(.sel-tail)'); h.innerHTML = ${JSON.stringify(fig3d)}; })()`);
+  await p.ev(`(() => { const c = __t.card('hf').querySelector('.hb-card'); c.querySelectorAll('.hb-fig, .hb-figs').forEach((e) => e.remove()); const f = document.createElement('div'); f.className = 'hb-figs'; f.innerHTML = '<div class="hb-fig mf"><div class="hb-fig-cap">형상</div>' + ${JSON.stringify(BIG)} + '</div><div class="hb-fig mf"><div class="hb-fig-cap">치수</div>' + ${JSON.stringify(BIG)} + '</div>'; c.prepend(f); })()`);
+  await sleep(300);
+  const probe = (id, sel) => `(() => { const c = __t.card('${id}'), b = c.querySelector('.bd-body'), e = c.querySelector(${JSON.stringify(sel)}); if (!e) return null; const r = e.getBoundingClientRect(), s = b.getBoundingClientRect(); return { vis: e.checkVisibility(), w: Math.round(r.width), h: Math.round(r.height), bodyW: Math.round(s.width), inside: r.left >= s.left - 1 && r.right <= s.right + 1 && r.bottom <= s.bottom + 1 }; })()`;
+  const hidden = (id, sel) => `(() => { const e = __t.card('${id}').querySelector(${JSON.stringify(sel)}); return !e || !e.checkVisibility(); })()`;
+  for (const theme of ['dark', 'light']) {
+    await p.ev(theme === 'light' ? `document.documentElement.setAttribute('data-theme', 'light')` : `document.documentElement.removeAttribute('data-theme')`); await sleep(200);
+    for (const [id, label] of [['sf', '선정기'], ['pf', '부품']]) {
+      const f = await p.ev(probe(id, '.sel3d-panel svg'));
+      // 저장 높이를 넘지 않는다 — 남은 높이가 모자라면(부품 280) 도식 대신 작은 표식, 아니면 도식이 카드 폭에 맞게 보인다
+      const mini = await p.ev(`(() => { const c = __t.card('${id}'), h = c.querySelector('[data-fold-fig]'); return { mini: c.classList.contains('bd-fig-mini') && !!h && h.checkVisibility(), cardH: c.offsetHeight, cap: parseFloat(c.style.maxHeight) || parseFloat(c.style.height) }; })()`);
+      check(`regression: ${label} 접힌 카드(${theme}) — 저장 높이를 넘지 않고 도식이 카드 폭에 맞게 보이거나(모자라면) 작은 표식이 된다`, f && mini.cardH <= mini.cap + 1 && (f.vis ? f.w <= f.bodyW && f.h <= 151 && f.inside : mini.mini), JSON.stringify([f, mini]));
+      check(`regression: ${label} 접힌 카드(${theme}) — 입력칸·긴 목록·도식 단추·재생 줄은 가려진다`, [await p.ev(hidden(id, '.sel-form')), await p.ev(hidden(id, '.sel-tail')), await p.ev(hidden(id, '.sel3d-toggle')), await p.ev(hidden(id, '.mf-controls'))].every(Boolean));
+      const top = await p.ev(probe(id, '.sel-top'));
+      check(`regression: ${label} 접힌 카드(${theme}) — 한 줄 요약(.sel-top)이 도식 위에 보인다`, top && top.vis && await p.ev(`(() => { const c = __t.card('${id}'); const t = c.querySelector('.sel-top'), g = c.querySelector('.sel3d-panel'); return !!(t.compareDocumentPosition(g) & 4); })()`) === true, top);
+    }
+    const hf = await p.ev(`(() => { const c = __t.card('hf'), figs = [...c.querySelectorAll('.hb-fig')].filter((e) => e.checkVisibility()); const b = c.querySelector('.bd-body').getBoundingClientRect(); const s = figs[0]?.querySelector('svg')?.getBoundingClientRect(); return { n: figs.length, w: s && Math.round(s.width), h: s && Math.round(s.height), bodyW: Math.round(b.width), cap: [...c.querySelectorAll('.hb-fig-cap')].some((e) => e.checkVisibility()), tbl: [...c.querySelectorAll('.hb-table')].some((e) => e.checkVisibility()) }; })()`);
+    check(`regression: 편람 접힌 카드(${theme}) — 그림은 한 장, 카드 폭에 맞고, 그림이 있으면 표는 가려진다`, hf.n === 1 && hf.w <= hf.bodyW && hf.h <= 151 && !hf.cap && !hf.tbl, hf);
+  }
+  await p.ev(`document.documentElement.removeAttribute('data-theme')`);
+  // 펼치면 그대로: 입력칸·도식 단추가 돌아온다
+  // golden: 새 카드 기본 크기(선정기·부품)에서는 접힌 채로도 도식이 보인다(표식으로 떨어지지 않는다)
+  for (const [id, kind] of [['sf', 'selector'], ['pf', 'parts']]) {
+    const g = await p.ev(`(async () => { const M = window.padBoardModel, c = __t.card('${id}'), [w, h] = M.sizeOf('${kind}'); c.style.width = w + 'px'; c.style.maxHeight = h + 'px'; const i = document.createElement('i'); c._body.append(i); i.remove(); await new Promise((r) => setTimeout(r, 400)); const s = c.querySelector('.sel3d-panel svg'); return { h, cardH: c.offsetHeight, fig: !!s && s.checkVisibility(), mini: c.classList.contains('bd-fig-mini') }; })()`);
+    check(`golden: 새 ${kind === 'selector' ? '선정기' : '부품'} 카드 기본 높이에서 접혀도 도식이 보인다`, g.fig && !g.mini && g.cardH <= g.h + 1, g);
+  }
+  await p.ev(`__t.card('sf').querySelector('.bd-src').click()`); await sleep(300);
+  check('golden: 선정기 카드를 펼치면 입력칸·도식 단추가 돌아온다', await p.ev(hidden('sf', '.sel-form')) === false && await p.ev(hidden('sf', '.sel3d-toggle')) === false);
+  check('예외 0', p.errors().length === 0, p.errors());
+  await p.close();
+}
+
 // ---- 2. 입력칸 → 목록·결과 ----
 {
   const p = await open(full());
   // 선정기: 입력칸이 '후보 목록' 그릇(펼쳤을 때)과 결과보다 앞
   await p.ev(`__t.card('so').querySelector('.sel-part-toggle').click()`);
   await p.until('후보 목록', `!!__t.card('so').querySelector('.sel-cand-list')`).catch(() => {});
-  check('golden: 선정기 카드 — 입력칸이 후보 목록보다 앞', await p.ev(`__t.before(__t.card('so'), '.sel-form', '.sel-cand-list')`) === true);
+  // 순서는 도식 → 입력칸 → 결과 요약 → 긴 목록(후보 목록·후보 표·카드 목록)
+  check('regression: 선정기 카드 — 도식이 입력칸보다 앞', await p.ev(`__t.before(__t.card('so'), '.sel-3d', '.sel-form')`) === true);
   check('golden: 선정기 카드 — 입력칸이 결과보다 앞', await p.ev(`__t.before(__t.card('so'), '.sel-form', '.sel-kpi, .sel-more')`) === true);
+  check('regression: 선정기 카드 — 후보 목록(긴 목록)이 결과 요약보다 뒤', await p.ev(`__t.before(__t.card('so'), '.sel-kpi, .sel-more', '.sel-cand-list')`) === true);
   await p.until('후보 표', `__t.card('po').querySelectorAll('.bd-ptable tr').length > 5`).catch(() => {});
+  check('regression: 부품 카드(펼침) — 도식이 조건 줄보다 앞', await p.ev(`__t.before(__t.card('po'), '.sel-3d', '.wb-ev')`) === true);
   check('golden: 부품 카드(펼침) — 조건 줄이 후보 표보다 앞', await p.ev(`__t.before(__t.card('po'), '.wb-ev', '.bd-ptable')`) === true);
-  check('golden: 부품 카드(펼침) — 후보 표가 결과보다 앞', await p.ev(`__t.before(__t.card('po'), '.bd-ptable', '.sel-res')`) === true);
+  check('regression: 부품 카드(펼침) — 후보 표(긴 목록)가 결과 요약보다 뒤', await p.ev(`__t.before(__t.card('po'), '.sel-res', '.bd-ptable')`) === true);
+  check('regression: 편람 카드(펼침) — 그림이 표보다 앞', await p.ev(`__t.before(__t.card('ho'), '.hb-fig', '.hb-table, table')`) === true);
+  // 편람 카드 목록을 펼치면 카드(위) → 목록(아래) — 좁은 한 칸에서 긴 카드 목록이 카드 위에 쌓이던 것
+  await p.ev(`__t.card('ho').querySelector('.hb-nav-toggle')?.click()`); await sleep(300);
+  check('regression: 편람 카드(펼침, 목록 열림) — 카드가 긴 카드 목록보다 위', await p.ev(`(() => { const m = __t.card('ho').querySelector('.hb-main'), n = __t.card('ho').querySelector('.hb-nav'); return !!m && !!n && n.checkVisibility() && m.getBoundingClientRect().top < n.getBoundingClientRect().top; })()`) === true);
   check('regression: 표 카드의 거르기 칩은 표보다 앞', await p.ev(`__t.before(__t.card('ta'), '.bd-tblchips', '.region')`) === true);
   // Tab 차례도 같다: 카드 안 탭 자리의 순서
   const tabs = await p.ev(`[...__t.card('po').querySelectorAll('button, input, select, summary')].filter((e) => e.checkVisibility()).map((e) => e.className)`);
@@ -267,14 +313,20 @@ const okResize = (r, dx, dy) => r.ops === 1 && near(r.after.w, r.before.w + dx) 
   check('edge: 편 부품 카드의 후보 표는 카드 몸을 굴리면 보인다', reach.shown, reach);
   await p.shot('order');
   // 접었다 펴도, 화면 밖에 나갔다 와도(가상화) 후보 표는 하나이고 제자리
+  // 접으면 별표 줄만 남고 긴 후보 목록은 가려진다(펼치면 전부) — 표는 늘 하나
+  const rowsOf = `(() => { const c = __t.card('po'), t = c.querySelectorAll('.bd-ptable'); return { n: t.length, shown: t.length ? [...t[0].querySelectorAll('tr')].slice(1).filter((r) => r.checkVisibility()).map((r) => r.classList.contains('hb-marked')) : [] }; })()`;
   const one = `(() => { const c = __t.card('po'), t = c.querySelectorAll('.bd-ptable'); return t.length === 1 && t[0].checkVisibility(); })()`;
-  for (const step of ['접음', '폄']) { await p.ev(`__t.card('po').querySelector('.bd-src').click()`); await sleep(250); check(`edge: 부품 카드를 ${step} — 후보 표 하나가 보인다`, await p.ev(one) === true); }
+  for (const step of ['접음', '폄']) {
+    await p.ev(`__t.card('po').querySelector('.bd-src').click()`); await sleep(250);
+    const r = await p.ev(rowsOf);
+    check(`regression: 부품 카드를 ${step} — 표는 하나, ${step === '접음' ? '보이는 줄은 별표 줄뿐' : '후보 줄이 보인다'}`, r.n === 1 && (step === '접음' ? r.shown.every(Boolean) : r.shown.length > 5 && await p.ev(one) === true), r);
+  }
   const wheel = (dy) => p.c.cdp('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 1000, y: 1200, deltaX: 0, deltaY: dy });
   await wheel(9000); await sleep(600);
   const away = await p.ev(`!__t.card('po').querySelector('.sel-out')`);
   await wheel(-9000); await sleep(600);
   console.log(`  화면 밖에서 영역을 비웠는가 = ${away}`);
-  check('edge: 화면 밖에 나갔다 온 부품 카드 — 조건 → 후보 표 → 결과', await p.ev(one) === true && await p.ev(`__t.before(__t.card('po'), '.wb-ev', '.bd-ptable') && __t.before(__t.card('po'), '.bd-ptable', '.sel-res')`) === true);
+  check('edge: 화면 밖에 나갔다 온 부품 카드 — 도식 → 조건 → 결과 → 후보 표', await p.ev(one) === true && await p.ev(`__t.before(__t.card('po'), '.sel-3d', '.wb-ev') && __t.before(__t.card('po'), '.wb-ev', '.sel-res') && __t.before(__t.card('po'), '.sel-res', '.bd-ptable')`) === true);
   check('예외 0', p.errors().length === 0, p.errors());
   await p.close();
 }

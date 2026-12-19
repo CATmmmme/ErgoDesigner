@@ -170,11 +170,17 @@ fn main() {
             }
             if let tauri::WindowEvent::DragDrop(tauri::DragDropEvent::Drop { paths, .. }) = event
                 && window.label() == "main"
-                && let Ok(mut docs) = window.state::<Shared>().lock()
-                && docs.queue_dropped(paths)
             {
-                drop(docs);
-                let _ = window.emit("doc-pending", ());
+                // 팩(.odpack 파일·그것이 든 폴더)이 놓이면 한 번에 넣는다 — 한꺼번에 여러 개를 놓아도 확인은 한 번.
+                if ergo_pad_plugin::import_dropped_packs(window, paths) {
+                    return;
+                }
+                if let Ok(mut docs) = window.state::<Shared>().lock()
+                    && docs.queue_dropped(paths)
+                {
+                    drop(docs);
+                    let _ = window.emit("doc-pending", ());
+                }
             }
         });
     let run = ergo_pad_plugin::register(builder, ergo_pad_plugin::Options { browser_args: Some(ergo_pad_plugin::WEBVIEW_ARGS), ..ergo_pad_plugin::Options::new("", std::env::args().collect()) })

@@ -352,9 +352,6 @@ impl<E: SelectorEngine> SelectorEngine for WasmRouted<E> {
         self.inner.has_workbench(tool_id)
     }
 
-    fn has_compat(&self, tool_id: &str) -> bool {
-        self.inner.has_compat(tool_id)
-    }
 }
 
 #[cfg(test)]

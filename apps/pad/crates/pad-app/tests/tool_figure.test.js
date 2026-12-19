@@ -59,25 +59,25 @@ async function open({ figure = () => FIGURE_TEXT, tools = [TOOL], regions = [reg
   return { app, calls };
 }
 
-test("golden: 선정기 영역은 입력칸이 후보 목록·결과보다 먼저(문서 순서 = Tab 차례)", async () => {
+test("regression: 선정기 영역은 도식 → 입력칸 → 결과 요약 → 긴 목록(후보 목록) 차례(문서 순서 = Tab 차례)", async () => {
   const { app } = await open();
   const row = app.row("r1");
   const order = [];
   const walk = (n) => { order.push(n); (n.children ?? []).forEach(walk); };
   walk(row.body);
-  const at = [row.selTop, row.selForm, row.partBox, row.selRes].map((n) => order.indexOf(n));
-  assert.ok(at[0] >= 0 && at.every((v, i) => i === 0 || v > at[i - 1]), `머리띠 → 입력칸 → 후보 목록 → 결과: ${at}`);
+  const at = [row.selTop, row.sel3dHost, row.selForm, row.selRes, row.partBox].map((n) => order.indexOf(n));
+  assert.ok(at[0] >= 0 && at.every((v, i) => i === 0 || v > at[i - 1]), `머리띠 → 도식 → 입력칸 → 결과 → 후보 목록: ${at}`);
 });
 
-test("그림이 있는 도구: 입력 칸 아래 '구조 그림' 접힘 칸에 그림과 캡션이 보이고 기본은 펼침", async () => {
+test("그림이 있는 도구: 입력 칸 위 '구조 그림' 접힘 칸에 그림과 캡션이 보이고 기본은 펼침", async () => {
   const { app, calls } = await open();
   const row = app.row("r1");
   assert.deepEqual(JSON.parse(JSON.stringify(calls)), [{ tool: "ballscrew" }], "도구마다 한 번");
   assert.equal(row.selFig.hidden, false);
   assert.equal(row.selFig.open, true, "기본 펼침");
-  assert.deepEqual(row.selSide.children, [row.selForm, row.selFig], "입력 칸 바로 아래(같은 왼쪽 묶음)");
-  assert.deepEqual(row.selMain.children, [row.selSide, row.selCalc, row.selOut], "결과보다 앞 — 좁으면 입력 아래·결과 위(계산 칸은 입력과 결과 사이, 칸 없으면 숨김)");
-  assert.deepEqual(row.selOut.children, [row.selEv, row.sel3dHost, row.selRes], "조건 줄 → 도식·후보 그래프·후보 목록 → 결과");
+  assert.deepEqual(row.selSide.children, [row.selFig, row.selForm], "구조 그림이 입력 칸 바로 위(같은 왼쪽 묶음)");
+  assert.deepEqual(row.selMain.children, [row.sel3dHost, row.selSide, row.selCalc, row.selOut], "3D 도식 → 구조 그림·입력 → (계산 칸, 없으면 숨김) → 결과");
+  assert.deepEqual(row.selOut.children, [row.selEv, row.selRes, row.selTail], "조건 줄 → 결과 요약 → 후보 그래프·후보 목록(긴 목록)");
   assert.equal(row.selFig.children[0].textContent, "구조 그림");
   const svg = byClass(row.selFigBody, "mf-svg")[0];
   assert.ok(svg, "sanitizeSvg 가 만든 svg");

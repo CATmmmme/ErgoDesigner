@@ -750,14 +750,11 @@
     if (sel && txt(sel.note)) head.append(el(document, "div", "hb-offcond", txt(sel.note)));
     box.append(head);
     const explain = explainOf(opts);
-    const calcBox = drawCalc(document, items, live, explain);
-    if (calcBox) box.append(calcBox);
     const build = (f) => part(f) || null;
     // 쓴 줄 증빙(opts.evidence 가 있을 때): 카드 머리 바로 아래 — '쓴 값'(쓴 줄 스냅숏)과 선정 이유 한 줄. 인쇄도 같은 자리에 찍는다.
     // 쓴 줄을 체크·빼기 하는 조작을 한 카드는 '펼침'으로 둔다 — 첫 줄을 체크하자마자 표가 접히면 둘째 표에서 고를 수 없다.
     const rawEv = live && opts.evidence && typeof opts.evidence.onUsed === "function" ? { ...opts.evidence, onUsed: (next) => { keepOpen(true); opts.evidence.onUsed(next); } } : opts.evidence;
     const ev = rawEv ? evidenceOf(rawEv, tables) : null;
-    if (ev) box.append(...[build(() => drawUsedBox(document, ev, opts, true)), build(() => drawReason(document, ev, opts))].filter(Boolean));
     const sink = live ? el(document, "div", "hb-rest") : box; // 화면: 접힘 대상은 한 상자에 모은다(접을 일이 없으면 아래서 풀어 카드에 바로 둔다)
     // 그림 칸: 3D 등각 그림(figure_svg) 과 2D 치수 그림(figure_dims_svg, R0737 1a)을 같은 정화 경로(sanitizeSvg)로 그린다. 둘 다 있으면 한 줄 상자(.hb-figs)에
     // 넣어 넓을 때 나란히·좁을 때 위아래로 쌓고, 각 그림에 짧은 이름('형상'·'치수')을 붙인다. 치수 그림이 없는 옛 카드는 예전 그대로 그림 하나만.
@@ -772,11 +769,16 @@
     });
     const dimsFig = drawFig(card.figure_dims_svg, `${txt(card.title)} 치수`, "치수");
     const mainFig = drawFig(card.figure_svg, `${txt(card.title)} 그림`, dimsFig ? "형상" : "");
+    let figEl = mainFig || dimsFig;
     if (mainFig && dimsFig) {
-      const row = el(document, "div", "hb-figs");
-      row.append(mainFig, dimsFig);
-      sink.append(row);
-    } else if (mainFig || dimsFig) sink.append(mainFig || dimsFig);
+      figEl = el(document, "div", "hb-figs");
+      figEl.append(mainFig, dimsFig);
+    }
+    // 도식은 입력(계산 칸·쓴 값·선정 이유)보다 위, 표는 맨 아래 [사용자 2026-12-18]. '고른 것만 보기' 접힘 상자가 든 카드는 그림도 그 안에 접힌다.
+    if (figEl) (ev && ev.used.length && !(live && isObj(opts.board)) ? sink : box).append(figEl);
+    const calcBox = drawCalc(document, items, live, explain);
+    if (calcBox) box.append(calcBox);
+    if (ev) box.append(...[build(() => drawUsedBox(document, ev, opts, true)), build(() => drawReason(document, ev, opts))].filter(Boolean));
     const summary = txt(card.summary) && !same(card.summary, card.title) ? el(document, "p", "hb-summary", txt(card.summary)) : null; // 제목과 같은 글이면 접는다
     const bodies = arr(card.body).filter((t) => txt(t)).map((t) => el(document, "p", "hb-body", txt(t)));
     const lists = build(() => {
@@ -1041,130 +1043,7 @@
   const kor = (text, labels) => txt(text).replace(/[A-Za-z_][A-Za-z0-9_]*/g, (w) => (labels && Object.hasOwn(labels, w) ? labels[w] : w));
   const korList = (list, labels) => arr(list).map((k) => kor(k, labels)).join(", ");
 
-  // 호환 형번 절(R0741): 레일 치수가 같은 상대 제조사 형번과, 그 형번을 **그 제조사 카탈로그 식**으로 같은 하중 조건에서 다시 계산한 결과.
-  // 화면(opts.state 가 있다): 호환 계산은 재계산마다 하지 않는다(응답 120~300 KB — 결함 찾기 7). 접힌 동안은 요약 한 줄뿐이고(DOM 을 만들지 않는다), 펼칠 때 바깥(app.js)이 `selector_compat` 로 받아
-  //   상태 {state: closed|loading|open|error|stale, data, error} 를 쥐고 `box.paintCompat()` 으로 다시 그리게 한다. 인쇄(opts.state 없음): Rust 가 인쇄 때 한 번 받아 `report.compat` 에 실었으니 전부 펼쳐 찍는다.
-  // 해석[AI 제안] 글(카탈로그에 없는 대응·구간 선택)은 사용자가 확인하기 전 값이라 펼친 절 안에서 접지 않고 보이고, 요약 줄에도 "해석[AI 제안] 포함" 으로 알린다. 계산·치수 비교는 엔진 몫이고 여기서는 글·값만 그린다.
-  // 응답 모양: {from, to, count, undecidable, notes[], items:[{model, series, aliases, compared:[{label, thk_symbol, iko_symbol, value}], others:[{name, thk:{symbol,value}, iko:{symbols,values}, same}], result|null, error|null}]}.
   const fmtNum = (v) => (typeof v === "number" && Number.isFinite(v) ? String(Number(v.toFixed(3))) : "—");
-  const SAME_TEXT = { true: "같음", false: "다름" };
-  const AI_MARK = "[AI 제안]";
-  const NO_DIMS = (to) => `호환 판정 못 함(치수 없음) — 이 형번은 카탈로그 치수표의 레일 치수 칸이 비어 있어 ${to} 형번과 견줄 수 없습니다`;
-  function otherSides(o) {
-    const thk = isObj(o.thk) ? `THK ${txt(o.thk.symbol)} ${fmtNum(o.thk.value)}` : "";
-    const ik = isObj(o.iko) ? `IKO ${arr(o.iko.symbols).map((sym) => `${sym} ${fmtNum(isObj(o.iko.values) ? o.iko.values[sym] : null)}`).join(" · ")}` : "";
-    return [thk, ik].filter(Boolean).join(" / ");
-  }
-  // 형번 하나의 주의·해석 메모(R0741 결함 찾기 2): 주의(cautions)와 [AI 제안]으로 고른 값(예 하중계수 fw)은 형번 아래에 늘 보이고, 나머지 메모는 계산 표 옆(펼침 안)에 둔다.
-  // 절 전체에 같은 글(opts.sectionNotes)은 절 쪽에 한 번만 있으니 뺀다.
-  function compatItemNotes(document, res, sectionNotes, explain = EXPLAIN) {
-    // 형번 메모는 해석·사유 글과 경고 글이 섞여 있다 — 숨기면 경고·판정 글(isWarnNote)만 주의로 남기고 해석·사유 글은 뺀다.
-    const own = arr(res.notes).map(txt).filter((t) => t && !sectionNotes.includes(t) && (explain || isWarnNote(t)));
-    const lines = [...arr(res.cautions).map((t) => ["caution", txt(t)]), ...own.filter((t) => !explain || t.includes(AI_MARK)).map((t) => [explain ? "ai" : "caution", t])].filter(([, t]) => t);
-    const rest = explain ? own.filter((t) => !t.includes(AI_MARK)) : [];
-    const mkList = (rows, cls) => {
-      if (!rows.length) return null;
-      const ul = el(document, "ul", cls);
-      for (const [c, t] of rows) ul.append(el(document, "li", `n-${c}`, t));
-      return ul;
-    };
-    return { shown: mkList(lines, "sel-notes sel-compat-item-notes"), rest: mkList(rest.map((t) => ["note", t]), "sel-notes sel-compat-calc-notes") };
-  }
-  function drawCompatItem(document, it, opts) {
-    const box = el(document, "div", "sel-compat-item");
-    const head = el(document, "div", "sel-compat-head");
-    head.append(el(document, "b", "sel-compat-model", txt(it.model)));
-    const aliases = arr(it.aliases).map(txt).filter(Boolean);
-    if (aliases.length) head.append(el(document, "span", "sel-compat-alias", `(${aliases.join(", ")})`));
-    const res = isObj(it.result) ? it.result : null;
-    if (res) head.append(el(document, "span", `chip c-${/^[a-z]+$/.test(txt(res.verdict_color)) ? res.verdict_color : "none"}`, txt(res.verdict_label) || txt(res.verdict)));
-    box.append(head);
-    const dims = arr(it.compared).filter(isObj).map((k) => `${txt(k.label)} ${txt(k.thk_symbol)}=${txt(k.iko_symbol)} ${fmtNum(k.value)} mm`);
-    if (dims.length) box.append(el(document, "p", "sel-compat-dims", `같은 치수: ${dims.join(" · ")}`));
-    const others = arr(it.others).filter(isObj);
-    if (others.length) {
-      const ul = el(document, "ul", "sel-compat-others");
-      for (const o of others) {
-        const mark = o.same === true || o.same === false ? SAME_TEXT[o.same] : "짝 없음";
-        const li = el(document, "li", `o-${o.same === true ? "same" : o.same === false ? "diff" : "none"}`);
-        li.append(el(document, "b", "sel-compat-mark", mark), el(document, "span", "sel-compat-side", ` ${txt(o.name)} · ${otherSides(o)}`));
-        ul.append(li);
-      }
-      box.append(ul);
-    }
-    if (res) {
-      if (txt(res.headline)) box.append(el(document, "p", "sel-compat-headline", txt(res.headline)));
-      const explain = explainOf(opts);
-      const { shown, rest } = compatItemNotes(document, res, opts.sectionNotes || [], explain);
-      if (shown) box.append(shown);
-      const table = drawTable(document, res, "complete", opts.math, undefined, explain);
-      if (table || rest) {
-        const det = el(document, "details", "sel-compat-calc");
-        det.open = !!opts.calcOpen;
-        det.append(el(document, "summary", "sel-compat-calc-sum", `${txt(it.model)} 같은 조건 계산 · ${arr(res.items).length}줄`));
-        if (table) det.append(table);
-        if (rest) det.append(rest);
-        box.append(det);
-      }
-    } else if (txt(it.error)) box.append(el(document, "p", "sel-compat-err", `계산 못 함: ${txt(it.error)}`));
-    return box;
-  }
-  function compatSummary(c, explain = EXPLAIN) {
-    const items = arr(c.items).filter(isObj);
-    const to = txt(c.to);
-    if (!items.length) return c.undecidable === true ? "호환 판정 못 함(치수 없음)" : `호환 ${to} 형번 없음`;
-    return `호환 ${to} 형번 · ${items.length}개 (레일 치수 같음)${explain && arr(c.notes).some((t) => txt(t).includes(AI_MARK)) ? " · 해석[AI 제안] 포함" : ""}`;
-  }
-  function compatBody(document, c, opts) {
-    const items = arr(c.items).filter(isObj);
-    const to = txt(c.to);
-    if (!items.length) {
-      return [el(document, "p", "sel-compat-none", c.undecidable === true ? NO_DIMS(to) : `호환 ${to} 형번 없음 — 레일 폭·높이·취부 구멍이 모두 같은 ${to} 형번이 카탈로그에 없습니다`)];
-    }
-    const explain = explainOf(opts);
-    const notes = arr(c.notes).map(txt).filter(Boolean);
-    const out = notes.filter((t) => !t.includes(AI_MARK) && (explain || isWarnNote(t))).map((n) => el(document, "p", "sel-compat-basis", n)); // 호환 판정 근거 글은 사유라 숨기면 경고·판정 글만 남긴다
-    for (const it of items) out.push(drawCompatItem(document, it, { ...opts, sectionNotes: notes }));
-    const ai = explain ? notes.filter((t) => t.includes(AI_MARK)) : [];
-    if (ai.length) {
-      const ul = el(document, "ul", "sel-notes sel-compat-ai");
-      for (const t of ai) ul.append(el(document, "li", "n-ai", t));
-      out.push(ul);
-    }
-    return out;
-  }
-  function drawCompat(document, report, opts = {}) {
-    const live = typeof opts.state === "function";
-    if (live ? !opts.available : !(report && (isObj(report.compat) || txt(report.compat_error)))) return null;
-    const view = () => (live ? opts.state() : { state: "open", data: report.compat, error: txt(report.compat_error) });
-    const box = el(document, "div", "sel-compat");
-    const det = el(document, "details", "sel-compat-more");
-    det.open = live ? !!opts.open : true;
-    const sum = el(document, "summary", "sel-compat-sum");
-    const body = el(document, "div", "sel-compat-body sel-more-body"); // 항목 표는 접힌 자세히 칸과 같은 좁은 폭 쌓기(.sel-more-body)를 쓴다
-    det.append(sum, body);
-    box.append(det);
-    const note = (text, role) => {
-      const p = el(document, "p", "sel-graph-note", text);
-      p.setAttribute("role", role);
-      return p;
-    };
-    const paint = () => {
-      const v = view();
-      const c = isObj(v.data) ? v.data : null;
-      const explain = explainOf(opts);
-      sum.textContent = c ? compatSummary(c, explain) : live ? `다른 제조사 호환 형번${explain ? " · 해석[AI 제안] 포함" : ""} — 펼치면 계산합니다` : "호환 형번";
-      if (body.children.length) body.replaceChildren(); // 접힌 동안은 DOM 을 만들지 않는다
-      if (!det.open) return;
-      if (txt(v.error) && !c) body.append(note(`호환 형번을 구하지 못했습니다: ${txt(v.error)}`, "alert"));
-      else if (v.state === "loading" || v.state === "stale") body.append(note(v.state === "stale" ? "입력이 바뀜 — 호환 형번을 다시 계산합니다…" : "계산 중…", "status"));
-      else if (c) body.append(...compatBody(document, c, opts));
-    };
-    if (live) det.addEventListener("toggle", () => { if (opts.onToggle) opts.onToggle(det.open); paint(); });
-    box.paintCompat = paint;
-    paint();
-    return box;
-  }
 
   // 후보 목록(R0741, 일부 조건만 넣은 후보): 엔진이 정렬한 줄을 그대로 그린다 — 통과(여유 작은 순, 딱 맞는 것 먼저) → 판정 못 함 → 부적합 → 계산 거절. 정렬·여유(=1/사용률) 계산은 엔진 몫이다.
   // data = {partial: {given[], missing: {load[], life[]}, assumed: [{key, value}], series, sort}, rows: [{model, verdict, verdict_label, verdict_color, margin, missing[], ratio_text, error}]}.
@@ -1274,11 +1153,10 @@
     // 계산 도구 영역에도 선정 이유(결론 아래 한 줄). 쓴 줄은 카드 표 몫이라 보통 없고, 있으면(옛 카드 선정을 바꾼 뒤 남은 것) 카드 표 없이 보이기만 한다.
     const ev = opts.evidence ? evidenceOf(opts.evidence, []) : null;
     const evParts = ev ? [drawUsedBox(document, ev, opts, false), drawReason(document, ev, opts)].filter(Boolean) : [];
-    // 호환 형번 절(R0741): 화면은 접힌 절(opts.compat 가 펼침·받은 값을 바깥이 쥔다 — 펼칠 때만 계산), 인쇄는 Rust 가 받아 실은 절을 전부 펼쳐 찍는다. 후보 목록도 인쇄에는 전부 찍는다(화면은 '후보 목록' 단추).
-    const compat = drawCompat(document, report, { ...(opts.compat || { calcOpen: true }), math: opts.math, explain });
-    if (!opts.more) return [...evParts, table, drawNotes(document, result, undefined, explain), compat, drawReportCandidates(document, report, { ...opts, explain })].filter(Boolean);
+    // 후보 목록은 인쇄에는 전부 찍는다(화면은 '후보 목록' 단추).
+    if (!opts.more) return [...evParts, table, drawNotes(document, result, undefined, explain), drawReportCandidates(document, report, { ...opts, explain })].filter(Boolean);
     const warn = drawNotes(document, result, ["warn", "pending", "caution"], explain);
-    return [drawConclusion(document, result), ...evParts, warn, drawMore(document, report, table, opts.more, drawNotes(document, result, ["note"], explain)), compat].filter(Boolean);
+    return [drawConclusion(document, result), ...evParts, warn, drawMore(document, report, table, opts.more, drawNotes(document, result, ["note"], explain))].filter(Boolean);
   }
 
   // 옛 셀렉터 작업 가져오기(P2-L4, Q-O ①): 영역 넣기 메뉴 '옛 셀렉터 작업 가져오기…' → 열기 대화상자(dialog_pick, json) → odsel_import(Rust 가 파일을 읽어 새 문서의 셀렉터 영역으로 만든다)
@@ -1310,7 +1188,7 @@
     pop.append(b);
   }
 
-  const api = { evidenceOf, calcCell, isWarnNote, WARN_WORDS, setExplain: (on) => { EXPLAIN = on !== false; }, explainOn: () => EXPLAIN, symbolsLine, drawUtilGraph, chipText, chipsOf, drawBand, drawTable, drawNotes, drawInputs, drawCard, drawCardPicker, drawConclusion, drawCompat, drawCandidateList, labelsOf, kor, drawResult, sanitizeSvg, importOdsel, installOdsel, STALE_WARNING };
+  const api = { evidenceOf, calcCell, isWarnNote, WARN_WORDS, setExplain: (on) => { EXPLAIN = on !== false; }, explainOn: () => EXPLAIN, symbolsLine, drawUtilGraph, chipText, chipsOf, drawBand, drawTable, drawNotes, drawInputs, drawCard, drawCardPicker, drawConclusion, drawCandidateList, labelsOf, kor, drawResult, sanitizeSvg, importOdsel, installOdsel, STALE_WARNING };
   if (typeof module === "object" && module.exports) module.exports = api;
   else {
     root.padSelView = api;

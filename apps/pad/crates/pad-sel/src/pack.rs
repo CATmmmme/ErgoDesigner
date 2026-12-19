@@ -1,5 +1,6 @@
-//! 선정기 팩(.odpack = tar.gz): 서명 확인 → 모양·경로·겹침 검사 → 임시 폴더에 풀어 sha256 대조 → 바꿔 끼우기, 목록·지우기·시작 정리.
-//! 규칙의 근거: docs/reviews/2026-11-09_pack_design.md 2~4절(note-0364·0365·0366). 팩 폴더는 사용자가 쓸 수 있는 곳이라 쓸 때마다 서명·files 를 다시 대조한다(`scan`).
+//! 선정기 팩(.odpack = tar.gz): (서명이 있으면 확인) → 모양·경로·겹침 검사 → 임시 폴더에 풀어 sha256 대조 → 바꿔 끼우기, 목록·지우기·시작 정리.
+//! 서명은 필요 없다(개인이 만들어 개인이 쓴다): 서명 없는 팩도 그대로 들어가고, 서명이 있으면 확인해 깨졌을 때만 거절한다.
+//! 규칙의 근거: docs/reviews/2026-11-09_pack_design.md 2~4절(note-0364·0365·0366). 팩 폴더는 사용자가 쓸 수 있는 곳이라 쓸 때마다 (서명이 있으면 서명과) files 를 다시 대조한다(`scan`).
 use crate::engine::{FileRow, Manifest, sha256_hex, verify_rows};
 use crate::wasm_decl::{PACK_WASM_PATH, WASM_PACK_API, WasmSection};
 use flate2::read::GzDecoder;
@@ -32,8 +33,10 @@ const TRUSTED_KEYS: &str = "trusted_keys.json";
 pub enum PackError {
     Io(String),
     TooLarge(String),
-    /// 첫 두 항목·pack.json 모양이 틀림.
+    /// 첫 항목·pack.json 모양이 틀림.
     Format(String),
+    /// 팩 파일이 아님(.odpack 이 아니거나 깨짐): 압축·묶음을 못 읽거나 첫 항목·pack.json 이 팩 꼴이 아니다. 글은 쉬운 말이고 원인(영어일 수 있음)은 [`PackError::detail`] 로만 본다.
+    NotPack(String),
     BadSignature(String),
     /// 엔진 manifest 에 `pack_api` 가 없음(옛 전체 엔진).
     NoPackSupport,
@@ -43,17 +46,11 @@ pub enum PackError {
     },
     Path(String),
     Conflict(String),
-    /// 같은 이름 팩을 다른 쪽이 서명한 팩으로 바꾸려 함(오디세이 ↔ 개인 키, 개인 키끼리).
-    SignerChanged {
-        name: String,
-        installed: String,
-        incoming: String,
-    },
     /// 풀어 보니 files 와 다름(링크·폴더·여분·빠짐·크기·sha256).
     Content(String),
     NotFound(String),
     NotConfigured,
-    /// 팩 대체(`replaces`)를 거절함: 서명한 쪽이 다르거나, 도구를 빠뜨리거나, 이미 대신 들어온 옛 팩을 다시 넣으려 함(R0716 ①-B).
+    /// 팩 대체(`replaces`)를 거절함: 도구를 빠뜨리거나, 이미 대신 들어온 옛 팩을 다시 넣으려 함(R0716 ①-B).
     Replace(String),
 }
 
@@ -63,6 +60,7 @@ impl std::fmt::Display for PackError {
             Self::Io(m) => write!(f, "팩 입출력 오류: {m}"),
             Self::TooLarge(m) => write!(f, "팩이 너무 큼: {m}"),
             Self::Format(m) => write!(f, "팩 모양이 틀림: {m}"),
+            Self::NotPack(_) => write!(f, "{NOT_PACK_TEXT}"),
             Self::BadSignature(m) => write!(f, "팩 서명을 믿을 수 없음: {m}"),
             Self::NoPackSupport => write!(f, "이 판은 팩을 쓰지 않습니다"),
             Self::Incompatible { pack, engine } if *pack < WASM_PACK_API && *engine >= WASM_PACK_API => write!(
@@ -79,14 +77,6 @@ impl std::fmt::Display for PackError {
             ),
             Self::Path(m) => write!(f, "팩 경로가 올바르지 않음: {m}"),
             Self::Conflict(m) => write!(f, "팩이 엔진·다른 팩과 겹침: {m}"),
-            Self::SignerChanged {
-                name,
-                installed,
-                incoming,
-            } => write!(
-                f,
-                "팩 {name} 을 서명한 쪽이 바뀜({installed} → {incoming}): 먼저 지운 뒤 가져오세요"
-            ),
             Self::Content(m) => write!(f, "팩 내용이 pack.json 과 다름: {m}"),
             Self::NotFound(n) => write!(f, "설치된 팩에 없음: {n}"),
             Self::NotConfigured => write!(f, "엔진 또는 팩 폴더가 정해지지 않음"),
@@ -94,6 +84,17 @@ impl std::fmt::Display for PackError {
         }
     }
 }
+impl PackError {
+    /// 자세히 보기에만 싣는 원인(쉬운 말 글에는 넣지 않는다). 없으면 None.
+    pub fn detail(&self) -> Option<&str> {
+        match self {
+            Self::NotPack(cause) => Some(cause),
+            _ => None,
+        }
+    }
+}
+/// 팩 파일이 아닐 때 사용자에게 보이는 글.
+pub const NOT_PACK_TEXT: &str = "팩 파일이 아니에요(.odpack 이 아니거나 깨졌어요)";
 impl std::error::Error for PackError {}
 impl From<io::Error> for PackError {
     fn from(e: io::Error) -> Self {
@@ -104,34 +105,26 @@ impl From<io::Error> for PackError {
     }
 }
 
-/// 서명한 쪽. `Unknown` 은 서명 자체는 맞지만 우리 키도 믿는 키도 아님(개인 키 첫 팩, note-0365).
+/// 서명한 쪽. `Unsigned` 는 서명이 없는 팩(개인이 만들어 개인이 쓰는 기본 꼴 — 막지도 묻지도 않는다).
+/// `Unknown` 은 서명 자체는 맞지만 우리 키도 믿는 키도 아님(개인 키 첫 팩, note-0365).
 #[derive(Debug, Clone, PartialEq)]
 pub enum Signer {
+    Unsigned,
     Ours,
     Trusted(String),
     Unknown { key: String, fingerprint: String },
 }
 
 impl Signer {
-    /// 목록에 보이는 이름: "오디세이" 또는 "개인 <키 지문>".
+    /// 목록에 보이는 이름: "오디세이" 또는 "개인 <키 지문>". 서명 없는 팩은 빈 글(표시하지 않는다).
     pub fn label(&self) -> String {
         match self {
+            Self::Unsigned => String::new(),
             Self::Ours => "오디세이".into(),
             Self::Trusted(fp)
             | Self::Unknown {
                 fingerprint: fp, ..
             } => format!("개인 {fp}"),
-        }
-    }
-
-    /// 같은 쪽인지 가리는 값: 오디세이는 `None`, 개인 키는 지문(믿기 전후가 같다).
-    fn who(&self) -> Option<&str> {
-        match self {
-            Self::Ours => None,
-            Self::Trusted(fp)
-            | Self::Unknown {
-                fingerprint: fp, ..
-            } => Some(fp),
         }
     }
 }
@@ -572,20 +565,13 @@ fn verify_signature(
     ))
 }
 
-/// tar 의 다음 항목이 `want` 이름의 일반 파일이면 내용을 `max` 바이트까지 읽는다.
-fn take_entry<R: Read>(
-    entries: &mut tar::Entries<'_, R>,
-    want: &str,
-    max: u64,
-) -> Result<Vec<u8>, PackError> {
-    let first_two =
-        || PackError::Format("첫 두 항목은 pack.json 과 pack.json.minisig 여야 함".into());
-    let mut entry = entries.next().ok_or_else(first_two)??;
-    if &*entry.path_bytes() != want.as_bytes()
-        || entry.header().entry_type() != tar::EntryType::Regular
-    {
-        return Err(first_two());
-    }
+/// tar 항목이 `want` 이름의 일반 파일인가.
+fn is_file_named<R: Read>(entry: &tar::Entry<'_, R>, want: &str) -> bool {
+    &*entry.path_bytes() == want.as_bytes() && entry.header().entry_type() == tar::EntryType::Regular
+}
+
+/// 항목 내용을 `max` 바이트까지 읽는다(`want` 는 오류 글용 이름).
+fn read_entry<R: Read>(entry: &mut tar::Entry<'_, R>, want: &str, max: u64) -> Result<Vec<u8>, PackError> {
     if entry.size() > max {
         return Err(PackError::TooLarge(format!("{want} 가 {max} B 를 넘음")));
     }
@@ -595,6 +581,30 @@ fn take_entry<R: Read>(
         return Err(PackError::Format(format!("{want} 가 중간에 끝남")));
     }
     Ok(buf)
+}
+
+/// 첫 항목은 `pack.json` 이어야 한다(일반 파일). 내용을 `max` 바이트까지 읽는다.
+fn take_first<R: Read>(entries: &mut tar::Entries<'_, R>, max: u64) -> Result<Vec<u8>, PackError> {
+    let mut entry = entries
+        .next()
+        .ok_or_else(|| PackError::Format("첫 항목은 pack.json 이어야 함".into()))??;
+    if !is_file_named(&entry, PACK_JSON) {
+        return Err(PackError::Format("첫 항목은 pack.json 이어야 함".into()));
+    }
+    read_entry(&mut entry, PACK_JSON, max)
+}
+
+/// 둘째 항목이 `pack.json.minisig` 이면 그 글을, 아니면(서명 없는 팩) `None` 을 돌려준다. 둘째 항목의 내용은 읽지 않는다.
+fn take_sig<R: Read>(entries: &mut tar::Entries<'_, R>, max: u64) -> Result<Option<Vec<u8>>, PackError> {
+    match entries.next() {
+        Some(entry) => {
+            let mut entry = entry?;
+            is_file_named(&entry, PACK_SIG)
+                .then(|| read_entry(&mut entry, PACK_SIG, max))
+                .transpose()
+        }
+        None => Ok(None),
+    }
 }
 
 /// 압축을 푼 바이트가 `left` 를 넘으면 `FileTooLarge` 오류로 끝나는 읽기 래퍼.
@@ -776,6 +786,10 @@ fn lock() -> MutexGuard<'static, ()> {
     STORE_LOCK.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+mod batch;
+pub use batch::{BatchAsks, BatchConsent, BatchDone, BatchLine, BatchPrep, BatchReady, BatchRun, OlderAsk, Outcome, RemoveAsk, RemovedPack, TrustAsk};
+use batch::BatchView;
+
 /// 풀고 대조까지 끝난 임시 폴더. `commit` 전에 버리면(Drop) 임시 폴더를 지운다.
 pub struct Staged {
     dir: PathBuf,
@@ -853,7 +867,12 @@ impl Staged {
         let same = |name: &str, want: &[u8]| {
             read_small(&self.dir.join(name), MAX_META).is_ok_and(|b| b == want)
         };
-        if !same(PACK_JSON, &self.json_bytes) || !same(PACK_SIG, &self.sig_bytes) {
+        let sig_ok = if self.sig_bytes.is_empty() {
+            !self.dir.join(PACK_SIG).exists()
+        } else {
+            same(PACK_SIG, &self.sig_bytes)
+        };
+        if !same(PACK_JSON, &self.json_bytes) || !sig_ok {
             return Err(PackError::Content(
                 "임시 폴더의 pack.json·서명이 바뀜".into(),
             ));
@@ -873,6 +892,7 @@ impl Staged {
 /// 교체·지우기가 멈춘 흔적 정리(잠금 안에서): `.old-<이름>` 만 있으면 되돌리고 둘 다면 `.old` 를 지운다.
 /// `.del-<이름>`(지우기)은 되돌리지 않고 지우기만 한다.
 fn settle(root: &Path) {
+    batch::recover(root); // 한꺼번에 넣다 멈췄으면 넣기 전으로 되돌린 뒤 아래 흔적 정리를 한다
     let Ok(rd) = fs::read_dir(root) else { return };
     for entry in rd.flatten() {
         let file_name = entry.file_name().to_string_lossy().into_owned();
@@ -929,11 +949,6 @@ impl LoadedPack {
         self.state == PackState::Ok
     }
 
-    /// pack.json·서명을 읽은 팩이면 (meta, 서명한 쪽). 본문만 깨진 팩도 돌려준다.
-    fn signed(&self) -> Option<(&PackMeta, &Signer)> {
-        Some((self.meta.as_ref()?, self.signer.as_ref()?))
-    }
-
     pub fn info(&self) -> PackInfo {
         let m = self.meta.as_ref();
         PackInfo {
@@ -976,12 +991,10 @@ fn names_pack(names: &[String], name: &str) -> bool {
     names.iter().any(|n| n.eq_ignore_ascii_case(name))
 }
 
-/// 설치된 팩 `a` 가 설치된 팩 `b` 를 대신하는 중인가(`scan` 이 `b` 를 싣지 않는 조건): `a.replaces` 에 `b` 가 있고, 같은 쪽이 서명했고, `a` 가 `b` 의 도구를 다 가졌다.
+/// 설치된 팩 `a` 가 설치된 팩 `b` 를 대신하는 중인가(`scan` 이 `b` 를 싣지 않는 조건): `a.replaces` 에 `b` 의 이름이 있고 `a` 가 `b` 의 도구를 다 가졌다(서명은 보지 않는다).
 /// 도구를 빠뜨린 `a` 는 `b` 를 숨기지 않는다(손으로 둔 폴더가 도구를 잃게 하지 않는다).
-fn supersedes(a: &PackMeta, a_signer: &Signer, b: &PackMeta, b_signer: &Signer) -> bool {
-    names_pack(&a.replaces, &b.name)
-        && a_signer.who() == b_signer.who()
-        && b.tools.iter().all(|t| a.tools.contains(t))
+fn supersedes(a: &PackMeta, b: &PackMeta) -> bool {
+    names_pack(&a.replaces, &b.name) && b.tools.iter().all(|t| a.tools.contains(t))
 }
 
 static STAGING_SEQ: AtomicU64 = AtomicU64::new(0);
@@ -1067,7 +1080,17 @@ impl PackStore {
         settle(&self.root);
     }
 
-    /// 첫 두 항목을 읽어 서명·모양·엔진 호환까지 본다(몸통은 풀지 않는다).
+    /// 서명 글(`sig_bytes`, 없으면 빈 글)을 확인한다. 서명이 없으면 `Unsigned`, 있는데 틀리면 거절한다.
+    fn signer_of(&self, json_bytes: &[u8], sig_bytes: &[u8], v: &Value, trusted: &[String]) -> Result<Signer, PackError> {
+        if sig_bytes.is_empty() {
+            return Ok(Signer::Unsigned);
+        }
+        let sig_text = std::str::from_utf8(sig_bytes)
+            .map_err(|_| PackError::BadSignature(format!("{PACK_SIG} 가 글이 아님")))?;
+        verify_signature(json_bytes, sig_text, v["signer_key"].as_str().map(str::trim), &self.ours, trusted)
+    }
+
+    /// pack.json(서명이 있으면 서명도)을 읽어 모양·엔진 호환까지 본다(몸통은 풀지 않는다).
     fn inspect(
         &self,
         odpack: &Path,
@@ -1080,22 +1103,23 @@ impl PackStore {
             )));
         }
         // 서명 확인 전이라 첫 두 항목(머리·본문·덧칸)만큼만 풀게 한다: 거대한 확장 머리로 메모리를 채우지 못하게.
+        // 읽을 수 없는 압축·묶음, 팩 꼴이 아닌 첫 항목·pack.json 은 '팩 파일이 아님' 으로 쉬운 말로 알린다(원인은 detail).
+        let not_pack = |e: PackError| match e {
+            PackError::Io(m) | PackError::Format(m) => PackError::NotPack(m),
+            other => other,
+        };
         let mut archive = open(odpack, MAX_META + MAX_SIG + 8192)?;
-        let mut entries = archive.entries()?;
-        let json_bytes = take_entry(&mut entries, PACK_JSON, MAX_META)?;
-        let sig_bytes = take_entry(&mut entries, PACK_SIG, MAX_SIG)?;
-        let sig_text = std::str::from_utf8(&sig_bytes)
-            .map_err(|_| PackError::BadSignature(format!("{PACK_SIG} 가 글이 아님")))?;
+        let mut entries = archive.entries().map_err(|e| not_pack(e.into()))?;
+        let json_bytes = take_first(&mut entries, MAX_META).map_err(not_pack)?;
+        let sig_bytes = take_sig(&mut entries, MAX_SIG).map_err(not_pack)?;
+        if sig_bytes.as_ref().is_some_and(Vec::is_empty) {
+            return Err(PackError::BadSignature(format!("{PACK_SIG} 가 비어 있음")));
+        }
+        let sig_bytes = sig_bytes.unwrap_or_default();
         let v: Value = serde_json::from_slice(&json_bytes)
-            .map_err(|e| PackError::Format(format!("pack.json: {e}")))?;
-        // 서명을 모양보다 먼저 본다: 믿을 수 없는 글은 내용을 해석하지 않는다.
-        let signer = verify_signature(
-            &json_bytes,
-            sig_text,
-            v["signer_key"].as_str().map(str::trim),
-            &self.ours,
-            &self.trusted_keys(),
-        )?;
+            .map_err(|e| PackError::NotPack(format!("pack.json: {e}")))?;
+        // 서명이 있으면 모양보다 먼저 본다: 믿을 수 없는 글은 내용을 해석하지 않는다. 서명이 없으면 그대로 모양 검사로 간다.
+        let signer = self.signer_of(&json_bytes, &sig_bytes, &v, &self.trusted_keys())?;
         let meta = parse_meta(&v)?;
         let engine_api = engine.pack_api.ok_or(PackError::NoPackSupport)?;
         if meta.pack_api != engine_api {
@@ -1122,7 +1146,7 @@ impl PackStore {
     }
 
     /// 설치된 팩(서명·files 를 다시 대조한 정상 팩만 겹침 판단에 쓴다)에 비춰 이 팩을 넣어도 되는지 본다:
-    /// 대신하기(`replaces`) 거절 → 겹침 → 서명한 쪽 → 판 → 개인 키 믿음 → 대신하기 동의 순. 이름은 대소문자를 무시해 같은 팩으로 본다(윈도 폴더가 그렇다).
+    /// 대신하기(`replaces`) 거절 → 겹침 → 판 → 개인 키 믿음 → 대신하기 동의 순(서명한 쪽은 보지 않고 팩 name·판 번호로만 가린다). 이름은 대소문자를 무시해 같은 팩으로 본다(윈도 폴더가 그렇다).
     /// `stage` 와 잠금 안의 `commit` 이 같은 함수를 쓴다.
     fn decide(
         &self,
@@ -1131,35 +1155,41 @@ impl PackStore {
         engine: &Manifest,
         consent: &Consent,
     ) -> Result<Verdict, PackError> {
-        let packs = self.scan(engine);
+        self.decide_in(&self.scan(engine), meta, signer, engine, consent, &BatchView::default())
+    }
+
+    /// `decide` 의 본체. `packs` 는 미리 훑어 둔 설치 상태이고, `view` 는 한꺼번에 넣을 때만 채운다(한 팩씩 넣을 때는 비어 있다).
+    fn decide_in(
+        &self,
+        packs: &[LoadedPack],
+        meta: &PackMeta,
+        signer: &Signer,
+        engine: &Manifest,
+        consent: &Consent,
+        view: &BatchView,
+    ) -> Result<Verdict, PackError> {
         let is_same = |p: &LoadedPack| p.name.eq_ignore_ascii_case(&meta.name);
         let same = packs.iter().find(|p| is_same(p));
-        // 거꾸로: 이 팩의 이름을 이미 대신한 팩(같은 쪽이 서명한 정상 팩)이 있으면 옛 팩을 다시 넣지 않는다.
+        // 거꾸로: 이 팩의 이름을 이미 대신한 정상 팩이 있으면 옛 팩을 다시 넣지 않는다.
         if let Some(by) = packs.iter().filter(|p| p.is_ok() && !is_same(p)).find_map(|p| {
-            let (m, s) = p.signed()?;
-            (names_pack(&m.replaces, &meta.name) && s.who() == signer.who()).then_some(&m.name)
+            let m = p.meta.as_ref()?;
+            // 대신한 팩보다 판(serial)이 새 팩은 막지 않는다 — 재편으로 다시 갈라진 새 구성(THK·NSK)이 옛 PARTS 를 갈음한다.
+            (names_pack(&m.replaces, &meta.name) && m.serial >= meta.serial).then_some(&m.name)
         }) {
             return Err(PackError::Replace(format!(
                 "{by} 팩이 {} 팩을 이미 대신함 — 옛 팩은 다시 넣지 않습니다",
                 meta.name
             )));
         }
-        // 이 팩이 대신할 설치된 팩. 서명한 쪽이 같고 도구를 다 가져야 한다 — 아니면 거절한다(pack.json·서명을 읽을 수 없는 팩은 건드리지 않는다).
+        // 이 팩이 대신할 설치된 팩. 도구를 다 가져야 한다 — 아니면 거절한다(pack.json 을 읽을 수 없는 팩은 건드리지 않는다).
         let mut targets: Vec<&LoadedPack> = Vec::new();
         for p in packs
             .iter()
             .filter(|p| !is_same(p) && names_pack(&meta.replaces, &p.name))
         {
-            let Some((old, old_signer)) = p.signed() else {
+            let Some(old) = p.meta.as_ref() else {
                 continue;
             };
-            if old_signer.who() != signer.who() {
-                return Err(PackError::Replace(format!(
-                    "{} 팩은 다른 쪽({})이 서명해 대신할 수 없음",
-                    p.name,
-                    old_signer.label()
-                )));
-            }
             let missing: Vec<&str> = old
                 .tools
                 .iter()
@@ -1175,25 +1205,18 @@ impl PackStore {
             }
             targets.push(p);
         }
-        let others: Vec<&PackMeta> = packs
+        let mut others: Vec<&PackMeta> = packs
             .iter()
-            .filter(|p| p.is_ok() && !is_same(p) && !targets.iter().any(|t| t.name == p.name))
+            .filter(|p| p.is_ok() && !is_same(p) && !targets.iter().any(|t| t.name == p.name) && !view.gone.iter().any(|g| g.eq_ignore_ascii_case(&p.name)))
             .filter_map(|p| p.meta.as_ref())
             .collect();
+        others.extend(view.siblings.iter().copied().filter(|m| !m.name.eq_ignore_ascii_case(&meta.name)));
         if let Some(why) = conflict(meta, engine, &others) {
             return Err(PackError::Conflict(why));
         }
-        // 본문만 깨진 팩도 서명이 유효한 pack.json 의 판·서명한 쪽은 지킨다.
-        // pack.json·서명이 깨져 meta·signer 가 없는 팩만 비교 없이 고쳐 넣는다.
-        let live = same.and_then(LoadedPack::signed);
-        if let Some((inst, inst_signer)) = live {
-            if inst_signer.who() != signer.who() {
-                return Err(PackError::SignerChanged {
-                    name: meta.name.clone(),
-                    installed: inst_signer.label(),
-                    incoming: signer.label(),
-                });
-            }
+        // 본문만 깨진 팩도 읽을 수 있는 pack.json 의 판은 지킨다.
+        // pack.json·서명이 깨져 meta 가 없는 팩만 비교 없이 고쳐 넣는다.
+        if let Some(inst) = same.and_then(|p| p.meta.as_ref()) {
             // 같은 판이라도 손상된 팩은 '이미 있음' 으로 막지 않고 고쳐 넣는다.
             if meta.serial == inst.serial && same.is_some_and(LoadedPack::is_ok) {
                 return Ok(Verdict::Hold(Hold::AlreadyInstalled {
@@ -1226,7 +1249,8 @@ impl PackStore {
             trust = Some(key.clone());
         }
         let remove: Vec<String> = targets.iter().map(|p| p.name.clone()).collect();
-        if !remove.is_empty()
+        if !view.batch
+            && !remove.is_empty()
             && consent.replace != Some((meta.name.clone(), meta.serial, remove.clone()))
         {
             return Ok(Verdict::Hold(Hold::NeedsReplace {
@@ -1320,16 +1344,16 @@ impl PackStore {
         // 정상 팩이 대신하는 옛 팩은 싣지 않고 겹침도 따지지 않는다(대체 도중 꺼졌거나 옛 팩이 되돌아온 경우). 대신하는 팩이 먼저 이름순으로 정해지고, 대신당한 팩은 다른 팩을 대신하지 못한다.
         let mut gone: Vec<(usize, String)> = Vec::new();
         for (i, a) in packs.iter().enumerate().filter(|(_, p)| p.is_ok()) {
-            let Some((am, asig)) = a.signed() else {
+            let Some(am) = a.meta.as_ref() else {
                 continue;
             };
             if gone.iter().any(|(j, _)| *j == i) {
                 continue;
             }
             for (j, b) in packs.iter().enumerate().filter(|(j, _)| *j != i) {
-                if let Some((bm, bsig)) = b.signed()
+                if let Some(bm) = b.meta.as_ref()
                     && !gone.iter().any(|(k, _)| *k == j)
-                    && supersedes(am, asig, bm, bsig)
+                    && supersedes(am, bm)
                 {
                     gone.push((j, a.name.clone()));
                 }
@@ -1358,19 +1382,21 @@ impl PackStore {
         trusted: &[String],
     ) -> Result<(), String> {
         let json_bytes = read_small(&p.dir.join(PACK_JSON), MAX_META)?;
-        let sig_bytes = read_small(&p.dir.join(PACK_SIG), MAX_SIG)?;
-        let sig_text =
-            String::from_utf8(sig_bytes).map_err(|_| format!("{PACK_SIG} 가 글이 아님"))?;
+        // 서명 파일이 없는 팩은 서명 없는 팩이다. 있는데 비었거나 틀리면 손상이다.
+        let sig_bytes = if p.dir.join(PACK_SIG).exists() {
+            let b = read_small(&p.dir.join(PACK_SIG), MAX_SIG)?;
+            if b.is_empty() {
+                return Err(format!("{PACK_SIG} 가 비어 있음"));
+            }
+            b
+        } else {
+            Vec::new()
+        };
         let v: Value =
             serde_json::from_slice(&json_bytes).map_err(|e| format!("pack.json: {e}"))?;
-        let signer = verify_signature(
-            &json_bytes,
-            &sig_text,
-            v["signer_key"].as_str().map(str::trim),
-            &self.ours,
-            trusted,
-        )
-        .map_err(|e| e.to_string())?;
+        let signer = self
+            .signer_of(&json_bytes, &sig_bytes, &v, trusted)
+            .map_err(|e| e.to_string())?;
         p.signer = Some(signer.clone());
         let meta = parse_meta(&v).map_err(|e| e.to_string())?;
         p.meta = Some(meta.clone());
@@ -1476,14 +1502,12 @@ fn unpack(odpack: &Path, staged: &Staged) -> Result<(), PackError> {
             .sum::<u64>();
     let mut archive = open(odpack, cap)?;
     let mut entries = archive.entries()?;
-    // 확인한 뒤 파일이 바뀌지 않았는지: 첫 두 항목이 그때와 같아야 한다.
-    if take_entry(&mut entries, PACK_JSON, MAX_META)? != *json_bytes
-        || take_entry(&mut entries, PACK_SIG, MAX_SIG)? != *sig_bytes
-    {
-        return Err(content("서명을 확인한 뒤 팩 파일이 바뀜".into()));
+    // 확인한 뒤 파일이 바뀌지 않았는지: pack.json 과 서명(있으면)이 그때와 같아야 한다. 서명 없는 팩의 둘째 항목은 몸통 파일이라 아래 반복에서 그대로 받는다.
+    if take_first(&mut entries, MAX_META)? != *json_bytes {
+        return Err(content("확인한 뒤 팩 파일이 바뀜".into()));
     }
     fs::write(staged.dir.join(PACK_JSON), json_bytes)?;
-    fs::write(staged.dir.join(PACK_SIG), sig_bytes)?;
+    let mut first_body = true;
     let rows: HashMap<&str, &FileRow> = staged
         .meta
         .files
@@ -1494,6 +1518,19 @@ fn unpack(odpack: &Path, staged: &Staged) -> Result<(), PackError> {
     let mut buf = vec![0u8; 64 << 10];
     for entry in entries {
         let mut entry = entry?;
+        if std::mem::take(&mut first_body) {
+            let signed = is_file_named(&entry, PACK_SIG);
+            if signed != !sig_bytes.is_empty() {
+                return Err(content("확인한 뒤 팩 파일이 바뀜".into()));
+            }
+            if signed {
+                if read_entry(&mut entry, PACK_SIG, MAX_SIG)? != *sig_bytes {
+                    return Err(content("확인한 뒤 팩 파일이 바뀜".into()));
+                }
+                fs::write(staged.dir.join(PACK_SIG), sig_bytes)?;
+                continue;
+            }
+        }
         let path = String::from_utf8(entry.path_bytes().into_owned())
             .map_err(|_| content("UTF-8 이 아닌 항목 이름".into()))?;
         if entry.header().entry_type() != tar::EntryType::Regular {
@@ -1533,6 +1570,9 @@ fn unpack(odpack: &Path, staged: &Staged) -> Result<(), PackError> {
         if format!("{:x}", hasher.finalize()) != row.sha256 {
             return Err(content(format!("sha256 다름: {path}")));
         }
+    }
+    if first_body && !sig_bytes.is_empty() {   // 서명이 있었는데 둘째 항목이 아예 없음
+        return Err(content("확인한 뒤 팩 파일이 바뀜".into()));
     }
     let mut missing: Vec<String> = rows
         .keys()
@@ -1615,7 +1655,7 @@ mod tests {
     }
 
     #[test]
-    fn supersedes_needs_the_name_the_same_signer_and_every_old_tool() {
+    fn supersedes_needs_the_name_and_every_old_tool_but_not_the_signer() {
         let pack = |name: &str, tools: &[&str], replaces: &[&str]| {
             let mut m = parse_meta(&good()).unwrap_or_else(|e| panic!("{e}"));
             m.name = name.into();
@@ -1623,18 +1663,13 @@ mod tests {
             m.replaces = replaces.iter().map(|t| t.to_string()).collect();
             m
         };
-        let ours = Signer::Ours;
-        let theirs = Signer::Trusted("ab".repeat(8));
         let new = pack("PARTS", &["a", "b", "c"], &["THK", "nsk"]);
         let old = pack("THK", &["a", "b"], &[]);
-        assert!(supersedes(&new, &ours, &old, &ours));
-        assert!(supersedes(&new, &ours, &pack("NSK", &["c"], &[]), &ours)); // 이름은 대소문자를 무시한다
-        assert!(!supersedes(&new, &ours, &pack("MISUMI", &["a"], &[]), &ours)); // 목록에 없는 팩
-        assert!(!supersedes(&new, &ours, &old, &theirs)); // 서명한 쪽이 다름
-        assert!(!supersedes(&new, &theirs, &old, &ours));
-        assert!(supersedes(&new, &theirs, &old, &Signer::Unknown { key: "k".into(), fingerprint: "ab".repeat(8) })); // 믿기 전후가 같은 쪽
-        assert!(!supersedes(&new, &ours, &pack("THK", &["a", "z"], &[]), &ours)); // 새 팩에 없는 도구 z
-        assert!(!supersedes(&old, &ours, &new, &ours)); // 거꾸로는 아님
+        assert!(supersedes(&new, &old));
+        assert!(supersedes(&new, &pack("NSK", &["c"], &[]))); // 이름은 대소문자를 무시한다
+        assert!(!supersedes(&new, &pack("MISUMI", &["a"], &[]))); // 목록에 없는 팩
+        assert!(!supersedes(&new, &pack("THK", &["a", "z"], &[]))); // 새 팩에 없는 도구 z
+        assert!(!supersedes(&old, &new)); // 거꾸로는 아님
     }
 
     #[test]

@@ -37,11 +37,11 @@ pub use sym::{DocSym, SymHost, results_path, write_results};
 pub use userfunc::UserFuncHost;
 pub use workbench::{PreviewJob, WorkbenchJob};
 pub use extras::{Extras, ExtrasPlan};
-pub use bound::{BOOKS_LINE, CODE_RUNS_LINE, PackHost, PackImport, SELF_USE_LINE};
+pub use bound::{BOOKS_LINE, BatchImport, CODE_RUNS_LINE, MAX_FOLDER_PACKS, PackHost, PackImport, SELF_USE_LINE, odpacks_in};
 #[cfg(feature = "py-oracle")]
 pub use pad_sel::bound::BoundSelector;
 use held::Held;
-use pad_core::selector_extras::{compat_input, compat_reply, partial_input, partial_reply};
+use pad_core::selector_extras::{partial_input, partial_reply};
 use pad_core::{
     Document, EditOp, Engine, Environment, Evaluation, RegionBody, Section, SectionKind, SelectorEngine, SymbolicEngine, Validity, Value,
 };
@@ -214,7 +214,7 @@ pub struct CandidatesJob {
     /// 엔진(팩) 세대 — 만든 때의 값(`at`)과 지금 값(`Docs::selector_gen`)이 다르면 입력의 단위 환산이 옛 팩 기준이라 버린다.
     epoch: Arc<AtomicU64>,
     at: u64,
-    /// 무엇을 부르는 일인가(R0741): 후보 그래프 · 일부 조건만 넣은 후보 목록(입력은 값이 든 칸만, `partial: true` 포함) · 호환 형번 절(입력에 `compat: true`).
+    /// 무엇을 부르는 일인가: 후보 그래프 · 일부 조건만 넣은 후보 목록(입력은 값이 든 칸만, `partial: true` 포함).
     kind: JobKind,
 }
 
@@ -223,7 +223,6 @@ pub struct CandidatesJob {
 enum JobKind {
     Graph,
     Partial,
-    Compat,
 }
 
 /// 후보를 구할 때 계산하지 않은 편집(수동 계산 모드)이 쌓여 있음을 알리는 오류 글 앞머리(화면이 이 글자로 알아보고 '입력이 바뀜' 글로 바꾼다).
@@ -238,13 +237,6 @@ impl CandidatesJob {
         let changed = || self.epoch.load(Ordering::SeqCst) != self.at;
         if changed() {
             return Err(PACK_CHANGED.into());
-        }
-        if self.kind == JobKind::Compat {
-            let text = self.engine.calc(&self.tool, &self.input)?;
-            if changed() {
-                return Err(PACK_CHANGED.into());
-            }
-            return compat_reply(&self.shown, &text);
         }
         let text = self.engine.candidates(&self.tool, &self.input)?;
         if changed() {
@@ -1696,12 +1688,6 @@ impl Docs {
         self.held_candidates(id, region, JobKind::Partial)
     }
 
-    /// 호환 형번 절의 한 번 일(R0741 결함 찾기 7, 사용자가 절을 펼칠 때만). 재계산은 호환 절을 만들지 않으므로(응답 120~300 KB) 여기서 같은 입력에 `compat: true` 만 더해 따로 부른다.
-    /// `compat` 선언이 없는 도구는 거절. 낡음 막이·잠금 규칙은 후보 그래프와 같다.
-    pub fn compat_job(&self, id: &str, region: &str) -> Result<CandidatesJob, String> {
-        self.held_candidates(id, region, JobKind::Compat)
-    }
-
     fn held_candidates(&self, id: &str, region: &str, kind: JobKind) -> Result<CandidatesJob, String> {
         let open = self.open.get(id).ok_or_else(|| not_open(id))?;
         if !open.trusted(&self.trust) {
@@ -1719,9 +1705,6 @@ impl Docs {
             }
         });
         let tool = tool.ok_or_else(|| format!("선정기 영역이 아닙니다: {region}"))?;
-        if kind == JobKind::Compat && !engine.has_compat(&tool) {
-            return Err(format!("계산 항목 '{tool}' 에는 호환 형번 절이 없습니다"));
-        }
         let input = open
             .engine
             .results()
@@ -1733,7 +1716,6 @@ impl Docs {
         let input = match kind {
             JobKind::Graph => input,
             JobKind::Partial => partial_input(&input)?,
-            JobKind::Compat => compat_input(&input)?,
         };
         let epoch = Arc::clone(&self.selector_gen);
         let at = epoch.load(Ordering::SeqCst);
@@ -2653,12 +2635,12 @@ impl Docs {
     /// 인쇄용 문서 요약(design-plan 8.5): 이 순간의 영역 순서·수식 latex·글 body·결과를 값으로 복사한다.
     /// 인쇄 중 편집은 이 복사에 닿지 않는다(다음 인쇄에 반영).
     /// 문서에 든 셀렉터 영역의 도구 명세(제목·검증 상태·핀 이름표)를 `tools` 로 더한다 — 인쇄 화면이 머리띠·입력 이름표를 그린다.
-    /// 호환 절·후보 목록은 싣지 않는다(엔진을 부르지 않는다) — 싣는 인쇄는 `extras_plan`(잠금 안) → `ExtrasPlan::run`(**잠금 밖**) → [`Docs::print_snapshot_with`](잠금 안) 3단계로 한다(R0741 2회차 2).
+    /// 후보 목록은 싣지 않는다(엔진을 부르지 않는다) — 싣는 인쇄는 `extras_plan`(잠금 안) → `ExtrasPlan::run`(**잠금 밖**) → [`Docs::print_snapshot_with`](잠금 안) 3단계로 한다(R0741 2회차 2).
     pub fn print_snapshot(&self, id: &str) -> Result<Json, String> {
         self.print_snapshot_with(id, &Extras::default())
     }
 
-    /// [`Docs::print_snapshot`] 에 잠금 밖에서 미리 구한 호환 절·후보 목록(`extras`)을 끼운다. 엔진을 부르지 않는다.
+    /// [`Docs::print_snapshot`] 에 잠금 밖에서 미리 구한 후보 목록(`extras`)을 끼운다. 엔진을 부르지 않는다.
     pub fn print_snapshot_with(&self, id: &str, extras: &Extras) -> Result<Json, String> {
         if self.open.get(id).is_some_and(|o| o.engine.results().regions.values().any(|e| stale_symbolic(&e.value))) {
             return Err("기호 계산 결과가 아직 검증되지 않았습니다(묵은 값) — 전체 다시 계산(F5)을 한 뒤 인쇄하세요".into());
@@ -2694,7 +2676,7 @@ impl Docs {
         // 인쇄는 도식을 `scene_images` 그림으로만 쓴다 — 화면 전용 입력(`selector.inputs`)은 숨은 인쇄 창에 싣지 않는다.
         // 작업대 영역만 증빙 표가 쓰는 '엔진에 보낸 값'(`sent`: 입력 핀 → 도구 단위 값, 조건 칩 → 평가된 값)을 싣는다 — 식 글만이 아니라 평가한 값을 같이 찍으려는 것(R0716 ②-C 수정).
         let evaluated = self.open.get(id).map(|o| o.engine.results());
-        // 호환 절·후보 목록은 재계산이 만들지 않으므로(R0741 결함 찾기 7·8) 인쇄 때 싣는다 — 잠금 밖에서 미리 구한 `extras` 를 끼울 뿐이다.
+        // 후보 목록은 재계산이 만들지 않으므로 인쇄 때 싣는다 — 잠금 밖에서 미리 구한 `extras` 를 끼울 뿐이다.
         let tool_of = |region: &str| {
             let mut tool = None;
             if let Some(open) = self.open.get(id) {

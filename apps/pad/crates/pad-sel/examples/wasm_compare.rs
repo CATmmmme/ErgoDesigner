@@ -11,9 +11,9 @@
 //!   --engine-dir D   `PAD_ENGINE_DIR` 모양의 엔진 폴더(`scripts/sel_dev_engine.py` 산출)
 //!   --python P       엔진 보조 파이썬(기본: 환경 변수 PAD_ENGINE_PYTHON)
 //!   --wasm-dir D     `wasm-packs.json` 이 든 폴더(기본: 환경 변수 PAD_WASM_PACKS_DIR)
-//!   --odpacks D      서명한 `.odpack` 들이 든 폴더 — `--store`(새 폴더)에 설치해(전부 '정상'이어야 한다) 그 설치본으로 WASM 쪽을 돌린다(`--wasm-dir` 대신, M8-S6 — 묶음기가 만든 진짜 팩 검증)
+//!   --odpacks D      `.odpack` 들이 든 폴더 — `--store`(새 폴더)에 설치해(전부 '정상'이어야 한다) 그 설치본으로 WASM 쪽을 돌린다(`--wasm-dir` 대신, M8-S6 — 묶음기가 만든 진짜 팩 검증)
 //!   --store D        --odpacks 를 설치할 새 폴더
-//!   --pub-key F      --odpacks 의 서명 공개 키 파일(minisign 글, 기본: 환경 변수 PAD_PACKS_TEST_PUB, 없으면 tests/fixtures/packs/test.pub 시험 키)
+//!   --pub-key F      --odpacks 안에 서명이 든 팩이 있을 때만 쓰는 공개 키 파일(minisign 글, 기본: 환경 변수 PAD_PACKS_TEST_PUB, 없으면 tests/fixtures/packs/test.pub 시험 키)
 //!   --cases F        셀렉터 사례 JSONL(`{"tool","fn":"calc|candidates","in":"<JSON 글>"}`), 여러 번 줄 수 있다
 //!   --limit N        사례 종류(calc·candidates)마다 앞의 N 줄만
 //!   --reps N         speed: 사례 전체를 N 번(기본 1)

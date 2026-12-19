@@ -1,6 +1,6 @@
 // 실린더 설계 팩(CYL, R0723) 화면 시험·캡처: 실제 패드 웹(app.js)을 실제 Rust 명령(examples/wb_bridge.rs)과 실제 wasm 팩 위에서 몰아
 // 도구 열 개를 작업대와 문서 카드에서 열어 기본값·역산·매체 전환·부적합을 찍는다. tests/wb_shots.mjs 와 같은 방식(같은 common/ 도우미).
-// 실행: CYL_SHOTS=<캡처 폴더> CYL_PACKS=<시험 키로 서명한 .odpack 폴더> node crates/pad-app/tests/cyl_shots.mjs     (CYL_SHOTS 가 없으면 찍지 않고 단언만 한다)
+// 실행: CYL_SHOTS=<캡처 폴더> CYL_PACKS=<.odpack 폴더(서명 없는 팩)> node crates/pad-app/tests/cyl_shots.mjs     (CYL_SHOTS 가 없으면 찍지 않고 단언만 한다)
 // 환경: WB_BRIDGE=<wb_bridge 실행 파일> · CHROME_PATH · WB_HOME=<자료 폴더 밑 뿌리> · CYL_THEMES=dark,light · CYL_ONLY=<도구 id 쉼표 목록> · CYL_EXPLORE=1(화면 글만 쏟는다)
 // 자료 격리: 다리의 자료 루트·크롬 프로필은 WB_HOME 아래 새 폴더라 진짜 패드 자료(app.odyssey.pad)를 열지 않는다. 시험 문서는 지어낸 값만.
 import { mkdir, writeFile, mkdtemp } from 'node:fs/promises';

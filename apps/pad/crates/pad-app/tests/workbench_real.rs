@@ -1,9 +1,9 @@
-//! 넓은 작업대(R0716 ②-B2)를 실제 wasm 팩으로 끝까지: 부품 팩(PARTS)의 LM 가이드(`lmguide`)와 설계북 팩(BOOK)의 `physbook` 이 패드 Rust 길
+//! 넓은 작업대(R0716 ②-B2)를 실제 wasm 팩으로 끝까지: THK 팩의 LM 가이드(`lmguide`)와 설계북 팩(BOOK)의 `physbook` 이 패드 Rust 길
 //! (`Docs` 편집 → 재계산 → `workbench_job` → 고르기 → 조건 밖 → 대안 → 내보내기, `preview_job`)로 응답하는지 본다.
 //! 환경 변수가 있을 때만 돈다(없으면 건너뜀) — 팩은 저장소에 없고 있는 자리에서 읽는다:
-//!   PAD_PACKS_TEST_DIR  `PARTS-*.odpack`·`BOOK-*.odpack` 가 든 폴더 — 서명한 것
-//!   PAD_PACKS_TEST_PUB  그 팩을 서명한 공개 키 파일(없으면 시험 키 `crates/pad-sel/tests/fixtures/packs/test.pub`)
-//!   만드는 법: `scripts/bundle_selector.py`(선정기 82186d58, `--wasm-dir`) → `scripts/make_test_packs.py bundle <묶음> <새 폴더>`
+//!   PAD_PACKS_TEST_DIR  `THK-*.odpack`·`BOOK-*.odpack` 가 든 폴더(서명 없는 팩이면 키가 필요 없다)
+//!   PAD_PACKS_TEST_PUB  서명이 든 옛 팩일 때만 — 그 팩을 서명한 공개 키 파일(없으면 시험 키 `crates/pad-sel/tests/fixtures/packs/test.pub`)
+//!   만드는 법: `scripts/bundle_selector.py`(선정기 82186d58, `--wasm-dir`) → `scripts/make_packs.py --bundle <묶음> --out <새 폴더>`(서명 없음)
 //! 제조사 카탈로그 값은 단언·출력에 쓰지 않는다 — 개수·판정·구조·같다/다르다만 본다(값은 응답에서 읽어 되먹일 뿐이다).
 use pad_app::Docs;
 use pad_core::CachedSelector;
@@ -21,7 +21,7 @@ macro_rules! need_packs {
         match std::env::var_os("PAD_PACKS_TEST_DIR") {
             Some(d) => Rig::new(Path::new(&d), $name)?,
             None => {
-                eprintln!("건너뜀: PAD_PACKS_TEST_DIR(시험 키로 서명한 PARTS·BOOK .odpack 폴더) 없음 — 작업대 실제 엔진 시험");
+                eprintln!("건너뜀: PAD_PACKS_TEST_DIR(시험 키로 서명한 THK·BOOK .odpack 폴더) 없음 — 작업대 실제 엔진 시험");
                 return Ok(());
             }
         }
@@ -53,7 +53,7 @@ impl Rig {
         let dir = tmp_dir::temp_dir("pad-app-wb-real", name)?;
         let pubkey = fs::read_to_string(std::env::var_os("PAD_PACKS_TEST_PUB").map_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../pad-sel/tests/fixtures/packs/test.pub"), PathBuf::from))?;
         let set = PackSet::new(PackStore::with_keys(&dir.join("packs"), &[pubkey.lines().nth(1).unwrap_or_default().trim()]));
-        for pack in ["PARTS", "BOOK"] {
+        for pack in ["THK", "BOOK"] {
             let done = set.install_pack(&odpack(packs, pack)?, Consent::default())?;
             assert!(done.is_ok(), "{pack} 팩이 확인 없이 들어가야 한다: {:?}", done.err());
         }
