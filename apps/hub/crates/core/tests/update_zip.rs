@@ -469,3 +469,87 @@ fn started_mark_carries_the_program_name() {
     assert_eq!((v["app"].as_str(), v["stamp"].as_str(), v["kind"].as_str()), (Some("ErgoDesigner"), Some("20261130-101500"), Some("drawbom-started")));
     assert_eq!(drawbom_core::update_mark::read_started(&mark).unwrap()["stamp"], json!("20261130-101500"));
 }
+
+// ── inspect_zip_with: 실행 파일이 없는 배포물(캐드 플러그인) ───────────────────────────
+fn plugin_app() -> appinfo::AppProfile {
+    appinfo::AppProfile { name: "ErgoCadPlugin".into(), pack: "ErgoCadPlugin".into(), exe_stem: "Install-TT".into(), display: "캐드 플러그인".into(), ..appinfo::drawbom() }
+}
+
+fn plugin_zip(path: &Path, version: &str, files: &[(&str, &[u8])], tamper: Option<&str>) -> std::path::PathBuf {
+    let listed: Vec<_> = files.iter().map(|(p, d)| json!({"path": p, "size": d.len(), "sha256": update_common::hex_sha(d)})).collect();
+    let man = json!({"kind": "drawbom-update", "format": 1, "app": "ErgoCadPlugin", "version": version, "built": "2026-12-18 17:00:00", "commit": "abc", "files": listed});
+    let mut entries: Vec<(String, Vec<u8>)> = files.iter().map(|(p, d)| (format!("ErgoCadPlugin/{p}"), d.to_vec())).collect();
+    if let Some(t) = tamper {
+        entries.iter_mut().find(|(n, _)| n.ends_with(t)).unwrap().1.push(b'!'); // 크기·내용을 update.json 과 다르게
+    }
+    entries.push(("ErgoCadPlugin/update.json".to_string(), j(&man)));
+    let refs: Vec<(&str, Vec<u8>)> = entries.iter().map(|(n, d)| (n.as_str(), d.clone())).collect();
+    update_common::write_zip(path, &refs)
+}
+
+#[test]
+fn golden_inspect_with_required_file_accepts_pack_without_exe() {
+    let d = tempfile::tempdir().unwrap();
+    let files: &[(&str, &[u8])] = &[("Install-TT.ps1", b"# ps"), ("files/M3d.dll", b"MZ\x01\x02"), ("files/TT-version.txt", b"0.2.0\n")];
+    let zp = plugin_zip(&d.path().join("ergo-cad-plugin-0.2.0.zip"), "0.2.0", files, None);
+    let i = U::inspect_zip_with(&zp, "0.1.0", &plugin_app(), "Install-TT.ps1");
+    assert!(i.is_update && i.ok, "{}", i.error);
+    assert_eq!((i.version.as_str(), i.compare.as_deref(), i.files, i.app.as_str()), ("0.2.0", Some("new"), 3, "ErgoCadPlugin"));
+    // 같은 zip 을 실행 파일 이름(Install-TT.exe)을 기대하는 옛 검사로 보면 거절 — 필수 파일 인자가 실제로 쓰인다
+    let strict = U::inspect_zip(&zp, "0.1.0", &plugin_app());
+    assert!(!strict.ok && strict.error.contains("Install-TT.exe"), "{}", strict.error);
+}
+
+#[test]
+fn edge_inspect_with_required_missing_or_tampered_is_rejected() {
+    let d = tempfile::tempdir().unwrap();
+    let files: &[(&str, &[u8])] = &[("Install-TT.ps1", b"# ps"), ("files/M3d.dll", b"MZ\x01\x02")];
+    let zp = plugin_zip(&d.path().join("a.zip"), "0.2.0", files, None);
+    let missing = U::inspect_zip_with(&zp, "0.1.0", &plugin_app(), "Uninstall-TT.ps1");
+    assert!(!missing.ok && missing.error.contains("Uninstall-TT.ps1"), "{}", missing.error);
+    let bad = plugin_zip(&d.path().join("b.zip"), "0.2.0", files, Some("M3d.dll"));
+    let i = U::inspect_zip_with(&bad, "0.1.0", &plugin_app(), "Install-TT.ps1");
+    assert!(!i.ok && i.error.contains("크기가 update.json 과 다릅니다"), "{}", i.error);
+    // 풀 때는 크기가 맞아도 내용(sha256)이 다르면 거절한다 — 같은 크기로 바꿔치기한 zip
+    let sneaky = {
+        let man_files = [("Install-TT.ps1", b"# ps".as_slice()), ("files/M3d.dll", b"MZ\x01\x02".as_slice())];
+        let listed: Vec<_> = man_files.iter().map(|(p, dd)| json!({"path": p, "size": dd.len(), "sha256": update_common::hex_sha(dd)})).collect();
+        let man = json!({"kind": "drawbom-update", "format": 1, "app": "ErgoCadPlugin", "version": "0.2.0", "files": listed});
+        update_common::write_zip(&d.path().join("c.zip"), &[("ErgoCadPlugin/Install-TT.ps1", b"# ps".to_vec()), ("ErgoCadPlugin/files/M3d.dll", b"MZ\x09\x09".to_vec()), ("ErgoCadPlugin/update.json", j(&man))])
+    };
+    let info = U::inspect_zip_with(&sneaky, "0.1.0", &plugin_app(), "Install-TT.ps1");
+    assert!(info.ok, "크기만 보는 목록 검사는 통과한다 — {}", info.error);
+    let env = U::StageEnv { root: &d.path().join("stage"), app: &plugin_app(), current: "0.1.0", now: None };
+    let err = U::stage(&sneaky, Some(info), &env, &mut |_, _| {}, &|| false).unwrap_err();
+    assert!(err.0.contains("sha256") && err.0.contains("M3d.dll"), "{}", err.0);
+}
+
+#[test]
+fn regression_inspect_zip_for_app_exe_is_unchanged() {
+    // inspect_zip 은 그대로 실행 파일 이름(`<exe_stem>.exe`)을 필수로 본다 — 업데이트 zip 판정에 영향이 없다
+    let d = tempfile::tempdir().unwrap();
+    let src = make_app_folder(&d.path().join("s"), Layout::Python, "0.1.1", None, 0, None);
+    let zp = make_release_zip(&src, &d.path().join("ErgoHub-0.1.1.zip"), "0.1.1");
+    let a = U::inspect_zip(&zp, "0.1.0", &app());
+    let b = U::inspect_zip_with(&zp, "0.1.0", &app(), &app().exe_name());
+    assert!(a.ok);
+    assert_eq!((a.ok, a.version, a.files, a.size, a.compare), (b.ok, b.version, b.files, b.size, b.compare));
+}
+
+#[test]
+fn golden_powershell_made_release_zip_is_accepted_and_staged() {
+    // 비공개 ErgoPlugins `m3d/install/Pack-Release.ps1`(New-ReleaseZip, pwsh 7.7.1 리눅스)가 만든 가짜 설치판 묶음 — 윈도 PowerShell 5.1 도 같은 항목 이름(/ 구분·UTF-8)을 쓴다.
+    // 내용은 글자 몇 개짜리 틀(설치기·DLL 흉내)뿐이다. 다시 만들 때는 같은 스크립트로.
+    let zp = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/ergo-cad-plugin-0.2.0.zip");
+    let i = U::inspect_zip_with(&zp, "0.1.0", &plugin_app(), "Install-TT.ps1");
+    assert!(i.is_update && i.ok, "{}", i.error);
+    assert_eq!((i.version.as_str(), i.compare.as_deref(), i.files, i.app.as_str()), ("0.2.0", Some("new"), 5, "ErgoCadPlugin"));
+    assert_eq!(i.commit, "golden");
+    let d = tempfile::tempdir().unwrap();
+    let env = U::StageEnv { root: d.path(), app: &plugin_app(), current: "0.1.0", now: None };
+    let st = U::stage(&zp, Some(i), &env, &mut |_, _| {}, &|| false).unwrap();
+    let top = Path::new(&st.staged_dir);
+    assert_eq!(fs::read(top.join("files/M3d.dll")).unwrap(), b"MZ-stub-dll");
+    assert!(top.join("설치.bat").is_file(), "한글 파일 이름도 풀린다");
+    assert!(top.join("Install-TT.ps1").is_file() && top.join("lisp/PGA.lsp").is_file());
+}

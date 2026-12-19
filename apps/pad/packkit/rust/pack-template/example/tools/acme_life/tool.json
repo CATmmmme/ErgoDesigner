@@ -1,0 +1,10 @@
+{
+  "id": "acme_life",
+  "title": "ACME XG 정격 수명(지어낸 예)",
+  "maker": "ACME",
+  "inputs": [
+    {"key": "model", "kind": "select", "label": "형번", "value": "XG 10",
+     "options": [{"value": "XG 10", "label": "XG 10"}, {"value": "XG 15", "label": "XG 15"}]},
+    {"key": "load_N", "kind": "number", "label": "하중", "unit": "N", "value": 1000}
+  ]
+}

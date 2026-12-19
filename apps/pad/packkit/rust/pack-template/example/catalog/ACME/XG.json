@@ -1,0 +1,26 @@
+{
+ "spec": "catalog/1",
+ "manufacturer": "ACME",
+ "series": "XG",
+ "description": "지어낸 예 — 실제 제조사·제품이 아니다. 빈 팩 틀의 시험과 묶기 연습용",
+ "source": {"file": "acme/xg.pdf", "sha256": "13e13a011a1de60f24ea98b489a8773de31c9f57204ade0aa38490f2eba08e9c", "pages_total": 40, "language": "ko", "printed_page_format": "X-<n>"},
+ "formulas": [
+  {"id": "X-12-(1)", "name": "정격 수명", "page": 12, "printed_page": "X-12", "expr": "L = (C / P)^3 × 50",
+   "result": {"symbol": "L", "unit": "km", "desc": "정격 수명"},
+   "vars": {"C": {"unit": "N", "desc": "기본 동정격하중"}, "P": {"unit": "N", "desc": "하중"}}}
+ ],
+ "tables": [],
+ "models": [
+  {"model": "XG 10", "page": 20, "printed_page": "X-20", "C": {"value": 1.0, "unit": "kN", "printed": "1.0"}},
+  {"model": "XG 15", "page": 20, "printed_page": "X-20", "C": {"value": 2.5, "unit": "kN", "printed": "2.5"}}
+ ],
+ "examples": [
+  {"id": "ex1", "page": 14, "printed_page": "X-14", "title": "XG 10 수명", "formulas": ["X-12-(1)"], "computable": true,
+   "inputs": {"model": {"value": "XG 10", "unit": "-"}, "P": {"value": 100, "unit": "N"}},
+   "outputs": {"L": {"value": 50000, "unit": "km", "printed": "50000"}}},
+  {"id": "ex2", "page": 14, "printed_page": "X-14", "title": "XG 15 수명", "formulas": ["X-12-(1)"], "computable": true,
+   "inputs": {"model": {"value": "XG 15", "unit": "-"}, "P": {"value": 800, "unit": "N"}},
+   "outputs": {"L": {"value": 1525.9, "unit": "km", "printed": "1525.9"}}}
+ ],
+ "unclear": []
+}

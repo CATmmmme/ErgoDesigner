@@ -1,0 +1,18 @@
+[package]
+name = "pack-template"
+version = "0.1.0"
+description = "빈 팩 틀 — 지어낸 제조사 ACME 의 계산 하나(acme_life). 복사해 이름을 바꾸고 계산을 쓴다(packkit SKILL.md 5단계). wasm32-unknown-unknown 으로 빌드하면 팩 WASM"
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+# no-abi: wasm 내보내기(`pack_*`)를 끈다 — 다른 묶음 크레이트가 이 크레이트를 rlib 로 끌어 쓸 때 같은 이름이 두 번 나오지 않게. 기본은 꺼짐.
+no-abi = []
+
+[dependencies]
+pycompat = { path = "../pycompat" }
+pack-core = { path = "../pack-core" }

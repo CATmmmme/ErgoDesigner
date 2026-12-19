@@ -1,0 +1,17 @@
+# 팩 키트 작업공간 — pack-core·pycompat 는 선정기 저장소 것의 사본이다(원본은 선정기, 사본은 지문 대조로 낡음을 잡는다: ../test_bundle_pack.py).
+# pack-core/src/abi.rs 는 원본과 바이트가 같아야 한다(고치지 않는다). 외부 의존성 0.
+# 새 팩: pack-template 을 복사해 이름을 바꾸고 members 에 더한다(SKILL.md 5단계).
+[workspace]
+resolver = "2"
+members = ["pycompat", "pack-core", "pack-template"]
+
+[workspace.package]
+edition = "2024"
+license = "MIT"
+publish = false
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"

@@ -58,6 +58,16 @@
   </section>
   <div class="app-holder" id="app-pad" data-app="pad"></div>
   <div class="app-holder" id="app-hub" data-app="hub"></div>
+  <section id="cad-section" aria-labelledby="cad-h" data-cat="cad">
+    <h2 id="cad-h">캐드 플러그인</h2>
+    <p id="cad-help" class="muted">AutoCAD 2025·인벤터 2025 에 쓰는 TT 플러그인을 이 PC 에 설치하거나 새 판으로 바꿉니다. 설치 파일은 ErgoDesigner 공개 릴리스에서 받아 크기·sha256 을 확인한 뒤 설치합니다. 설치할 때 AutoCAD·인벤터가 켜져 있으면 닫을 때까지 기다리고, 억지로 끄지 않습니다.</p>
+    <p id="cad-installed"></p>
+    <p id="cad-latest"></p>
+    <p id="cad-unsupported" class="note" hidden></p>
+    <p class="row"><button id="cad-act" type="button" class="primary">설치</button><button id="cad-check" type="button">새 판 확인</button><button id="cad-cancel" type="button" hidden>취소</button><span id="cad-status" role="status"></span></p>
+    <div id="cad-wait" class="note" hidden></div>
+    <div id="cad-result" class="note" hidden><p id="cad-result-text"></p><pre id="cad-tail"></pre></div>
+  </section>
   <section aria-labelledby="upd-h" data-cat="update">
     <h2 id="upd-h">업데이트</h2>
     <p id="ver" class="muted"></p>
