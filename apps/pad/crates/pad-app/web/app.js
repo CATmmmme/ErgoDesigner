@@ -514,7 +514,8 @@ function fillChoices(select, options, label, def, unit) {
   };
   select.addChoice = add;
   const first = options.find((o) => o.value === def) ?? options[0];
-  add("", `기본 — ${(first && (first.label ?? String(first.value))) ?? ""}`);
+  // 빈 글(= 기본값) 항목은 기본값 이름만 — '기본' 표지는 칸 밖 작은 글(.sel-def)이라 좁은 칸에서도 고른 값 글이 잘리지 않는다(감사 2612 지적 16).
+  add("", (first && (first.label ?? String(first.value))) ?? "");
   for (const o of options) {
     const text = choiceText(o.value, unit);
     if (!select.choices.has(text)) add(text, o.label ?? String(o.value));
@@ -557,10 +558,32 @@ function selPins(row) {
   return keys;
 }
 
-// 엔진 기본값을 칸 안내글로: 숫자는 "기본 100 kg", 고르기·글 입력은 따옴표 글 그대로.
+// 칸 안내글(문서 영역·판 카드·작업대 칸이 같이 쓴다 — 작업대는 wbCtx helpers.placeholder): 명세의 `placeholder` 가 있으면 그것,
+// 없으면 엔진 기본값("기본 100 kg", 고르기·글 입력은 따옴표 글 그대로), 기본값이 없으면 명세의 빈 칸 뜻(`empty_text`, 예 '자동(표 5 구간 상한)') — 명세에 없는 일반 문구는 지어내지 않는다.
+// 범위는 위·아래가 다 있을 때만 '1~1.5' 꼴로 덧붙인다(한쪽만 있으면 툴팁 몫 — 거의 모든 칸이 '0 이상'이라 안내글을 덮지 않게). 감사 2612 지적 10.
+const isNum = (v) => typeof v === "number" && Number.isFinite(v);
+const unitTail = (spec) => (spec.unit ? ` ${spec.unit}` : "");
 function selPlaceholder(spec) {
-  if (!spec || spec.value === null || spec.value === undefined) return "";
-  return `기본 ${spec.kind === "number" ? `${spec.value}${spec.unit ? ` ${spec.unit}` : ""}` : JSON.stringify(spec.value)}`;
+  if (!spec) return "";
+  if (typeof spec.placeholder === "string" && spec.placeholder.trim()) return spec.placeholder;
+  const base = spec.value === null || spec.value === undefined
+    ? (typeof spec.empty_text === "string" ? spec.empty_text : "")
+    : `기본 ${spec.kind === "number" ? `${spec.value}${unitTail(spec)}` : JSON.stringify(spec.value)}`;
+  const range = isNum(spec.min) && isNum(spec.max) ? `${spec.min}~${spec.max}${unitTail(spec)}` : "";
+  return [base, range].filter(Boolean).join(" · ");
+}
+// 칸 툴팁(감사 2612 지적 15): 원시 키 대신 이름표, 그 아래 설명(`desc`)·범위·빈 칸 뜻. 명세가 없는 칸(계약 밖 문서 핀)은 키 그대로.
+function selTip(spec, pin) {
+  if (!spec) return pin;
+  const lines = [spec.label || pin];
+  if (typeof spec.desc === "string" && spec.desc.trim()) lines.push(spec.desc);
+  if (isNum(spec.min) && isNum(spec.max)) lines.push(`범위 ${spec.min}~${spec.max}${unitTail(spec)}`);
+  else if (isNum(spec.min)) lines.push(`${spec.min}${unitTail(spec)} 이상`);
+  else if (isNum(spec.max)) lines.push(`${spec.max}${unitTail(spec)} 이하`);
+  // 빈 칸 뜻: 명세가 칸 안 글(placeholder)을 따로 주면 그 글이 같은 뜻을 이미 말하므로 툴팁에 또 적지 않는다(실린더 도구는 둘 다 지닌다 — 한 가지만 보이게).
+  const ownText = typeof spec.placeholder === "string" && spec.placeholder.trim();
+  if ((spec.value === null || spec.value === undefined) && typeof spec.empty_text === "string" && spec.empty_text.trim() && !ownText) lines.push(`비우면 ${spec.empty_text}`);
+  return lines.join("\n");
 }
 
 // 자판 숫자 뒤에 붙일 패드 단위 글(도구 단위 글 → 패드 철자). 개수(개·회·링크·T·-)는 무차원이라 없음, 분당 횟수는 "/min"(pin_json 이 회수로 셈).
@@ -621,42 +644,128 @@ function renderSelInputs(row) {
       const choices = spec && Array.isArray(spec.options) && spec.options.length ? spec.options : null;
       const input = document.createElement(choices ? "select" : "input");
       input.className = "sel-in";
-      input.title = pin;
+      const tip = selTip(spec, pin);
+      input.title = tip;
       if (choices) fillChoices(input, choices, spec.label || pin, spec.value, spec.unit);
       else {
         input.spellcheck = false;
         input.placeholder = selPlaceholder(spec);
       }
+      const phText = choices ? "" : input.placeholder;
       if (spec && spec.kind === "number") wireNumpad(row, pin, input, spec);
       const prev = old.get(pin);
       owner.set(input, row);
       // 숫자 칸은 값·안내글("2000 N"·"기본 100 mm")에 단위가 이미 붙으므로 옆 단위 글을 비운다(R0737 polish) — 단위가 없는 칸·고르기 칸은 그대로.
-      const unitInside = !choices && !!spec && spec.kind === "number" && !!unitSuffix(spec.unit);
+      // 안내글에 단위가 없으면(기본값·빈 칸 뜻·범위가 없는 칸 — 반복 칸 표에 흔하다) 빈 칸에서 단위를 알 길이 없으므로 옆 단위 글을 둔다(R0752).
+      const unitInside = !choices && !!spec && spec.kind === "number" && !!unitSuffix(spec.unit) && phText.includes(spec.unit);
       const unit = mk("span", "sel-unit", spec && spec.unit && !unitInside ? spec.unit : "");
-      const label = mk("label", "sel-field");
       const labelText = spec && spec.label ? spec.label : pin;
       const labelEl = mk("span", "sel-label", labelText);
-      labelEl.title = labelText; // 줄바꿈으로도 못 읽는 긴 이름은 툴팁으로 다 읽힌다
-      label.append(labelEl, input, unit);
+      labelEl.title = tip; // 줄바꿈으로도 못 읽는 긴 이름은 툴팁으로 다 읽힌다
+      const err = mk("span", "sel-err"); // 이 칸 때문에 계산이 거절됐을 때 칸 아래 짧은 글(markPinErrors)
+      err.hidden = true;
+      // 고르기 칸에서 기본값(빈 글)을 고른 동안만 보이는 칸 밖 '기본' 표지(감사 2612 지적 16 — 항목 글에서 접두를 뺐다)
+      const def = choices ? mk("span", "sel-def", "기본") : null;
+      const label = mk("label", choices ? "sel-field has-def" : "sel-field");
+      label.append(...[labelEl, input, unit, def, err].filter(Boolean));
       const edited = !!prev && prev.edited;
       setPinText(input, edited ? prev.input.value : selTextOf(row, pin));
-      return { pin, input, label, unit, unitText: unit.textContent, numUnit: spec && spec.kind === "number" ? spec.unit || "" : null, ver: prev ? prev.ver : 0, edited, bad: false };
+      // 반복 칸 표(명세 `table`: {id, title, row, col}) — 계산 칸(chapters)은 표로 묶지 않는다
+      const table = spec && spec.table && !(Array.isArray(spec.chapters) && spec.chapters.length) ? spec.table : null;
+      return { pin, input, label, unit, def, err, tip, table, cell: null, unitText: unit.textContent, numUnit: spec && spec.kind === "number" ? spec.unit || "" : null, ver: prev ? prev.ver : 0, edited, bad: false, off: false, errText: "" };
     });
     // 계산 칸(도구 입력에 `chapters` 가 딸린 것 = 이 카드들에만 있는 칸)은 접히는 조건 칸이 아니라 카드 위 '하중·상황' 묶음에 둔다.
     const calcOf = (p) => { const sp = tool && tool.inputs.find((i) => i.key === p.pin); return !!sp && Array.isArray(sp.chapters) && sp.chapters.length > 0; };
     row.calcPins = row.pins.filter(calcOf);
-    row.selForm.replaceChildren(...row.pins.filter((p) => !calcOf(p)).map((p) => p.label));
+    row.selTables = selTables(row.pins.filter((p) => !calcOf(p)));
+    // 칸 차례: 표는 첫 칸 자리에 표 하나로 놓고, 표 안은 줄 우선(Enter 다음 칸 차례 = 보이는 차례).
+    const nodes = [];
+    row.pinOrder = [];
+    for (const p of row.pins) {
+      if (calcOf(p)) continue;
+      const t = p.table && row.selTables.get(p.table.id);
+      if (!t) {
+        nodes.push(p.label);
+        row.pinOrder.push(p);
+      } else if (!nodes.includes(t.box)) {
+        nodes.push(t.box);
+        row.pinOrder.push(...t.order);
+      }
+    }
+    row.pinOrder.push(...row.calcPins);
+    row.selForm.replaceChildren(...nodes);
     row.selCalc.replaceChildren(...(row.calcPins.length ? [mk("div", "sel-calc-h", "하중·상황"), ...row.calcPins.map((p) => p.label)] : []));
   }
   for (const p of row.pins) {
     if (!p.edited && !keepTyped(p, selTextOf(row, p.pin))) setPinText(p.input, selTextOf(row, p.pin));
-    const bad = !!tool && !keys.includes(p.pin);
-    p.bad = bad;
-    p.input.className = bad ? "sel-in bad" : "sel-in";
-    p.input.title = bad ? `${p.pin}: 이 계산 항목의 입력이 아니라 보낼 수 없음` : p.pin;
-    p.unit.textContent = bad ? "보낼 수 없음(계산 항목 입력 아님)" : p.unitText;
+    p.bad = !!tool && !keys.includes(p.pin);
+    p.input.title = p.bad ? `${p.pin}: 이 계산 항목의 입력이 아니라 보낼 수 없음` : p.tip;
+    p.unit.textContent = p.bad ? "보낼 수 없음(계산 항목 입력 아님)" : p.unitText;
   }
+  markPinErrors(row);
   layoutSel(row);
+}
+
+// 반복 칸 표(감사 2612 지적 2): 명세 `table` 이 같은 id 인 칸들을 행(row 이름)×열(col 이름) 격자 하나로 묶는다 — 작업대 칸과 같은 함수(workbench/fields.js grids, R0752 2차).
+// 칸은 표 안에서도 같은 입력 요소(p.input)라 확정·되돌리기·숫자 자판 길이 같다. 이름표는 열·행 머리로 대신하고, 칸의 aria-label 에 원래 이름을 둔다.
+// 돌려주는 것: id → {box, order(줄 우선 칸 차례), rows, cols, err, sync}. 칸이 둘 미만인 표는 묶지 않는다(한 줄 칸 그대로).
+const selTables = (pins) => window.padWbFields.grids(document, pins, {
+  table: (p) => p.table,
+  input: (p) => p.input,
+  name: (p) => p.label.children[0].textContent,
+  extra: (p) => [p.unit.textContent ? p.unit : null, p.def].filter(Boolean),
+});
+
+// 칸 보이기(감사 2612 지적 1): 도구 명세 show_when 을 작업대와 같은 판정(workbench/state.js inputVisible, 읽기만)으로 따른다.
+// 고르는 작업대 도구는 작업대가 칸을 보이는 묶음의 키만(state.js docInputKeys — 계열처럼 형번이 맞추는 입력은 숨김, R0752 2차).
+// 숨긴 칸도 row.pins 에 남아 글은 그대로 보낸다(selPairs) — 기준 칸을 되돌리면 적어 둔 값이 다시 보인다. 계약 밖 칸(bad)은 고칠 수 있게 늘 보인다.
+// card 칸은 카드 목록이 대신할 때 숨는다(편람 도구). 고르기 칸의 '기본' 표지는 기본값(빈 글)을 고른 동안만. 표는 보이는 칸이 없는 줄·열·표 자체를 숨긴다.
+function syncPins(row, card = cardResult(row.result)) {
+  const tool = row.pinTool, S = window.padWbState;
+  const now = row.pins.map((p) => ({ pin: p.pin, text: p.input.value }));
+  const keep = S && tool ? S.docInputKeys(S.specOf(tool), selSpec(row).workbench) : null;
+  for (const p of row.pins) {
+    const spec = tool && tool.inputs.find((i) => i.key === p.pin);
+    p.off = !p.bad && !!spec && !!S && ((!!keep && !keep.has(p.pin)) || !S.inputVisible(tool, now, spec, choiceText));
+    p.label.hidden = (!!card && p.pin === "card" && !p.bad) || p.off;
+    if (p.def) p.def.hidden = p.input.value !== "";
+  }
+  for (const t of row.selTables?.values() ?? []) t.sync((p) => p.off);
+}
+
+// 오류 글을 사람 말로(감사 2612 지적 5): "입력 <키>: …" 머리의 키와 글 속 내부 이름을 도구의 한글 이름표로 바꾼다 — 엔진·팩 글 자체는 그쪽 몫이고 패드는 이름만 바꾼다.
+// 예시('— 예: 20 kg')는 바꾸지 않는다(단위 글이 이름표 키와 겹쳐도). 돌려주는 것: {pin: 이 영역의 그 칸(못 찾으면 null), text: 머리띠·실패 줄 글, short: 칸 아래 글}.
+const PIN_HEAD = /^입력 ([A-Za-z_][A-Za-z0-9_]*):\s*/;
+function selErrorInfo(row, raw) {
+  const text = String(raw || "");
+  if (!text) return null;
+  const labels = selView.labelsOf(row.pinTool);
+  const m = PIN_HEAD.exec(text);
+  const rest = m ? text.slice(m[0].length) : text;
+  const cut = rest.search(/[—(]\s*예: /);
+  const body = cut < 0 ? selView.kor(rest, labels) : selView.kor(rest.slice(0, cut), labels) + rest.slice(cut);
+  const key = m ? m[1] : (rest.match(/[A-Za-z_][A-Za-z0-9_]*/g) || []).find((w) => row.pins.some((p) => p.pin === w && !p.off));
+  const pin = (key && row.pins.find((p) => p.pin === key)) || null;
+  return { pin, text: m ? `${labels[m[1]] || m[1]}: ${body}` : body, short: body };
+}
+// 이 영역 자기 오류(편집 거절 row.selError, 아니면 자기가 원인인 결과 오류)를 칸에 단다: 칸 테두리(.bad)·aria-invalid·칸 아래 짧은 글(표 안 칸은 표 아래 한 줄).
+const ownError = (row) => row.selError || (row.result && row.result.error && (!row.result.origin || row.result.origin === row.view.id) ? row.result.error : "");
+function markPinErrors(row) {
+  const info = selErrorInfo(row, ownError(row));
+  for (const t of row.selTables?.values() ?? []) {
+    const p = info && info.pin && t.order.includes(info.pin) ? info.pin : null;
+    t.err.textContent = p ? `${p.input.getAttribute("aria-label") || p.pin}: ${info.short}` : "";
+    t.err.hidden = !p;
+  }
+  for (const p of row.pins) {
+    const on = !!info && info.pin === p;
+    p.errText = on ? info.short : "";
+    p.input.className = p.bad || on ? "sel-in bad" : "sel-in";
+    if (on) p.input.setAttribute("aria-invalid", "true");
+    else p.input.removeAttribute("aria-invalid");
+    p.err.textContent = on && !p.cell ? info.short : "";
+    p.err.hidden = !(on && !p.cell);
+  }
 }
 
 // 영역 배치(R-sel-layout): 편람 카드 응답(report.card 가 객체)이면 머리줄(찾기·조건)과 목록|카드 두 칸, 아니면 입력|결과 두 칸. 폭에 따른 한 칸 쌓기는 CSS 컨테이너 쿼리 몫.
@@ -674,19 +783,17 @@ function layoutSel(row) {
   const book = card || row.pins.some((p) => p.pin === "card");
   // 카드 목록이 없으면(첫 응답 전·오류·엔진 없음) card 칸이 유일한 조작이라 조건을 펼쳐 바로 보이고 쓸모없는 '카드 찾기'는 숨긴다.
   const open = book && (!!row.condOpen || !card);
-  row.selWrap.className = wbOn(row) ? "sel-wrap is-wb" : book ? "sel-wrap is-card" : "sel-wrap"; // 작업대 도구는 증빙이 폭 전체(입력·그림 칸 없음)
+  row.selWrap.className = book ? "sel-wrap is-card" : "sel-wrap"; // 작업대 도구(고르기·계산·조회)도 선정기처럼 도식 → 입력칸 → 결과(증빙 줄은 결과 칸 맨 위) — R0752 2차
   row.selBar.hidden = !book;
   // 근거 없는 카드(응답 항목 bk_none)는 계산하지 않으므로 '근거 없음' 한 줄만 보이고 하중·상황 입력 칸은 숨긴다(R0737 polish).
   const noBasis = !!row.result?.selector?.report?.items?.some?.((i) => i && i.key === "bk_none");
   row.selCalc.hidden = wbOn(row) || noBasis || !(row.calcPins && row.calcPins.length);
   row.selFind.hidden = !card;
-  row.selForm.hidden = (book && !open) || wbOn(row);
+  row.selForm.hidden = book && !open;
   syncSide(row);
+  syncPins(row, card);
   let n = 0;
-  for (const p of row.pins) {
-    p.label.hidden = card && p.pin === "card" && !p.bad;
-    if (book && (p.pin !== "card" || !card) && !p.bad && condOn(p)) n += 1;
-  }
+  for (const p of row.pins) if (book && (p.pin !== "card" || !card) && !p.bad && condOn(p)) n += 1;
   row.selCondBtn.textContent = `조건 ${n} ${open ? "▴" : "▾"}`;
   row.selCondBtn.setAttribute("aria-expanded", String(open));
 }
@@ -700,8 +807,10 @@ function dim(row) {
   // 영역 위에 다른 모듈이 붙인 표지는 그대로 두고 셀렉터 자기 클래스만 바꾼다.
   const foreign = row.el.className.split(" ").filter((c) => c && !["region", "sel", "pending", "failed"].includes(c));
   row.el.className = [`region sel${row.timer || row.inflight ? " pending" : ""}${row.selError ? " failed" : ""}`, ...foreign].join(" ");
-  if (row.selFail.textContent !== (row.selError || "")) row.selFail.textContent = row.selError || ""; // role=alert 라 같은 글을 다시 쓰면 또 읽힌다
+  const fail = row.selError ? selErrorInfo(row, row.selError).text : ""; // 내부 키는 이름표로(감사 2612 지적 5)
+  if (row.selFail.textContent !== fail) row.selFail.textContent = fail; // role=alert 라 같은 글을 다시 쓰면 또 읽힌다
   row.selFail.hidden = !row.selError;
+  markPinErrors(row);
 }
 
 // 편람 카드 고르기: 입력 `card` 칸을 그 카드 id 로 바꾸고 바로 확정한다 — 칸을 직접 고를 때와 같은 길(set_selector op 하나, 되돌리기 한 번).
@@ -777,14 +886,19 @@ function paintSel(row) {
   const r = row.result;
   row.painted = r;
   const spec = selSpec(row);
-  const shown = r && r.error ? { ...r, error: errorText(row.view.id, r) } : r;
+  const own = !!(r && r.error) && (!r.origin || r.origin === row.view.id);
+  const shown = r && r.error ? { ...r, error: errorText(row.view.id, own ? { ...r, error: selErrorInfo(row, r.error).text } : r) } : r; // 자기 오류의 내부 키는 이름표로(다른 영역 원인 글은 그 도구 이름표라 그대로)
+  // 마지막 정상 결과(감사 2612 지적 5): 같은 도구의 계산이 오류로 바뀌면 직전 정상 결과를 흐리게 남긴다 — 오류를 고치는 동안 값을 잃지 않게. 카드·작업대 응답은 남기지 않는다(고르기·조건이 걸려 있다).
+  if (r && !r.error && r.selector && !cardResult(r)) row.goodResult = { tool: spec.tool_id, r };
+  else if (!r || !r.error || row.goodResult?.tool !== spec.tool_id) row.goodResult = null;
+  const kept = r && r.error && row.goodResult && !wbPick(row) ? row.goodResult.r : null;
   // 카드 고르기 목록은 다시 그리면 새 요소가 되므로, 옛 목록의 스크롤 위치와 포커스한 카드 단추를 새 목록에 되살린다.
   const oldPick = row.cardPickEl, act = document.activeElement;
   const evFocus = evidenceFocus(row, act); // 쓴 줄 체크 상자·선정 이유 칸을 누르거나 치던 중이면 다시 그린 뒤 초점을 돌려준다
   const keep = oldPick && { top: oldPick.scrollTop, card: act && oldPick.contains && oldPick.contains(act) ? act.dataset.card : null };
   let drawn = null;
   const tool = toolOf(spec.tool_id);
-  const parts = selView.drawResult(document, r, {
+  const parts = selView.drawResult(document, kept || r, {
     math: window.padMath,
     tablesOpen: row.hbTables, onTable: (key, open) => row.hbTables.set(key, open), cardOpen: row.hbTables, onCard: (key, open) => row.hbTables.set(key, open), // 표 펼침과 카드 '자세히'·근거 펼침은 한 Map(키가 달라 겹치지 않는다)
     pick: { open: row.hbOpen, query: row.hbQuery, navOpen: row.hbNavOpen, onNav: (open) => { row.hbNavOpen = open; }, onGroup: (name, open) => row.hbOpen.set(name, open), onPick: (id) => pickCard(row, id), onDraw: (box, buttons, filter) => { drawn = { box, buttons, filter }; } },
@@ -800,13 +914,18 @@ function paintSel(row) {
   row.bandSig = sig;
   const wbEv = wbEvidenceOf(row, tool, r);
   const onBook = wbBookOn(row) ? () => wbOpenBook(row.el, row.view.id) : null; // 책 창이 넣는 도구(R0716 ③-6): 영역 머리의 '책에서 열기'
-  const head = wbEv ? window.padWbEvidence.drawLive(document, wbEv, { onChange: () => wbOpenWorkbench(row.view.id), onBook }) : onBook && window.padWbEvidence ? window.padWbEvidence.drawBookHead(document, { onBook }) : null;
+  const head = wbEv ? window.padWbEvidence.drawLive(document, wbEv, { onChange: () => wbOpenWorkbench(row.view.id), onBook, fields: true }) : onBook && window.padWbEvidence ? window.padWbEvidence.drawBookHead(document, { onBook }) : null;
   row.selEv.replaceChildren(...(head ? [head] : []));
-  row.selRes.replaceChildren(...parts);
+  if (kept) {
+    const box = mk("div", "sel-kept");
+    box.append(...parts);
+    row.selRes.replaceChildren(mk("p", "sel-kept-note", "마지막 정상 결과 — 지금 입력은 위 오류로 계산되지 않았습니다"), box);
+  } else row.selRes.replaceChildren(...parts);
   restoreEvidenceFocus(row, evFocus);
   row.cardPickEl = drawn && drawn.box;
   row.hbFilter = drawn && drawn.filter;
   layoutSel(row);
+  markPinErrors(row); // 결과 오류가 바뀌면 칸 표시도 같이(편집 거절은 dim 이 맞춘다)
   if (keep && drawn) {
     drawn.box.scrollTop = keep.top;
     if (keep.card && drawn.buttons.has(keep.card)) drawn.buttons.get(keep.card).focus({ preventScroll: true });
@@ -881,7 +1000,7 @@ function paintFig(row, toolId, fig) {
   syncSide(row);
 }
 // 입력 칸(selForm)과 그림 칸이 둘 다 숨으면(편람 도구가 조건을 접은 때) 빈 묶음이 격자 칸으로 남아 결과 위에 틈이 생기므로 묶음도 숨긴다.
-const syncSide = (row) => { row.selSide.hidden = wbOn(row) || (row.selForm.hidden && row.selFig.hidden); };
+const syncSide = (row) => { row.selSide.hidden = row.selForm.hidden && row.selFig.hidden; };
 
 // 후보 사용률 그래프(W3-14·X17): 사용자가 '후보 그래프' 단추를 누를 때만 엔진의 후보 진입점을 부른다(selector_candidates — 후보 형번 전부를 계산하므로 재계산 길에 얹지 않는다).
 // 단추는 후보 그래프를 그리는 도구(`selector_tools` 의 cand_graph)에만 보이고, 그리기는 selView.drawUtilGraph 가 한다(y 계산은 엔진 몫).
@@ -2091,6 +2210,12 @@ $("regions").addEventListener(
       if (e.key === "Enter" && !isImeKeyEvent(e) && inEditor(row, e.target)) {
         e.preventDefault();
         commit(row);
+        // 글 칸의 Enter = 확정 + 다음 보이는 칸(감사 2612 지적 13, 표는 줄 우선 차례). 고르기 칸(select)은 Enter 가 목록을 여닫는 데 쓰여 옮기지 않는다.
+        const at = row.pinOrder ? row.pinOrder.findIndex((p) => p.input === e.target) : -1;
+        if (at >= 0 && e.target.tagName !== "SELECT" && !e.shiftKey) {
+          const next = row.pinOrder.slice(at + 1).find((p) => !p.off && !p.label.hidden && !p.input.hidden && !p.bad && (row.calcPins.includes(p) ? !row.selCalc.hidden : !row.selForm.hidden));
+          if (next) next.input.focus();
+        }
       }
       return;
     }
@@ -2195,6 +2320,7 @@ $("regions").addEventListener("input", (e) => {
       p.edited = true;
     }
     scheduleSel(row);
+    layoutSel(row); // show_when 기준 칸을 바꾸면 딸린 칸이 바로 나타나고 숨는다(확정을 기다리지 않는다)
   }
 });
 
@@ -2287,6 +2413,9 @@ $("pack-list").onclick = () =>
 
 // 작업대·책 창(R0716 ②-C, workbench/*.js): 작업대 절이 있는 도구의 셀렉터 영역은 고르는 일을 겹침 판에 넘기고 문서에는 증빙만 남긴다. 판 모듈이 없으면(시험용 가짜 DOM) 이 절은 아무것도 하지 않는다.
 const wbOn = (row) => !!window.padWbState?.specOf(toolOf(selSpec(row).tool_id));
+// 작업대 도구도 문서 영역·판 카드에 입력칸을 바로 둔다 — 계산·조회 도구(감사 2612 지적 7, [사용자 2026-12-20] '카드에 입력칸')와 고르기 도구(R0752 2차, [사용자 2026-12-20] '입력칸은 늘 보이기').
+// 고르기 도구의 형번 고르기·조건·후보 표는 작업대에만 있고(증빙 줄·'바꾸기'가 그 길), 칸 값은 작업대와 같은 입력 핀이다. 고르기 도구의 칸은 작업대가 보이는 묶음 것만(syncPins).
+const wbPick = (row) => window.padWbState?.specOf(toolOf(selSpec(row).tool_id))?.kind === "pick";
 const wbBookOn = (row) => !!window.padWbBook?.partOfTool(selSpec(row).tool_id) && !!toolOf(selSpec(row).tool_id);
 const wbEvidenceOf = (row, tool, result) => (window.padWbEvidence && wbOn(row) ? window.padWbState.evidenceOf(selSpec(row), tool, result) : null);
 const wbCtx = () => ({
@@ -2309,10 +2438,11 @@ const wbCtx = () => ({
     return r && r.error ? { ...r, error: errorText(id, r) } : r ?? null;
   },
   figure: (toolId) => invoke("selector_figure", { tool: toolId }).then(asFigure),
+  // 부품 넣기에서 문서 없이 도구를 골랐다(감사 지적 19): 새 문서 단추와 같은 길(새 판)로 열고 열렸는지 돌려준다.
+  newDoc: async () => { if (!(await away())) return false; show(await invoke("doc_new", { board: true })); return !!current; },
 });
-const wbReady = (what) => (current ? true : (say(`문서를 연 뒤에 ${what}`, true), false));
 function wbOpenParts(returnFocus) {
-  if (!window.padWbParts || !wbReady("부품을 넣을 수 있습니다")) return;
+  if (!window.padWbParts) return; // 문서가 없어도 연다 — 도구를 고르면 새 판을 만들어 넣는다(감사 지적 19, 판이 안내한다)
   window.padWbParts.openParts(wbCtx(), { returnFocus: returnFocus || $("add-open") });
 }
 function wbOpenBook(returnFocus, region = null) {

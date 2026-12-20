@@ -391,6 +391,28 @@ fn p5_upstream_error_or_incomplete_input_blocks_the_call() {
     assert_eq!(code(&run(&d, &fake)["R"]), "parse_error");
 }
 
+/// 못 읽는 핀 글·모르는 이름은 파서 말 대신 그 칸(`입력 <핀>:`)과 넣을 꼴을 말한다(감사 2612 지적 5). 예의 수는 친 글의 첫 수.
+#[test]
+fn p5_unreadable_pin_text_says_which_pin_and_what_to_type() {
+    let msg_of = |pin: &str, text: &str| {
+        let fake = Fake::new(vec![reply(true, "ok")]);
+        let r = run(&doc(vec![selector("R", "ballscrew", &[(pin, text)], None)]), &fake);
+        assert_eq!(fake.count(), 0, "{pin}={text}: 보내지 않는다");
+        match &r["R"].value {
+            Value::Error { code, msg, .. } => (code.clone(), msg.clone()),
+            other => panic!("오류가 아님: {other:?}"),
+        }
+    };
+    assert_eq!(msg_of("mass_kg", "20 kg kg"), ("parse_error".into(), "입력 mass_kg: 숫자와 단위만 넣으세요 — 예: 20 kg".into()));
+    assert_eq!(msg_of("stroke_mm", "x := 1"), ("parse_error".into(), "입력 stroke_mm: 숫자와 단위만 넣으세요 — 예: 1 mm".into()), "문장도 같은 안내");
+    assert_eq!(msg_of("mu", "0.1 0.2"), ("parse_error".into(), "입력 mu: 숫자만 넣으세요 — 예: 0.1".into()), "무차원 핀은 수만");
+    assert_eq!(msg_of("series", "("), ("parse_error".into(), "입력 series: 읽을 수 없는 글입니다 — 보기에서 고르세요".into()), "숫자 핀이 아니면 고르기 안내");
+    let (code, msg) = msg_of("mass_kg", "abc");
+    assert_eq!(code, "undefined_name");
+    assert!(msg.starts_with("입력 mass_kg: ") && msg.ends_with(" — 숫자와 단위(예: 1 kg)나 문서 변수 이름을 넣으세요"), "{msg}");
+    assert_eq!(msg_of("stroke_mm", "3 kg"), ("unit_mismatch".into(), "입력 stroke_mm: 차원이 서로 다릅니다 — mm 단위로 적으세요".into()), "단위가 다르면 맞는 단위를 알린다");
+}
+
 #[test]
 fn p5_region_id_must_be_a_name() {
     let fake = Fake::new(vec![reply(true, "ok")]);

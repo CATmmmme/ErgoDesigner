@@ -8,7 +8,7 @@
   const KIND_DOT = { handbook: "k", parts: "p", selector: "s", calc: "c", table: "t", sheet: "h", memo: "n" };
   const BASIC = [["calc", "계산"], ["table", "표"], ["sheet", "시트"], ["memo", "메모"]]; // 도구 없이 바로 넣는 카드(3단계: 계산·표·시트가 더해졌다)
 
-  /** 도구 목록 → 라이브러리 항목 [{kind, tool?, pin?, entry?, title, group}] (순수 — node 시험이 부른다) */
+  /** 도구 목록 → 라이브러리 항목 [{kind, tool?, pin?, entry?, title, group, maker?}] (순수 — node 시험이 부른다). 부품·선정기 항목은 도구의 maker 를 지닌다(표지·찾기). */
   function itemsOf(tools, book, wb) {
     const items = [];
     const bookTools = new Set((book?.PARTS ?? []).map((p) => p.tool));
@@ -21,17 +21,22 @@
     for (const tool of tools) {
       if (bookTools.has(tool.id)) continue;
       const spec = wb?.specOf?.(tool);
-      items.push({ kind: spec && wb.isPick(spec) ? "parts" : "selector", tool: tool.id, title: tool.title || tool.id, group: "" });
+      const item = { kind: spec && wb.isPick(spec) ? "parts" : "selector", tool: tool.id, title: tool.title || tool.id, group: "" };
+      if (tool.maker) item.maker = String(tool.maker);
+      items.push(item);
     }
     for (const [kind, title] of BASIC) items.push({ kind, title, group: "" });
     return items;
   }
   const norm = (s) => String(s ?? "").toLowerCase().replace(/\s+/g, "");
-  /** 찾기: 제목·묶음·도구 id 에 낱말이 모두 든 항목 */
+  /** 찾기: 제목·묶음·도구 id·제조사에 낱말이 모두 든 항목 */
   function search(items, query, kind = null) {
     const words = String(query ?? "").trim().split(/\s+/).filter(Boolean).map(norm);
-    return items.filter((it) => (!kind || it.kind === kind) && words.every((w) => norm(`${it.title} ${it.group} ${it.tool ?? ""}`).includes(w)));
+    return items.filter((it) => (!kind || it.kind === kind) && words.every((w) => norm(`${it.title} ${it.group} ${it.tool ?? ""} ${it.maker ?? ""} ${makerName(it.maker)}`).includes(w)));
   }
+  /** 제조사 표지 글과 표지를 뺀 이름(제목이 이미 제조사로 시작하면 그 머리를 뗀다 — 'IKO LM 가이드 선정기' → [IKO] LM 가이드 선정기). 작업대 상태 모듈이 없으면 원래 꼴. */
+  const makerName = (m) => (root.padWbState?.makerName ? root.padWbState.makerName(m) : String(m ?? ""));
+  const labelOf = (it) => (it.maker && root.padWbState?.titleParts ? root.padWbState.titleParts(it.title, it.maker) : { title: it.title, maker: it.maker ? makerName(it.maker) : "" });
 
   function create(ctx) {
     const { document } = ctx;
@@ -52,9 +57,12 @@
       b.type = "button";
       const dot = el("i", `bd-dot ${KIND_DOT[it.kind]}`);
       dot.setAttribute("aria-hidden", "true");
-      b.append(dot, el("span", "bd-iname", it.title));
+      const name = labelOf(it);
+      b.append(dot);
+      if (name.maker) b.append(el("span", "bd-maker", name.maker)); // 같은 이름 도구(THK·IKO 'LM 가이드 선정기')를 가르는 작은 표지
+      b.append(el("span", "bd-iname", name.title));
       if (it.group) b.append(el("span", "bd-igroup", it.group));
-      b.title = `${it.title}${it.group ? ` — ${it.group}` : ""} (끌어 놓거나 두 번 눌러 판에 넣기)`;
+      b.title = `${name.maker ? `${name.maker} ` : ""}${name.title}${it.group ? ` — ${it.group}` : ""} (끌어 놓거나 두 번 눌러 판에 넣기)`;
       b._item = it;
       return b;
     }

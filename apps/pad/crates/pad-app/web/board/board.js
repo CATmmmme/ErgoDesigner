@@ -267,8 +267,9 @@
       const rest = lim - (card.offsetHeight - card._body.clientHeight + card._body.scrollHeight - host.offsetHeight); // 도식 자리를 뺀 나머지 내용이 차지하고 남는 높이
       const room = Math.floor(rest - over);
       card.classList.remove("bd-fig-probe");
-      // 접힌 선정기 카드는 도식(FIG_MAX 그대로) → 입력칸 → 요약·칩 차례를 지키고, 남은 높이가 모자라면 표식으로 줄이지 않고 카드 안(본문)에서 아래쪽이 스크롤된다 [사용자 2026-12-18·12-20]
-      const keepFig = card.dataset.kind === "selector";
+      // 접힌 선정기·부품 카드는 도식(FIG_MAX 그대로) → 입력칸 → 요약·칩 차례를 지키고, 남은 높이가 모자라면 표식으로 줄이지 않고 카드 안(본문)에서 아래쪽이 스크롤된다 [사용자 2026-12-18·12-20]
+      // (부품 카드도 입력칸이 늘 보이므로 같은 규칙 — R0752 2차)
+      const keepFig = card.dataset.kind === "selector" || card.dataset.kind === "parts";
       if (room < FIG_MIN && keepFig) { card.classList.remove("bd-fig-mini"); card.style.setProperty("--fold-fig-h", `${FIG_MAX}px`); }
       else if (room >= FIG_MIN) {
         card.classList.remove("bd-fig-mini");

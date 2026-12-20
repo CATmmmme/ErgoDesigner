@@ -56,7 +56,7 @@ function boot({ rpc = {} } = {}) {
     },
   };
   const context = vm.createContext({ document, window, isImeKeyEvent, Event: class { constructor(t) { this.type = t; } }, setTimeout: () => 0, clearTimeout() {} });
-  for (const f of ["selectorview.js", "numpad.js", "kinds.js", "regions/drawing.js", "board/session.js", "app.js"]) vm.runInContext(web(f), context, { filename: f });
+  for (const f of ["numshow.js", "selectorview.js", "numpad.js", "kinds.js", "regions/drawing.js", "board/session.js", "app.js"]) vm.runInContext(web(f), context, { filename: f });
   return {
     calls, get, window,
     show: (s) => context.show(s),

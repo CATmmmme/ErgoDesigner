@@ -6,6 +6,7 @@
   const arr = (x) => (Array.isArray(x) ? x : []);
   const isObj = (x) => !!x && typeof x === "object" && !Array.isArray(x);
   const txt = (v) => (typeof v === "string" || typeof v === "number" ? String(v) : "");
+  const NS = root.padNumShow || (typeof require === "function" ? require("../numshow.js") : null); // 숫자 꼴 한 벌(판정 칩·후보 표·도식이 같은 꼴)
 
   // ---- 도구의 작업대 절(selector_tools 항목의 `workbench`, 글자 그대로 실린다) ----
   /** 작업대 절이 있는 도구만 정규화해 돌려준다(없으면 null — 갈림은 도구 이름이 아니라 자료의 있고 없음). */
@@ -20,6 +21,8 @@
       groups: arr(w.groups).filter((g) => isObj(g) && txt(g.id)).map((g) => ({ id: txt(g.id), label: txt(g.label) || txt(g.id), level: txt(g.level) === "more" ? "more" : "basic", keys: arr(g.keys).map(txt), needs: arr(g.needs).map(txt), enables: arr(g.enables).map(txt) })),
       checks: arr(w.checks).filter((c) => isObj(c) && txt(c.id)).map((c) => ({ id: txt(c.id), label: txt(c.label) || txt(c.id) })),
       nearBy: arr(w.near_by).map(txt),
+      // 형번을 고르면 함께 맞출 입력 {입력 key: 속성 key}(R0752 — 계열이 다른 형번을 계산이 거절하는 도구)
+      pickSets: isObj(w.pick_sets) ? Object.fromEntries(Object.entries(w.pick_sets).filter(([k, v]) => txt(k) && typeof v === "string" && txt(v)).map(([k, v]) => [k, txt(v)])) : {},
       table: isObj(w.table) && txt(w.table.path) ? { path: txt(w.table.path), title: txt(w.table.title), columns: arr(w.table.columns).filter((c) => isObj(c) && txt(c.key)).map((c) => ({ key: txt(c.key), label: txt(c.label) || txt(c.key) })) } : null,
     };
   }
@@ -39,6 +42,30 @@
     return s;
   }
   const sameState = (a, b) => JSON.stringify(normalize(a)) === JSON.stringify(normalize(b));
+  /**
+   * 검토를 정한 적이 있는가 — 묶음·검토가 하나라도 켜졌거나 작업대를 닫을 때 찍은 snapshot 이 있으면(검토를 모두 끄고 닫은 것도 사용자의 상태다).
+   * 조건(facets)만 있는 상태(판 카드에서 시리즈 칩만 고른 것)는 검토를 정한 것이 아니다 — 조건은 두고 검토를 켠다.
+   */
+  const hasSaved = (raw) => isObj(raw) && (isObj(raw.snapshot) || ["groups", "checks"].some((k) => arr(raw[k]).length > 0));
+  /**
+   * 작업대를 열 때의 상태(사용자 2026-12-20 — 감사 질문 1 권장안 '켬'): 검토를 정한 적이 있으면(hasSaved) 그대로, 없으면 고르는 도구가 선언한 검토를 켠 채 시작한다
+   * (검토를 켜는 묶음과 그 묶음이 먼저 채울 묶음). 반환 {state, defaulted} — defaulted 면 화면이 이 상태를 문서에 넣고 '기본값 가정'을 보인다.
+   */
+  function startState(raw, spec) {
+    if (!isPick(spec) || hasSaved(raw)) return { state: normalize(raw), defaulted: false };
+    const state = spec.groups.filter((g) => g.enables.length).reduce((s, g) => toggleGroup(s, spec, g.id, true), normalize(raw));
+    return { state, defaulted: state.checks.length > 0 };
+  }
+  /**
+   * 문서 영역·판 카드에 칸으로 보일 고르는 도구의 입력 키(R0752 2차, [사용자 2026-12-20] '입력칸은 늘 보이기'): 작업대가 칸을 보이는 묶음의 키 —
+   * 켠 묶음, 검토를 정한 적이 없으면 작업대를 열 때 켜는 묶음(startState). 묶음 밖 입력(형번을 고르면 맞추는 계열 pick_sets 등)과 끈 묶음의 칸은 작업대처럼 보이지 않는다.
+   * 계산·조회 도구(작업대 절이 없거나 kind ≠ pick)는 null — 모든 입력을 보인다.
+   */
+  function docInputKeys(spec, raw) {
+    if (!isPick(spec)) return null;
+    const on = new Set(startState(raw, spec).state.groups);
+    return new Set(spec.groups.filter((g) => on.has(g.id)).flatMap((g) => g.keys));
+  }
   const chipIndex = (s, key, op) => s.facets.findIndex((f) => f.key === key && (op === undefined || f.op === op));
 
   /** 글자 속성(enum) 조건: values 가 비면 칩을 지운다. */
@@ -192,6 +219,108 @@
     const c = isObj(row && row.checks) && isObj(row.checks[id]) ? row.checks[id] : { status: "skipped" };
     return { status: txt(c.status) || "skipped", text: groupBig(txt(c.text)) };
   }
+  /**
+   * 판정 칸에 보일 값 꼴(감사 질문 4 권장안 '값+색'): {status, text, margin}. text 는 엔진 글('16.35 ≥ 2')이고, 엔진 글에 비교 기호가 없으면('1.68 2' — 볼나사 팩)
+   * 판정과 값·한계의 크기로 방향을 읽어 기호를 넣는다(통과인데 값 ≥ 한계면 '≥', 미달인데 값 > 한계면 '≤' …). margin = 여유 배수(≥ 검토는 값/한계, ≤ 검토는 한계/값,
+   * 1 이상이면 통과 쪽) — 값·한계가 양의 수가 아니거나 방향을 모르면 null. 엔진 값을 새로 계산하지 않는다(나누기 하나로 줄 세우기·딱 맞는 형번 고르기에만 쓴다).
+   * 값 = 한계('500 500')는 그 줄만으로 방향을 모른다 — dirHint(같은 열의 다른 줄에서 읽은 방향, checkDirs)를 쓴다.
+   */
+  function verdictOf(row, id, dirHint) {
+    const raw = isObj(row && row.checks) && isObj(row.checks[id]) ? row.checks[id] : { status: "skipped" };
+    const status = txt(raw.status) || "skipped";
+    const v = typeof raw.value === "number" && Number.isFinite(raw.value) ? raw.value : null;
+    const l = typeof raw.limit === "number" && Number.isFinite(raw.limit) ? raw.limit : null;
+    let text = groupBig(txt(raw.text).trim());
+    const has = /[≥≤<>=]/.exec(text);
+    let dir = has ? (/[≥>]/.test(has[0]) ? "ge" : /[≤<]/.test(has[0]) ? "le" : null) : null;
+    if (!dir && v !== null && l !== null && v !== l && (status === "pass" || status === "fail")) dir = (status === "pass") === v > l ? "ge" : "le";
+    if (!dir && (dirHint === "ge" || dirHint === "le")) dir = dirHint;
+    if (!has && dir) {
+      const parts = text.split(/\s+/);
+      if (parts.length === 2) text = `${parts[0]} ${dir === "ge" ? "≥" : "≤"} ${parts[1]}`;
+    }
+    const margin = dir && v !== null && l !== null && v > 0 && l > 0 ? (dir === "ge" ? v / l : l / v) : null;
+    return { status, text, margin };
+  }
+  /** 형번 한 줄의 여유: 켠 검토 가운데 여유 배수가 가장 작은 것(그 형번을 가르는 검토) {margin, id} — 배수를 아는 검토가 없으면 null. */
+  function rowMargin(row, checks, dirs) {
+    let best = null;
+    for (const id of arr(checks)) {
+      const m = verdictOf(row, id, isObj(dirs) ? dirs[id] : undefined).margin;
+      if (m !== null && (!best || m < best.margin)) best = { margin: m, id };
+    }
+    return best;
+  }
+  /** 검토 열마다 비교 방향 {id: "ge"|"le"} — 그 열에서 방향을 읽을 수 있는 첫 줄의 것(값 = 한계인 줄을 돕는다). 못 읽은 열은 키가 없다. */
+  function checkDirs(rows, checks) {
+    const out = {};
+    for (const id of arr(checks)) {
+      for (const r of arr(rows)) {
+        const v = verdictOf(r, id);
+        if (v.margin !== null || /[≥≤]/.test(v.text)) { out[id] = /≥/.test(v.text) ? "ge" : "le"; break; }
+      }
+    }
+    return out;
+  }
+  /** 딱 맞는 형번: 켠 검토를 모두 통과한 줄(state pass) 가운데 여유가 가장 작은 것 {model, margin, id} — 켠 검토가 없거나 통과한 줄이 없으면 null. */
+  function tightest(rows, checks) {
+    if (!arr(checks).length) return null;
+    const dirs = checkDirs(rows, checks);
+    let best = null;
+    for (const r of arr(rows)) {
+      if (!isObj(r) || r.state !== "pass") continue;
+      const m = rowMargin(r, checks, dirs);
+      if (m && (!best || m.margin < best.margin)) best = { model: txt(r.model), ...m };
+    }
+    return best;
+  }
+  /**
+   * 후보 줄 정렬(열 머리 누름): sort = {by: "model"|"facet:<키>"|"check:<검토 id>", dir: 1|-1}. 형번은 글(숫자는 수로), 속성은 수(없으면 끝), 검토는 여유 배수
+   * (오름차순 = 딱 맞는 것 먼저, 배수를 모르는 칸은 끝). 같은 값은 엔진 차례를 지킨다. sort 가 없으면 엔진 차례 그대로.
+   */
+  const MODEL_CMP = new Intl.Collator("ko", { numeric: true });
+  function sortRows(rows, sort) {
+    const list = arr(rows).filter(isObj);
+    if (!isObj(sort) || !txt(sort.by)) return list;
+    const dir = sort.dir === -1 ? -1 : 1;
+    const [kind, key] = [txt(sort.by).split(":")[0], txt(sort.by).split(":").slice(1).join(":")];
+    const hint = kind === "check" ? checkDirs(list, [key])[key] : undefined;
+    const val = (r) => (kind === "check" ? verdictOf(r, key, hint).margin : kind === "facet" ? (isObj(r.attrs) ? r.attrs[key] : null) : txt(r.model));
+    const empty = (x) => x === null || x === undefined || x === "";
+    return list.map((r, i) => ({ r, i, v: val(r) })).sort((a, b) => {
+      if (empty(a.v) || empty(b.v)) return empty(a.v) === empty(b.v) ? a.i - b.i : empty(a.v) ? 1 : -1;
+      const c = typeof a.v === "number" && typeof b.v === "number" ? a.v - b.v : MODEL_CMP.compare(String(a.v), String(b.v));
+      return c ? c * dir : a.i - b.i;
+    }).map((x) => x.r);
+  }
+  /** 다음 정렬: 같은 열을 다시 누르면 오름 → 내림 → 엔진 차례. */
+  const nextSort = (sort, by) => (!isObj(sort) || sort.by !== by ? { by, dir: 1 } : sort.dir === 1 ? { by, dir: -1 } : null);
+  /** 기본값 가정: 켠 묶음의 입력 가운데 넣지 않아 도구 기본값으로 판정하는 것(지금 보이는 칸만 — show_when 으로 가려진 칸은 뺀다). */
+  function assumedInputs(state, spec, pins, tool, choiceTextOf = choiceText) {
+    return inputChips(state, spec, pins, tool).filter((c) => c.origin === "default" && inputVisible(tool, pins, arr(tool && tool.inputs).find((i) => i.key === c.key) || {}, choiceTextOf));
+  }
+  /**
+   * 먼저 물을 조건: 수 조건(range·min) 가운데 near_by 차례로 첫째(없으면 선언 차례 첫째) — 그 키의 수 조건을 아직 넣지 않았을 때만. 넣었거나 수 조건이 없으면 null.
+   * NSK 베어링은 안지름 d — 977개 후보를 카탈로그 차례로 내보이기보다 그 칸을 먼저 채우게 안내한다(감사 지적 20).
+   */
+  function leadFacet(state, spec) {
+    const nums = spec.facets.filter((f) => f.type !== "enum");
+    if (!nums.length || normalize(state).facets.some((f) => nums.some((n) => n.key === f.key))) return null;
+    return spec.nearBy.map((k) => nums.find((f) => f.key === k)).find(Boolean) || nums[0];
+  }
+
+  // ---- 제조사 표지 ----
+  /** 도구 목록의 maker 가운데 제조사가 아닌 팩 묶음 표지(CYL·LINK·HANDBOOK)를 사람 말로. 제조사 이름(THK·IKO·MISUMI…)은 그대로. */
+  const MAKER_WORD = { CYL: "공용", LINK: "공용", HANDBOOK: "공용" };
+  const makerName = (maker) => MAKER_WORD[txt(maker)] || txt(maker);
+  /** 목록 한 줄의 {title, maker}: 제목이 이미 제조사로 시작하면('IKO LM 가이드 선정기') 그 머리를 떼어 표지와 겹치지 않게 한다. */
+  function titleParts(title, maker) {
+    const t = txt(title), m = makerName(maker);
+    if (!m) return { title: t, maker: "" };
+    const head = new RegExp(`^${m.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?:\\s*[·:—-]\\s*|\\s+)`, "i");
+    const rest = t.replace(head, "");
+    return { title: rest && rest !== t ? rest : t, maker: m };
+  }
   /** 고른 것의 상태 {state: in|out|unknown|none, why:[키], near:[형번], row}. */
   function pickInfo(wb, model) {
     const p = wb && isObj(wb.pick) ? wb.pick : null;
@@ -209,8 +338,8 @@
   // ---- 문서 영역의 증빙(조건 칩 → 고른 것·판정 칩 → '안 봄' 줄 → 선정 이유) ----
   const STATUS_TEXT = { pass: "충족", fail: "미달", info: "참고", pending: "대기", error: "오류" };
   const NUM_FORMAT = new Intl.NumberFormat("en-US", { maximumSignificantDigits: 6 });
-  /** 판정 칸 글("15855044 ≥ 30000")의 낱개 큰 수에 천 단위 쉼표(R0737 polish). 형번·식 안의 수는 건드리지 않는다(앞뒤가 공백·비교 기호일 때만). */
-  const groupBig = (text) => String(text).replace(/(^|[\s≥≤<>=])(\d{4,})(\.\d+)?(?=$|\s)/g, (_, pre, int, frac = "") => `${pre}${Number(int).toLocaleString("en-US")}${frac.length > 4 ? frac.slice(0, 4) : frac}`);
+  /** 판정 칸 글("15855044 ≥ 30000", "6.444e+09 ≥ 20000")의 낱개 수를 표·도식과 같은 꼴로("1.586×10⁷ ≥ 30,000", numshow.js numsIn — R0737 polish 의 쉼표를 R0752 2차에 한 벌로). 형번·식 안의 수는 건드리지 않는다. */
+  const groupBig = (text) => NS.numsIn(text);
   /** 칸 글이 수(와 단위)뿐이면 식이 아니라 그대로의 값이다 — 평가한 값을 덧붙일 까닭이 없다. */
   const isLiteral = (text, unit) => {
     const t = txt(text).trim();
@@ -446,6 +575,7 @@
     specOf, isPick, KIND_WORD, choiceText, inputVisible, facetOf, checkLabel, empty, normalize, sameState, setEnum, toggleEnum, setNumber, removeFacetAt, dropKey, hintKey, toggleGroup, groupOn,
     facetChips, inputChips, variableOf, enumValues, zeroHints, splitRows, leftText, cellOf, pickInfo, snapshotOf, needsSnapshot, evidenceOf, verdictText, snapshotText, snapshotLine, STATUS_TEXT, OP_TEXT,
     lookupTable, usedRows, toggleUsedRow, createSync, bookIndex, bookSearch, groupByPart, chapterInputs, shortcutOf,
+    hasSaved, startState, docInputKeys, verdictOf, checkDirs, rowMargin, tightest, sortRows, nextSort, assumedInputs, leadFacet, makerName, titleParts,
   };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.padWbState = api;

@@ -43,8 +43,8 @@ function paintRow(row) {
   const head = document.createElement("div");
   head.className = "sel-top sel-title";
   head.textContent = tool ? tool.title : row.view.selector.tool_id;
-  const wrap = document.createElement("div"); // 앱 layoutSel 이 작업대 도구에 주는 틀(sel-wrap is-wb > sel-main > sel-res)
-  wrap.className = "sel-wrap is-wb";
+  const wrap = document.createElement("div"); // 앱 layoutSel 이 작업대 도구에 주는 틀(sel-wrap > sel-main > sel-res — R0752 2차부터 다른 선정기와 같은 틀)
+  wrap.className = "sel-wrap";
   const main = document.createElement("div");
   main.className = "sel-main";
   const res = document.createElement("div");

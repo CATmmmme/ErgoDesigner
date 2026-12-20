@@ -22,14 +22,15 @@
   /**
    * 화면용 한눈 증빙(설계안 3.1·3.4): 영역 폭 전체를 쓰는 흐름 — 조건 칩(작업대 조건과 직접 넣은 입력만) → 고른 것·판정 칩 → '안 봄' → 후보 수(snapshot).
    * 기본값 그대로인 입력은 칩으로 늘어놓지 않고 접힘 하나('입력 N개(기본값) 보기', 펼치면 표)에 둔다. onChange 가 있으면 `바꾸기` 단추를 붙인다(인쇄는 단추 없음).
+   * fields: 영역이 입력칸을 바로 보인다(R0752 2차 — 계산·고르기 도구 모두) — 칸이 기본값을 안내글로 이미 보이므로 '입력 N개(기본값) 보기' 접힘은 뺀다(인쇄 drawPrint 는 그대로 전부).
    */
-  function drawLive(document, ev, { onChange = null, onBook = null } = {}) {
-    if (ev.kind) return drawToolLive(document, ev, { onChange, onBook });
+  function drawLive(document, ev, { onChange = null, onBook = null, fields = false } = {}) {
+    if (ev.kind) return drawToolLive(document, ev, { onChange, onBook, fields });
     const box = ce(document, "div", "wb-ev");
     box.setAttribute("role", "group");
     box.setAttribute("aria-label", "선정 증빙");
     const direct = ev.inputs.filter((c) => c.origin === "direct");
-    const defaults = ev.inputs.filter((c) => c.origin !== "direct");
+    const defaults = fields ? [] : ev.inputs.filter((c) => c.origin !== "direct");
     const top = ce(document, "div", "wb-ev-row");
     top.append(ce(document, "span", "wb-ev-k", "조건"));
     const chips = ce(document, "span", "wb-ev-chips");
@@ -104,12 +105,12 @@
    * 계산·조회 도구의 한눈 증빙(R0716 ③-1): 넣은 입력 칩 한 줄(직접 넣은 값만) + `바꾸기`, 기본값 그대로인 입력은 접힘 하나. 결론은 영역 결과 그리기가 이어서 그리고,
    * 조회 도구의 쓴 줄·선정 이유도 그쪽(selectorview 증빙 칸)이 그린다 — 여기에는 후보·검토·'안 봄'이 없다.
    */
-  function drawToolLive(document, ev, { onChange, onBook = null }) {
+  function drawToolLive(document, ev, { onChange, onBook = null, fields = false }) {
     const box = ce(document, "div", "wb-ev");
     box.setAttribute("role", "group");
     box.setAttribute("aria-label", ev.kind === "lookup" ? "조회 입력" : "계산 입력");
     const direct = ev.inputs.filter((c) => c.origin === "direct");
-    const defaults = ev.inputs.filter((c) => c.origin !== "direct");
+    const defaults = fields ? [] : ev.inputs.filter((c) => c.origin !== "direct"); // 입력칸이 보이면 칸과 겹치는 기본값 목록은 뺀다
     const top = ce(document, "div", "wb-ev-row");
     top.append(ce(document, "span", "wb-ev-k", "입력"));
     const chips = ce(document, "span", "wb-ev-chips");

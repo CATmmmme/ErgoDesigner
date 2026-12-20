@@ -540,7 +540,7 @@ test("맨 숫자 칸 글: 초점 있는 칸이라도 문서 글과 다르면(지
   assert.equal(input.value, "", "빈 칸은 빈 채");
   assert.deepEqual(inputsOf(app)[1], []);
   typeIn(app, "load", "7");
-  app.keyIn(input, "Enter");
+  app.fire(); // 예약 확정(초점은 이 칸에 그대로) — Enter 는 다음 칸으로 초점을 옮기므로(감사 2612 지적 13) 초점 있는 칸 길은 예약 확정으로 본다
   await settle();
   assert.equal(sentLoad(app, 2), "7 N");
   assert.equal(input.value, "7");
@@ -627,11 +627,15 @@ test("콤보박스: 선택지가 있는 입력은 select 로 그려 라벨을 �
   const sel = comboPin(app);
   assert.equal(typeof sel.choices?.has, "function", "선택 칸(select)");
   assert.equal(row.pins.find((p) => p.pin === "load").input.choices, undefined, "숫자 칸은 글 칸 그대로");
-  assert.deepEqual(sel.children.map((o) => [o.value, o.textContent]), [["", "기본 — 전체"], ['"any"', "전체"], ['"rotary"', "회전"], ['"linear"', "직선"]]);
+  assert.deepEqual(sel.children.map((o) => [o.value, o.textContent]), [["", "전체"], ['"any"', "전체"], ['"rotary"', "회전"], ['"linear"', "직선"]]);
   assert.equal(sel.attrs["aria-label"], "방식", "이름표와 연결");
   assert.equal(sel.value, "", "저장된 값이 없으면 기본(핀 없음)");
+  const def = row.pins.find((p) => p.pin === "mode").def;
+  assert.equal(def.textContent, "기본", "'기본' 은 항목 글이 아니라 칸 밖 작은 표지(감사 2612 지적 16)");
+  assert.equal(def.hidden, false, "기본값을 고른 동안 보인다");
   sel.value = '"rotary"';
   app.typed(sel);
+  assert.equal(def.hidden, true, "다른 값을 고르면 바로 숨는다");
   app.fire();
   await settle();
   assert.deepEqual(inputsOf(app).at(-1), [{ pin: "load", text: "2000 N" }, { pin: "mode", text: '"rotary"' }]);

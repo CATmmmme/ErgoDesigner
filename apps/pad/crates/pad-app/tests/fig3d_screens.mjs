@@ -80,7 +80,15 @@ for (const [theme, width] of [['dark', 1440], ['light', 1440], ['dark', 640], ['
       const f = await probe();
       check(`regression: ${label} 접힌 카드(${tag}) — 저장 높이를 넘지 않고 도식(또는 작은 표식)이 카드 폭 안에 든다`, f.folded && f.cardH <= f.cap + 1 && f.inside && (f.fig ? f.w <= f.bodyW && f.h <= 151 : f.mini), f);
       check(`golden: 새 ${label} 카드 기본 높이에서 접혀도 도식이 보인다(표식 아님) (${tag})`, f.fig && !f.mini, f);
-      check(`regression: ${label} 접힌 카드(${tag}) — 입력칸·긴 목록·도식 단추는 가려진다`, !f.form && !f.tail && !f.toggle, f);
+      // 작업대 도구 카드는 입력칸을 바로 보인다 — 계산·조회(코일 스프링 calc·윤활 lookup, 감사 2612 지적 7, [사용자 2026-12-20] '카드에 입력칸')와
+      // 부품(고르기, THK LM가이드 — R0752 2차, [사용자 2026-12-20] '입력칸은 늘 보이기')
+      check(`regression: ${label} 접힌 카드(${tag}) — 입력칸은 보이고 긴 목록·도식 단추는 가려진다`, f.form === true && !f.tail && !f.toggle, f);
+      {
+        // 칸 사용성(감사 2612 지적 1·15·18): show_when 으로 지금 안 쓰는 칸은 숨기고, 툴팁은 원시 키가 아닌 이름표, 영역 이름 줄은 접힌 카드에서 가린다
+        const u = await ev(`(() => { const c = document.querySelector('.bd-card'); const all = [...c.querySelectorAll('.sel-form .sel-in')], vis = all.filter((i) => i.checkVisibility()); const names = c.querySelector('.reaction-line'); return { all: all.length, vis: vis.length, rawTip: vis.filter((i) => /^[a-z][a-z0-9_]*$/.test(i.title)).length, name: !!names && names.checkVisibility() }; })()`);
+        check(`golden: ${label} 접힌 카드(${tag}) — 보이는 칸이 있고 툴팁에 원시 키가 없으며 영역 이름 줄은 가려진다`, u.vis > 0 && u.rawTip === 0 && !u.name, u);
+        if (label === '선정기') check(`golden: ${label} 접힌 카드(${tag}) — show_when 으로 지금 안 쓰는 칸은 숨긴다`, u.vis < u.all, u);
+      }
       await shot(`folded-${label}`);
       // 접힌 채 키를 키우면 도식이 나타난다(비율 유지, 카드 안)
       const g = await ev(`(() => { const r = document.querySelector('.bd-card .bd-grip').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; })()`);
@@ -105,7 +113,9 @@ for (const [theme, width] of [['dark', 1440], ['light', 1440], ['dark', 640], ['
       for (let k = 0; k < 6; k++) { await ev(`[...document.querySelectorAll('.bd-card button')].find((b) => /바꾸기|작업대 열기/.test(b.textContent))?.click()`); await sleep(1800); if (await ev(`!!document.querySelector('.wb-panel')`)) break; }
       await sleep(1500);
       const [fig, cond, cand] = [await ev(top('.wb-panel .wb-fig3d .sel3d-panel')), await ev(top('.wb-panel .wb-cond')), await ev(top('.wb-panel .wb-cand'))];
-      check(`regression: 부품 작업대(${tag}) — 도식이 조건 칸보다 위`, fig !== null && cond !== null && fig < cond, { fig, cond });
+      // 도식이 조건보다 앞: 위, 또는 넓은 폭에서 왼쪽 옆(감사 지적 8, 사용자 2026-12-20 '옆에 붙임' — 도식 오른쪽 빈 자리에 조건이 붙는다)
+      const side = await ev(`(() => { const f = document.querySelector('.wb-panel .wb-fig3d'), c = document.querySelector('.wb-panel .wb-cond'); return f && c ? { figR: Math.round(f.getBoundingClientRect().right), condL: Math.round(c.getBoundingClientRect().left) } : null; })()`);
+      check(`regression: 부품 작업대(${tag}) — 도식이 조건 칸보다 위 또는 왼쪽 옆`, fig !== null && cond !== null && (fig < cond || (side && side.condL >= side.figR - 1)), { fig, cond, side });
       check(`regression: 부품 작업대(${tag}) — 도식이 후보 목록보다 위`, fig !== null && cand !== null && fig < cand, { fig, cand });
       await shot('wb-부품');
       await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`); await sleep(600);

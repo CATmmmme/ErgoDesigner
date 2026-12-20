@@ -36,3 +36,18 @@ test("찾기: 낱말이 모두 든 항목, 띄어쓰기·대소문자 무시, �
   assert.deepEqual(L.search(items, "볼트", "selector").map((i) => i.tool), ["bolt_calc"]);
   assert.equal(L.search(items, "").length, items.length);
 });
+
+test("제조사: 부품·선정기 항목은 도구의 maker 를 지니고 찾기에 쓰인다(같은 이름 도구를 가른다)", () => {
+  const two = [
+    { id: "lmguide", title: "LM가이드 선정기", maker: "THK", inputs: [], wb: { kind: "pick" } },
+    { id: "iko_lmguide", title: "IKO LM 가이드 선정기", maker: "IKO", inputs: [], wb: { kind: "pick" } },
+    { id: "cyl_force", title: "실린더 추력", maker: "CYL", inputs: [], wb: { kind: "calc" } },
+    { id: "nomaker", title: "이름만", inputs: [] },
+  ];
+  const items = L.itemsOf(two, book, wb);
+  assert.deepEqual(items.filter((i) => i.tool).map((i) => [i.tool, i.maker]), [["lmguide", "THK"], ["iko_lmguide", "IKO"], ["cyl_force", "CYL"], ["nomaker", undefined]]);
+  assert.ok(!("maker" in items.find((i) => i.tool === "nomaker")), "maker 가 없는 도구는 키를 만들지 않는다");
+  assert.deepEqual(L.search(items, "thk").map((i) => i.tool), ["lmguide"]);
+  assert.deepEqual(L.search(items, "iko 가이드").map((i) => i.tool), ["iko_lmguide"]);
+  assert.deepEqual(L.search(items, "가이드", "parts").map((i) => i.tool), ["lmguide", "iko_lmguide"]);
+});

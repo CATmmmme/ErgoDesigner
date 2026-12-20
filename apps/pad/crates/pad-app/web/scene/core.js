@@ -1,11 +1,11 @@
-// 원본: OdysseySelector 2973f202 webapp/scene/core.js — 고친 곳: import 경로
+// 원본: OdysseySelector 2973f202 webapp/scene/core.js — 고친 곳: import 경로, formatValue 의 읽기 전용 키(감사 2612 지적 21)
 // 장면 자료 계산 규칙(순수 함수, 브라우저·node 어디서나). 엔진은 계산을 모른다 — 여기 있는 것은 오직
 // "기준점 + 키 값 × 방향" 으로 점의 위치를 구하는 규칙, 장면 키 → 기호 값 사상(파생 값, note-0300), 문구 채우기뿐이다(식·카탈로그 값 없음).
 // 점 하나 = { id, from?: 점 id, at?: [x,y,z], by?: [{ key, dir:[x,y,z] }] }
 //   위치 = (from 의 위치 또는 원점) + at + Σ dir × 키 값.   dir 은 키 단위 1 당 움직이는 거리(장면 단위, mm).
 
 // 숫자 표시·증감·입력 확정은 ui/number-format.js 한 곳(md-number 와 같은 계약). 여기서는 장면 쪽 이름으로 다시 내보낸다.
-import { MAX_DECIMALS, MIN_STEP, decimalsOfNumber, formatNumber, stepBy, parseEntry } from "./number-format.js";
+import { MAX_DECIMALS, MIN_STEP, decimalsOfNumber, formatNumber, formatShown, stepBy, parseEntry } from "./number-format.js";
 export { MAX_DECIMALS, MIN_STEP, decimalsOfNumber, stepBy, parseEntry };
 
 /** 평면 끌기 두 축의 독립 하한: |A×B| / (|A||B|) (= 두 축 사이 각의 sin). 이보다 작으면 거의 평행이라 좌표를 풀 수 없다(학술 N4). [사용자 2026-10-14] */
@@ -74,9 +74,9 @@ export function decimalsOf(spec) {
   return decimalsOfNumber(spec.step ?? 1);
 }
 
-/** 값을 그대로(필요 자릿수까지) 글자로: 칸 기본 자릿수와 값 자신의 자릿수 중 큰 쪽(학술 N1). */
+/** 값을 그대로(필요 자릿수까지) 글자로: 칸 기본 자릿수와 값 자신의 자릿수 중 큰 쪽(학술 N1). 읽기 전용 키(readonly)는 칸 자릿수에서 끊는다(formatShown). */
 export function formatValue(spec, v) {
-  return formatNumber(decimalsOf(spec), v);
+  return spec.readonly === true ? formatShown(decimalsOf(spec), v) : formatNumber(decimalsOf(spec), v);
 }
 
 /** 문구 채우기: {value} → 이 키의 값, {unit} → 이 키의 단위. */

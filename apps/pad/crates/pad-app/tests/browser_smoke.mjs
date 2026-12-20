@@ -1890,6 +1890,19 @@ CASES.push(['50 3D 도식: 처음부터 펼친 live·그린 조각·카드 안 �
   ok(px.bg[0] < 90, `바탕색 ${px.bg} (어두운 판)`);
   const colors = await evaluate(`(() => { const t = getComputedStyle(document.querySelector('${toggle}')), p = getComputedStyle(document.querySelector('.sel3d-panel')); return [t.color, t.backgroundColor, p.backgroundColor, p.color]; })()`);
   ok(colors[0] !== colors[1] && colors[2] !== colors[3], `단추·그릇 글자와 바탕이 같은 색: ${colors}`);
+  // 도식 옆 입력칸(감사 2612 지적 8, [사용자 2026-12-20] '옆에 붙임'): 넓으면 입력칸이 도식 오른쪽 위에서 시작하고 결과는 도식 바로 밑,
+  // 좁으면 도식 → 입력칸 → 결과로 위에서 아래(12-18 차례).
+  const sideBy = `(() => { const r = (s) => document.querySelector('#regions ' + s).getBoundingClientRect(); const s = r('.sel-3d'), f = r('.sel-form'), o = r('.sel-out');
+    return { formRight: f.left >= s.right - 1, formTop: Math.abs(f.top - s.top) <= 2, outBelowScene: o.top >= s.bottom - 1 && o.left < s.right, stacked: f.top >= s.bottom - 1 && o.top >= f.bottom - 1 }; })()`;
+  for (const width of [1200, 360]) {
+    await setWidth(width);
+    await sleep(400);
+    const lay = await evaluate(sideBy);
+    if (width === 1200) ok(lay.formRight && lay.formTop && lay.outBelowScene, `넓은 영역: 입력칸이 도식 옆·결과는 도식 밑 ${JSON.stringify(lay)}`);
+    else ok(lay.stacked, `좁은 영역: 도식 → 입력칸 → 결과 ${JSON.stringify(lay)}`);
+  }
+  await cdp('Emulation.clearDeviceMetricsOverride');
+  await sleep(300);
   // 핀 값을 바꾸면(150 ms 뒤 set_selector → 결과의 selector.inputs) 장면 키 값이 바뀐다 — 장면 파일은 다시 읽지 않는다.
   await evaluate('document.querySelector("#regions .sel-in").focus()'); // 도식이 펼쳐지면 칸이 화면 밖으로 밀려 클릭 대신 초점
   await until('입력칸 포커스', 'document.activeElement?.classList.contains("sel-in")');
@@ -2031,7 +2044,7 @@ const COMBO_TOOL = { id: 'mechbook', title: '메커니즘북', maker: '교재', 
   { key: 'theta', kind: 'number', label: '입력 위치 θ', unit: 'deg', value: 60 }] };
 CASES.push(['52d 선택지 입력: select 로 그려 라벨을 보이고 고르면 "값" 글이 저장되며 숫자 입력은 글 칸', () => withBrowser(async () => {
   await until('입력 칸', `document.querySelectorAll('#regions .sel-field').length === 2`);
-  ok(await evaluate(`(() => { const s = document.querySelector('#regions select.sel-in'); return !!s && s.getAttribute('aria-label') === '입력 움직임' && [...s.options].map((o) => o.textContent).join('|') === '기본 — 전체|전체|회전|직선'; })()`), '콤보박스와 라벨');
+  ok(await evaluate(`(() => { const s = document.querySelector('#regions select.sel-in'); return !!s && s.getAttribute('aria-label') === '입력 움직임' && [...s.options].map((o) => o.textContent).join('|') === '전체|전체|회전|직선' && s.parentElement.querySelector('.sel-def')?.checkVisibility() === true; })()`), '콤보박스와 라벨 — 기본은 칸 밖 표지(감사 2612 지적 16)');
   ok(await evaluate(`document.querySelectorAll('#regions input.sel-in').length === 1`), '숫자 입력은 글 칸');
   await evaluate(`(() => { const s = document.querySelector('#regions select.sel-in'); s.value = '"rotary"'; s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); })()`);
   await until('set_selector', `window.__calls.some((c) => c.cmd === 'doc_apply' && c.args.op.op === 'set_selector')`);
@@ -2827,7 +2840,7 @@ function selFit() {
   }
   // 펼친 칩이 한가운데서 줄을 바꾸면(조각 둘 이상) 센다 — 칸보다 긴 칩은 칩 안에서 바뀌어도 되므로 뺀다
   for (const chip of body.querySelectorAll('.sel-ref-fold[open] .ref')) if (chip.getClientRects().length > 1 && chip.getBoundingClientRect().width < br.width - 24) splitChips += 1;
-  return { rows, overlapRows, overflowCells, cutChips, splitChips, scroll: body.scrollWidth - body.clientWidth, doc: document.documentElement.scrollWidth - innerWidth, sumTop: Math.round(sum.getBoundingClientRect().top - res.getBoundingClientRect().top), tableH: Math.round(body.getBoundingClientRect().height) };
+  return { rows, overlapRows, overflowCells, cutChips, splitChips, scroll: body.scrollWidth - body.clientWidth, doc: document.documentElement.scrollWidth - innerWidth, sumTop: Math.round(sum.getBoundingClientRect().top - res.getBoundingClientRect().top), sumTableH: Math.round(res.querySelector('.sel-sum')?.getBoundingClientRect().height ?? 0), tableH: Math.round(body.getBoundingClientRect().height) };
 }
 for (const name of (process.env.SEL_REAL_TOOLS || 'ballscrew').split(',').filter(Boolean)) {
   const rep = REAL_CALC[name];
@@ -2845,7 +2858,8 @@ for (const name of (process.env.SEL_REAL_TOOLS || 'ballscrew').split(',').filter
       const m = await evaluate(`(${selFit})()`);
       if (process.env.SEL_REAL_JSON) console.log('FIT', name, width, rw, JSON.stringify(m));
       ok(m.overlapRows === 0 && m.overflowCells === 0 && m.cutChips === 0 && m.scroll <= 1 && m.doc <= 0, `폭 ${width}${rw ? ' 영역 ' + rw : ''}: ${JSON.stringify(m)}`);
-      ok(m.sumTop <= 420, `자세히가 결과 위에서 ${m.sumTop}px — 해석 메모가 접힘 밖에 나왔다`);
+      // 판정 요약 표(감사 2612 지적 9)는 결론 아래 늘 보이는 몫이라 거리에서 뺀다 — 해석 메모가 접힘 밖에 나오면 여전히 걸린다
+      ok(m.sumTop - m.sumTableH <= 420, `자세히가 결과 위에서 ${m.sumTop}px(요약 표 ${m.sumTableH}px 제외) — 해석 메모가 접힘 밖에 나왔다`);
       await evaluate(`document.querySelectorAll('#regions .sel-ref-fold').forEach((d) => { d.open = true; }); 0`);
       await sleep(150);
       const mo = await evaluate(`(${selFit})()`);

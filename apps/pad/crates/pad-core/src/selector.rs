@@ -130,7 +130,8 @@ impl<E: SelectorEngine> SelectorEngine for CachedSelector<E> {
 #[derive(Clone, Debug)]
 pub struct SelectorJob {
     pub spec: SelectorSpec,
-    pub exprs: Vec<Result<Expr, String>>,
+    /// 핀마다 파싱한 식(못 읽는 글은 None — 계산 때 `unreadable` 안내 오류가 된다, 파서 말은 화면에 내지 않는다).
+    pub exprs: Vec<Option<Expr>>,
     /// 의존 추출용 합성 문장 `<id> := [식, …]` (정의 이름 + 모든 핀 식의 사용 이름이 일반 수식과 같은 계약으로 잡힌다).
     pub source: Source,
     pub name_error: Option<String>,
@@ -172,17 +173,16 @@ pub fn facet_texts(workbench: &str) -> Vec<(usize, String, String, String)> {
 
 impl SelectorJob {
     pub(crate) fn new(region_id: &str, spec: &SelectorSpec) -> Self {
-        let exprs: Vec<Result<Expr, String>> = spec
+        let exprs: Vec<Option<Expr>> = spec
             .inputs
             .iter()
-            .map(|(pin, text)| {
+            .map(|(_, text)| {
                 if text.trim().is_empty() {
-                    return Ok(Expr::Str(String::new())); // 자리 표지 — 보낼 때 null 로 바뀐다
+                    return Some(Expr::Str(String::new())); // 자리 표지 — 보낼 때 null 로 바뀐다
                 }
                 match parse(text, Kind::Fragment) {
-                    Ok(Source::Fragment(e)) => Ok(e),
-                    Ok(_) => Err(format!("{pin}: 식이 아닙니다")),
-                    Err(e) => Err(format!("{pin}: {e}")),
+                    Ok(Source::Fragment(e)) => Some(e),
+                    _ => None, // 문장(`x := 1`)·파서 오류 — 안내는 계산 때 도구 단위를 알고 만든다(unreadable)
                 }
             })
             .collect();
@@ -201,7 +201,7 @@ impl SelectorJob {
                 FacetJob { index, key, unit, text, expr }
             })
             .collect();
-        let mut row: Vec<Expr> = exprs.iter().zip(&spec.inputs).filter(|(_, (_, t))| !t.trim().is_empty()).filter_map(|(e, _)| e.as_ref().ok().cloned()).collect();
+        let mut row: Vec<Expr> = exprs.iter().zip(&spec.inputs).filter(|(_, (_, t))| !t.trim().is_empty()).filter_map(|(e, _)| e.clone()).collect();
         row.extend(facets.iter().filter_map(|f| f.expr.as_ref().ok().cloned()));
         let list = Expr::Matrix(vec![row]);
         let source = match name {
@@ -251,6 +251,46 @@ fn parse_unit(text: &str, units: &UnitTable) -> Result<Unit, Value> {
 /// 환산 잡음(0.6/0.001 = 599.9999999999999)을 15자리 유효숫자로 걷어낸다 `[사용자 2026-11-08]`.
 fn clean(n: f64) -> f64 {
     format!("{n:.14e}").parse().unwrap_or(n)
+}
+
+/// 핀 글 고치는 법의 예: 숫자 핀은 친 글의 첫 수(없으면 1)에 도구 단위를 붙인 패드 글(`20 kg`·`5/min`), 무차원 핀은 수만. 숫자 핀이 아니면 None.
+fn pin_example(pin: &str, text: &str, info: &ToolInfo) -> Option<String> {
+    let unit = info.pins.get(pin)?;
+    let start = text.find(|c: char| c.is_ascii_digit());
+    let n = start.map_or("1", |i| {
+        let rest = &text[i..];
+        &rest[..rest.find(|c: char| !(c.is_ascii_digit() || c == '.')).unwrap_or(rest.len())]
+    });
+    Some(if per_minute(unit) {
+        format!("{n}/min")
+    } else if tool_unit(unit).is_empty() {
+        n.to_owned()
+    } else {
+        format!("{n} {}", tool_unit(unit))
+    })
+}
+
+/// 식으로 읽지 못한 핀 글의 안내(파서 말 '여기서 끝나야 한다 (위치 6..8)' 대신, 감사 2612 지적 5). 화면은 `입력 <핀>:` 머리로 그 칸을 찾아 표시한다.
+fn unreadable(pin: &str, text: &str, info: &ToolInfo) -> String {
+    match pin_example(pin, text, info) {
+        Some(ex) if ex.contains(' ') || ex.contains('/') => format!("입력 {pin}: 숫자와 단위만 넣으세요 — 예: {ex}"),
+        Some(ex) => format!("입력 {pin}: 숫자만 넣으세요 — 예: {ex}"),
+        None => format!("입력 {pin}: 읽을 수 없는 글입니다 — 보기에서 고르세요"),
+    }
+}
+
+/// 핀 식의 값이 오류일 때: 어느 칸인지 `입력 <핀>:` 머리를 붙인다(이미 붙었으면 그대로). 모르는 이름은 넣을 꼴을 덧붙인다.
+fn pin_error(pin: &str, e: Value, info: &ToolInfo) -> Value {
+    match e {
+        Value::Error { code, msg, origin } if !msg.starts_with("입력 ") => {
+            let hint = match pin_example(pin, "", info) {
+                Some(ex) if code == "undefined_name" => format!(" — 숫자와 단위(예: {ex})나 문서 변수 이름을 넣으세요"),
+                _ => String::new(),
+            };
+            Value::Error { code, msg: format!("입력 {pin}: {msg}{hint}"), origin }
+        }
+        other => other,
+    }
 }
 
 /// 핀 글이 단위 없는 숫자 철자(`40`·`-5`·`(2.5)`)인가.
@@ -303,6 +343,11 @@ fn pin_json(pin: &str, value: &Value, bare: bool, info: &ToolInfo, units: &UnitT
                 if bare {
                     let example = if per_minute(unit) { format!("{v}/min") } else { format!("{v} {}", tool_unit(unit)) };
                     return Err(error("unit_mismatch", format!("입력 {pin}: 단위 없는 숫자입니다 — 단위를 붙여 적으세요(예: {example})")));
+                }
+                // 단위가 붙었는데 차원이 다르면(mm 칸에 3 kg) 어느 단위로 적어야 하는지 덧붙인다. 무차원 식(2*3)은 위 규칙대로 차원 오류 그대로.
+                if !meta.dim.is_dimensionless() && meta.dim != target.dim {
+                    let want = if per_minute(unit) { "/min".to_string() } else { tool_unit(unit) };
+                    return Err(error("unit_mismatch", format!("입력 {pin}: 차원이 서로 다릅니다 — {want} 단위로 적으세요")));
                 }
                 clean(unit_result(to_unit(v, &meta, &target)).map_err(prefix)?)
             };
@@ -543,13 +588,12 @@ fn evaluate_inner(job: &SelectorJob, env: &dyn Environment, units: &UnitTable, s
             input.insert(pin.clone(), serde_json::Value::Null);
             continue;
         }
-        let expr = match expr {
-            Ok(e) => e,
-            Err(why) => return error("parse_error", why.clone()),
+        let Some(expr) = expr else {
+            return error("parse_error", unreadable(pin, text, &info));
         };
         let value = evaluate(&Source::Fragment(expr.clone()), env, units).value;
         if let Err(e) = value.ready() {
-            return e;
+            return pin_error(pin, e, &info);
         }
         match pin_json(pin, &value, bare_number(expr), &info, units) {
             Ok(j) => {

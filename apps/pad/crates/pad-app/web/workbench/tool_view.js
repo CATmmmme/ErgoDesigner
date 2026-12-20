@@ -1,6 +1,7 @@
 // 계산·조회 도구 작업대(R0716 ③-1, 설계안 3.4 '고르지 않는 도구'): 도구 명세의 `workbench` 절이 kind calc|lookup 인 셀렉터 영역을 넓은 판에서 고친다.
 //  · 왼쪽 입력 묶음(level basic 은 펼침, more 는 '더 보기' 안) — 입력 칸은 부품 작업대의 검토 묶음과 같은 칸(fields.js)이고 show_when 으로 가려진 칸은 숨긴다.
-//  · 가운데 결과(calc: 결론·항목 표·주의 / lookup: 결과 표와 줄마다 '쓴 줄' 체크), 오른쪽 구조 그림(`selector_figure`)과 lookup 의 쓴 줄 목록.
+//  · 왼쪽 위 구조 그림(`selector_figure` — 넓은 폭은 그 옆에 입력칸·결과가 붙고(감사 지적 8, 사용자 2026-12-20 '옆에 붙임'), 좁은 폭은 맨 위), 가운데 결과(calc: 결론·항목 표·주의 / lookup: 결과 표와 줄마다 '쓴 줄' 체크), 오른쪽 lookup 의 쓴 줄 목록.
+//    차례는 도식 → 입력칸 → 결과 요약 → 긴 목록 [사용자 2026-12-18] — 그림이 입력칸 옆·뒤에 오던 것을 위로 올렸다(감사 지적 12).
 // 계산은 하지 않는다 — 입력 변경은 150 ms 쉼 뒤 set_selector(입력 핀)로 바로 문서에 넣고, 문서가 돌려준 영역 결과를 그대로 그린다(엔진 변경 없음, 작업대 상태 `workbench` 는 쓰지 않는다 — 엔진에 가지 않는다).
 // lookup 의 쓴 줄은 set_selector_evidence 의 `used` 로 바로 넣는다(영역은 쓴 줄만 보인다). 닫기 = 그대로, 취소 = 연 때의 입력·쓴 줄로 되돌린다. 짝: state.js(논리)·fields.js·panel.js·workbench.css.
 // 고전 스크립트: window.padWbTool.
@@ -59,8 +60,12 @@
     const cand = ce(document, "section", "wb-cand");
     cand.setAttribute("aria-label", lookup ? "조회 결과" : "계산 결과");
     const side = ce(document, "aside", "wb-side");
-    side.setAttribute("aria-label", lookup ? "쓴 줄과 구조 그림" : "구조 그림");
-    work.append(cond, cand, side);
+    side.setAttribute("aria-label", "쓴 줄");
+    const figRow = ce(document, "section", "wb-toolfig");
+    figRow.setAttribute("aria-label", "구조 그림");
+    figRow.hidden = true; // 그림을 받으면 연다
+    work.append(figRow, cond, cand, side);
+    if (!lookup) work.classList.add("no-side"); // 계산 도구의 오른쪽 칸은 그림만 지녔다 — 그림이 위로 가서 결과가 그 폭을 쓴다
     panel.body.append(work);
 
     // ---- 동기: 입력 변경 → 150 ms → set_selector(입력 핀) → 문서가 돌려준 결과를 그린다 ----
@@ -106,17 +111,13 @@
       const section = ce(document, "section", "wb-group on");
       section.append(ce(document, "h3", "wb-sub", g.label));
       const form = ce(document, "div", "wb-fields");
-      const keys = [];
-      for (const key of g.keys) {
-        const input = (tool.inputs || []).find((i) => i.key === key);
-        if (!input) continue;
-        const field = F.make(document, ctx, input, { onPin: (text) => { setPin(key, text); change(); } });
-        fields.set(key, { ...field, input });
-        keys.push(key);
-        form.append(field.label);
-      }
+      // 반복 칸은 줄×열 표 하나(fields.js group → grids, 문서 영역과 같은 함수 — R0752 2차)
+      const inputs = g.keys.map((key) => (tool.inputs || []).find((i) => i.key === key)).filter(Boolean);
+      const grp = F.group(document, ctx, form, inputs, (key, text) => { setPin(key, text); change(); });
+      for (const [key, f] of grp.fields) fields.set(key, f);
+      const keys = [...grp.fields.keys()];
       section.append(form);
-      groupUi.set(g.id, { section, keys });
+      groupUi.set(g.id, { section, keys, show: grp.show });
       return section;
     };
     for (const g of spec.groups.filter((x) => x.level === "basic")) cond.append(buildGroup(g));
@@ -129,10 +130,8 @@
       cond.append(moreBox);
     }
     function paintInputs() {
-      for (const [key, f] of fields) {
-        f.sync(pinText(key));
-        f.label.hidden = !S.inputVisible(tool, local.inputs, f.input, ctx.helpers.choiceText);
-      }
+      for (const [key, f] of fields) f.sync(pinText(key));
+      for (const ui of groupUi.values()) ui.show((input) => S.inputVisible(tool, local.inputs, input, ctx.helpers.choiceText));
       for (const ui of groupUi.values()) ui.section.hidden = !ui.keys.some((k) => !fields.get(k).label.hidden);
       if (moreBox) moreBox.hidden = !more.some((g) => !groupUi.get(g.id).section.hidden);
     }
@@ -218,10 +217,11 @@
       if (again) again.focus({ preventScroll: true });
     }
 
-    // ---- 구조 그림·쓴 줄 목록(오른쪽) ----
+    // ---- 구조 그림(왼쪽 위)·쓴 줄 목록(오른쪽) ----
     const figBox = ce(document, "div", "wb-figbox");
     const usedBox = ce(document, "div", "wb-usedbox");
-    side.append(...(lookup ? [figBox, usedBox] : [figBox])); // 그림이 쓴 줄 목록보다 위 [사용자 2026-12-18]
+    figRow.append(figBox);
+    if (lookup) side.append(usedBox);
     function paintUsed() {
       if (!lookup) return;
       const used = local.used;
@@ -243,11 +243,10 @@
       box.append(list);
       usedBox.replaceChildren(box);
     }
-    // 그림이 없는 계산 도구(예: 실린더 설계 팩)는 오른쪽 칸을 접어 결과가 그 폭을 쓴다. 쓴 줄 목록이 있는 조회 도구는 늘 연다.
-    const foldSide = () => work.classList.toggle("no-side", !lookup && !figBox.childNodes.length);
+    // 그림이 없는 도구(예: 실린더 설계 팩)는 그림 줄을 닫아 둔다.
     async function loadFigure() {
       await loadFigureInto();
-      if (!run.done) foldSide();
+      if (!run.done) figRow.hidden = !figBox.childNodes.length;
     }
     async function loadFigureInto() {
       if (!ctx.figure) return;

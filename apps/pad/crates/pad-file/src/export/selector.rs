@@ -300,10 +300,14 @@ fn parts_text(parts: Option<&Json>) -> String {
 }
 
 /// 화면 `numShow`(`Intl.NumberFormat("en-US")`): 천 단위 쉼표, 1000 이상은 정수·그 밑은 소수 셋까지(끝의 0 은 뺀다). 반올림은 정확한 십진 전개에서 5 이상이면 올림(Intl 기본 half-expand).
+/// |x| ≥ 1e7 은 팩 엔진(선정기 `tools.exp_text(f"{x:.4g}")`, R0752)과 같은 '2.095×10¹⁰'(`num_sci`).
 /// 정수·소수가 아닌 수(무한·NaN)는 JS `String(n)` 그대로. 시험: 공용 사례 표 `num_show_cases`(JS `SV.calcCell` 과 같은 답).
 pub(super) fn num_show(x: f64) -> String {
     if !x.is_finite() {
         return boardview::js_num(x);
+    }
+    if x.abs() >= 1e7 {
+        return num_sci(x);
     }
     let digits = if x.abs() >= 1000.0 { 0 } else { 3 };
     let exact = format!("{:.60}", x.abs());
@@ -340,6 +344,27 @@ pub(super) fn num_show(x: f64) -> String {
     if frac.is_empty() { format!("{sign}{grouped}") } else { format!("{sign}{grouped}.{frac}") }
 }
 
+/// 화면 numshow.js `sci`: 가수 유효 숫자 넷(끝의 0·소수점 뺌) + '×10' + 위첨자 지수. 정확한 십진 전개에서 반 짝수 반올림(파이썬 `%.4g` 와 같게), 가수가 10 이 되면 지수를 올린다.
+fn num_sci(x: f64) -> String {
+    let exact = format!("{:.60}", x.abs());
+    let (int, frac) = exact.split_once('.').unwrap_or((&exact, ""));
+    let digits: Vec<u8> = int.bytes().chain(frac.bytes()).collect();
+    let mut m: u32 = digits[..4].iter().fold(0, |m, d| m * 10 + u32::from(d - b'0'));
+    let rest = std::str::from_utf8(&digits[4..]).unwrap_or("").trim_end_matches('0');
+    if rest > "5" || (rest == "5" && m % 2 == 1) {
+        m += 1;
+    }
+    let mut e = int.len() - 1;
+    if m == 10_000 {
+        (m, e) = (1000, e + 1);
+    }
+    let mant = format!("{}.{:03}", m / 1000, m % 1000);
+    let mant = mant.trim_end_matches('0').trim_end_matches('.');
+    let sup: String = e.to_string().chars().map(|d| ['⁰', '¹', '²', '³', '⁴', '⁵', '⁶', '⁷', '⁸', '⁹'][d as usize - '0' as usize]).collect();
+    let sign = if x < 0.0 { "-" } else { "" };
+    format!("{sign}{mant}×10{sup}")
+}
+
 /// 화면 `calcCell`: 빈 값은 '–', 수는 `numShow`, 맨 숫자 글(`bareNum`)도 `numShow`, 그 밖은 글 그대로. `screen` 이 아니면 예전 모양(소수 셋 반올림 글)을 지킨다.
 fn calc_cell(v: Option<&Json>, screen: bool) -> String {
     match v {
@@ -356,9 +381,20 @@ pub fn screen_calc_cell(v: Option<&Json>) -> String {
     calc_cell(v, true)
 }
 
-/// 화면 `BARE_NUM` = `/^-?(0|[1-9]\d*)(\.\d+)?$/`.
+/// 화면 `BARE_NUM`(web/numshow.js) = `/^-?(0|[1-9]\d*)(\.\d+)?([eE]\+?\d+)?$/` — 양의 지수꼴(엔진 글 '2.095e+10')도 맨 숫자(R0752 2차).
 fn is_bare_num(s: &str) -> bool {
     let s = s.strip_prefix('-').unwrap_or(s);
+    let s = match s.find(['e', 'E']) {
+        Some(at) => {
+            let exp = &s[at + 1..];
+            let exp = exp.strip_prefix('+').unwrap_or(exp);
+            if exp.is_empty() || !exp.bytes().all(|b| b.is_ascii_digit()) {
+                return false;
+            }
+            &s[..at]
+        }
+        None => s,
+    };
     let (int, frac) = s.split_once('.').map_or((s, None), |(a, b)| (a, Some(b)));
     let int_ok = int == "0" || (int.starts_with(|c: char| ('1'..='9').contains(&c)) && int.bytes().all(|b| b.is_ascii_digit()));
     int_ok && frac.is_none_or(|f| !f.is_empty() && f.bytes().all(|b| b.is_ascii_digit()))

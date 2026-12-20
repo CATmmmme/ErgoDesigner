@@ -32,6 +32,10 @@
 .wb-tile, .wb-tool { box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; align-items: flex-start; text-align: start; padding: 10px 12px; border: 1px solid var(--border-strong); border-radius: 8px; background: var(--card); color: var(--text); font: inherit; cursor: pointer; }
 .wb-tile:hover, .wb-tool:hover { background: var(--hover); }
 .wb-tile-s, .wb-tool-s { color: var(--text-muted); font-size: 12px; }
+.wb-tool-h { display: flex; align-items: baseline; gap: 6px; min-width: 0; flex-wrap: wrap; }
+/* 제조사 표지(부품 넣기 도구 줄 — 판 라이브러리 .bd-maker 와 같은 꼴): 같은 이름의 도구(THK·IKO 'LM 가이드 선정기')를 가른다 */
+.wb-maker { flex: none; padding: 0 6px; border: 1px solid var(--border-strong); border-radius: 4px; color: var(--text-muted); font-size: 11px; font-weight: 600; line-height: 18px; letter-spacing: .02em; }
+.wb-head .wb-parts-q { flex: 1 1 220px; max-width: 420px; }
 .wb-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .wb-bar .wb-sub { margin: 0; }
 .wb-chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -76,6 +80,24 @@
 .wb-table th, .wb-table td { padding: 4px 8px; text-align: start; border-block-end: 1px solid var(--line); white-space: nowrap; }
 .wb-table thead th { position: sticky; top: 0; background: var(--bg); color: var(--text-muted); font-weight: 600; }
 .wb-table .wb-num { text-align: end; font-variant-numeric: tabular-nums; font-family: var(--font-mono); }
+/* 후보 표(감사 지적 3·6): 형번(비교 체크를 붙임)과 고르기는 가로로 밀어도 남고(sticky), 판정 열이 형번 바로 뒤에 온다. 머리는 두 줄까지 접어 열 폭을 줄이고,
+   판정 칸은 값과 한계를 상태 색 칩에 담는다. 머리 단추를 누르면 줄을 세운다(오름 → 내림 → 엔진 차례). */
+.wb-cand-table thead th { white-space: normal; vertical-align: bottom; line-height: 1.25; max-width: 9em; }
+.wb-cand-table thead th.wb-num { text-align: end; }
+.wb-cand-table .wb-c-model { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--bg); }
+.wb-cand-table thead .wb-c-model { z-index: 2; }
+.wb-cand-table .wb-c-act { position: sticky; inset-inline-end: 0; z-index: 1; background: var(--bg); }
+.wb-cand-table td.wb-c-attr { white-space: normal; min-width: 3em; }
+.wb-cand-table tr.best > .wb-c-model { box-shadow: inset 3px 0 0 var(--ok); }
+.wb-cand-table tr[aria-current="true"] > .wb-c-model { box-shadow: inset 3px 0 0 var(--primary); }
+.wb-cmp { margin: 0 6px 0 0; vertical-align: middle; }
+.wb-sort { box-sizing: border-box; display: block; width: 100%; white-space: normal; min-height: 24px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-weight: 600; text-align: inherit; cursor: pointer; }
+.wb-sort:hover { color: var(--text); }
+.wb-sort:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.chip.wb-v { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.wb-lead, .wb-best, .wb-assume { display: flex; align-items: center; gap: 6px 8px; flex-wrap: wrap; margin: 2px 0 8px; font-size: 12px; }
+.wb-assume { color: var(--text-muted); }
+.wb-facet.lead { margin-inline-start: -8px; padding-inline-start: 5px; border-inline-start: 3px solid var(--primary); }
 .wb-model { font-family: var(--font-mono); font-weight: 600; }
 .wb-c-cmp, .wb-c-act { width: 1%; }
 .wb-judge { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 2px 0; font-size: 12px; }
@@ -191,7 +213,8 @@
   /* 계산 도구 작업대: 좁으면 구조 그림이 맨 위, 그 아래 입력·결과 [사용자 2026-12-18] */
   .wb-toolwork { display: flex; flex-direction: column; }
   .wb-toolwork > * { flex: none; }
-  .wb-toolwork > .wb-side { order: -1; border-block-start: 0; border-block-end: 1px solid var(--border-strong); }
+  .wb-toolwork > .wb-toolfig { order: -1; }
+  .wb-toolfig .wb-figbox { grid-template-columns: minmax(0, 1fr); grid-template-areas: "t" "img" "cap"; }
   .wb-cond-btn, .wb-toc-btn { display: inline-block; }
   /* 후보 표가 좁은 폭에서는 칸 여백·칩·고르기 단추를 줄이고, 넘치면 .wb-scroll 이 옆으로 굴린다. 머리글·칩은 글자가 세로로 꺾이지 않게 한 줄로 둔다(R0737 polish). */
   .wb-table th, .wb-table td { padding: 4px 4px; }
@@ -207,10 +230,32 @@
   .wb-field { grid-template-columns: 1fr; }
 }
 
-/* 계산·조회 도구 작업대(R0716 ③-1): 부품 작업대와 같은 판 틀·칸. 결과와 그림을 넓게 둔다. */
-.wb-toolwork { grid-template-columns: minmax(260px, 320px) minmax(0, 1fr) minmax(260px, 380px); }
-.wb-toolwork.no-side { grid-template-columns: minmax(260px, 320px) minmax(0, 1fr); }
+/* 계산·조회 도구 작업대(R0716 ③-1): 부품 작업대와 같은 판 틀·칸. 구조 그림은 왼쪽 위(넓으면 그 옆에 입력칸·결과, 좁으면 맨 위 — 도식 → 입력칸 → 결과 [사용자 2026-12-18]),
+   계산 도구는 오른쪽 칸이 없고(결과가 그 폭을 쓴다) 조회 도구만 오른쪽에 쓴 줄 목록. */
+.wb-toolwork { grid-template-columns: minmax(260px, 320px) minmax(0, 1fr) minmax(260px, 380px); grid-template-areas: "cond cand side"; grid-template-rows: minmax(0, 1fr); }
+.wb-toolwork.no-side { grid-template-columns: minmax(260px, 320px) minmax(0, 1fr); grid-template-areas: "cond cand"; }
+.wb-toolwork:has(> .wb-toolfig:not([hidden])) { grid-template-areas: "fig fig fig" "cond cand side"; grid-template-rows: auto minmax(0, 1fr); }
+.wb-toolwork.no-side:has(> .wb-toolfig:not([hidden])) { grid-template-areas: "fig fig" "cond cand"; }
+/* 계산 도구 + 그림, 넓은 폭(감사 지적 8, 사용자 2026-12-20 '옆에 붙임'): 그림은 왼쪽 위, 그 옆에 입력칸, 그 옆에 결과(요약 → 긴 목록).
+   읽는 차례는 그림 → 입력칸 → 결과 요약 → 긴 목록 그대로 [사용자 2026-12-18] — 가운데 그림 좌우가 비던 줄을 없앴다. 900px 이하는 아래 좁은 폭 절대로 쌓는다. */
+@container wbp (min-width: 901px) {
+  .wb-toolwork.no-side:has(> .wb-toolfig:not([hidden])) { grid-template-columns: minmax(240px, min(30%, 420px)) minmax(220px, min(26%, 320px)) minmax(0, 1fr); grid-template-areas: "fig cond cand"; grid-template-rows: minmax(0, 1fr); }
+  .wb-toolwork.no-side > .wb-toolfig { overflow: auto; border-block-end: 0; border-inline-end: 1px solid var(--border-strong); }
+  .wb-toolwork.no-side > .wb-toolfig .wb-figbox { max-width: none; grid-template-columns: minmax(0, 1fr); grid-template-areas: "t" "img" "cap"; row-gap: 6px; }
+}
+.wb-toolwork > .wb-cond { grid-area: cond; }
+.wb-toolwork > .wb-cand { grid-area: cand; }
+.wb-toolwork > .wb-side { grid-area: side; }
 .wb-toolwork.no-side > .wb-side { display: none; }
+.wb-toolfig { grid-area: fig; box-sizing: border-box; min-width: 0; padding: 4px 12px 8px; border-block-end: 1px solid var(--border-strong); }
+.wb-toolfig .wb-figbox { margin: 0 auto; max-width: 720px; display: grid; grid-template-columns: minmax(0, 26rem) minmax(12em, 22em); grid-template-areas: "t t" "img cap"; column-gap: 16px; align-items: center; justify-content: center; }
+.wb-toolfig .wb-figbox > .wb-sub { grid-area: t; margin-block: 4px; }
+.wb-toolfig .wb-figbox > .sel-fig-img { grid-area: img; }
+.wb-toolfig .wb-figbox > .sel-fig-cap { grid-area: cap; }
+.wb-toolfig .wb-figbox .sel-fig-img svg { display: block; width: 100%; height: auto; max-height: 230px; } /* 폭 auto 는 auto 열과 서로 기대 0px 이 된다 — 열 폭을 정하고 그림이 채운다 */
+/* 결과 항목 줄(감사 지적 12): 판정 칩이 이름 바로 옆에 붙는다 — 넓은 결과 칸에서 칩이 오른쪽 끝(약 680px 떨어짐)으로 밀리지 않게. 큰 숫자 칸도 한 칸 폭만. */
+.wb-tool-panel .sel-more-body .sel-table tr { grid-template-columns: minmax(0, max-content) max-content minmax(0, 1fr); grid-template-areas: "name status ." "value allowed ." "refs refs refs"; }
+.wb-tool-panel .sel-kpis { grid-template-columns: repeat(auto-fill, minmax(9em, 18em)); }
 .wb-more-all { margin-block-start: 10px; padding-block-start: 6px; border-block-start: 1px solid var(--line); }
 .wb-more-all > .wb-more-s { font-weight: 600; }
 .wb-tool-panel .sel-kpis { margin-block-start: 0; }
@@ -273,11 +318,44 @@ body.wb-docked .app { padding-inline-end: var(--wb-dock-w); }
 .cg-seg-b.on { background: var(--primary-bg); color: var(--primary-ink); }
 .cg-hello { margin-block-start: 8px; }
 
+/* 설계북 카드 값 칸(감사 지적 22): 넓은 카드에서 고르기 칸이 약 500px 로 늘어나지 않게 칸 폭을 묶고 두 줄(열)로 늘어놓는다. */
+.wb-book .wb-card .wb-fields { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); column-gap: 20px; }
+.wb-book .wb-card .wb-field { grid-template-columns: minmax(70px, 9em) minmax(110px, 200px) auto; justify-content: start; } /* 이름은 값 칸 바로 옆 — 칸이 넓어도 이름과 고르기가 벌어지지 않게 */
 /* 설계북 창 메커니즘 장의 3D 도식(사용자 2026-12-19): 기구는 왼쪽 목차에서 고르므로 카드의 기구 격자는 숨기고 큰 도식만 보인다. */
 .wb-fig3d { margin: 6px 0 10px; }
 .wb-fig3d .mg { display: none; }
-/* 부품 작업대: 도식은 세 칸 위 한 줄(좁은 폭은 위에서 아래로 쌓이는 맨 위). 높이는 줄여 후보 칸이 눌리지 않게 한다. */
-.wb-work > .wb-fig3d { grid-column: 1 / -1; min-width: 0; margin: 0; padding: 6px 12px; border-block-end: 1px solid var(--border-strong); }
+/* 부품 작업대 칸 배치(감사 지적 3): 넓으면 조건 | 후보 | 고른 것. 901~1499px 은 고른 것·비교를 후보 아래 띠로 내려 후보 표가 오른쪽 칸 폭까지 쓴다
+   (997 폭에서 후보 칸 393px → 약 700px). 도식이 있으면 도식 옆에 조건(아래 절), 900px 이하는 아래 좁은 폭 절대로 쌓는다. */
+.wb-work.wb-partwork { grid-template-columns: minmax(240px, 280px) minmax(0, 1fr) minmax(220px, 260px); grid-template-areas: "cond cand side"; grid-template-rows: minmax(0, 1fr); }
+.wb-work.wb-partwork:has(> .wb-fig3d) { grid-template-areas: "fig fig fig" "cond cand side"; grid-template-rows: auto minmax(0, 1fr); }
+.wb-partwork > .wb-cond { grid-area: cond; }
+.wb-partwork > .wb-cand { grid-area: cand; }
+.wb-partwork > .wb-side { grid-area: side; }
+@container wbp (min-width: 901px) and (max-width: 1499px) {
+  .wb-work.wb-partwork { grid-template-columns: minmax(220px, 250px) minmax(0, 1fr); grid-template-areas: "cond cand" "cond side"; grid-template-rows: minmax(0, 1fr) auto; }
+  .wb-work.wb-partwork:has(> .wb-fig3d) { grid-template-areas: "fig fig" "cond cand" "cond side"; grid-template-rows: auto minmax(0, 1fr) auto; }
+  .wb-partwork > .wb-side { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 24px; max-height: 34vh; border-inline-start: 0; border-block-start: 1px solid var(--border-strong); }
+  .wb-partwork > .wb-side > * { flex: 1 1 260px; min-width: 0; }
+  .wb-partwork > .wb-side .wb-compare { margin-block-start: 0; }
+  .wb-cand-table th, .wb-cand-table td { padding-inline: 4px; }
+  /* 997 폭 볼나사(판정 다섯 열): 형번 칸을 두 줄로 접고(최소 8.5em) 판정 칩 안쪽을 줄여 판정 열·고르기가 표 상자 안에 들게 한다(감사 지적 3) */
+  .wb-cand-table .wb-c-model { white-space: normal; overflow-wrap: anywhere; min-width: 8.5em; }
+  .wb-cand-table .chip.wb-v { padding-inline: 5px; }
+}
+/* 도식 옆 조건(감사 지적 8, 사용자 2026-12-20 '옆에 붙임'): 넓은 폭(1100px 이상)에서 도식은 왼쪽 위, 그 옆 빈 자리에 조건 칸이 여러 단으로 붙고, 후보 표는 그 아래
+   고른 것 칸을 뺀 온 폭을 쓴다. 조건 칸 높이는 48vh 까지(넘치면 세로로 굴림) — 후보 칸이 눌리지 않게. 읽는 차례는 도식 → 조건 → 후보 → 고른 것 그대로 [사용자 2026-12-18].
+   도식 칸은 520px 이상 — 판 폭이 460px(selector_iso NARROW)보다 좁으면 이름표가 번호 + 아래 목록으로 바뀌어 키가 커진다. 그래서 901~1099px 은 위 절(도식 한 줄 위)을 둔다
+   (997 폭 실측: 옆에 붙이면 후보 칸 높이 약 300px, 한 줄 위면 약 430px). */
+@container wbp (min-width: 1100px) {
+  .wb-work.wb-partwork:has(> .wb-fig3d) { grid-template-columns: minmax(520px, min(44%, 580px)) minmax(0, 1fr) minmax(220px, 260px); grid-template-areas: "fig cond cond" "cand cand side"; grid-template-rows: auto minmax(0, 1fr); }
+  .wb-partwork:has(> .wb-fig3d) > .wb-cond { max-height: 48vh; border-inline-end: 0; border-block-end: 1px solid var(--border-strong); }
+  .wb-partwork:has(> .wb-fig3d) > .wb-cond > .wb-cond-in { columns: 250px; column-gap: 20px; }
+  .wb-partwork:has(> .wb-fig3d) > .wb-cond > .wb-cond-in > * { break-inside: avoid; }
+  .wb-partwork:has(> .wb-fig3d) > .wb-cond > .wb-cond-in > :is(h3, h4) { break-after: avoid; } /* '검토' 제목이 단 끝에 홀로 남지 않게 */
+  .wb-work.wb-partwork:has(> .wb-fig3d) > .wb-side { display: block; max-height: none; border-block-start: 0; border-inline-start: 1px solid var(--border-strong); }
+}
+/* 부품 작업대: 도식은 왼쪽 위(넓으면 옆에 조건, 좁은 폭은 위에서 아래로 쌓이는 맨 위). 높이는 줄여 후보 칸이 눌리지 않게 한다. */
+.wb-work > .wb-fig3d { grid-column: 1 / -1; grid-area: fig; min-width: 0; margin: 0; padding: 6px 12px; border-block-end: 1px solid var(--border-strong); }
 .wb-work:has(> .wb-fig3d) { grid-template-rows: auto minmax(0, 1fr); }
 .wb-work > .wb-fig3d .sel3d-panel { max-width: none; margin: 4px 0; }
 .wb-work > .wb-fig3d .sel3d-panel .mf-svg { max-height: 190px; }

@@ -221,7 +221,9 @@ for (const theme of ['dark', 'light']) {
     await openCond();
     for (let i = 0; i < 2; i += 1) { await click('.wb-cond .wb-applied:not(.wb-inchips) .wb-chip-x', 0); await settle(); await sleep(250); } // 조건 둘을 풀어 후보를 전부로 되돌린다
     const mass = (txt) => fire('[data-fk="pin:mass_kg"]', txt);
-    await click('[data-fk="group:load"]');
+    // R0752: 검토 묶음은 처음부터 켜져 열린다(감사 지적 4) — 꺼져 있을 때만 켠다(누르면 끈다)
+    const groupOn = (fk) => ev(`(() => { const b = document.querySelector('[data-fk="${fk}"]'); if (b.getAttribute('aria-checked') !== 'true') b.click(); return true; })()`);
+    await groupOn('group:load');
     await settle();
     await mass('m'); // 문서 변수 m(800 kg)을 읽는다
     await until('fS 열', `Array.from(document.querySelectorAll('.wb-table thead th')).some((t) => /fS|정적/.test(t.textContent))`);
@@ -229,14 +231,14 @@ for (const theme of ['dark', 'light']) {
     const fold5 = await text('.wb-foot .wb-btn');
     const left5 = await text('.wb-count');
     const head5 = await text('.wb-table thead th');
-    const fsCell = await text('.wb-table tbody tr:first-child td:nth-last-child(2)');
+    const fsCell = await text('.wb-table tbody tr:first-child td.wb-c-check');
     note0(5, { 머리: left5, 열: head5, 접힘단추: fold5, 첫줄_fS: fsCell, 판정칸수: await ev(`document.querySelectorAll('.wb-table tbody tr').length`) });
     check(`${tag} 장면 5: fS 열이 생기고 미달이 접혀 개수만 보임`, /fS|정적/.test(head5) && /미달 \d+개 접힘/.test(fold5), `${head5} // ${fold5}`);
     await shot(5, 'workbench-load');
     await measure(5, '하중 묶음', '.wb-panel');
 
     // ---- 장면 6: 수명 묶음: Lh 열, 기본값 칩과 직접 넣은 칩의 색 구분 ----
-    await click('[data-fk="group:life"]');
+    await groupOn('group:life');
     await settle();
     await ev(`(() => { const d = document.querySelector('.wb-more'); if (d) d.open = true; })()`);
     await fire('[data-fk="pin:required_life_h"]', '30000');
@@ -266,7 +268,7 @@ for (const theme of ['dark', 'light']) {
 
     // ---- 장면 8: 셋을 체크해 비교 ----
     await closeCond();
-    for (const i of [0, 1, 2]) await click('.wb-table .wb-c-cmp input', i);
+    for (const i of [0, 1, 2]) await click('.wb-table .wb-cmp', i); // R0752: 비교 칸은 형번 칸 안
     await until('비교 표', `!!document.querySelector('.wb-cmp-table') && document.querySelectorAll('.wb-cmp-table thead th.wb-model').length === 3`);
     await settle(); await sleep(300);
     note0(8, { 비교: await text('.wb-compare .wb-sub'), 형번: await text('.wb-cmp-table thead th.wb-model'), 줄: await text('.wb-cmp-table tbody th') });
@@ -739,8 +741,8 @@ for (const theme of ['dark', 'light']) {
       if (!(await ev(`!!document.querySelector('.wb-work-panel .wb-foot [aria-expanded="true"]')`))) await ev(`document.querySelector('.wb-work-panel .wb-foot [aria-expanded]')?.click()`);
       await sleep(300);
       const rowInfo = await ev(`(() => { const heads = Array.from(document.querySelectorAll('.wb-work-panel .wb-table thead th')).map((t) => t.textContent); const at = heads.findIndex((t) => /끼움/.test(t));
-        const rows = Array.from(document.querySelectorAll('.wb-work-panel .wb-cand tbody tr')).map((tr) => ({ m: tr.querySelector('th.wb-model')?.textContent, fit: tr.children[at]?.textContent.trim() }));
-        return { at, fail: rows.find((r) => r.fit === '미달')?.m ?? null, pass: rows.find((r) => r.fit === '충족')?.m ?? null, n: rows.length }; })()`);
+        const rows = Array.from(document.querySelectorAll('.wb-work-panel .wb-cand tbody tr')).map((tr) => ({ m: tr.querySelector('th.wb-model')?.textContent, fit: tr.children[at]?.querySelector('.chip')?.dataset.status }));
+        return { at, fail: rows.find((r) => r.fit === 'fail')?.m ?? null, pass: rows.find((r) => r.fit === 'pass')?.m ?? null, n: rows.length }; })()`); // R0752: 판정 칸은 값을 보이고 상태는 data-status
       check(`${tag} 장면 22: 끼움 미달인 형번과 충족인 형번이 각각 있음`, rowInfo.at > 0 && !!rowInfo.fail && !!rowInfo.pass, JSON.stringify(rowInfo));
       await mouse('mouseMoved', 3, 3); // 진짜 마우스를 표 밖(제목줄)에 둔다 — 표가 밀릴 때 마우스 밑의 줄이 멋대로 가리켜지지 않게
       const over = async (m) => { await ev(`(() => { const tr = Array.from(document.querySelectorAll('.wb-work-panel .wb-cand tbody tr')).find((t) => t.querySelector('th.wb-model')?.textContent === ${JSON.stringify(m)}); tr.scrollIntoView({ block: 'center' }); tr.dispatchEvent(new PointerEvent('pointerenter', { bubbles: false })); })()`); await sleep(200); };

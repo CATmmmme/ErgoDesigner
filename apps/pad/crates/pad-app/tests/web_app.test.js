@@ -12,6 +12,7 @@ const SRC = fs.readFileSync(path.join(__dirname, "..", "web", "app.js"), "utf8")
 const IME_SRC = fs.readFileSync(path.join(__dirname, "..", "web", "ime.js"), "utf8");
 const KINDS_SRC = fs.readFileSync(path.join(__dirname, "..", "web", "kinds.js"), "utf8");
 const FILEIO_SRC = fs.readFileSync(path.join(__dirname, "..", "web", "fileio.js"), "utf8");
+const NUMSHOW_SRC = fs.readFileSync(path.join(__dirname, "..", "web", "numshow.js"), "utf8");
 const SEL_SRC =fs.readFileSync(path.join(__dirname, "..", "web", "selectorview.js"), "utf8");
 const NUMPAD_SRC = fs.readFileSync(path.join(__dirname, "..", "web", "numpad.js"), "utf8");
 const FIELDS_SRC = fs.readFileSync(path.join(__dirname, "..", "web", "workbench", "fields.js"), "utf8");
@@ -208,6 +209,7 @@ function boot({ pending = [], lateListen = false, rpc = {}, saveTo, openTo = nul
       },
     },
   });
+  vm.runInContext(NUMSHOW_SRC, context); // window.padNumShow(숫자 꼴 한 벌) — selectorview.js 보다 먼저(index.html 순서)
   vm.runInContext(SEL_SRC, context); // window.padSelView — app.js 보다 먼저(index.html 의 스크립트 순서와 같다)
   vm.runInContext(NUMPAD_SRC, context); // window.padNumpad(숫자 자판)
   vm.runInContext(FIELDS_SRC, context); // window.padWbFields(맨 숫자에 단위 덧붙이기 — 영역 카드 칸도 같은 함수, index.html 순서와 같다)

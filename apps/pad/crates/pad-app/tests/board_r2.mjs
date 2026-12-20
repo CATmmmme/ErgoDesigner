@@ -267,14 +267,16 @@ async function features(s) {
 
   // 접힘 → 선 다시 그림 · 파일 fold · 되돌리기 한 번
   const d0 = (await ev(`__bd.wires()`)).d;
-  const h0 = await ev(`__bd.card('c2').offsetHeight`);
+  // 선정기 카드는 크기가 정해진 틀이라 접어도 펴도 카드 높이는 그대로고(820), 바뀌는 것은 본문 안 내용(근거 부분)이다 — 본문 내용 높이·보이는 표 줄 수로 잰다.
+  const BODY = `(() => { const c = __bd.card('c2'); return { h: c.offsetHeight, content: c.querySelector('.bd-body').scrollHeight, rows: [...c.querySelectorAll('table tr')].filter((e) => e.checkVisibility()).length }; })()`;
+  const b0 = await ev(BODY);
   await ev(`__bd.card('c2').querySelector('.bd-src').click()`);
   await until('펼침', `!__bd.card('c2').classList.contains('bd-folded')`);
   await ev(`__bd.frames(3)`);
-  const h1 = await ev(`__bd.card('c2').offsetHeight`);
+  const b1 = await ev(BODY);
   const d1 = (await ev(`__bd.wires()`)).d;
-  check('[접힘] 펼치면 카드 높이가 바뀜', h1 !== h0, `${h0}→${h1}`);
-  check('[접힘] 펼친 뒤 선 다시 그림', d1 !== d0 && d1.length > 0, `${d0.slice(0, 80)} → ${d1.slice(0, 80)}`);
+  check('[접힘] 펼치면 근거 부분이 나타남(본문 내용 높이·보이는 표 줄이 늘어남)', b1.content > b0.content && b1.rows > b0.rows, JSON.stringify([b0, b1]));
+  check('[접힘] 펼쳐도 카드 크기는 그대로라 선이 그대로 이어져 있음', b1.h === b0.h && d1 === d0 && d1.length > 0, `${JSON.stringify([b0.h, b1.h])} ${d0.slice(0, 80)} → ${d1.slice(0, 80)}`);
   check('[접힘] 단추 글 ▾ 근거', await ev(`__bd.card('c2').querySelector('.bd-src').textContent`) === '▾ 근거');
   await saved();
   check('[접힘] 파일 view.fold.evidence = false', nodeIn(path, 'c2').view?.fold?.evidence === false, JSON.stringify(nodeIn(path, 'c2').view));
@@ -282,8 +284,8 @@ async function features(s) {
   await until('접힘 되돌림', `__bd.card('c2').classList.contains('bd-folded')`);
   await ev(`__bd.frames(3)`);
   check('[접힘] 되돌리면 선도 처음 자리', (await ev(`__bd.wires()`)).d === d0);
-  // 부품 카드를 접으면 도식·한 줄 요약(영역 머리)만 남고 입력칸·결과·긴 후보 목록은 가려진다 — 별표 줄만 표에 남는다
-  check('[접힘] 접힌 부품 카드: 입력·결과·후보 목록은 가림, 별표 줄만 보임', await ev(`(() => { const c = __bd.card('c1'); const hid = (q) => { const e = c.querySelector(q); return !e || !e.checkVisibility(); }; const rows = [...c.querySelectorAll('.bd-ptable tr[data-model]')].filter((r) => r.checkVisibility()); return hid('.bd-body > .region .sel-form') && hid('.bd-body > .region .sel-out') && hid('.bd-chips') && rows.every((r) => r.classList.contains('hb-marked')); })()`));
+  // 부품 카드를 접어도 입력칸은 늘 보인다(R0752 2차, 선정기 카드와 같은 계약). 결과·칩·긴 후보 목록은 가려지고 별표 줄만 표에 남는다
+  check('[접힘] 접힌 부품 카드: 입력칸은 보임, 결과·칩·후보 목록은 가림, 별표 줄만 보임', await ev(`(() => { const c = __bd.card('c1'); const hid = (q) => { const e = c.querySelector(q); return !e || !e.checkVisibility(); }; const rows = [...c.querySelectorAll('.bd-ptable tr[data-model]')].filter((r) => r.checkVisibility()); return !hid('.bd-body > .region .sel-form') && hid('.bd-body > .region .sel-out') && hid('.bd-chips') && rows.every((r) => r.classList.contains('hb-marked')); })()`));
 
   // 잇기 풀기 → pick 선 0, 색 줄 없음
   await ev(`__bd.card('c2').querySelector('.bd-linkbtn').click()`);

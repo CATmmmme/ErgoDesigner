@@ -205,8 +205,27 @@ math-field.bad { border: 0; border-bottom: 2px solid var(--error); }
 .sel-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; align-content: start; padding: 6px 0; }
 .sel-wrap.is-card .sel-form { grid-template-columns: repeat(auto-fill, minmax(min(18em, 100%), 1fr)); gap: 4px 12px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
 @container (min-width: 560px) {
-  .sel-wrap:not(.is-card):not(.is-wb) .sel-main { grid-template-columns: minmax(16em, 24em) minmax(0, 1fr); align-items: start; }
-  .sel-wrap:not(.is-card):not(.is-wb) .sel-main > .sel-3d { grid-column: 1 / -1; }
+  .sel-wrap:not(.is-card) .sel-main { grid-template-columns: minmax(16em, 24em) minmax(0, 1fr); align-items: start; }
+  .sel-wrap:not(.is-card) .sel-main > .sel-3d { grid-column: 1 / -1; }
+}
+/* 더 넓은 영역(사용자 2026-12-20 "빈 자리가 아깝다"): 입력칸 쪽을 넓히고 입력칸을 여러 줄로 펼친다. 결과 칸은 입력칸을 내려 읽는 동안 위에 붙어 있다. */
+@container (min-width: 760px) {
+  .sel-wrap:not(.is-card) .sel-main { grid-template-columns: minmax(0, 2fr) minmax(16em, 1fr); }
+  .sel-wrap:not(.is-card) .sel-side .sel-form { grid-template-columns: repeat(auto-fill, minmax(min(18em, 100%), 1fr)); column-gap: 12px; }
+  .sel-wrap:not(.is-card) .sel-out { position: sticky; top: 0; }
+  /* 도식 옆 빈 자리(감사 2612 지적 8, [사용자 2026-12-20] '옆에 붙임'): 도식이 있으면 도식을 왼쪽 위 그대로 두고 그 오른쪽부터 입력칸이 시작한다.
+     왼쪽 줄은 도식 → 결과(붙어 있음) → 구조 그림, 오른쪽 줄은 입력칸 — 결과가 도식 바로 밑이라 첫 화면에 보인다(옛 넓은 배치도 도식 밑에 결과). 읽는 차례(DOM)는 도식 → 입력칸 → 결과 → 긴 목록 그대로(12-18). 좁으면 위 규칙대로 위에서 아래로 쌓는다.
+     .sel-side 를 풀어(contents) 구조 그림과 입력칸을 각자 칸에 놓는다 — 숨김([hidden])은 그대로 먹는다. 마지막 1fr 줄이 긴 입력칸의 남는 높이를 받아 왼쪽 칸 사이가 벌어지지 않는다. */
+  .sel-wrap:not(.is-card) .sel-main:has(> .sel-3d:not(:empty)) {
+    grid-template-columns: minmax(0, 40em) minmax(18em, 1fr);
+    grid-template-rows: auto auto auto 1fr;
+    grid-template-areas: "scene form" "out form" "fig form" ". form";
+  }
+  .sel-wrap:not(.is-card) .sel-main:has(> .sel-3d:not(:empty)) > .sel-3d { grid-area: scene; }
+  .sel-wrap:not(.is-card) .sel-main:has(> .sel-3d:not(:empty)) > .sel-side { display: contents; }
+  .sel-wrap:not(.is-card) .sel-main:has(> .sel-3d:not(:empty)) > .sel-side > .sel-fig { grid-area: fig; min-width: 0; }
+  .sel-wrap:not(.is-card) .sel-main:has(> .sel-3d:not(:empty)) > .sel-side > .sel-form { grid-area: form; min-width: 0; padding-top: 0; }
+  .sel-wrap:not(.is-card) .sel-main:has(> .sel-3d:not(:empty)) > .sel-out { grid-area: out; }
 }
 /* 구매품북 계산 칸(R0737 1b): 카드 위 '하중·상황' 묶음 — 조건 칸과 같은 칸 모양·색(기존 토큰만). */
 .sel-calc { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(18em, 100%), 1fr)); gap: 4px 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }
@@ -222,6 +241,29 @@ math-field.bad { border: 0; border-bottom: 2px solid var(--error); }
 .sel-unit { color: var(--text-muted); }
 .sel-in { font: 14px var(--font-mono); min-width: 0; height: 28px; padding: 0 6px; }
 .sel-in.bad { border-color: var(--error); }
+/* 칸 아래 오류 글(감사 2612 지적 5): 이름 칸 아래가 아니라 입력 칸 바로 아래 줄. 표 안 칸의 오류 글은 표 아래 한 줄(.sel-grid-box > .sel-err). */
+.sel-err { grid-column: 2 / -1; color: var(--error-ink); font-size: .9em; line-height: 1.3; overflow-wrap: anywhere; }
+.sel-grid-box > .sel-err { margin: 2px 0 0; }
+/* 고르기 칸의 '기본' 표지(감사 2612 지적 16): 항목 글에서 뺀 접두를 칸 옆 작은 글로 — 기본값을 고른 동안만 보인다. */
+.sel-field.has-def { grid-template-columns: 8em minmax(0, 1fr) auto auto; }
+.sel-def { color: var(--text-muted); font-size: .85em; white-space: nowrap; }
+@container (max-width: 420px) {
+  /* 좁으면 '기본' 표지는 이름 줄 오른쪽 끝에 겹쳐 놓고 이름 글은 그 자리를 비운다 — 선택칸 폭을 깎지 않고, 표지가 숨어도 칸 자리가 바뀌지 않는다 */
+  .sel-field.has-def:has(select.sel-in) { grid-template-columns: minmax(0, 1fr) auto; }
+  .sel-field.has-def:has(select.sel-in) .sel-label { grid-row: 1; padding-inline-end: 3.5em; }
+  .sel-field.has-def:has(select.sel-in) .sel-def { grid-row: 1; grid-column: 1 / -1; justify-self: end; }
+  .sel-field:has(select.sel-in) .sel-err { grid-column: 1 / -1; }
+}
+/* 반복 칸 표(감사 2612 지적 2, 명세 `table`): 줄 이름 × 열 이름 격자. 여러 줄로 펼친 넓은 칸 배치에서도 폭 전체를 쓰고, 좁으면 표만 옆으로 민다. */
+.sel-grid-box { grid-column: 1 / -1; min-width: 0; }
+.sel-grid-title { font-weight: 600; padding: 2px 0; }
+.sel-grid-scroll { overflow-x: auto; }
+.sel-grid { border-collapse: collapse; }
+.sel-grid th { font-weight: 400; color: var(--text-muted); text-align: left; padding: 2px 6px; white-space: nowrap; }
+.sel-grid-col { text-align: center; }
+.sel-grid td { padding: 2px 4px; }
+.sel-grid :is(.sel-in, .wb-in) { width: 8em; } /* 작업대 칸(.wb-in)도 같은 격자(workbench/fields.js grids, R0752 2차) */
+.sel-grid :is(.sel-def, .sel-unit, .wb-field-u) { margin-inline-start: 4px; }
 .numpad { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; max-width: 28em; margin: 0 auto; box-sizing: border-box; padding: 8px 12px; background: var(--menu); color: var(--text); border: 1px solid var(--border-strong); border-bottom: 0; border-radius: 8px 8px 0 0; }
 .numpad-disp { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; min-height: 44px; padding: 0 12px; margin-bottom: 8px; background: var(--input); border-radius: 4px; }
 .numpad-label { color: var(--text-muted); }
@@ -408,6 +450,18 @@ select.sel-in { font-family: inherit; width: 100%; text-overflow: ellipsis; }
 /* 계산 선정 도구 결과(R-sel-layout): 결론(엔진 big_number·항목 판정 개수) 다음에 항목 표·주의는 접어 둔다. */
 .sel-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(9em, 1fr)); gap: 8px; margin: 4px 0 8px; }
 .sel-kpis.unsure { opacity: 0.45; }
+/* 판정 요약 표(감사 2612 지적 9): 큰 수 밑 폭 전체. 판정 색은 칩(.chip.s-*)과 부적합 줄 값 글자색만 — 새 색 없음. */
+.sel-sum { grid-column: 1 / -1; border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+.sel-sum th { text-align: left; font-weight: 600; color: var(--text-muted); border-bottom: 1px solid var(--border-strong); padding: 2px 6px; white-space: nowrap; }
+.sel-sum td { border-bottom: 1px solid var(--line); padding: 2px 6px; vertical-align: top; }
+.sel-sum-name { overflow-wrap: anywhere; min-width: 6em; }
+.sel-sum-v, .sel-sum-lim, .sel-sum-m { font-family: var(--font-mono); white-space: nowrap; }
+.sel-sum-st { white-space: nowrap; } /* 판정 칩이 '통/과' 로 쪼개지지 않게 — 좁은 영역에서 줄이는 몫은 항목 이름 칸(overflow-wrap) */
+.sel-sum-lim.none { font-family: inherit; color: var(--text-muted); white-space: normal; }
+.sel-sum-row.s-fail .sel-sum-v, .sel-sum-row.s-fail .sel-sum-m { color: var(--error-ink); }
+/* 마지막 정상 결과(감사 2612 지적 5): 오류가 난 동안 흐리게 남긴다. */
+.sel-kept { opacity: 0.45; }
+.sel-kept-note { margin: 4px 0; color: var(--text-muted); }
 .sel-kpi { display: grid; gap: 2px; align-content: start; padding: 8px 10px; border: 1px solid var(--line); border-radius: 4px; background: var(--card); }
 .sel-kpi-l, .sel-kpi-s { color: var(--text-muted); }
 .sel-kpi-v { font-size: 1.25em; font-weight: 600; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }

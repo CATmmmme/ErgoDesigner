@@ -57,6 +57,8 @@
 .bd-item:hover { background: var(--hover); color: var(--text); }
 .bd-iname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bd-igroup { flex: none; max-width: 40%; font-size: 11px; color: var(--text-faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* 제조사 표지(library.js): 같은 이름 도구(THK·IKO 'LM 가이드 선정기')를 가른다 — 작업대 부품 넣기의 .wb-maker 와 같은 꼴 */
+.bd-maker { flex: none; padding: 0 5px; border: 1px solid var(--border-strong); border-radius: 4px; font-size: 10px; font-weight: 600; line-height: 16px; color: var(--text-muted); letter-spacing: .02em; }
 .bd-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--text-faint); }
 .bd-dot.k { background: var(--primary); }
 .bd-dot.p { background: var(--ok); }
@@ -150,19 +152,24 @@
 .bd-src:not([hidden]) + .bd-info:not(:empty)::before { content: "· "; }
 .bd-linkbtn { color: var(--warn-ink); }
 .bd-allbtn { color: var(--primary-ink); } /* 발치 '전체 보기' — 거르기(줄·열 칩·한 구간)를 모두 푼다 */
-/* 접힌 카드 = 결론만(근거는 펼치면, 내보내기에는 늘 전부 — 설계서 6절). 영역 그리기는 그대로 두고 보이기만 가린다. */
+/* 접힌 카드 = 결론만(근거는 펼치면, 내보내기에는 늘 전부 — 설계서 6절). 영역 그리기는 그대로 두고 보이기만 가린다.
+   입력칸(.sel-form)은 선정기·부품 카드 모두 접혀도 보인다([사용자 2026-12-20] '입력칸은 늘 보이기' — 부품 카드는 R0752 2차). */
 .bd-folded .bd-body > .region > .tools,
 .bd-folded[data-kind="handbook"] .bd-body > .region :is(.sel-top, .sel-fail, .sel-bar, .sel-side, .hb-nav-col, .sel-notes, .hb-head, .hb-used:not(:has(.hb-stale-line)), .hb-used-group:not(:has(.hb-stale-line)), .hb-used-grid tr:not(.sel-head, .hb-stale), .hb-reason, .hb-reason-field, .hb-refs, .hb-refs-unchecked, .hb-more-box, .hb-markhint, .hb-calc, .wb-ev),
 .bd-folded[data-kind="handbook"] .bd-body > .region .hb-card:has(.hb-table):not(:has(.hb-fig)) > :is(.hb-summary, .hb-facts),
 .bd-folded[data-kind="handbook"] .bd-body > .region .hb-card:has(.hb-fig) :is(.hb-facts, .hb-table, .hb-fig-cap, .hb-figs > .hb-fig:not(:first-child)),
 .bd-folded[data-kind="selector"] .bd-body > .region :is(.sel-tail, .sel-bar, .sel-more, .hb-reason, .hb-reason-field, .wb-unseen),
-.bd-folded[data-kind="parts"] .bd-body > .region :is(.sel-bar, .sel-form, .sel-calc, .sel-out, .sel-tail, .sel-fail, .sel-more, .sel-notes),
+.bd-folded[data-kind="parts"] .bd-body > .region :is(.sel-bar, .sel-calc, .sel-out, .sel-tail, .sel-fail, .sel-more, .sel-notes),
 .bd-folded .bd-body > .region :is(.sel-fig-sum, .sel3d-toggle, .mf-controls, .si-views, .mg-grid, .mg-filter, .mg-note),
 .bd-folded .bd-body > .region .sel3d-panel .mf > :not(.mf-plate),
 .bd-folded .bd-body > .region .sel-main:has(.sel3d-panel:not([hidden])) .sel-fig,
 .bd-folded[data-kind="parts"] .bd-body .bd-chips,
 .bd-folded[data-kind="parts"] .bd-body .bd-ptable tr:not(.hb-marked):not(:first-child),
 .bd-folded[data-kind="parts"] .bd-body .bd-ptable:not(:has(.hb-marked)) { display: none !important; }
+/* 접힌 계산 카드의 이름 관계 줄(hover.js — 식이 이 영역을 부르는 이름 'lmguide1')은 처음 보는 사람에게 뜻 없이 카드 가운데 큰 글로 보였다 — 접힌 카드에서만 가린다(펼치면·문서에서는 그대로, 감사 2612 지적 18). */
+.bd-folded .bd-body > .region.sel .reaction-line { display: none !important; }
+/* 카드 안 영역의 메모·태그 띠(memo.js 가 영역 끝에 붙인다)는 격자 칸 이름이 없어, 접힌 카드에서 비는 'tools' 칸(제목 위)으로 자동 배치됐다 — 늘 영역 맨 아래 줄(감사 2612 지적 18). */
+.bd-body > .region > .memo-band { grid-column: 1 / -1; grid-row: -1 / span 1; }
 .bd-folded[data-kind="handbook"] .bd-body > .region .hb-two { display: block; }
 /* 접혀도 도식은 보인다(도식 한 장 + 한 줄 요약, 입력·긴 목록은 가림) [사용자 2026-12-19]. 접힌 폭에 맞추고 높이는 저장 높이에 맞춘다(board.js fitFold). */
 .bd-folded .bd-body > .region :is(.sel-3d:not(.sel-tail), .sel-fig, .hb-fig, .hb-figs) { display: block; min-width: 0; max-width: 100%; }

@@ -25,6 +25,14 @@ const TOOLS = [
   { id: 'demo_sel', title: '가짜 선정기', status: '검증 완료', scene: { path: 'scene/demo.json' }, scene_inputs: [], partial: true, cand_graph: true, inputs: [num('load', '하중', 'N', 1000), num('speed', '회전수', 'rpm', 100), num('life', '수명', 'h', 10000), num('temp', '온도', '°C', 20)] },
   { id: 'demo_pick', title: '가짜 부품', status: '검증 완료', scene: { path: 'scene/demo.json' }, scene_inputs: [], inputs: [num('load', '하중', 'N', 1000)],
     workbench: { kind: 'pick', family: '가짜', pick_key: 'model', facets: [{ key: 'T', label: '종류', type: 'enum' }, { key: 'W', label: '폭', type: 'range', unit: 'mm' }], groups: [{ id: 'g', label: '하중', level: 'basic', keys: ['load'], enables: ['fs'] }], checks: [{ id: 'fs', label: '안전율' }] } },
+  // 계산 작업대 도구(실린더 추력·볼나사 이송 모터처럼): show_when·반복 칸 표(table)·설명(desc)·범위를 지닌 지어낸 명세
+  { id: 'demo_calc', title: '가짜 계산', status: '검증 완료', scene: { path: 'scene/demo.json' }, scene_inputs: [], inputs: [
+    { key: 'mode', kind: 'chips', label: '방식', unit: '', value: 'a', options: [{ value: 'a', label: '가' }, { value: 'b', label: '나' }] },
+    { ...num('load', '하중', 'N', 1000), desc: '축 방향 하중', min: 0, max: 5000 },
+    { ...num('extra', '추가 하중', 'N', null), empty_text: '자동', show_when: { mode: 'b' } },
+    { ...num('m1', '단계 1 질량', 'kg', null), table: { id: 'st', title: '단계별', row: '단계 1', col: '질량' } },
+    { ...num('v1', '단계 1 속도', 'm/s', null), table: { id: 'st', row: '단계 1', col: '속도' } }],
+    workbench: { kind: 'calc', groups: [{ id: 'g', label: '하중', level: 'basic', keys: ['load'] }] } },
   { id: 'matbook', title: '재료북', status: '검증 완료', inputs: [{ key: 'card', kind: 'chips', label: '카드', unit: '', value: 'ss400', options: HB.report.items.filter((i) => i.key.startsWith('match_')).map((i) => ({ value: i.key.slice(6), label: i.name })) }] },
 ];
 const item = (i) => ({ key: `k${i}`, name: `항목 ${i}`, status: 'pass', status_label: '통과', unit: 'h', value_state: 'finite', value_text: String(i), comparison: 'ge', allowed_text: '1', source_refs: [] });
@@ -264,9 +272,9 @@ const okResize = (r, dx, dy) => r.ops === 1 && near(r.after.w, r.before.w + dx) 
       // 저장 높이를 넘지 않는다 — 남은 높이가 모자라면(부품 280) 도식 대신 작은 표식, 아니면 도식이 카드 폭에 맞게 보인다
       const mini = await p.ev(`(() => { const c = __t.card('${id}'), h = c.querySelector('[data-fold-fig]'); return { mini: c.classList.contains('bd-fig-mini') && !!h && h.checkVisibility(), cardH: c.offsetHeight, cap: parseFloat(c.style.maxHeight) || parseFloat(c.style.height) }; })()`);
       check(`regression: ${label} 접힌 카드(${theme}) — 저장 높이를 넘지 않고 도식이 카드 폭에 맞게 보이거나(모자라면) 작은 표식이 된다`, f && mini.cardH <= mini.cap + 1 && (f.vis ? f.w <= f.bodyW && f.h <= 151 && f.inside : mini.mini), JSON.stringify([f, mini]));
-      // 선정기 접힌 카드는 입력칸이 늘 보인다(R0752, [사용자 2026-12-20] 07e50c92) — 부품 카드는 입력칸도 가려진다
+      // 선정기·부품 접힌 카드는 입력칸이 늘 보인다(R0752, [사용자 2026-12-20] 07e50c92 '입력칸은 늘 보이기' — 부품(고르기 작업대) 카드는 R0752 2차)
       const formHidden = await p.ev(hidden(id, '.sel-form'));
-      check(`regression: ${label} 접힌 카드(${theme}) — ${id === 'sf' ? '입력칸은 보이고' : '입력칸·'}긴 목록·도식 단추·재생 줄은 가려진다`, (id === 'sf' ? !formHidden : formHidden) && [await p.ev(hidden(id, '.sel-tail')), await p.ev(hidden(id, '.sel3d-toggle')), await p.ev(hidden(id, '.mf-controls'))].every(Boolean));
+      check(`regression: ${label} 접힌 카드(${theme}) — 입력칸은 보이고 긴 목록·도식 단추·재생 줄은 가려진다`, !formHidden && [await p.ev(hidden(id, '.sel-tail')), await p.ev(hidden(id, '.sel3d-toggle')), await p.ev(hidden(id, '.mf-controls'))].every(Boolean));
       const top = await p.ev(probe(id, '.sel-top'));
       check(`regression: ${label} 접힌 카드(${theme}) — 한 줄 요약(.sel-top)이 도식 위에 보인다`, top && top.vis && await p.ev(`(() => { const c = __t.card('${id}'); const t = c.querySelector('.sel-top'), g = c.querySelector('.sel3d-panel'); return !!(t.compareDocumentPosition(g) & 4); })()`) === true, top);
     }
@@ -282,6 +290,26 @@ const okResize = (r, dx, dy) => r.ops === 1 && near(r.after.w, r.before.w + dx) 
   }
   await p.ev(`__t.card('sf').querySelector('.bd-src').click()`); await sleep(300);
   check('golden: 선정기 카드를 펼치면 입력칸·도식 단추가 돌아온다', await p.ev(hidden('sf', '.sel-form')) === false && await p.ev(hidden('sf', '.sel3d-toggle')) === false);
+  check('예외 0', p.errors().length === 0, p.errors());
+  await p.close();
+}
+
+// ---- 계산형 카드 입력칸(감사 2612 지적 7, [사용자 2026-12-20] '카드에 입력칸')·칸 사용성(지적 1·2·10·15·18) ----
+{
+  const p = await open(board([card('cc', 'selector', ['r7'], 0), card('sf', 'selector', ['r1'], 1)], [sel('r7', 'demo_calc'), sel('r1', 'demo_sel')]));
+  await sleep(500);
+  const u = await p.ev(`(() => { const c = __t.card('cc'); const vis = [...c.querySelectorAll('.sel-in')].filter((i) => i.checkVisibility()); const load = [...c.querySelectorAll('.sel-in')].find((i) => i.title.startsWith('하중')); const grid = c.querySelector('.sel-grid-box');
+    return { form: !!c.querySelector('.sel-form')?.checkVisibility(), vis: vis.length, change: !!c.querySelector('.wb-change'), ph: load?.placeholder, tip: load?.title, grid: !!grid && grid.checkVisibility(), cols: [...c.querySelectorAll('.sel-grid-col')].map((e) => e.textContent) }; })()`);
+  check('golden: 계산 작업대 도구 접힌 카드 — 입력칸이 카드 안에 보이고 \'바꾸기\'(작업대 열기)는 그대로', u.form && u.vis === 4 && u.change, u);
+  check('golden: 계산 카드 — show_when 으로 안 쓰는 칸(추가 하중)은 숨기고, 반복 칸은 줄×열 표 하나', u.grid && u.cols.join('|') === '질량|속도', u);
+  check('golden: 계산 카드 — 안내글은 기본값·범위, 툴팁은 이름표·설명·범위', u.ph === '기본 1000 N · 0~5000 N' && u.tip === '하중\n축 방향 하중\n범위 0~5000 N', u);
+  await p.ev(`(() => { const s = [...__t.card('cc').querySelectorAll('select.sel-in')][0]; s.value = '"b"'; s.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await sleep(200);
+  check('golden: 계산 카드 — 기준 칸을 바꾸면 딸린 칸이 바로 보인다', await p.ev(`[...__t.card('cc').querySelectorAll('.sel-in')].filter((i) => i.checkVisibility()).length`) === 5);
+  for (const id of ['cc', 'sf']) {
+    const m = await p.ev(`(() => { const c = __t.card('${id}'); const t = c.querySelector('.sel-top').getBoundingClientRect(), band = c.querySelector('.memo-band'), name = c.querySelector('.reaction-line'); return { band: !band || !band.checkVisibility() || band.getBoundingClientRect().top >= t.bottom, name: !!name && name.checkVisibility() }; })()`);
+    check(`regression: 접힌 카드 ${id} — 메모·태그 띠는 제목 아래, 영역 이름 줄은 가려진다(감사 2612 지적 18)`, m.band && !m.name, m);
+  }
   check('예외 0', p.errors().length === 0, p.errors());
   await p.close();
 }

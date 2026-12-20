@@ -482,3 +482,158 @@ test("책에서 열기: 영역 머리 단추(Enter 표시)와 작업대 증빙 �
   assert.equal(opened, 1);
   assert.ok(all(head).some((e) => e.textContent === "설계북"));
 });
+
+test("pick_sets: 형번을 고를 때 맞출 입력 선언을 읽고, 없거나 틀린 꼴이면 빈 것(R0752)", () => {
+  assert.deepEqual(spec.pickSets, {});
+  const w = { ...TOOL.workbench, pick_sets: { series: "series", bad: 3, "": "x" } };
+  assert.deepEqual(wb.specOf({ ...TOOL, workbench: w }).pickSets, { series: "series" });
+  assert.deepEqual(wb.specOf({ ...TOOL, workbench: { ...TOOL.workbench, pick_sets: ["series"] } }).pickSets, {});
+});
+
+// ---- 사용성 묶음 C(R0752, 감사 지적 3·4·6·19·20 + 제조사 표지) — 자료는 지어낸 것 ----
+test("검토 처음부터 켬: 검토를 정한 적이 없으면 검토를 켜는 묶음을 모두 켜고, 정한 상태(모두 끄고 닫은 것 포함)는 그대로", () => {
+  const fresh = wb.startState(undefined, spec);
+  assert.equal(fresh.defaulted, true);
+  assert.deepEqual(fresh.state.groups, ["load", "life"]);
+  assert.deepEqual(fresh.state.checks, ["fs", "life"]);
+  assert.deepEqual(wb.startState(null, spec).state.checks, ["fs", "life"]);
+  assert.deepEqual(wb.startState({ facets: [], checks: [], groups: [] }, spec).state.checks, ["fs", "life"], "빈 꼴은 저장된 상태가 아니다(카드가 쓴 빈 칸)");
+  const off = wb.startState({ facets: [], checks: [], groups: [], snapshot: { total: 9, left: 9, pass: 0, skipped: ["fs", "life"], at: "2026-12-20T10:00" } }, spec);
+  assert.equal(off.defaulted, false, "검토를 모두 끄고 닫은 상태(snapshot)는 사용자의 상태");
+  assert.deepEqual(off.state.checks, []);
+  const card = wb.startState({ facets: [{ key: "series", op: "in", values: ["A"] }], groups: [], checks: [] }, spec);
+  assert.equal(card.defaulted, true, "판 카드에서 조건만 고른 상태는 검토를 정한 것이 아니다");
+  assert.deepEqual(card.state.facets, [{ key: "series", op: "in", values: ["A"] }], "조건은 그대로");
+  assert.deepEqual(card.state.checks, ["fs", "life"]);
+  const mine = wb.startState({ facets: [], groups: ["load"], checks: ["fs"] }, spec);
+  assert.equal(mine.defaulted, false, "묶음을 고른 상태는 그대로");
+  assert.deepEqual(mine.state.checks, ["fs"]);
+  assert.equal(wb.startState(undefined, wb.specOf({ ...TOOL, workbench: { ...TOOL.workbench, kind: "calc" } })).defaulted, false, "계산 도구는 묶음을 켜고 끄지 않는다");
+  const noChecks = wb.specOf({ ...TOOL, workbench: { ...TOOL.workbench, groups: [{ id: "filter", keys: ["mode"] }], checks: [] } });
+  assert.deepEqual(wb.startState(undefined, noChecks), { state: wb.normalize(undefined), defaulted: false }, "검토를 켜는 묶음이 없으면 그대로");
+});
+
+test("기본값 가정: 켠 묶음에서 넣지 않은 보이는 입력만 센다", () => {
+  const s = wb.startState(undefined, spec).state;
+  assert.deepEqual(wb.assumedInputs(s, spec, [], TOOL).map((c) => c.key), ["mass", "mode", "stroke", "life_h"]);
+  assert.deepEqual(wb.assumedInputs(s, spec, [{ pin: "mass", text: "800 kg" }], TOOL).map((c) => c.key), ["mode", "stroke", "life_h"]);
+  const hidden = { ...TOOL, inputs: TOOL.inputs.map((i) => (i.key === "stroke" ? { ...i, show_when: { mode: "b" } } : i)) };
+  assert.deepEqual(wb.assumedInputs(s, wb.specOf(hidden), [], hidden).map((c) => c.key), ["mass", "mode", "life_h"], "show_when 으로 가려진 칸은 가정이 아니다");
+  assert.deepEqual(wb.assumedInputs(wb.empty(), spec, [], TOOL), [], "검토를 켜지 않으면 없음");
+});
+
+test("판정 칸 값: 엔진 글 그대로(기호 있음), 기호 없는 글은 판정·값·한계로 방향을 넣고, 여유 배수를 낸다", () => {
+  const row = { checks: {
+    fs: { status: "pass", value: 16.354924578527065, limit: 2, text: "16.35 ≥ 2" },
+    life: { status: "fail", value: 7112.1, limit: 20000, text: "7112 ≥ 20000" },
+    speed: { status: "fail", value: 30000, limit: 1424.9, text: "30000 1424.9" },
+    shaft: { status: "pass", value: 100, limit: 400, text: "100 400" },
+    fs2: { status: "fail", value: 1.68, limit: 2, text: "1.68 2" },
+    note: { status: "info", value: 15.4, limit: null, text: "15.416" },
+  } };
+  const v = (id) => wb.verdictOf(row, id);
+  assert.equal(v("fs").text, "16.35 ≥ 2");
+  assert.ok(Math.abs(v("fs").margin - 8.1775) < 1e-3);
+  assert.equal(v("life").text, "7,112 ≥ 20,000", "큰 수는 쉼표(groupBig)");
+  assert.ok(v("life").margin < 1);
+  assert.equal(v("speed").text, "30,000 ≤ 1,425", "미달인데 값 > 한계 → ≤ (수 꼴은 표 규칙 — 1000 이상은 정수, R0752 2차)");
+  assert.ok(Math.abs(v("speed").margin - 1424.9 / 30000) < 1e-9);
+  assert.equal(v("shaft").text, "100 ≤ 400", "통과인데 값 < 한계 → ≤");
+  assert.equal(v("fs2").text, "1.68 ≥ 2", "미달인데 값 < 한계 → ≥");
+  assert.deepEqual(v("note"), { status: "info", text: "15.416", margin: null });
+  assert.deepEqual(v("none"), { status: "skipped", text: "", margin: null });
+  assert.deepEqual(wb.rowMargin(row, ["fs", "shaft"]), { margin: 4, id: "shaft" }, "켠 검토 가운데 여유가 가장 작은 것");
+  assert.equal(wb.rowMargin(row, ["note"]), null);
+});
+
+test("값 = 한계인 줄('500 500')은 같은 열 다른 줄의 방향으로 기호·여유(1)를 낸다", () => {
+  const st = (v, l, status) => ({ checks: { stroke: { status, value: v, limit: l, text: `${v} ${l}` } } });
+  const rows = [st(500, 500, "pass"), st(500, 550, "pass"), st(600, 550, "fail")];
+  assert.deepEqual(wb.verdictOf(rows[0], "stroke"), { status: "pass", text: "500 500", margin: null }, "한 줄만으로는 방향을 모른다");
+  assert.deepEqual(wb.checkDirs(rows, ["stroke", "none"]), { stroke: "le" }, "못 읽은 열은 키가 없다");
+  assert.deepEqual(wb.verdictOf(rows[0], "stroke", "le"), { status: "pass", text: "500 ≤ 500", margin: 1 });
+  assert.deepEqual(wb.tightest(rows.map((r) => ({ ...r, model: `M${r.checks.stroke.limit}`, state: r.checks.stroke.status })), ["stroke"]), { model: "M500", margin: 1, id: "stroke" }, "딱 맞음은 값 = 한계 줄");
+  assert.deepEqual(wb.sortRows(rows.map((r, i) => ({ ...r, model: `R${i}` })), { by: "check:stroke", dir: 1 }).map((x) => x.model), ["R2", "R0", "R1"]);
+});
+
+test("딱 맞는 형번·줄 세우기: 통과한 줄 가운데 여유가 가장 작은 것, 열 머리는 오름 → 내림 → 엔진 차례", () => {
+  const r = (model, W, fs, life, state) => ({ model, state, attrs: { W }, checks: { fs: { status: fs >= 2 ? "pass" : "fail", value: fs, limit: 2, text: `${fs} ≥ 2` }, life: { status: life >= 100 ? "pass" : "fail", value: life, limit: 100, text: `${life} ≥ 100` } } });
+  const rows = [r("B 20", 20, 6, 300, "pass"), r("A 15", 15, 1.5, 90, "fail"), r("C 25", 25, 3, 130, "pass"), r("D 30", 30, 9, 900, "pass"), { model: "E 10", attrs: {}, state: "pass", checks: {} }];
+  assert.deepEqual(wb.tightest(rows, ["fs", "life"]), { model: "C 25", margin: 1.3, id: "life" });
+  assert.deepEqual(wb.tightest(rows, ["fs"]), { model: "C 25", margin: 1.5, id: "fs" });
+  assert.equal(wb.tightest(rows, []), null, "검토를 켜지 않으면 없음");
+  assert.equal(wb.tightest([rows[1]], ["fs"]), null, "통과한 줄이 없으면 없음");
+  assert.deepEqual(wb.sortRows(rows, null).map((x) => x.model), ["B 20", "A 15", "C 25", "D 30", "E 10"]);
+  assert.deepEqual(wb.sortRows(rows, { by: "check:life", dir: 1 }).map((x) => x.model), ["A 15", "C 25", "B 20", "D 30", "E 10"], "여유 오름차순, 모르는 칸은 끝");
+  assert.deepEqual(wb.sortRows(rows, { by: "check:life", dir: -1 }).map((x) => x.model), ["D 30", "B 20", "C 25", "A 15", "E 10"], "내림차순에도 모르는 칸은 끝");
+  assert.deepEqual(wb.sortRows(rows, { by: "facet:W", dir: 1 }).map((x) => x.model), ["A 15", "B 20", "C 25", "D 30", "E 10"]);
+  assert.deepEqual(wb.sortRows([{ model: "HSR 100" }, { model: "HSR 25" }, { model: "HSR 9" }], { by: "model", dir: 1 }).map((x) => x.model), ["HSR 9", "HSR 25", "HSR 100"], "형번 속 숫자는 수로");
+  let s = wb.nextSort(null, "check:fs");
+  assert.deepEqual(s, { by: "check:fs", dir: 1 });
+  s = wb.nextSort(s, "check:fs");
+  assert.deepEqual(s, { by: "check:fs", dir: -1 });
+  assert.equal(wb.nextSort(s, "check:fs"), null);
+  assert.deepEqual(wb.nextSort(s, "model"), { by: "model", dir: 1 }, "다른 열은 오름부터");
+});
+
+test("먼저 물을 조건: near_by 차례의 첫 수 조건, 수 조건을 넣었으면 없음", () => {
+  assert.equal(wb.leadFacet(wb.empty(), spec).key, "W");
+  assert.equal(wb.leadFacet(wb.setEnum(wb.empty(), "series", ["A"]), spec).key, "W", "글자 조건만으로는 안내를 거두지 않는다");
+  assert.equal(wb.leadFacet(wb.setNumber(wb.empty(), "C", "ge", "10 kN", "kN"), spec), null);
+  const noNear = wb.specOf({ ...TOOL, workbench: { ...TOOL.workbench, near_by: ["series"] } });
+  assert.equal(wb.leadFacet(wb.empty(), noNear).key, "W", "near_by 에 수 조건이 없으면 선언 차례 첫째");
+  assert.equal(wb.leadFacet(wb.empty(), wb.specOf({ ...TOOL, workbench: { ...TOOL.workbench, facets: [{ key: "series", type: "enum" }] } })), null);
+});
+
+test("제조사 표지: 팩 묶음 표지는 사람 말로, 제목 머리의 제조사는 떼어 표지와 겹치지 않게", () => {
+  assert.equal(wb.makerName("CYL"), "공용");
+  assert.equal(wb.makerName("LINK"), "공용");
+  assert.equal(wb.makerName("THK"), "THK");
+  assert.equal(wb.makerName(undefined), "");
+  assert.deepEqual(wb.titleParts("IKO LM 가이드 선정기", "IKO"), { title: "LM 가이드 선정기", maker: "IKO" });
+  assert.deepEqual(wb.titleParts("LM가이드 선정기", "THK"), { title: "LM가이드 선정기", maker: "THK" });
+  assert.deepEqual(wb.titleParts("thk · 볼스크류", "THK"), { title: "볼스크류", maker: "THK" });
+  assert.deepEqual(wb.titleParts("THKX 선정기", "THK"), { title: "THKX 선정기", maker: "THK" }, "낱말 일부는 떼지 않는다");
+  assert.deepEqual(wb.titleParts("IKO", "IKO"), { title: "IKO", maker: "IKO" }, "떼면 빈 이름이 되는 제목은 그대로");
+  assert.deepEqual(wb.titleParts("실린더 추력", "CYL"), { title: "실린더 추력", maker: "공용" });
+  assert.deepEqual(wb.titleParts("볼트", ""), { title: "볼트", maker: "" });
+});
+
+test("부품 넣기 찾기: 이름·제조사(원래 이름과 표지)·부품 종류에 낱말이 모두 든 도구, 빈 글은 없음", () => {
+  globalThis.padWbState = wb;
+  delete require.cache[require.resolve("../web/workbench/parts_view.js")];
+  const { familiesOf, searchTools } = require("../web/workbench/parts_view.js");
+  const t = (id, title, kind, family, maker) => ({ id, title, maker, workbench: { kind, family } });
+  const fams = familiesOf([t("lmguide", "LM가이드 선정기", "pick", "직선 안내", "THK"), t("iko", "IKO LM 가이드 선정기", "pick", "직선 안내", "IKO"),
+    t("cyl_force", "실린더 추력", "calc", "실린더", "CYL"), t("bearing", "베어링 선정기", "pick", "베어링", "NSK")]);
+  const ids = (q) => searchTools(fams, q).map((x) => x.tool.id);
+  assert.deepEqual(ids("iko"), ["iko"]);
+  assert.deepEqual(ids("직선"), ["iko", "lmguide"], "부품 종류 낱말 — 종류 안 차례(제목) 그대로");
+  assert.deepEqual(ids("thk 선정기"), ["lmguide"]);
+  assert.deepEqual(ids("공용"), ["cyl_force"], "팩 묶음 표지(CYL)의 사람 말로도 찾는다");
+  assert.deepEqual(ids("CYL"), ["cyl_force"]);
+  assert.deepEqual(ids("계산"), ["cyl_force"], "계산 종류 낱말");
+  assert.deepEqual(ids("  "), []);
+  assert.deepEqual(searchTools(fams, "베어링")[0].family, "베어링");
+});
+
+// R0752 2차 '숫자 꼴 통일': 판정 칩·후보 표·도식 읽기 값·판정 표가 numshow.js 한 벌 — |x| ≥ 1e7 과 엔진 지수꼴('2.095e+10', 파이썬 %.4g)은 팩 엔진 exp_text 와 같은 '2.095×10¹⁰'.
+test("숫자 꼴 한 벌(numshow.js): 쉼표·1000 이상 정수·소수 셋, 1e7 이상은 ×10ⁿ, 음의 지수·형번·식·×10ⁿ 글 안의 수는 그대로", () => {
+  const NS = require("../web/numshow.js");
+  assert.equal(NS.numShow(1575.84), "1,576");
+  assert.equal(NS.numShow(137.77344), "137.773");
+  assert.equal(NS.numShow(9999999), "9,999,999", "1e7 밑은 쉼표 정수");
+  assert.equal(NS.numShow(1e7), "1×10⁷");
+  assert.equal(NS.numShow(9.9995e9), "1×10¹⁰", "가수가 10 으로 올라가면 지수를 올린다");
+  assert.equal(NS.numShow(-2.5e7), "-2.5×10⁷");
+  assert.equal(NS.bareNum("2.095e+10"), "2.095×10¹⁰");
+  assert.equal(NS.bareNum("6.444E9"), "6.444×10⁹");
+  assert.equal(NS.bareNum("1.2e-05"), "1.2e-05", "음의 지수는 소수 셋에서 0 이 되므로 그대로");
+  assert.equal(NS.bareNum("007"), "007");
+  assert.equal(NS.numsIn("6.444e+09 ≥ 20000"), "6.444×10⁹ ≥ 20,000");
+  assert.equal(NS.numsIn("533846240 ≥ 20000"), "5.338×10⁸ ≥ 20,000");
+  assert.equal(NS.numsIn("8.972×10⁶ ≥ 20000"), "8.972×10⁶ ≥ 20,000", "이미 ×10ⁿ 꼴인 엔진 글은 그대로");
+  assert.equal(NS.numsIn("SR 25V M8 ×1.25 (1500)"), "SR 25V M8 ×1.25 (1,500)", "형번·식 안의 수는 그대로, 괄호 안 낱개 수는 편다");
+  const row = { checks: { life: { status: "pass", value: 6.444e9, limit: 20000, text: "6.444e+09 ≥ 20000" } } };
+  assert.equal(wb.verdictOf(row, "life").text, "6.444×10⁹ ≥ 20,000", "후보 표 판정 칸");
+});

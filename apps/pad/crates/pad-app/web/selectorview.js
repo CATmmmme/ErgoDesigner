@@ -31,7 +31,7 @@
   const COMPARE = { le: "≤", ge: "≥", lt: "<", gt: ">" };
   // 항목 status 의 글: 엔진이 status_label 을 주면 그것을 쓰고, 없을 때(pending)만 이 표.
   // 엔진 allowed_text 가 이미 비교 기호(<, >, ≤, ≥, =, <=, >=)로 시작하면 comparison 기호를 또 붙이지 않는다.
-  const LEADING_COMPARE = /^\s*[<>≤≥=]/;
+  const LEADING_COMPARE = /^\s*[<>≤≥=]\s*/;
   const STATUS = { pass: "통과", fail: "부적합", info: "참고", pending: "대기" };
   // 영역 validity(Rust 가 정함, design-plan 1.3) 중 complete 가 아닌 것의 칩 글.
   const VALIDITY = { partial: "미완료", unsupported: "지원 안 함", stale: "묵은 값" };
@@ -90,14 +90,11 @@
     const name = el(document, "td", "sel-name", item.name || item.key);
     if (item.note && explain) name.title = item.note;
     const hasTex = typeof item.tex === "string" && item.tex !== "";
-    const finite = item.value_state === "finite" || hasTex; // 식 줄은 값 상태가 unavailable 이어도 엔진 원문이 값이다
-    const valueText = item.value_text != null && item.value_text !== "" ? item.value_text : item.value;
-    const value = el(document, "td", "sel-value", finite && valueText != null ? `${hasTex ? valueText : bareNum(txt(valueText))}${hasTex ? "" : unit}` : "—");
+    const value = el(document, "td", "sel-value", itemValue(item));
     if (hasTex && math && typeof math.markup === "function") {
       try { value.innerHTML = math.markup(item.tex); value.className += " sel-tex"; } catch { /* 못 그리면 글 그대로 */ }
     }
-    const allowedText = item.allowed_text != null && !/^\s*[-–—]?\s*$/.test(String(item.allowed_text)) ? item.allowed_text : null; // 값 없음("-")은 빈칸 — 단위만 남지 않게
-    const allowed = el(document, "td", "sel-allowed", allowedText === null ? "" : `${LEADING_COMPARE.test(allowedText) ? "" : COMPARE[item.comparison] || ""}${bareNum(txt(allowedText))}${unit}`);
+    const allowed = el(document, "td", "sel-allowed", itemAllowed(item));
     const status = el(document, "td", "sel-status");
     status.append(el(document, "span", `chip s-${item.status || "none"}`, item.status_label || STATUS[item.status] || String(item.status || "")));
     const refs = el(document, "td", "sel-refs");
@@ -121,6 +118,60 @@
     if (explain) tr.append(name, value, allowed, status, refs);
     else tr.append(name, value, allowed, status);
     return tr;
+  }
+
+  // 항목 한 줄의 값·허용 글(항목 표와 판정 요약 표가 같은 꼴로 쓴다 — 감사 2612 지적 21: 같은 값은 같은 자릿수).
+  function itemValue(item) {
+    const hasTex = typeof item.tex === "string" && item.tex !== "";
+    const finite = item.value_state === "finite" || hasTex; // 식 줄은 값 상태가 unavailable 이어도 엔진 원문이 값이다
+    const valueText = item.value_text != null && item.value_text !== "" ? item.value_text : item.value;
+    return finite && valueText != null ? `${hasTex ? valueText : bareNum(txt(valueText))}${hasTex || !item.unit ? "" : ` ${item.unit}`}` : "—";
+  }
+  const NO_LIMIT = /^\s*[-–—]?\s*$/;
+  // '≥ 20000' 처럼 비교 기호가 앞에 붙은 한계 글도 숫자 부분은 값과 같은 꼴(감사 2612 지적 21) — 항목 표·판정 요약·결론 '허용 …'이 같이 쓴다(R0752 2차).
+  const limitNum = (text) => {
+    const lead = LEADING_COMPARE.exec(text);
+    return lead ? `${lead[0]}${bareNum(text.slice(lead[0].length))}` : bareNum(text);
+  };
+  function itemAllowed(item) {
+    const allowedText = item.allowed_text != null && !NO_LIMIT.test(String(item.allowed_text)) ? item.allowed_text : null; // 값 없음("-")은 빈칸 — 단위만 남지 않게
+    if (allowedText === null) return "";
+    const body = LEADING_COMPARE.test(txt(allowedText)) ? limitNum(txt(allowedText)) : `${COMPARE[item.comparison] || ""}${bareNum(txt(allowedText))}`;
+    return `${body}${item.unit ? ` ${item.unit}` : ""}`;
+  }
+
+  // 판정 요약 표(감사 2612 지적 9 — 참고처 SKF Bearing Select·THK 기술 지원 도구의 '판정 요약 표'): 큰 수 밑에 판정이 걸린 항목(통과·부적합·대기)만 항목·값·한계·여유·판정 다섯 칸.
+  // 한계가 없는 항목은 '기준 없음(값만)'. 여유는 엔진 사용률(utilization, 1 이하가 통과)을 (1 − u)를 백분율로 바꿔 보일 뿐 새로 계산하지 않는다 — 사용률이 없으면 '—'.
+  // 근거·출처·메모는 '자세히' 몫이라 여기 없다. 화면 전용(결론 옵션 summary) — 인쇄·내보내기는 전부 찍는 항목 표를 그대로 쓴다.
+  const JUDGED = ["pass", "fail", "pending"];
+  const marginText = (u) => (typeof u === "number" && Number.isFinite(u) ? `${Math.round((1 - u) * 100)}%`.replace(/^-/, "−") : "—");
+  function drawSummary(document, report, validity) {
+    const items = arr(report.items).filter((i) => isObj(i) && JUDGED.includes(i.status));
+    if (!items.length) return null;
+    const table = el(document, "table", `sel-sum${validity === "complete" ? "" : " unsure"}`);
+    table.ariaLabel = "판정 요약";
+    const head = el(document, "tr", "sel-sum-head");
+    for (const h of ["항목", "값", "한계", "여유", "판정"]) {
+      const th = el(document, "th", "", h);
+      th.scope = "col";
+      head.append(th);
+    }
+    table.append(head);
+    for (const item of items) {
+      const tr = el(document, "tr", `sel-sum-row s-${item.status}`);
+      const status = el(document, "td", "sel-sum-st");
+      status.append(el(document, "span", `chip s-${item.status}`, item.status_label || STATUS[item.status]));
+      const limit = itemAllowed(item);
+      tr.append(
+        el(document, "td", "sel-sum-name", item.name || item.key),
+        el(document, "td", "sel-sum-v", itemValue(item)),
+        el(document, "td", limit ? "sel-sum-lim" : "sel-sum-lim none", limit || "기준 없음(값만)"),
+        el(document, "td", "sel-sum-m", marginText(item.utilization)),
+        status,
+      );
+      table.append(tr);
+    }
+    return table;
   }
 
   // 항목 표. 항목이 없으면 null. validity 가 complete 가 아니면 표에 unsure 표지(값 흐림·상태 칩 중립 색, CSS).
@@ -351,12 +402,8 @@
     if (!isObj(c) || !Array.isArray(c.columns) || !Array.isArray(c.rows)) return [];
     return c.columns.map((name, i) => ({ name: txt(name), at: i }));
   }
-  // 숫자 꼴(R0737 polish): 천 단위 쉼표, 1000 이상은 정수·그 밑은 소수 셋까지(결론 줄 "24,329" 와 같은 꼴). 맨 숫자 글만 다듬고 단위·식이 낀 글은 그대로.
-  const GROUP = new Intl.NumberFormat("en-US", { maximumFractionDigits: 3 });
-  const GROUP_INT = new Intl.NumberFormat("en-US", { maximumFractionDigits: 0 });
-  const numShow = (n) => (Number.isFinite(n) ? (Math.abs(n) >= 1000 ? GROUP_INT : GROUP).format(n) : String(n));
-  const BARE_NUM = /^-?(0|[1-9]\d*)(\.\d+)?$/;
-  const bareNum = (s) => (BARE_NUM.test(s) ? numShow(Number(s)) : s);
+  // 숫자 꼴(R0737 polish → R0752 2차 통일): 천 단위 쉼표, 1000 이상은 정수·그 밑은 소수 셋까지, 지수꼴도 편다 — numshow.js 한 벌(도식·작업대와 같은 꼴). 맨 숫자 글만 다듬고 단위·식이 낀 글은 그대로.
+  const { numShow, bareNum } = root.padNumShow || require("./numshow.js");
   const calcCell = (v) => (v === null || v === undefined || v === "" ? "–" : typeof v === "number" ? numShow(v) : bareNum(txt(v)));
 
   // 카드 위 계산 요약: 항목 bk_*(하중·계수·P·필요 C·판정 개수)를 한 줄로, bk_none 은 근거 없음 한 줄, bk_basis 는 '계산 근거' 접힘. 없으면 null(입력이 없으면 응답에 새 키가 없다).
@@ -991,7 +1038,7 @@
 
   // 결론(계산 선정 도구 오른쪽 맨 위): 엔진이 이미 준 것만 — report.big_number(대표 항목 이름·값·허용·사용률·색)와 항목 status 개수. 계산·항목 이름 맞추기는 없다.
   // 사용률 막대는 후보 그래프와 같은 눈금(GRAPH_MAX)이고 1 이하면 ok, 넘으면 over. 둘 다 없으면 null.
-  function drawConclusion(document, result) {
+  function drawConclusion(document, result, opts = {}) {
     const s = result && result.selector;
     const report = s && s.report;
     if (!isObj(report)) return null;
@@ -1002,8 +1049,8 @@
     if (big && txt(big.text)) {
       const k = el(document, "div", `sel-kpi k-${/^[a-z]+$/.test(txt(big.color)) ? big.color : "none"}`);
       if (txt(big.label)) k.append(el(document, "small", "sel-kpi-l", txt(big.label)));
-      k.append(el(document, "b", "sel-kpi-v", txt(big.text)));
-      if (txt(big.limit_text)) k.append(el(document, "small", "sel-kpi-s", `허용 ${txt(big.limit_text)}`));
+      k.append(el(document, "b", "sel-kpi-v", bareNum(txt(big.text)))); // 항목 표와 같은 숫자 꼴(감사 2612 지적 21: 137.7734 와 137.773 이 함께 보이던 것)
+      if (txt(big.limit_text)) k.append(el(document, "small", "sel-kpi-s", NO_LIMIT.test(txt(big.limit_text)) ? "기준 없음(값만)" : `허용 ${limitNum(txt(big.limit_text))}`)); // '허용 -' 대신(감사 2612 지적 9) · 숫자는 표와 같은 꼴(R0752 2차)
       if (typeof big.ratio === "number" && Number.isFinite(big.ratio)) {
         const bar = el(document, "div", "sel-kpi-bar");
         bar.setAttribute("role", "img");
@@ -1027,6 +1074,8 @@
       k.append(el(document, "small", "sel-kpi-l", "항목 판정"), el(document, "b", "sel-kpi-v", [...tally.values()].map((t) => `${t.label} ${t.n}`).join(" · ")));
       box.append(k);
     }
+    const sum = opts.summary ? drawSummary(document, report, s.validity) : null;
+    if (sum) box.append(sum);
     return box.children.length ? box : null;
   }
 
@@ -1156,7 +1205,7 @@
     // 후보 목록은 인쇄에는 전부 찍는다(화면은 '후보 목록' 단추).
     if (!opts.more) return [...evParts, table, drawNotes(document, result, undefined, explain), drawReportCandidates(document, report, { ...opts, explain })].filter(Boolean);
     const warn = drawNotes(document, result, ["warn", "pending", "caution"], explain);
-    return [drawConclusion(document, result), ...evParts, warn, drawMore(document, report, table, opts.more, drawNotes(document, result, ["note"], explain))].filter(Boolean);
+    return [drawConclusion(document, result, { summary: true }), ...evParts, warn, drawMore(document, report, table, opts.more, drawNotes(document, result, ["note"], explain))].filter(Boolean);
   }
 
   // 옛 셀렉터 작업 가져오기(P2-L4, Q-O ①): 영역 넣기 메뉴 '옛 셀렉터 작업 가져오기…' → 열기 대화상자(dialog_pick, json) → odsel_import(Rust 가 파일을 읽어 새 문서의 셀렉터 영역으로 만든다)

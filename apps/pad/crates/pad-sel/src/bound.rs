@@ -112,6 +112,27 @@ fn listing(name: &str, spec: &Value, input_keys: Option<&[String]>) -> Option<Va
             if let Some(sw) = i["show_when"].as_object().filter(|m| !m.is_empty()) {
                 out["show_when"] = json!(sw);
             }
+            // 칸 안내(문서 영역·판 카드 칸, app.js selPlaceholder·selTip): 설명(`desc`)·빈 칸 뜻(`empty_text`)·안내글(`placeholder`)은 비지 않은 글일 때,
+            // 범위(`min`·`max`)는 수일 때만 싣는다 — 없으면 키가 없어 옛 응답 모양 그대로.
+            for key in ["desc", "empty_text", "placeholder"] {
+                if let Some(t) = i[key].as_str().filter(|t| !t.trim().is_empty()) {
+                    out[key] = json!(t);
+                }
+            }
+            for key in ["min", "max"] {
+                if i[key].is_number() {
+                    out[key] = i[key].clone();
+                }
+            }
+            // 반복 칸 표(`table`: {id, title?, row, col}) — 같은 id 의 입력을 화면이 행×열 격자로 묶는다. id·row·col 이 모두 비지 않은 글일 때만 싣는다.
+            let tbl = &i["table"];
+            if ["id", "row", "col"].iter().all(|k| tbl[*k].as_str().is_some_and(|t| !t.trim().is_empty())) {
+                let mut t = json!({ "id": tbl["id"], "row": tbl["row"], "col": tbl["col"] });
+                if let Some(title) = tbl["title"].as_str().filter(|t| !t.trim().is_empty()) {
+                    t["title"] = json!(title);
+                }
+                out["table"] = t;
+            }
             Some(out)
         })
         .collect();
@@ -510,6 +531,26 @@ mod tests {
         let l = listing("cyl_x", &s, None).unwrap_or_default();
         let sw: Vec<Value> = l["inputs"].as_array().into_iter().flatten().map(|i| i.get("show_when").cloned().unwrap_or(Value::Null)).collect();
         assert_eq!(sw, [Value::Null, json!({"solve": ["a", "b"], "mode": "direct"}), Value::Null, Value::Null, Value::Null], "객체가 아니거나 빈 조건은 키가 없다");
+    }
+
+    #[test]
+    fn listing_carries_field_hints_and_table_only_when_well_formed() {
+        let s = json!({"title": "계산", "inputs": [
+            {"key": "a", "kind": "number", "desc": "설명", "empty_text": "자동(표 5 구간 상한)", "placeholder": "예 20", "min": 1.0, "max": 1.5,
+             "table": {"id": "ph", "title": "하중 단계", "row": "단계 1", "col": "질량 A"}},
+            {"key": "b", "kind": "number", "desc": " ", "empty_text": null, "min": null, "max": "9", "table": {"id": "ph", "row": "단계 1"}},
+            {"key": "c", "kind": "number", "table": {"id": "ph", "row": "단계 2", "col": "질량 A", "title": ""}}]});
+        let l = listing("x", &s, None).unwrap_or_default();
+        let by = |k: &str| l["inputs"].as_array().into_iter().flatten().find(|i| i["key"] == k).cloned().unwrap_or_default();
+        let a = by("a");
+        assert_eq!((a["desc"].clone(), a["empty_text"].clone(), a["placeholder"].clone()), (json!("설명"), json!("자동(표 5 구간 상한)"), json!("예 20")));
+        assert_eq!((a["min"].clone(), a["max"].clone()), (json!(1.0), json!(1.5)));
+        assert_eq!(a["table"], json!({"id": "ph", "title": "하중 단계", "row": "단계 1", "col": "질량 A"}));
+        let b = by("b");
+        for k in ["desc", "empty_text", "placeholder", "min", "max", "table"] {
+            assert!(b.get(k).is_none(), "빈 글·null·수 아닌 범위·열 없는 표는 키가 없다: {k}");
+        }
+        assert_eq!(by("c")["table"], json!({"id": "ph", "row": "단계 2", "col": "질량 A"}), "빈 제목은 뺀다");
     }
 
     #[test]

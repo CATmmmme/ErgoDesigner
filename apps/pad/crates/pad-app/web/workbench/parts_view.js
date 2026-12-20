@@ -9,6 +9,7 @@
   const F = root.padWbFields;
   const Fit = root.padWbFit || (typeof require === "function" ? require("./fit_view.js") : null);
   const MAX_COMPARE = 4;
+  const FIG_MAX_H = 190, FIG_LABEL_MIN = 10; // 작업대 도식 높이 상한(px, workbench.css 와 같음)·이름표 글자 하한(px)
   const PAGE = 200; // 표에 먼저 그리는 줄 수(스프링 2,440 형번 같은 큰 목록은 '더 보기')
   const STATUS_CHIP = { pass: "chip c-ok", fail: "chip c-error", pending: "chip c-warn", error: "chip c-error", info: "chip", skipped: "chip wb-skip" };
   const STATUS_WORD = { pass: "충족", fail: "미달", pending: "대기", error: "오류", info: "참고", skipped: "안 봄" };
@@ -26,7 +27,8 @@
     if (onclick) b.addEventListener("click", onclick);
     return b;
   };
-  const num = (v) => (typeof v === "number" ? (Number.isInteger(v) ? String(v) : String(Math.round(v * 1000) / 1000)) : v === null || v === undefined ? "–" : String(v));
+  const NS = root.padNumShow || (typeof require === "function" ? require("../numshow.js") : null);
+  const num = (v) => (typeof v === "number" ? NS.numShow(v) : v === null || v === undefined ? "–" : NS.bareNum(String(v))); // 후보 표·고른 것·비교의 속성 값 — 판정 표·도식과 같은 꼴(numshow.js)
   const clone = (x) => JSON.parse(JSON.stringify(x === undefined ? null : x));
 
   // ---- 부품 종류 고르기(‘부품 넣기’) ----
@@ -49,28 +51,78 @@
     return [...out.values()].sort((a, b) => (picks(a) ? 0 : 1) - (picks(b) ? 0 : 1) || b.tools.length - a.tools.length || ko(a.family, b.family));
   }
 
+  /** 부품 넣기 찾기: 도구 이름·제조사(표지와 원래 이름)·부품 종류·계산 종류에 낱말이 모두 든 도구 [{family, tool}] — 종류 타일 차례 그대로. 빈 글은 빈 목록. */
+  function searchTools(families, query) {
+    const words = String(query ?? "").toLowerCase().split(/\s+/).filter(Boolean);
+    if (!words.length) return [];
+    const out = [];
+    for (const f of families) for (const t of f.tools) {
+      const hay = `${t.title} ${t.maker || ""} ${S.makerName(t.maker)} ${f.family} ${S.KIND_WORD[S.specOf(t).kind] || ""} ${t.id}`.toLowerCase();
+      if (words.every((w) => hay.includes(w))) out.push({ family: f.family, tool: t });
+    }
+    return out;
+  }
+
   function openParts(ctx, { returnFocus = null } = {}) {
     const document = ctx.document;
     const families = familiesOf(ctx.tools());
     const panel = P.open({ document, title: "부품 넣기", label: "부품 넣기 — 부품 종류 고르기", className: "wb-parts", returnFocus });
     const close = button(document, "wb-btn", "닫기", () => panel.close("close"));
-    panel.head.append(ce(document, "span", "wb-grow"), close);
+    // 찾기(감사 지적 19): 도구 이름·제조사·부품 종류로 곧장 찾는다. 글이 있으면 종류 타일 대신 찾은 도구 목록.
+    const search = ce(document, "input", "wb-search wb-parts-q");
+    search.type = "search";
+    search.placeholder = "찾기 — 도구 이름·제조사·부품 종류";
+    search.setAttribute("aria-label", "부품 넣기 찾기");
+    search.spellcheck = false;
+    search.autocomplete = "off";
+    search.addEventListener("input", () => draw());
+    search.addEventListener("keydown", (e) => {
+      if (root.isImeKeyEvent?.(e)) return;
+      if (e.key === "ArrowDown") { e.preventDefault(); panel.body.querySelector(".wb-tool, .wb-tile")?.focus(); }
+      else if (e.key === "Enter") { e.preventDefault(); panel.body.querySelector(".wb-tool")?.click(); }
+    });
+    panel.head.append(search, ce(document, "span", "wb-grow"), close);
+    const docOpen = () => (typeof ctx.hasDoc === "function" ? ctx.hasDoc() : true);
     const view = { family: null, maker: null }; // 종류가 하나여도 타일 한 장을 보여 흐름(종류 → 제조사 → 도구)이 끊기지 않게 한다
     const note = ce(document, "p", "wb-note");
     note.setAttribute("role", "status");
+    // 도구 한 줄: 제조사 표지 + 이름(이름이 이미 제조사로 시작하면 그 머리를 뗀다) + 계산 종류·부품 종류·검증 상태
+    const toolRow = (t, family) => {
+      const li = ce(document, "li");
+      const b = button(document, "wb-tool", "", () => insert(t));
+      const kindWord = S.specOf(t).kind === "pick" ? "" : S.KIND_WORD[S.specOf(t).kind];
+      const name = S.titleParts(t.title, t.maker);
+      const head = ce(document, "span", "wb-tool-h");
+      if (name.maker) head.append(ce(document, "span", "wb-maker", name.maker));
+      head.append(ce(document, "b", "wb-tool-t", name.title));
+      b.append(head, ce(document, "span", "wb-tool-s", [family, kindWord, t.status && t.status !== "검증 완료" ? t.status : ""].filter(Boolean).join(" · ")));
+      b.setAttribute("aria-label", `${name.maker ? `${name.maker} ` : ""}${name.title}${kindWord ? ` (${kindWord})` : ""}`);
+      li.append(b);
+      return li;
+    };
     const draw = () => {
       const box = ce(document, "div", "wb-parts-body");
+      if (!docOpen()) box.append(ce(document, "p", "wb-note", "열린 문서가 없습니다 — 도구를 고르면 새 판을 만들어 넣고 작업대를 엽니다."));
       if (!families.length) {
         box.append(ce(document, "p", "wb-empty", "작업대가 있는 부품이 없습니다 — 부품 팩을 가져오세요."));
         panel.body.replaceChildren(box);
         return;
       }
-      if (!view.family) {
+      const q = search.value.trim();
+      if (q) {
+        const found = searchTools(families, q);
+        box.append(ce(document, "h3", "wb-sub", `찾은 도구 ${found.length}`));
+        if (!found.length) box.append(ce(document, "p", "wb-empty", "찾은 도구가 없습니다 — 다른 낱말로 찾거나 글을 지워 부품 종류를 고르세요."));
+        const list = ce(document, "ul", "wb-toollist");
+        for (const { family, tool } of found) list.append(toolRow(tool, family));
+        box.append(list);
+      } else if (!view.family) {
         box.append(ce(document, "h3", "wb-sub", "부품 종류"));
         const grid = ce(document, "div", "wb-tiles");
         for (const f of families) {
           const tile = button(document, "wb-tile", "", () => { view.family = f.family; view.maker = null; draw(); panel.focusFirst(); });
-          tile.append(ce(document, "b", "wb-tile-t", f.family), ce(document, "span", "wb-tile-s", `${f.tools.length}개 계산 항목 · ${f.makers.join("·")}`));
+          const makers = [...new Set(f.makers.map(S.makerName))];
+          tile.append(ce(document, "b", "wb-tile-t", f.family), ce(document, "span", "wb-tile-s", `${f.tools.length}개 계산 항목${makers.length ? ` · ${makers.join("·")}` : ""}`));
           grid.append(tile);
         }
         box.append(grid);
@@ -88,27 +140,25 @@
         all.setAttribute("aria-pressed", String(!view.maker));
         chips.append(all);
         for (const m of fam.makers) {
-          const b = button(document, "wb-pill", m, () => { view.maker = view.maker === m ? null : m; draw(); panel.focusFirst(); });
+          const b = button(document, "wb-pill", S.makerName(m), () => { view.maker = view.maker === m ? null : m; draw(); panel.focusFirst(); });
           b.setAttribute("aria-pressed", String(view.maker === m));
           chips.append(b);
         }
         if (fam.makers.length) box.append(chips);
         const list = ce(document, "ul", "wb-toollist");
-        for (const t of fam.tools.filter((x) => !view.maker || x.maker === view.maker)) {
-          const li = ce(document, "li");
-          const b = button(document, "wb-tool", "", () => insert(t));
-          const kindWord = S.specOf(t).kind === "pick" ? "" : S.KIND_WORD[S.specOf(t).kind];
-          b.append(ce(document, "b", "wb-tool-t", t.title), ce(document, "span", "wb-tool-s", [kindWord, t.maker, t.status && t.status !== "검증 완료" ? t.status : ""].filter(Boolean).join(" · ")));
-          li.append(b);
-          list.append(li);
-        }
+        for (const t of fam.tools.filter((x) => !view.maker || x.maker === view.maker)) list.append(toolRow(t, ""));
         box.append(list);
       }
       box.append(note);
       panel.body.replaceChildren(box);
     };
     // 고른 영역 아래(없으면 맨 뒤)에 넣고 곧바로 작업대를 연다 — 넣는 일 하나가 되돌리기 한 번이다.
+    // 열린 문서가 없으면 오류 알림 대신 새 판을 만들어 넣는다(감사 지적 19) — 새 판을 여는 동안 이 판은 닫히고 넣은 뒤 작업대가 뜬다.
     async function insert(tool) {
+      if (!docOpen()) {
+        note.textContent = "새 판을 만드는 중…";
+        if (!ctx.newDoc || !(await ctx.newDoc())) { note.textContent = "새 판을 만들지 못했습니다 — 화면 아래 알림을 확인하세요."; return; }
+      }
       const before = new Set(ctx.order());
       note.textContent = "넣는 중…";
       const ok = await ctx.edit({ op: "insert_region", kind: "selector", tool_id: tool.id, ...ctx.insertAt() });
@@ -117,7 +167,7 @@
       openWorkbench(ctx, added, { returnFocus: ctx.focusOf(added) });
     }
     draw();
-    panel.focusFirst();
+    search.focus({ preventScroll: true });
     return panel;
   }
 
@@ -133,8 +183,10 @@
 
     const doc0 = region.view.selector;
     const orig = { inputs: clone(doc0.inputs), selection: clone(doc0.selection), workbench: clone(doc0.workbench ?? null) };
-    const local = { inputs: clone(doc0.inputs), selection: clone(doc0.selection), workbench: S.normalize(doc0.workbench), compare: [] };
-    const run = { wb: null, busy: false, error: "", stale: false, closing: false, done: false, shown: PAGE, foldOpen: false, mismatch: null, wide: false, hover: null };
+    // 저장된 작업대 상태가 없으면 도구가 선언한 검토를 켠 채 연다(사용자 2026-12-20, 감사 질문 1 권장안) — 판정 열이 처음부터 보이고, 넣지 않은 값은 '기본값 가정'으로 밝힌다.
+    const start = S.startState(doc0.workbench, spec);
+    const local = { inputs: clone(doc0.inputs), selection: clone(doc0.selection), workbench: start.state, compare: [] };
+    const run = { wb: null, busy: false, error: "", stale: false, closing: false, done: false, shown: PAGE, foldOpen: false, mismatch: null, wide: false, hover: null, sort: null };
     const wait = waitMark(() => { if (!run.done) paint(); }); // 계산 표시는 1초 넘게 걸릴 때만(R0721)
 
     const panel = P.open({ document, title: tool.title, label: `${tool.title} 작업대`, className: "wb-work-panel", returnFocus, onClose });
@@ -150,14 +202,17 @@
     closeBtn.title = "지금 그대로 닫습니다 (Esc)";
     panel.head.append(count, state, ce(document, "span", "wb-grow"), condBtn, ...(P.dockButton ? [P.dockButton(panel)] : []), cancelBtn, closeBtn);
 
-    const work = ce(document, "div", "wb-work cond-open");
+    const work = ce(document, "div", "wb-work wb-partwork cond-open");
     const cond = ce(document, "aside", "wb-cond");
     cond.setAttribute("aria-label", "조건");
+    // 조건 칸 속 한 겹: 넓은 폭에서 조건이 도식 옆에 붙을 때(감사 지적 8, 사용자 2026-12-20 '옆에 붙임') 여러 단으로 흐르고, 바깥 cond 가 세로로 굴린다.
+    const condIn = ce(document, "div", "wb-cond-in");
+    cond.append(condIn);
     const cand = ce(document, "section", "wb-cand");
     cand.setAttribute("aria-label", "후보");
     const side = ce(document, "aside", "wb-side");
     side.setAttribute("aria-label", "고른 것과 비교");
-    // 3D 도식(사용자 2026-12-19): 장면이 있는 부품 도구는 작업대 맨 위(조건·후보보다 위)에 선정기 카드와 같은 도식을 둔다. 도식 → 조건 → 후보 → 고른 것 차례.
+    // 3D 도식(사용자 2026-12-19): 장면이 있는 부품 도구는 작업대 왼쪽 위에 선정기 카드와 같은 도식을 둔다(넓으면 옆에 조건 — 감사 지적 8). 도식 → 조건 → 후보 → 고른 것 차례.
     const S3 = root.padSelector3d;
     let fig3 = null;
     if (S3 && tool.scene) {
@@ -168,6 +223,21 @@
         readScene: (tid, path) => ctx.invoke("selector_scene", { tool: tid, path }),
       });
       fig3 = { host, handle };
+      // 도식 이름표 글자 하한(감사 지적 20): 작업대 도식은 높이 상한(190px)으로 후보 칸을 지키는데, 키 큰 장면(NSK 베어링)은 그만큼 줄어 이름표가 5~6px 이 된다.
+      // 이름표가 FIG_LABEL_MIN px 아래로 줄지 않게 그 장면의 높이 상한만 늘린다. 이름표 글 크기는 그림 단위(selector_iso.css '.si-tag text' 11px)를 읽는다.
+      const fitText = () => {
+        const svg = host.querySelector("svg.si-svg");
+        const vb = svg && svg.viewBox && svg.viewBox.baseVal;
+        if (!vb || !vb.width || !vb.height) return;
+        const t = svg.querySelector(".si-tag text");
+        const fs = (t && root.getComputedStyle && parseFloat(root.getComputedStyle(t).fontSize)) || 11;
+        const want = `${Math.max(FIG_MAX_H, Math.ceil((vb.height * FIG_LABEL_MIN) / fs))}px`;
+        if (svg.style.maxHeight !== want) svg.style.maxHeight = want;
+      };
+      if (root.MutationObserver) {
+        fig3.watch = new root.MutationObserver(fitText);
+        fig3.watch.observe(host, { subtree: true, childList: true, attributes: true, attributeFilter: ["viewBox"] });
+      }
     }
     work.append(...(fig3 ? [fig3.host] : []), cond, cand, side);
     panel.body.append(work);
@@ -258,8 +328,10 @@
       return box;
     };
     const paintFacets = () => {
+      const lead = S.leadFacet(local.workbench, spec); // 먼저 넣을 조건 칸은 테두리로 가리킨다(후보 표 위 안내 줄과 짝)
       for (const f of spec.facets) {
         const ui = facetUi.get(f.key);
+        ui.box.classList.toggle("lead", !!lead && lead.key === f.key);
         if (f.type === "enum") {
           const chosen = (local.workbench.facets.find((c) => c.key === f.key) || {}).values || [];
           const vals = S.enumValues(run.wb, f.key, chosen);
@@ -324,14 +396,10 @@
       const checks = g.enables.map((c) => S.checkLabel(spec, c)).join("·");
       head.append(toggle, ce(document, "b", "wb-group-t", g.label), ce(document, "span", "wb-dim", checks ? `→ ${checks} 검토` : ""));
       const form = ce(document, "div", "wb-fields");
-      const ui = { det, toggle, form, pins: new Map() };
-      for (const key of g.keys) {
-        const input = (tool.inputs || []).find((i) => i.key === key);
-        if (!input) continue;
-        const field = F.make(document, ctx, input, { onPin: (text) => { setPin(key, text); change(); } });
-        ui.pins.set(key, field);
-        form.append(field.label);
-      }
+      // 칸은 문서 영역과 같은 규칙: 반복 칸은 줄×열 표 하나(fields.js group → grids), show_when 으로 지금 안 쓰는 칸은 숨김(paintGroups) — R0752 2차
+      const inputs = g.keys.map((key) => (tool.inputs || []).find((i) => i.key === key)).filter(Boolean);
+      const grp = F.group(document, ctx, form, inputs, (key, text) => { setPin(key, text); change(); showFields(); });
+      const ui = { det, toggle, form, pins: grp.fields, show: grp.show };
       const wrap = g.level === "more" ? ce(document, "details", "wb-more") : null;
       if (wrap) {
         wrap.append(ce(document, "summary", "wb-more-s", "더 보기"), form);
@@ -340,6 +408,8 @@
       } else det.append(head, form);
       return ui;
     };
+    // 칸 보이기: 도구 명세 show_when(문서 영역·계산 작업대와 같은 판정 state.js inputVisible) — 기준 칸을 바꾸면 딸린 칸이 바로 보인다
+    const showFields = () => { for (const ui of groupUi.values()) ui.show((input) => S.inputVisible(tool, local.inputs, input, ctx.helpers && ctx.helpers.choiceText)); };
     const paintGroups = () => {
       for (const g of spec.groups) {
         const ui = groupUi.get(g.id);
@@ -351,6 +421,7 @@
         if (ui.wrap) ui.wrap.hidden = !on;
         for (const [key, field] of ui.pins) field.sync(pinText(key));
       }
+      showFields();
       const chips = S.inputChips(local.workbench, spec, local.inputs, tool);
       inputChipsEl.replaceChildren(...chips.map((c) => {
         const el = ce(document, "span", `wb-chip ${c.origin}`);
@@ -363,10 +434,10 @@
     };
     const inputChipsEl = ce(document, "div", "wb-applied wb-inchips");
     inputChipsEl.setAttribute("aria-label", "검토 입력");
-    cond.append(buildFacets(), ce(document, "h4", "wb-sub2", "넣은 조건"), applied);
-    cond.append(ce(document, "h3", "wb-sub", "검토"));
-    for (const g of spec.groups) { const ui = buildGroup(g); groupUi.set(g.id, ui); cond.append(ui.det); }
-    cond.append(ce(document, "h4", "wb-sub2", "검토에 쓰는 값"), inputChipsEl);
+    condIn.append(buildFacets(), ce(document, "h4", "wb-sub2", "넣은 조건"), applied);
+    condIn.append(ce(document, "h3", "wb-sub", "검토"));
+    for (const g of spec.groups) { const ui = buildGroup(g); groupUi.set(g.id, ui); condIn.append(ui.det); }
+    condIn.append(ce(document, "h4", "wb-sub2", "검토에 쓰는 값"), inputChipsEl);
 
     // 들어갈 자리 도식(입력 키가 다 있는 도구만): 조건 열 맨 위 — 좁은 폭에서는 접힘 판 맨 위. 끌기·숫자 칸은 같은 입력 핀 하나를 바꾼다.
     const fit = Fit && Fit.has(tool) ? Fit.make(document, ctx, {
@@ -386,11 +457,27 @@
         paintGroups();
       },
     }) : null;
-    if (fit) cond.prepend(fit.el);
+    if (fit) condIn.prepend(fit.el);
 
     // ---- 후보 표(가운데) ----
     const model = () => (local.selection && typeof local.selection.model === "string" ? local.selection.model : "");
-    const pick = (m) => { local.selection = { ...(local.selection || {}), model: m }; change(); };
+    // 형번의 행(후보·고른 것·비교 어디서든). pick_sets(도구 선언, 입력 key ← 속성 key)가 있으면 그 입력도 형번의 값으로 맞춘다 —
+    // IKO·WONST 는 계열 칸과 형번의 계열이 다르면 계산을 거절한다(R0752).
+    const rowOf = (m) => {
+      const wb = run.wb;
+      if (!wb) return null;
+      return (Array.isArray(wb.rows) && wb.rows.find((r) => r.model === m)) || (wb.pick && wb.pick.model === m && wb.pick.row)
+        || ((Array.isArray(wb.compare) && wb.compare.find((r) => r.model === m)) || {}).row || null;
+    };
+    const pick = (m) => {
+      const attrs = (rowOf(m) || {}).attrs || {};
+      for (const [pin, key] of Object.entries(spec.pickSets)) if (attrs[key] !== null && attrs[key] !== undefined) {
+        const input = (tool.inputs || []).find((i) => i.key === pin);
+        setPin(pin, S.choiceText(attrs[key], input && input.unit)); // 핀 글은 식이라 글자 값은 따옴표째("ME") — 보기 칸과 같은 꼴
+      }
+      local.selection = { ...(local.selection || {}), model: m };
+      change();
+    };
     const toggleCompare = (m) => {
       const at = local.compare.indexOf(m);
       if (at >= 0) local.compare.splice(at, 1);
@@ -400,10 +487,33 @@
       sync.refetch();
       paint();
     };
+    // 판정 칩: 고른 것 칸은 낱말('충족')과 옆의 값 글, 후보 표·비교 칸은 값과 한계('16.35 ≥ 2')를 칩 안에 — 색은 상태 토큰(감사 질문 4 권장안 '값+색').
     const statusChip = (cell) => {
       const c = ce(document, "span", STATUS_CHIP[cell.status] || "chip", STATUS_WORD[cell.status] || cell.status);
       if (cell.text) { c.title = cell.text; c.setAttribute("aria-label", `${c.textContent} — ${cell.text}`); } // 안 봄에도 까닭이 오면 보인다(구면 베어링 수명 범위 밖, ③-5)
       return c;
+    };
+    let colDirs = {}; // 검토 열마다 비교 방향(값 = 한계 줄에 기호를 넣는다) — paintCand 가 후보 전체로 채운다
+    const valueChip = (row, id) => {
+      const v = S.verdictOf(row, id, colDirs[id]);
+      const word = STATUS_WORD[v.status] || v.status;
+      const showValue = v.text && v.status !== "skipped";
+      const c = ce(document, "span", `${STATUS_CHIP[v.status] || "chip"} wb-v`, showValue ? v.text : word);
+      c.dataset.status = v.status;
+      c.title = v.text ? `${word} — ${v.text}` : word;
+      c.setAttribute("aria-label", c.title);
+      return c;
+    };
+    // 열 머리 단추: 누를 때마다 오름 → 내림 → 엔진 차례. 판정 열은 여유 배수(≥ 검토 값÷한계, ≤ 검토 한계÷값)로 줄 세운다(오름 = 딱 맞는 것 먼저) —
+    // 칸에 보이는 값의 차례와 다를 수 있으므로 정렬 중인 머리에 '여유 순'을 밝힌다(how, R0752 2차). 값 차례 정렬은 따로 두지 않는다: 한쪽이 사용자 요구(모든 줄에 같음)라 값 차례는 여유 차례와 같거나(한계가 같을 때) 뜻이 없다(값이 같을 때).
+    const sortHead = (th, by, label, title, how = "") => {
+      const on = run.sort && run.sort.by === by ? run.sort.dir : 0;
+      th.setAttribute("aria-sort", on === 1 ? "ascending" : on === -1 ? "descending" : "none");
+      const b = button(document, "wb-sort", `${label}${on ? ` ${how ? `· ${how} ` : ""}${on === 1 ? "▲" : "▼"}` : ""}`, () => { run.sort = S.nextSort(run.sort, by); paint(); });
+      b.dataset.fk = `sort:${by}`;
+      b.title = title;
+      th.append(b);
+      return th;
     };
     const paintCand = () => {
       const wb = run.wb;
@@ -425,20 +535,53 @@
         cand.replaceChildren(...parts);
         return;
       }
-      const { shown, folded } = S.splitRows(wb, checks);
+      // 표 위 안내 줄: 먼저 넣을 조건(수 조건이 하나도 없을 때) · 기본값 가정 · 딱 맞는 형번
+      const lead = S.leadFacet(local.workbench, spec);
+      if (lead) {
+        const p = ce(document, "div", "wb-lead");
+        p.append(ce(document, "span", "", `후보 ${wb.left}개 — 먼저 ${lead.label}${lead.unit ? ` (${lead.unit})` : ""} 을(를) 넣으면 맞는 형번만 남습니다`));
+        const go = button(document, "wb-btn", `${lead.label} 넣기`, () => {
+          if (!work.classList.contains("cond-open")) { work.classList.add("cond-open"); condBtn.setAttribute("aria-expanded", "true"); }
+          const ui = facetUi.get(lead.key);
+          const input = ui && ui.inputs.values().next().value;
+          if (input) { input.scrollIntoView?.({ block: "center" }); input.focus(); }
+        });
+        go.dataset.fk = `lead:${lead.key}`;
+        p.append(go);
+        parts.push(p);
+      }
+      const assumed = checks.length ? S.assumedInputs(local.workbench, spec, local.inputs, tool, ctx.helpers && ctx.helpers.choiceText) : [];
+      if (assumed.length) {
+        const names = assumed.slice(0, 3).map((c) => c.label).join("·");
+        const p = ce(document, "p", "wb-assume");
+        p.append(ce(document, "span", "chip c-warn", "기본값 가정"), ce(document, "span", "", ` 넣지 않은 값 ${assumed.length}개(${names}${assumed.length > 3 ? " …" : ""})는 계산 항목 기본값으로 판정했습니다 — 왼쪽 '검토'에서 바꿉니다.`));
+        parts.push(p);
+      }
+      const { shown: base, folded } = S.splitRows(wb, checks);
+      colDirs = S.checkDirs(wb.rows, checks);
+      const shown = S.sortRows(base, run.sort);
+      const best = S.tightest(wb.rows, checks);
+      if (best) {
+        const p = ce(document, "div", "wb-best");
+        p.append(ce(document, "span", "chip c-ok", "딱 맞음"), ce(document, "b", "wb-model", best.model),
+          ce(document, "span", "wb-dim", `충족 형번 가운데 여유가 가장 작음 — ${S.checkLabel(spec, best.id)} 여유 ${Math.round((best.margin - 1) * 100)}%`));
+        if (best.model !== model()) { const b = button(document, "wb-btn", "고르기", () => pick(best.model), `${best.model} 고르기`); b.dataset.fk = `best:${best.model}`; p.append(b); }
+        parts.push(p);
+      }
       const wrap = ce(document, "div", "wb-scroll");
-      const table = ce(document, "table", "wb-table");
+      const table = ce(document, "table", "wb-table wb-cand-table");
       table.setAttribute("aria-label", `후보 ${wb.left}개`);
       const thead = ce(document, "thead");
       const hr = ce(document, "tr");
-      hr.append(ce(document, "th", "wb-c-cmp", "비교"), ce(document, "th", "", "형번"));
-      for (const f of spec.facets) hr.append(ce(document, "th", "wb-num", f.unit ? `${f.label} ${f.unit}` : f.label));
-      for (const c of checks) hr.append(ce(document, "th", "", S.checkLabel(spec, c)));
+      // 열 차례(감사 지적 3): 형번(비교 체크를 붙임) → 판정 → 속성 → 고르기. 좁으면 속성 열이 오른쪽으로 밀리고 판정·고르기는 남는다.
+      hr.append(sortHead(ce(document, "th", "wb-c-model"), "model", "형번", "형번 차례로 줄 세우기 (비교 체크 2~4개)"));
+      for (const c of checks) hr.append(sortHead(ce(document, "th", "wb-c-check"), `check:${c}`, S.checkLabel(spec, c), `${S.checkLabel(spec, c)} 여유 순(값÷한계 — ≤ 검토는 한계÷값)으로 줄 세우기 — 오름차순은 딱 맞는 형번 먼저`, "여유 순"));
+      for (const f of spec.facets) hr.append(sortHead(ce(document, "th", "wb-num wb-c-attr"), `facet:${f.key}`, f.unit ? `${f.label} ${f.unit}` : f.label, `${f.label} 차례로 줄 세우기`));
       hr.append(ce(document, "th", "wb-c-act", ""));
       thead.append(hr);
       const tbody = ce(document, "tbody");
       const rowFor = (r) => {
-        const tr = ce(document, "tr", r.model === model() ? "on" : "");
+        const tr = ce(document, "tr", [r.model === model() ? "on" : "", best && r.model === best.model ? "best" : ""].filter(Boolean).join(" "));
         if (fit) { // 줄을 가리키거나 키로 닿으면 그 형번을 자리에 겹쳐 본다(표를 다시 그리지 않고 도식만)
           const over = (m) => { if (run.hover !== m) { run.hover = m; fit.paint(); } };
           tr.addEventListener("pointerenter", () => over(r.model));
@@ -447,21 +590,22 @@
           tr.addEventListener("focusout", (e) => { if (!tr.contains(e.relatedTarget)) over(null); });
         }
         if (r.model === model()) tr.setAttribute("aria-current", "true");
-        const cmpTd = ce(document, "td", "wb-c-cmp");
-        const cb = ce(document, "input");
+        const th = ce(document, "th", "wb-model wb-c-model");
+        const cb = ce(document, "input", "wb-cmp");
         cb.type = "checkbox";
         cb.checked = local.compare.includes(r.model);
         cb.setAttribute("aria-label", `${r.model} 비교에 넣기`);
+        cb.title = "비교에 넣기";
         cb.dataset.fk = `cmp:${r.model}`;
         cb.addEventListener("change", () => toggleCompare(r.model));
-        cmpTd.append(cb);
-        tr.append(cmpTd, ce(document, "th", "wb-model", r.model));
-        for (const f of spec.facets) tr.append(ce(document, "td", "wb-num", num(r.attrs && r.attrs[f.key])));
+        th.append(cb, ce(document, "span", "wb-model-t", r.model));
+        tr.append(th);
         for (const c of checks) {
-          const td = ce(document, "td");
-          td.append(statusChip(S.cellOf(r, c)));
+          const td = ce(document, "td", "wb-c-check");
+          td.append(valueChip(r, c));
           tr.append(td);
         }
+        for (const f of spec.facets) tr.append(ce(document, "td", "wb-num wb-c-attr", num(r.attrs && r.attrs[f.key])));
         const act = ce(document, "td", "wb-c-act");
         const sel = button(document, "wb-btn", r.model === model() ? "고름" : "고르기", () => pick(r.model), `${r.model} 고르기`);
         sel.dataset.fk = `pick:${r.model}`;
@@ -481,7 +625,7 @@
         const b = button(document, "wb-btn", run.foldOpen ? `미달 ${folded.length}개 접기` : `미달 ${folded.length}개 접힘 — 펼치기`, () => { run.foldOpen = !run.foldOpen; paint(); });
         b.setAttribute("aria-expanded", String(run.foldOpen));
         foot.append(b);
-        if (run.foldOpen) for (const r of folded.slice(0, run.shown)) tbody.append(rowFor(r));
+        if (run.foldOpen) for (const r of S.sortRows(folded, run.sort).slice(0, run.shown)) tbody.append(rowFor(r));
       }
       if (foot.children.length) parts.push(foot);
       cand.replaceChildren(...parts);
@@ -558,7 +702,7 @@
           tbody.append(tr);
         };
         for (const f of spec.facets) line(f.unit ? `${f.label} ${f.unit}` : f.label, (td, row) => { td.textContent = row ? num(row.attrs && row.attrs[f.key]) : "–"; td.classList.add("wb-num"); });
-        for (const c of checks) line(S.checkLabel(spec, c), (td, row) => { if (row) td.append(statusChip(S.cellOf(row, c))); });
+        for (const c of checks) line(S.checkLabel(spec, c), (td, row) => { if (row) td.append(valueChip(row, c)); });
         line("조건", (td, row, r) => { td.textContent = r ? (r.in ? "안" : "밖") : "–"; });
         line("", (td, row, r) => { if (r) td.append(button(document, "wb-btn", r.model === model() ? "고름" : "고르기", () => pick(r.model), `${r.model} 고르기`)); });
         table.append(thead, tbody);
@@ -608,10 +752,10 @@
     }
     function onClose(reason) {
       if (run.done) return true;
-      if (reason === "replace" || reason === "doc") { run.done = true; sync.dispose(); off(); fig3?.handle.destroy(); return true; }
+      if (reason === "replace" || reason === "doc") { run.done = true; sync.dispose(); off(); fig3?.handle.destroy(); fig3?.watch?.disconnect(); return true; }
       if (run.closing) return false;
       run.closing = true;
-      finalize().catch(() => {}).then(() => { run.done = true; sync.dispose(); off(); fig3?.handle.destroy(); panel.close(reason); });
+      finalize().catch(() => {}).then(() => { run.done = true; sync.dispose(); off(); fig3?.handle.destroy(); fig3?.watch?.disconnect(); panel.close(reason); });
       return false;
     }
     async function cancel() {
@@ -623,18 +767,19 @@
       if (!same) await ctx.edit({ op: "set_selector", region: id, inputs: orig.inputs, selection: orig.selection, workbench: orig.workbench });
       run.done = true;
       off();
-      fig3?.handle.destroy();
+      fig3?.handle.destroy(); fig3?.watch?.disconnect();
       panel.close("cancel");
     }
     const off = ctx.onDocChange(docChanged);
 
     paintAll();
     panel.focusFirst();
-    sync.refetch();
+    if (start.defaulted) sync.edit(payload()); // 켠 검토를 문서에 넣고 후보를 구한다(취소하면 연 때의 상태로 되돌린다)
+    else sync.refetch();
     return panel;
   }
 
-  const api = { openParts, openWorkbench, familiesOf };
+  const api = { openParts, openWorkbench, familiesOf, searchTools };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.padWbParts = api;
 })(typeof window !== "undefined" ? window : globalThis);
