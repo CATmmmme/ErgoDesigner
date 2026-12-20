@@ -264,7 +264,9 @@ const okResize = (r, dx, dy) => r.ops === 1 && near(r.after.w, r.before.w + dx) 
       // 저장 높이를 넘지 않는다 — 남은 높이가 모자라면(부품 280) 도식 대신 작은 표식, 아니면 도식이 카드 폭에 맞게 보인다
       const mini = await p.ev(`(() => { const c = __t.card('${id}'), h = c.querySelector('[data-fold-fig]'); return { mini: c.classList.contains('bd-fig-mini') && !!h && h.checkVisibility(), cardH: c.offsetHeight, cap: parseFloat(c.style.maxHeight) || parseFloat(c.style.height) }; })()`);
       check(`regression: ${label} 접힌 카드(${theme}) — 저장 높이를 넘지 않고 도식이 카드 폭에 맞게 보이거나(모자라면) 작은 표식이 된다`, f && mini.cardH <= mini.cap + 1 && (f.vis ? f.w <= f.bodyW && f.h <= 151 && f.inside : mini.mini), JSON.stringify([f, mini]));
-      check(`regression: ${label} 접힌 카드(${theme}) — 입력칸·긴 목록·도식 단추·재생 줄은 가려진다`, [await p.ev(hidden(id, '.sel-form')), await p.ev(hidden(id, '.sel-tail')), await p.ev(hidden(id, '.sel3d-toggle')), await p.ev(hidden(id, '.mf-controls'))].every(Boolean));
+      // 선정기 접힌 카드는 입력칸이 늘 보인다(R0752, [사용자 2026-12-20] 07e50c92) — 부품 카드는 입력칸도 가려진다
+      const formHidden = await p.ev(hidden(id, '.sel-form'));
+      check(`regression: ${label} 접힌 카드(${theme}) — ${id === 'sf' ? '입력칸은 보이고' : '입력칸·'}긴 목록·도식 단추·재생 줄은 가려진다`, (id === 'sf' ? !formHidden : formHidden) && [await p.ev(hidden(id, '.sel-tail')), await p.ev(hidden(id, '.sel3d-toggle')), await p.ev(hidden(id, '.mf-controls'))].every(Boolean));
       const top = await p.ev(probe(id, '.sel-top'));
       check(`regression: ${label} 접힌 카드(${theme}) — 한 줄 요약(.sel-top)이 도식 위에 보인다`, top && top.vis && await p.ev(`(() => { const c = __t.card('${id}'); const t = c.querySelector('.sel-top'), g = c.querySelector('.sel3d-panel'); return !!(t.compareDocumentPosition(g) & 4); })()`) === true, top);
     }

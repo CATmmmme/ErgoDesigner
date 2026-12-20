@@ -9,8 +9,8 @@ use pad_sel::bound::{PackCatalog, known_tool_packs, pack_names_with_known};
 use pad_sel::pack::{Consent, LoadedPack, PackMeta, PackState, PackStore};
 use std::{collections::BTreeMap, path::{Path, PathBuf}};
 
-/// 팩 구성(셀렉터 `webapp/tools/packs.json`): 제조사마다 팩 하나(THK·NSK·IKO), 선정기(SELECTOR = MISUMI·CYL·LINK), 설계북(BOOK), PNM. 내 선정기(MYSEL)는 묶음기가 더한다. 공개 표에 싣지 않는 팩(`private`)은 여기에도 없다.
-const PACKS: [&str; 7] = ["BOOK", "IKO", "MYSEL", "NSK", "PNM", "SELECTOR", "THK"];
+/// 팩 구성(셀렉터 `webapp/tools/packs.json`): 제조사마다 팩 하나(THK·NSK·IKO·KSS·WONST), 선정기(SELECTOR = MISUMI·CYL·LINK), 설계북(BOOK), PNM. 내 선정기(MYSEL)는 묶음기가 더한다. 공개 표에 싣지 않는 팩(`private`)은 여기에도 없다.
+const PACKS: [&str; 9] = ["BOOK", "IKO", "KSS", "MYSEL", "NSK", "PNM", "SELECTOR", "THK", "WONST"];
 
 fn meta(name: &str, tools: &[&str]) -> PackMeta {
     PackMeta {

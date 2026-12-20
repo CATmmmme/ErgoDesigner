@@ -226,7 +226,9 @@
       foot.append(foldBtn, stepsBtn, info, all, link, addLn);
       const grip = el("div", "bd-grip");
       grip.setAttribute("aria-hidden", "true");
-      card.append(head, body, foot, grip);
+      grip.dataset.grip = "se"; // 오른쪽 아래 모서리(눈에 보이는 손잡이) + 나머지 일곱 방향의 얇은 띠(R0752)
+      const edges = ["n", "s", "e", "w", "ne", "nw", "sw"].map((d) => { const b = el("div", `bd-edge bd-edge-${d}`); b.dataset.grip = d; b.setAttribute("aria-hidden", "true"); return b; });
+      card.append(head, body, foot, grip, ...edges);
       Object.assign(card, { _head: head, _ord: ord, _tag: tag, _title: title, _body: body, _del: del, _grip: grip, _foot: foot, _fold: foldBtn, _info: info, _all: all, _link: link, _addline: addLn, _steps: stepsBtn, _panel: null, _strips: null, _tv: null, _obs: null });
       return card;
     }
@@ -265,12 +267,16 @@
       const rest = lim - (card.offsetHeight - card._body.clientHeight + card._body.scrollHeight - host.offsetHeight); // 도식 자리를 뺀 나머지 내용이 차지하고 남는 높이
       const room = Math.floor(rest - over);
       card.classList.remove("bd-fig-probe");
-      if (room >= FIG_MIN) {
+      // 접힌 선정기 카드는 도식(FIG_MAX 그대로) → 입력칸 → 요약·칩 차례를 지키고, 남은 높이가 모자라면 표식으로 줄이지 않고 카드 안(본문)에서 아래쪽이 스크롤된다 [사용자 2026-12-18·12-20]
+      const keepFig = card.dataset.kind === "selector";
+      if (room < FIG_MIN && keepFig) { card.classList.remove("bd-fig-mini"); card.style.setProperty("--fold-fig-h", `${FIG_MAX}px`); }
+      else if (room >= FIG_MIN) {
         card.classList.remove("bd-fig-mini");
         card.style.setProperty("--fold-fig-h", `${Math.min(FIG_MAX, room)}px`);
         const extra = card._body.scrollHeight - card._body.clientHeight; // 잰 값과 실제가 어긋나 아직 넘치면(글 줄바꿈 등) 그만큼 더 줄인다
         if (extra > 1) {
           if (room - extra >= FIG_MIN) card.style.setProperty("--fold-fig-h", `${Math.min(FIG_MAX, room - extra)}px`);
+          else if (keepFig) card.style.setProperty("--fold-fig-h", `${FIG_MAX}px`);
           else { card.classList.add("bd-fig-mini"); card.style.setProperty("--fold-fig-h", `${FIG_MAX}px`); }
         }
       }
@@ -1007,14 +1013,15 @@
       const id = cardEl?.dataset.card;
       const p = pointOf(e);
       if (!middle && cardEl && id !== LOOSE) {
-        if (e.target.closest(".bd-grip") || (e.target.closest(".bd-head") && !e.target.closest("button"))) void flushPending();
-        if (e.target.closest(".bd-grip")) {
+        const gripEl = e.target.closest("[data-grip]");
+        if (gripEl || (e.target.closest(".bd-head") && !e.target.closest("button"))) void flushPending();
+        if (gripEl) {
           const c = cardOf(id) && geom(cardOf(id));
           if (!c) return;
           e.preventDefault();
           select(id);
           const fit = cardEl.classList.contains("bd-folded") && !c.sized; // 내용 높이로 보이는 접힌 카드는 보이는 높이에서 시작한다
-          gesture = { kind: "size", pointer: e.pointerId, p, ids: [id], fit, base: { width: c.width, height: fit ? cardEl.offsetHeight : c.height }, moved: false };
+          gesture = { kind: "size", dir: gripEl.dataset.grip, pointer: e.pointerId, p, ids: [id], fit, base: { x: c.x, y: c.y, width: c.width, height: fit ? Math.round(cardEl.offsetHeight) : c.height }, moved: false };
         } else if (e.target.closest(".bd-head") && !e.target.closest("button")) {
           if (!selected.has(id) || e.shiftKey) select(id, e.shiftKey);
           const ids = [...selected].filter((x) => cardOf(x));
@@ -1056,9 +1063,14 @@
         linesSoon();
       } else if (gesture.kind === "size") {
         const id = gesture.ids[0];
-        const [width, height] = M.clampSize(gesture.base.width + dx / s, gesture.base.height + dy / s);
+        const { dir, base } = gesture;
+        // 왼쪽·위쪽 변은 반대쪽 변을 그 자리에 두고 위치와 크기를 함께 바꾼다(최소 크기에서 멈추면 반대쪽 변이 안 움직인다)
+        const [width, height] = M.clampSize(base.width + (dir.includes("e") ? dx / s : dir.includes("w") ? -dx / s : 0), base.height + (dir.includes("s") ? dy / s : dir.includes("n") ? -dy / s : 0));
+        const x = dir.includes("w") ? base.x + base.width - width : base.x;
+        const y = dir.includes("n") ? base.y + base.height - height : base.y;
         const c = cardOf(id);
-        override.set(id, !gesture.fit ? { width, height } : Math.round(dy / s) ? { width, height, sized: true } : { width, height: c?.height ?? height }); // 접힌 카드의 폭만 바꾸면 높이는 내용 높이 그대로
+        const vert = /[ns]/.test(dir) && Math.round(dy / s) !== 0;
+        override.set(id, !gesture.fit ? { x, y, width, height } : vert ? { x, y, width, height, sized: true } : { x, y: c?.y ?? y, width, height: c?.height ?? height }); // 접힌 카드의 폭만 바꾸면 높이는 내용 높이 그대로
         if (c) place(cardEls.get(id), geom(c));
         linesSoon();
       }
@@ -1076,7 +1088,7 @@
         const c = cardOf(g.ids[0]);
         const o = override.get(g.ids[0]);
         const pin = !!o?.sized && !!c && !F.sized(c.view);
-        if (c && o && (pin || o.width !== c.width || o.height !== c.height)) void commitGeom(g.ids, later(() => { const now = cardOf(c.id); return now ? M.patchCard(now, { width: o.width, height: o.height, ...(pin ? { view: F.setSized(now.view) } : {}) }) : null; }));
+        if (c && o && (pin || o.width !== c.width || o.height !== c.height || o.x !== c.x || o.y !== c.y)) void commitGeom(g.ids, later(() => { const now = cardOf(c.id); return now ? M.patchCard(now, { x: o.x, y: o.y, width: o.width, height: o.height, ...(pin ? { view: F.setSized(now.view) } : {}) }) : null; }));
         else { override.delete(g.ids[0]); render(); }
       }
     };

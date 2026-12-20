@@ -109,6 +109,17 @@
   position: absolute; right: 0; bottom: 0; width: 14px; height: 14px; cursor: nwse-resize; touch-action: none;
   background: linear-gradient(135deg, transparent 55%, var(--border-strong) 55%);
 }
+/* 크기 조절 띠(R0752): 네 변·네 모서리. 변은 테두리 안쪽 6px 띠, 모서리는 12px. 머리 단추(지우기)·몸 입력칸과 겹치는 안쪽 폭을 줄이려 변 띠는 모서리 칸을 비운다. */
+.bd-edge { position: absolute; z-index: 3; touch-action: none; }
+.bd-edge-n, .bd-edge-s { left: 12px; right: 12px; height: 6px; cursor: ns-resize; }
+.bd-edge-n { top: 0; } .bd-edge-s { bottom: 0; }
+.bd-edge-e, .bd-edge-w { top: 12px; bottom: 12px; width: 6px; cursor: ew-resize; }
+.bd-edge-e { right: 0; } .bd-edge-w { left: 0; }
+.bd-edge-ne, .bd-edge-nw, .bd-edge-sw { width: 12px; height: 12px; }
+.bd-edge-ne { top: 0; right: 0; cursor: nesw-resize; }
+.bd-edge-nw { top: 0; left: 0; cursor: nwse-resize; }
+.bd-edge-sw { bottom: 0; left: 0; cursor: nesw-resize; }
+.bd-loosecard .bd-edge { display: none; }
 /* 카드 안의 영역 행: 문서 쪽 폭(--page-w)·가운데 정렬을 풀고 카드 폭을 따른다. 좁은 카드는 결과 칸을 아래로 */
 .bd-body > .region { max-width: none; margin: 0; }
 @container (max-width: 380px) {
@@ -144,7 +155,7 @@
 .bd-folded[data-kind="handbook"] .bd-body > .region :is(.sel-top, .sel-fail, .sel-bar, .sel-side, .hb-nav-col, .sel-notes, .hb-head, .hb-used:not(:has(.hb-stale-line)), .hb-used-group:not(:has(.hb-stale-line)), .hb-used-grid tr:not(.sel-head, .hb-stale), .hb-reason, .hb-reason-field, .hb-refs, .hb-refs-unchecked, .hb-more-box, .hb-markhint, .hb-calc, .wb-ev),
 .bd-folded[data-kind="handbook"] .bd-body > .region .hb-card:has(.hb-table):not(:has(.hb-fig)) > :is(.hb-summary, .hb-facts),
 .bd-folded[data-kind="handbook"] .bd-body > .region .hb-card:has(.hb-fig) :is(.hb-facts, .hb-table, .hb-fig-cap, .hb-figs > .hb-fig:not(:first-child)),
-.bd-folded[data-kind="selector"] .bd-body > .region :is(.sel-tail, .sel-bar, .sel-form, .sel-more, .hb-reason, .hb-reason-field, .wb-unseen),
+.bd-folded[data-kind="selector"] .bd-body > .region :is(.sel-tail, .sel-bar, .sel-more, .hb-reason, .hb-reason-field, .wb-unseen),
 .bd-folded[data-kind="parts"] .bd-body > .region :is(.sel-bar, .sel-form, .sel-calc, .sel-out, .sel-tail, .sel-fail, .sel-more, .sel-notes),
 .bd-folded .bd-body > .region :is(.sel-fig-sum, .sel3d-toggle, .mf-controls, .si-views, .mg-grid, .mg-filter, .mg-note),
 .bd-folded .bd-body > .region .sel3d-panel .mf > :not(.mf-plate),
@@ -165,7 +176,7 @@
 .bd-folded.bd-fig-probe .memo-band:not(:has(> div)), .bd-folded:not(.bd-fig-mini):has([data-fold-fig]) .memo-band:not(:has(> div)) { display: none; }
 .bd-folded.bd-fig-mini [data-fold-fig] > * { display: none !important; }
 .bd-folded.bd-fig-mini [data-fold-fig]::before { content: "▣ 도식 — 펼치면 보임"; display: block; font-size: 11px; line-height: 16px; color: var(--text-faint); }
-.bd-folded[data-kind="selector"] .bd-body > .region .sel-main:has(.sel3d-panel:not([hidden])) :is(.sel-ev, .sel-res) { display: none; } /* 도식이 보이면 입력 줄·결과 카드는 펼쳤을 때만 — 접힌 카드는 도식 한 장 + 한 줄 요약(값 칩은 그대로) */
+.bd-folded[data-kind="selector"] .bd-body > .region .sel-main:has(.sel3d-panel:not([hidden])) :is(.sel-res) { display: none; } /* 도식이 보이면 결과 카드는 펼쳤을 때만 — 접힌 선정기 카드는 도식 한 장 → 입력칸(늘 보임) → 한 줄 요약·칩 [사용자 2026-12-20] */
 /* 접혀도 남기는 것(결함 찾기 1회차 2·8): 편람은 '확인 필요'(팩의 지금 값과 다른 쓴 줄)와 그 줄 — 맞는 쓴 줄은 표의 ★ 줄로 보인다 —, 선정기는 '쓴 값' 전부.
    접힌 카드도 크기 손잡이가 있다 — 새 카드(편람·부품·선정기)는 접힌 채 놓인다 [사용자 2026-12-15]. */
 /* 칩 줄(편람 표마다·부품 카드 위) */

@@ -22,6 +22,7 @@
  "flat_roller": "THK",
  "iko_lmguide": "IKO",
  "jis_spring": "SELECTOR",
+ "kss_ballscrew": "KSS",
  "linear_ball_slide": "THK",
  "linear_bush": "THK",
  "linear_pack": "THK",
@@ -60,5 +61,6 @@
  "slide": "THK",
  "spherical_bearing": "THK",
  "spring": "SELECTOR",
- "track_roller": "THK"
+ "track_roller": "THK",
+ "wonst_crossroller": "WONST"
 }
