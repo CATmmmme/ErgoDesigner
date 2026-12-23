@@ -12,6 +12,7 @@
 //!   --hub-data <폴더>                     (시험용) 허브 플러그인의 자료 폴더를 바꾼다(<폴더>/user·legacy·desktop — ERGOHUB_USER_DIR·LEGACY_DIR·DESKTOP_DIR). 안 주면 허브 단독판과 같은 %APPDATA%\ErgoHub — 윈도 시험은 진짜 자료를 안 건드리려고 늘 준다
 //!   --vault-dir <폴더>                    (시험용) 한 볼트(R0739, src/vault.rs)를 이 폴더로 못박는다 — 설정 파일의 `vault_dir` 보다 앞서고 설정 탭에서 바꿀 수 없다. 시작 때 옛 자리 자료를 이 폴더로 복사한다(`--hub-data`·`--pad-data` 가 있으면 그 영역은 안 옮긴다)
 //!   --first <탭 id>                       처음 보일 탭(시험·실측용). 안 주면 tabs.json 첫 탭. 없는 탭이면 오류로 끝난다
+//!   --tray                                창을 보이지 않고 트레이에만 뜬다(윈도 시작 프로그램, src/open_key.rs). 조합키·트레이 클릭·두 번째 실행 때 보인다. 트레이 아이콘을 못 올리면 창을 보인다
 //!   --tab <탭 id>                         처음 보일 탭(note|pad|hub|…, 단독판이 껍데기를 띄우며 넘기는 인자). 없는 탭이면 무시한다. 이미 켜져 있으면 창을 보이고 앞으로 가져와 그 탭을 연다(단일 실행 처리기)
 //!   --theme <dark|light>                  (시험용) 껍데기 자체 화면의 테마를 이 판으로 고정한다(색 파일 `launcher.theme` 과 그 뒤 변화를 무시). 안 주면 색 파일을 따른다
 //!   --bench-search                        (시험용) --bench 가 한 곳에서 찾기(R0726 3단계)를 본다 — --bench-tabs note,pad,hub,search 와 --vault·--pad-folder(축/a.odpad)·--hub-data 필요. ERGO_BENCH_SEARCH_SHOTS=<폴더> 면 끝에 화면 캡처 모드
@@ -44,6 +45,7 @@ mod file_assoc;
 mod hub_extras;
 mod links;
 mod open;
+mod open_key;
 mod pad_docs;
 mod pad_drop;
 mod pad_folder;
@@ -200,6 +202,7 @@ fn main() {
     let raw_args: Vec<String> = std::env::args().collect();
     let open_files = open::open_args(&raw_args, &std::env::current_dir().unwrap_or_default());
     let open_links = open::link_args(&raw_args); // `--open ergo://…`(R0726)
+    let tray_start = tabs::tray_arg(&raw_args);
     let tab = cli.tab.clone().or_else(|| cli.first.is_none().then(|| open::first_tab(&open_files).or_else(|| links::first_tab(&open_links)).map(str::to_owned)).flatten());
     let shell = tabs::Shell::new(cli.profile, cli.shared_origin, cli.first, tab, colors::Look::default()).unwrap_or_else(|e| {
         eprintln!("{e}");
@@ -223,6 +226,7 @@ fn main() {
         theme_share::ignore_window_focus(); // 시작 맞추기만으로 허브 탭까지 맞는지 보려고 실제 창 초점 처리를 막는다(시험이 on_focus 를 직접 부른다)
     }
     let remember = cli.bench.is_none() && smoke_update.is_none(); // 시험(--bench·--smoke-update)은 마지막 상태를 읽지도 쓰지도 않는다
+    let live_keys = remember && state_probe.is_none(); // 시험 실행은 전역 조합키를 잡지 않는다
     let bench = cli.bench.map(|out| bench::Opts { out, share: cli.share, vault: cli.vault, vault_add: cli.vault_add, tabs: cli.bench_tabs, pad_pdf: cli.pad_pdf, pad_sym: cli.pad_sym, hub_data: cli.hub_data.clone(), tab: cli.tab.clone(), colors: cli.bench_colors, theme_share: cli.bench_theme_share, theme_share_ro: cli.bench_theme_share_ro, update_dir: cli.bench_update.clone(), pad_folder: cli.bench_pad_folder.clone(), links2: cli.bench_links2, search: cli.bench_search, vault_check: cli.bench_vault.map(|d| (d, cli.bench_vault_promote)), vault_settings: cli.bench_vault_settings.clone() });
 
     // 단일 실행은 다른 플러그인보다 먼저(플러그인 문서). 두 번째 실행은 첫 창을 앞으로 가져온다.
@@ -321,9 +325,13 @@ fn main() {
                 // DrawBOM 자료 복사는 허브 플러그인 setup 이 이미 했다(플러그인 setup 은 이 setup 보다 먼저 돈다) — 여기서는 기억해 둔 결과만 받는다
                 drawbom_switch::startup(&app.state::<state::Persist>(), &update::state_dir(), ergo_hub_plugin::startup_data())
             };
-            tabs::create_window(app)?;
+            open_key::start(app.handle(), live_keys);
+            tabs::create_window(app, tray_start)?;
             theme_share::listen(app.handle()); // 노트·패드·허브 탭이 테마를 바꾸면 모든 탭·껍데기가 곧바로 따라가게(밝게·어둡게 공유)
             tray::start(app.handle()); // 트레이 아이콘은 주 스레드(setup)에서
+            if tray_start && !tray::icon_up() {
+                tabs::raise_main(app.handle()); // 아이콘이 없으면 숨은 창을 열 길이 조합키·두 번째 실행뿐이다
+            }
             let h = app.handle().clone();
             std::thread::spawn(move || {
                 if let Err(e) = tabs::start(&h) {

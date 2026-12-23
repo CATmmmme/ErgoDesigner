@@ -1,6 +1,6 @@
 [package]
 name = "ergo-designer"
-version = "0.1.9"
+version = "0.1.10"
 description = "ErgoDesigner 껍데기 — 창 하나에 탭마다 웹뷰(탭 방식 A)"
 edition = "2021"
 publish = false
@@ -48,8 +48,8 @@ gtk = "0.18"
 webkit2gtk = "2.0"
 
 [target.'cfg(windows)'.dependencies]
-# 윈도: 시험용 프로세스 메모리·시작 시각 재기(--bench) + 창 끌기(src/winctl.rs, 허브 windrag.rs 와 같은 호출). 락 파일에 이미 있는 0.61.2 의 기능만 켠다.
-windows-sys = { version = "=0.61.2", default-features = false, features = ["Win32_Foundation", "Win32_System_Diagnostics_ToolHelp", "Win32_System_ProcessStatus", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
+# 윈도: 시험용 프로세스 메모리·시작 시각 재기(--bench) + 창 끌기(src/winctl.rs, 허브 windrag.rs 와 같은 호출)·전역 조합키와 시작 프로그램 값(src/open_key.rs). 락 파일에 이미 있는 0.61.2 의 기능만 켠다.
+windows-sys = { version = "=0.61.2", default-features = false, features = ["Win32_Foundation", "Win32_System_Diagnostics_ToolHelp", "Win32_System_ProcessStatus", "Win32_System_Registry", "Win32_System_SystemInformation", "Win32_System_Threading", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
 [build-dependencies]
 tauri-build = { version = "=2.7.4", features = [] }

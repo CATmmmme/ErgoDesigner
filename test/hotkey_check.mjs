@@ -132,7 +132,56 @@ const isUsed = (c) => used.has((c.shift ? "shift:" : "plain:") + c.key);
 const free = CANDIDATES.filter((c) => !isUsed(c) && !blocked(c));
 const first = free[0] ? id(free[0]) : null;
 const hit = (k, how) => (used.get(k) || []).some((h) => h.how.includes(how));
+// 전역 조합키(R0758)가 거절할 표(shell/src/open_key_taken.txt)가 앱 코드와 어긋나지 않는지: 코드에서 보이는 Ctrl·Alt 조합이 표에 모두 있어야 한다.
+// 보는 것: 조합 글(`Ctrl+Alt+Y`·`Mod-Shift-ArrowUp`·`alt+[KeyT]`·`Alt+←`, 벤더는 따옴표로 시작하는 것만)과 한 줄에서 누름쇠와 키를 견주는 손 핸들러. 글을 만들어 쓰는 조합(`Ctrl+Alt+${n}`)은 안 보여 표에 손으로 적는다.
+const CODE_OF = { "←": "ArrowLeft", "→": "ArrowRight", "↑": "ArrowUp", "↓": "ArrowDown", " ": "Space", "/": "Slash", "?": "Slash", "\\": "Backslash", "|": "Backslash", ".": "Period", ">": "Period", ",": "Comma", "<": "Comma", ";": "Semicolon", ":": "Semicolon", "'": "Quote", '"': "Quote", "`": "Backquote", "~": "Backquote", "-": "Minus", "_": "Minus", "=": "Equal", "+": "Equal", "[": "BracketLeft", "{": "BracketLeft", "]": "BracketRight", "}": "BracketRight" };
+[..."!@#$%^&*()"].forEach((c, i) => { CODE_OF[c] = "Digit" + ((i + 1) % 10); });
+const NAMED_CODES = ["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "PageUp", "PageDown", "Home", "End", "Insert", "Minus", "Equal", "BracketLeft", "BracketRight", "Backslash", "Semicolon", "Quote", "Comma", "Period", "Slash", "Backquote"];
+/** 키 글 → `KeyboardEvent.code`(전역 조합키가 받는 것만, 아니면 null) */
+function codeOf(raw) {
+  const k = raw.replace(/^\[(.+)\]$/, "$1");
+  if (/^(Key[A-Z]|Digit\d|Numpad\d)$/.test(k)) return k;
+  if (/^[a-z]$/i.test(k)) return "Key" + k.toUpperCase();
+  if (/^\d$/.test(k)) return "Digit" + k;
+  if (/^f([1-9]|1[0-2])$/i.test(k)) return k.toUpperCase();
+  return NAMED_CODES.find((n) => n.toLowerCase() === k.toLowerCase()) || CODE_OF[k] || null;
+}
+function appChords() {
+  const found = new Map();
+  const add = (mods, key, where) => {
+    const has = (re) => mods.some((m) => re.test(m));
+    const ctrl = has(/^(ctrl|control|mod)$/), alt = has(/^(alt|option)$/);
+    const shift = mods.includes("shift") || /^[?|>:~_+{}<!@#$%^&*()"]$/.test(key);
+    const code = codeOf(key);
+    if (code && (ctrl || alt) && !(has(/^(cmd|command|meta)$/) && !ctrl)) found.set([ctrl && "Ctrl", alt && "Alt", shift && "Shift", code].filter(Boolean).join("+"), where);
+  };
+  const M = "(?:ctrl|control|mod|cmd|command|meta|shift|alt|option)";
+  const anywhere = new RegExp(`(?<![\\w-])((?:${M}[-+])+)(\\[\\w+\\]|[←→↑↓](?:·?[←→↑↓])*|arrow(?:up|down|left|right)|page(?:up|down)|home|end|insert|space|f\\d{1,2}(?!\\w)|[a-z0-9](?![\\w가-힣])|[^\\w\\s"'\`)가-힣…])`, "gi");
+  const quoted = new RegExp(`(?<=["'\`])((?:${M}[-+])+)([^"'\`\\n]{1,14}?)(?=["'\`])`, "gi"); // 압축된 벤더 번들은 조합 글만
+  const compared = /(?:\.key|\bkey|\bk|\.code|\bcode)(?:\.toLowerCase\(\)|\.toUpperCase\(\))?\s*===?\s*["']([^"'\n]{1,12})["']/g;
+  const shell = path.join(root, "shell", "web");
+  const sources = [...Object.values(APPS).flatMap((d) => files(d)), ...files(shell).filter((f) => !/^(note|pad|hub)[\\/]/.test(path.relative(shell, f))), path.join(root, "shell", "src", "page_init.js")];
+  for (const f of sources) {
+    const text = fs.readFileSync(f, "utf8");
+    const vendor = /[\\/]vendor[\\/]|\.min\.js$/.test(f);
+    const rel = path.relative(root, f);
+    for (const m of text.matchAll(vendor ? quoted : anywhere)) {
+      const mods = m[1].toLowerCase().split(/[-+]/).filter(Boolean);
+      for (const key of /^[←→↑↓·]+$/.test(m[2]) ? m[2].replace(/·/g, "") : [m[2]]) add(mods, key, rel);
+    }
+    if (!vendor) text.split("\n").forEach((ln, i) => {
+      const held = (names) => new RegExp(`(?<![!\\w.])(?:\\w+\\.)?(?:${names})\\b`).test(ln); // `!e.altKey` 는 안 누른 것
+      const mods = [held("mod|ctrlKey|metaKey") && "ctrl", held("altKey") && "alt", held("shiftKey") && "shift"].filter(Boolean);
+      if (mods.includes("ctrl") || mods.includes("alt")) for (const m of ln.matchAll(compared)) add(mods, m[1], `${rel}:${i + 1}`);
+    });
+  }
+  return found;
+}
+const table = new Set(fs.readFileSync(path.join(root, "shell", "src", "open_key_taken.txt"), "utf8").split("\n").filter((l) => !l.startsWith("#")).flatMap((l) => l.split(/\s+/)).filter(Boolean));
+const chords = appChords();
+const missing = [...chords].filter(([c]) => !table.has(c) && c !== "Alt+F4" && c !== "Alt+Space").map(([c, where]) => `${c} (${where})`); // 둘은 윈도 것이라 따로 거절한다
 const out = {
+  missing_in_taken_table: missing,
   written,
   first_free: first,
   scanned_files: scanned,
@@ -151,6 +200,9 @@ const checks = {
   written_is_not_browser_reserved: !CANDIDATES.some((c) => id(c) === written && blocked(c)),
   handler_ignores_alt_and_requires_ctrl_or_meta: /e\.altKey \|\| !\(e\.ctrlKey \|\| e\.metaKey\)/.test(src),
   handler_matches_shift_state_of_the_chord: /e\.shiftKey !== CHORD\.shift/.test(src),
+  taken_table_covers_app_chords: missing.length === 0,
+  // 대조: 수집기가 눈이 멀지 않았는지 — 조합 글·손 핸들러·화살표 글·키맵 항목
+  taken_scanner_sees_app_chords: ["Ctrl+Alt+KeyY", "Ctrl+Alt+KeyM", "Alt+ArrowLeft", "Ctrl+KeyD", "Ctrl+Shift+ArrowUp"].every((c) => chords.has(c)),
 };
 const pass = Object.values(checks).every(Boolean);
 console.log(JSON.stringify({ pass, checks, ...out }, null, 1));

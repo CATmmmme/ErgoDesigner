@@ -470,9 +470,9 @@ fn started_mark_carries_the_program_name() {
     assert_eq!(drawbom_core::update_mark::read_started(&mark).unwrap()["stamp"], json!("20261130-101500"));
 }
 
-// ── inspect_zip_with: 실행 파일이 없는 배포물(캐드 플러그인) ───────────────────────────
+// ── inspect_zip_with: 실행 파일이 없는 배포물(에르고캐드플러그인) ───────────────────────────
 fn plugin_app() -> appinfo::AppProfile {
-    appinfo::AppProfile { name: "ErgoCadPlugin".into(), pack: "ErgoCadPlugin".into(), exe_stem: "Install-TT".into(), display: "캐드 플러그인".into(), ..appinfo::drawbom() }
+    appinfo::AppProfile { name: "ErgoCadPlugin".into(), pack: "ErgoCadPlugin".into(), exe_stem: "Install-TT".into(), display: "에르고캐드플러그인".into(), ..appinfo::drawbom() }
 }
 
 fn plugin_zip(path: &Path, version: &str, files: &[(&str, &[u8])], tamper: Option<&str>) -> std::path::PathBuf {

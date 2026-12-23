@@ -19,7 +19,7 @@
 .t-todo .td-path { font-family: var(--font-mono); font-size: var(--fs-small); overflow-wrap: anywhere; }
 .t-todo .td-h { margin: 4px 0 0; font-size: var(--fs-ui); font-weight: 600; }
 .t-todo .bad { color: var(--error-ink); }
-.t-todo .td-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.t-todo .td-dot, .t-todo-dlg .td-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; flex: none; }
 
 /* 띠(회의 참고) */
 .t-todo .td-band { flex: none; border-radius: var(--r-card); background: var(--inner); border: 1px solid var(--edge); padding: 4px 12px; }
@@ -301,7 +301,7 @@ body.td-dragging .t-todo * { cursor: grabbing !important; }
 .td-ck[data-pos="tl"], .td-ck[data-pos="br"], .td-ck[data-pos="bl"], .td-ck[data-pos="free"], .td-ck[data-pos="float"] { position: absolute; z-index: 5; padding: 6px 10px; border: 1px solid var(--float-edge); border-radius: var(--ck-r, 8px); background: var(--plate); color: var(--text); }
 .td-ck[data-pos="tl"] .td-ck-row, .td-ck[data-pos="br"] .td-ck-row, .td-ck[data-pos="bl"] .td-ck-row, .td-ck[data-pos="free"] .td-ck-row, .td-ck[data-pos="float"] .td-ck-row { flex-wrap: wrap; }
 .td-ck[data-pos="tl"], .td-ck[data-pos="br"], .td-ck[data-pos="bl"], .td-ck[data-pos="free"] { left: 4px; top: 4px; max-width: calc(100% - 8px); visibility: hidden; }   /* 자리를 잰 뒤에 보인다(깜빡임 없이) */
-.td-ck[data-pos="float"] { position: fixed; z-index: 52; max-width: calc(100vw - 16px); cursor: move; box-shadow: var(--float-sh); }   /* 메뉴(70)·대화 상자(80) 아래, 도구 모음 새 창(50) 위 */
+.td-ck[data-pos="float"] { position: fixed; z-index: 52; max-width: calc(100vw - 16px); cursor: move; box-shadow: var(--float-sh); }   /* 대화 상자(80)·메뉴(85) 아래, 도구 모음 새 창(50) 위 */
 .td-ck[data-pos="float"].clear { background: color-mix(in srgb, var(--plate-a) 45%, transparent); border-color: transparent; box-shadow: none; }
 .td-ck[data-pos="float"].locked { cursor: default; }
 .td-ck[data-pos="float"] button { cursor: pointer; }

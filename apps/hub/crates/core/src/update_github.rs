@@ -54,7 +54,7 @@ pub fn fetch(version: &str, o: &CheckOpts) -> Result<PathBuf, String> {
     fetch_at(&GITHUB, version, o)
 }
 
-/// 최신 릴리스에 올라 있는 첨부 파일의 (이름, 크기) 목록 — 받지 않는다. 판 번호가 이름에 든 따로 올린 파일(캐드 플러그인 `ergo-cad-plugin-<판>.zip`)을 찾을 때 쓴다.
+/// 최신 릴리스에 올라 있는 첨부 파일의 (이름, 크기) 목록 — 받지 않는다. 판 번호가 이름에 든 따로 올린 파일(에르고캐드플러그인 `ergo-cad-plugin-<판>.zip`)을 찾을 때 쓴다.
 pub fn asset_list(o: &CheckOpts) -> Result<Vec<(String, u64)>, String> {
     asset_list_at(&GITHUB, o)
 }

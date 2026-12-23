@@ -50,4 +50,4 @@ input.set-range { min-width: 0; width: calc(160px * var(--k)); accent-color: var
 .dialog.fb-win { width: min(560px, 100%); max-height: calc(100vh - 32px); }
 .dialog.fb-win .db { white-space: normal; min-height: 0; overflow-y: auto; }
 .fb-body { border-radius: var(--r-ctl, 12px); width: 100%; min-height: calc(160px * var(--k)); padding: 8px 10px; resize: vertical; line-height: 1.5; font-family: inherit; }
-.fb-hint { position: fixed; z-index: 65;   /* 메뉴(70)·대화 상자(80) 아래 — 메뉴가 열리면 말풍선이 항목을 가리지 않음 */ max-width: calc(100vw - 8px); padding: 6px 12px; border-radius: var(--r-ctl, 12px); border: 1px solid var(--hair); background: var(--menu); color: var(--text); cursor: pointer; text-align: left; }
+.fb-hint { position: fixed; z-index: 65;   /* 대화 상자(80)·메뉴(85) 아래 — 메뉴가 열리면 말풍선이 항목을 가리지 않음 */ max-width: calc(100vw - 8px); padding: 6px 12px; border-radius: var(--r-ctl, 12px); border: 1px solid var(--hair); background: var(--menu); color: var(--text); cursor: pointer; text-align: left; }

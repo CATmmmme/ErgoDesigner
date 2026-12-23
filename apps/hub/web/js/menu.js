@@ -40,7 +40,7 @@ export function openMenu(anchor, items, opts = {}) {
 
   const onDown = (e) => { if (!el.contains(e.target)) closeMenu(); };
   const onKey = (e) => {
-    if (e.key === "Escape") { e.preventDefault(); closeMenu(); return; }
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); closeMenu(); return; }   // 메뉴만 닫는다 — 아래 대화 상자까지 닫히지 않게
     if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
     e.preventDefault();
     const bs = [...el.querySelectorAll(".mi:not(:disabled)")];
@@ -50,12 +50,12 @@ export function openMenu(anchor, items, opts = {}) {
   };
   const off = () => {
     document.removeEventListener("pointerdown", onDown, true);
-    document.removeEventListener("keydown", onKey, true);
+    removeEventListener("keydown", onKey, true);
     removeEventListener("resize", closeMenu);
     removeEventListener("blur", closeMenu);
   };
   document.addEventListener("pointerdown", onDown, true);
-  document.addEventListener("keydown", onKey, true);
+  addEventListener("keydown", onKey, true);   // window — 대화 상자의 document 리스너보다 먼저 받는다
   addEventListener("resize", closeMenu);
   addEventListener("blur", closeMenu);
   cur = { el, off };

@@ -1,6 +1,6 @@
 {
   "identifier": "tab-settings",
-  "description": "설정 탭 웹뷰(tab-settings)만: 자기 업데이트 명령(업데이트 확인 폴더 설정·지금 확인·업데이트·건너뛰기, src/update.rs)과 캐드 플러그인 설치·업데이트 명령(상태·확인·설치·취소, src/cad_plugin.rs)과 패드 폴더 설정 명령(보기·고르기·지우기, src/pad_folder.rs)과 한 볼트 설정 명령(보기·고르기·지우기, src/vault.rs)과 DrawBOM 자료 가져오기 명령(보기·예약, src/drawbom_switch.rs)과 자기 준비 보고. 허브 탭의 hub:owner 업데이트와는 별개다 — 통합 앱이 하나로 업데이트한다.",
+  "description": "설정 탭 웹뷰(tab-settings)만: 자기 업데이트 명령(업데이트 확인 폴더 설정·지금 확인·업데이트·건너뛰기, src/update.rs)과 에르고캐드플러그인 설치·업데이트 명령(상태·확인·설치·취소, src/cad_plugin.rs)과 패드 폴더 설정 명령(보기·고르기·지우기, src/pad_folder.rs)과 한 볼트 설정 명령(보기·고르기·지우기, src/vault.rs)과 DrawBOM 자료 가져오기 명령(보기·예약, src/drawbom_switch.rs)과 자기 준비 보고. 허브 탭의 hub:owner 업데이트와는 별개다 — 통합 앱이 하나로 업데이트한다.",
   "webviews": [
     "tab-settings"
   ],

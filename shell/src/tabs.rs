@@ -361,7 +361,7 @@ pub fn serve<R: Runtime>(ctx: UriSchemeContext<'_, R>, req: tauri::http::Request
 
 /// `look`: 껍데기 자체 화면이면 지금 모습(테마 판·대표색 변수), 앱 화면이면 None
 /// `max`: 웹뷰를 만들 때 창이 최대화·전체화면인가(그 뒤 바뀜은 `push_max`)
-fn init_script(label: &str, ready_selector: Option<&str>, look: Option<&Look>, max: bool) -> String {
+fn init_script(label: &str, ready_selector: Option<&str>, look: Option<&Look>, max: bool, hidden: bool) -> String {
     // 창 모서리: 윈도만 둥글게 한다(창·웹뷰가 투명). 막대는 위쪽 두 모서리, 탭은 아래쪽 두 모서리
     let frame = if cfg!(windows) {
         json!({ "side": if label == BAR { "top" } else { "bottom" }, "r": WIN_R, "edge": { "dark": "rgba(128,128,128,0.25)", "light": "rgba(60,66,78,0.22)" } })
@@ -372,9 +372,15 @@ fn init_script(label: &str, ready_selector: Option<&str>, look: Option<&Look>, m
         .replace("__ERGO_FRAME__", &frame.to_string())
         .replace("__ERGO_CELLR__", &CELL_R.to_string())
         .replace("__ERGO_MAX__", &max.to_string())
+        .replace("__ERGO_HIDDEN__", &hidden.to_string())
         .replace("__ERGO_ID__", label)
         .replace("__ERGO_READY__", &Value::from(ready_selector).to_string())
         .replace("__ERGO_LOOK__", &look.map_or(Value::Null, Look::to_json).to_string())
+}
+
+/// 창이 숨어 있나(`--tray`·트레이) — 그동안은 그림 틀(rAF)이 안 돌 수 있어 화면이 '준비'를 바로 알린다
+fn is_hidden(win: &Window) -> bool {
+    !win.is_visible().unwrap_or(true)
 }
 
 /// 리눅스: wry 는 자식 웹뷰를 GTK 세로 상자에 쌓고 set_bounds 를 안 먹는다. 막대는 높이를 고정하고 탭은 남는 자리를 다 채우게 상자 속성을 바꾼다.
@@ -398,19 +404,23 @@ fn gtk_fix(wv: &Webview, fixed_h: Option<i32>) {
 fn gtk_fix(_: &Webview, _: Option<i32>) {}
 
 /// 주 창을 만들고 크기 바뀔 때 웹뷰 자리를 다시 맞추는 처리기를 건다. 웹뷰는 `start` 가 주 스레드 밖에서 붙인다.
-pub fn create_window(app: &tauri::App) -> tauri::Result<()> {
+pub fn create_window(app: &tauri::App, hidden: bool) -> tauri::Result<()> {
     // 창 틀은 끄고 막대(`bar.html`)가 제목 줄이다 — 노트·패드·허브 단독판과 같다(`decorations: false`). 그림자는 끈다: tao 는 그림자 있는 틀 없는 창에서 위쪽 가장자리만 크기 조절로 받는다(WM_NCHITTEST).
     let saved = app.state::<crate::state::Persist>().window();
     let mut wb = WindowBuilder::new(app, MAIN).title("ErgoDesigner").inner_size(1200.0, 760.0).min_inner_size(crate::state::MIN_W, crate::state::MIN_H).decorations(false).shadow(false);
-    if saved.is_some() {
+    if saved.is_some() || hidden {
         wb = wb.visible(false); // 지난번 자리로 옮긴 뒤에 보인다(처음 자리에서 옮겨 가는 깜박임 없이)
     }
     // 윈도: 창이 투명(바탕색 없음 — 창 바탕색을 주면 tao 가 알파를 무시하고 그 색으로 칠해 모서리·가장자리 띠가 검게 나온다). 그 밖: 어두운 바탕
     wb = if cfg!(windows) { wb.transparent(true) } else { wb.background_color(WIN_BG_DARK) };
     let win = wb.build()?;
     if let Some(s) = saved {
-        crate::state::restore(&win, s);
-        let _ = win.show();
+        if hidden {
+            app.state::<crate::state::Persist>().defer_restore(s); // 최대화 되살리기는 창을 보이게 하므로 처음 보일 때 한다
+        } else {
+            crate::state::restore(&win, s);
+            let _ = win.show();
+        }
     }
     let h = app.handle().clone();
     let w2 = win.clone();
@@ -508,7 +518,7 @@ fn start_failed_text(note_up: bool, e: &str) -> String {
 pub fn start(app: &AppHandle) -> Result<(), String> {
     let win = app.get_window(MAIN).ok_or("주 창 없음")?;
     let l = layout(&win)?;
-    let mut bar = WebviewBuilder::new(BAR, page_url(if app.state::<Shell>().shared_origin { Origin::App } else { Origin::Shell }, "bar.html")).initialization_script(init_script(BAR, None, Some(&app.state::<Shell>().look()), is_max(&win)));
+    let mut bar = WebviewBuilder::new(BAR, page_url(if app.state::<Shell>().shared_origin { Origin::App } else { Origin::Shell }, "bar.html")).initialization_script(init_script(BAR, None, Some(&app.state::<Shell>().look()), is_max(&win), is_hidden(&win)));
     bar = with_base(bar, app.state::<Shell>().look().theme == "light"); // 윈도는 준비 뒤 투명으로 바뀐다(창 모서리 둥글림, `with_base`)
     if let Some(dir) = app.state::<Shell>().data_dir(app) {
         bar = bar.data_directory(dir);
@@ -546,7 +556,7 @@ fn create_if_new(app: &AppHandle, shell: &Shell, win: &Window, l: &Layout, id: &
     let label = tab_label(id);
     let tab = shell.tab(id).ok_or_else(|| format!("없는 탭: {id}"))?;
     let own = tab.page.is_none().then(|| shell.look()); // 껍데기 자체 화면(설정)만 껍데기 모습을 받는다
-    let mut b = WebviewBuilder::new(&label, shell.url_of(tab)).initialization_script(init_script(&label, tab.ready_selector.as_deref(), own.as_ref(), is_max(win)));
+    let mut b = WebviewBuilder::new(&label, shell.url_of(tab)).initialization_script(init_script(&label, tab.ready_selector.as_deref(), own.as_ref(), is_max(win), is_hidden(win)));
     // 노트 화면이 첫 그림 전에 밝게를 미리 붙이는 스크립트(색 파일의 테마) — 다른 탭에는 넣지 않는다
     if id == "note" {
         b = b.initialization_script(ergo_note_plugin::theme_init_script());
@@ -587,9 +597,10 @@ pub fn open_or_show(app: &AppHandle, id: &str) -> Result<(), String> {
     }
     create_if_new(app, &shell, &win, &l, id)?;
     let wv = app.get_webview(&label).ok_or_else(|| format!("웹뷰 없음: {label}"))?;
-    wv.set_bounds(l.tab).map_err(|e| e.to_string())?;
+    // 막대·열린 탭을 지금 창 크기로 다시 맞춘다(숨어 있는 동안 놓친 최대화 신호도). 위 `l` 을 그대로 걸면 만드는 사이 바뀐 크기(`--tray` 창을 되살림)를
+    // 놓친다 — 크기 바뀜 처리기는 아직 `opened` 에 없는 웹뷰를 건너뛴다(R0758)
+    on_resized(app, &win);
     wv.show().map_err(|e| e.to_string())?;
-    push_max(app, &label, is_max(&win)); // 숨어 있는 동안 놓친 최대화 신호를 바로잡는다
     if id == "settings" {
         let _ = wv.eval("window.__ergoShown && window.__ergoShown()"); // 설정 탭은 숨어 있는 동안 바뀐 것(노트가 볼트를 열어 한 볼트가 정해짐 등)을 다시 읽는다(R0739)
     }
@@ -651,6 +662,7 @@ pub fn preload(app: &AppHandle, id: &str) -> Result<(), String> {
         if let Some(w) = app.get_webview(&tab_label(id)) {
             let _ = w.hide(); // 보이는 탭 위에 겹치지 않게 만들자마자 숨긴다
         }
+        on_resized(app, &win); // 만드는 사이 창 크기가 바뀌었을 수 있다(`open_or_show` 와 같다)
         app.state::<crate::state::Persist>().note_tabs(app);
     }
     Ok(())
@@ -712,7 +724,9 @@ pub fn tab_arg(args: &[String]) -> Option<String> {
 
 /// 두 번째 실행(`--tab <id>`·`--open <경로>`)이 왔을 때: 창을 보이고 앞으로 가져온 뒤 그 탭을 열고 파일을 확장자별 탭으로 보낸다(`open.rs`). add_child 는 단일 실행 처리기(이벤트 고리) 밖에서 불러야 해서(윈도 교착) 별도 스레드에서 한다.
 pub fn second_instance(app: &AppHandle, args: &[String], cwd: &str) {
-    raise_main(app);
+    if !tray_arg(args) {
+        raise_main(app); // 시작 프로그램이 켠 것(`--tray`)은 켜진 창을 앞으로 가져오지 않는다
+    }
     let tab = tab_arg(args);
     let files = crate::open::open_args(args, std::path::Path::new(cwd));
     let links = crate::open::link_args(args);
@@ -731,13 +745,24 @@ pub fn second_instance(app: &AppHandle, args: &[String], cwd: &str) {
     });
 }
 
-/// 두 번째 실행이 오면 첫 창을 보이고 앞으로 가져온다(숨겨졌거나 접혔어도).
+/// 실행 인자에 `--tray` 가 있나 — 창을 보이지 않고 트레이에만 뜬다(윈도 시작 프로그램, R0758)
+pub fn tray_arg(args: &[String]) -> bool {
+    args.iter().any(|a| a == "--tray")
+}
+
+/// 첫 창을 보이고 앞으로 가져온다(숨겨졌거나 접혔어도). 이미 앞에 있으면 그대로다. 어느 스레드에서 불러도 주 스레드에서 한다.
 pub fn raise_main(app: &AppHandle) {
-    if let Some(w) = app.get_window(MAIN) {
-        let _ = w.show();
-        let _ = w.unminimize();
-        let _ = w.set_focus();
-    }
+    let h = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        if let Some(w) = h.get_window(MAIN) {
+            if let Some(s) = h.state::<crate::state::Persist>().take_deferred() {
+                crate::state::restore(&w, s);
+            }
+            let _ = w.show();
+            let _ = w.unminimize();
+            let _ = w.set_focus();
+        }
+    });
 }
 
 // ---- 막대·탭이 부르는 명령(권한은 capabilities/ 와 build.rs 의 COMMANDS) ---------------------
@@ -954,6 +979,18 @@ mod tests {
     fn pad_tab_csp_lets_the_book_frame_open() {
         assert!(ergo_pad_plugin::CSP.contains("frame-src 'self' ergobook: http://ergobook.localhost;"));
         assert!(include_str!("tabs.rs").contains("Some(ergo_pad_plugin::CSP.to_owned())"));
+    }
+
+    /// 숨은 창에서 만든 웹뷰는 그림 틀을 기다리지 않는다(`page_init.js`). 채우지 않은 자리표가 남으면 스크립트 전체가 죽는다
+    #[test]
+    fn init_script_fills_every_placeholder() {
+        for hidden in [false, true] {
+            let js = init_script("bar", None, None, false, hidden);
+            assert!(js.contains(&format!("const startedHidden = {hidden};")));
+            for name in ["FRAME", "CELLR", "MAX", "HIDDEN", "ID", "READY", "LOOK"] {
+                assert!(!js.contains(&format!("= __ERGO_{name}__")) && !js.contains(&format!("\"__ERGO_{name}__\"")), "{name}");
+            }
+        }
     }
 
     fn snap_of(w: u32, h: u32, scale: f64, max: bool) -> Snap {

@@ -224,7 +224,7 @@ try {
     await open({ available: true, requested: true, moved: true, text: "미뤘습니다", time: "어제" });
     assert.deepEqual(await look(), { on: true, ask: false, note: "지난 결과(어제): 미뤘습니다", sent: 0 });
   }
-  // golden_·edge_·regression_: 캐드 플러그인 칸(0.1.6) — 깔린 판·새 판·단추 이름과 눌림 · 켜진 캐드를 기다리는 안내 · 실패 글 · 윈도 밖 · 찾기
+  // golden_·edge_·regression_: 에르고캐드플러그인 칸(0.1.6) — 깔린 판·새 판·단추 이름과 눌림 · 켜진 캐드를 기다리는 안내 · 실패 글 · 윈도 밖 · 찾기
   {
     const open = async (state, check) => {
       await A.size(1000, 800);
@@ -236,7 +236,8 @@ try {
     // 안 깔림 + 새 판 있음 → [설치], 이 갈래를 처음 열면 새 판을 한 번 확인한다
     await open(cadWith({}), cadWith({ latest: L("0.2.0"), action: "install" }));
     await sleep(300);
-    assert.ok((await A.ev(vis)).includes("cad-section"), "갈래 '캐드 플러그인' 에 구역이 보인다");
+    assert.ok((await A.ev(vis)).includes("cad-section"), "갈래 '에르고캐드플러그인' 에 구역이 보인다");
+    assert.deepEqual(await A.ev(`[document.getElementById('cad-h').textContent, document.querySelector('#set-cats [data-cat=cad]').textContent]`), ['에르고캐드플러그인', '에르고캐드플러그인']);
     assert.ok(!(await A.ev(vis)).includes("pad-section") && !(await A.ev(vis)).includes("vault-h"), "다른 갈래 구역은 숨는다");
     let v = await look();
     assert.deepEqual([v.inst, v.act, v.actOn, v.checks], ["설치되어 있지 않아요", "설치", true, 1], JSON.stringify(v));
@@ -288,7 +289,7 @@ try {
     assert.deepEqual([v.result, v.bad], ["0.2.0 판을 설치했어요.", false]);
     assert.equal(await A.ev(NOTICE_TEXT), "0.2.0 판을 설치했어요.", "끝난 일은 알림으로도 한 번 알린다");
     // regression_: 윈도가 아니면 설치할 수 없다고 말하고 새 판을 부르지 않는다
-    await open(cadWith({ supported: false, unsupported_text: "캐드 플러그인은 윈도에서만 설치해요." }));
+    await open(cadWith({ supported: false, unsupported_text: "에르고캐드플러그인은 윈도에서만 설치해요." }));
     await sleep(200);
     v = await look();
     assert.deepEqual([v.unsup, v.actOn, v.checkOn, v.checks], [true, false, false, 0]);
@@ -296,6 +297,10 @@ try {
     await page("tabs/settings.html", settingsMock(false));
     await A.ev(`(() => { const i = document.getElementById('set-search'); i.value = 'AutoCAD'; i.dispatchEvent(new Event('input')); })()`); await sleep(100);
     assert.ok((await A.ev(vis)).includes("cad-section"));
+    for (const q of ["에르고캐드플러그인", "캐드 플러그인", "TT"]) { // 새 이름·옛 갈래 이름·명령 머리글로 모두 찾는다(R0757)
+      await A.ev(`(() => { const i = document.getElementById('set-search'); i.value = '${q}'; i.dispatchEvent(new Event('input')); })()`); await sleep(100);
+      assert.ok((await A.ev(vis)).includes("cad-section"), `'${q}' 로 찾힌다`);
+    }
     await A.size(420, 800);
     await click("cad");
     await A.ev(`(() => { const i = document.getElementById('set-search'); i.value = ''; i.dispatchEvent(new Event('input')); })()`); await sleep(100);

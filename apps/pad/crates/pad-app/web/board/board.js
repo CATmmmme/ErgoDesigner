@@ -17,6 +17,19 @@
   const F = root.padBoardFilters, C = root.padBoardCards, K = root.padBoardCalc;
   const VALS_KINDS = ["calc", "selector", "handbook", "parts", "table", "sheet"]; // 값 칩 띠(.bd-vals)가 줄 밑에 붙는 카드 종류(3단계; 편람·부품은 결과에 유한한 수가 있을 때만 칩이 선다 — 결함 찾기 1회차 9)
   const SVG = "http://www.w3.org/2000/svg";
+  // 안 A 배치 [사용자 2026-12-21]: 근거를 펼친 카드는 위 한 줄 [도식 | 입력칸 | 결과], 긴 것(자세히·후보 표·후보 그래프·목록 단추)은 그 아래 카드 전체 폭(board.css).
+  // 도식은 접힘·펼침 모두 카드 크기를 따라 커진다 — 높이 상한 = 카드 높이 × FIG_RATIO(최소 FIG_MIN). 적용은 카드 종류로 — 모든 팩 도구의 선정기·부품 카드
+  // [사용자 2026-12-21 "다른 팩에도 최근 개선사항을 모두 반영"]. 편람(책 창 도구, .sel-wrap.is-card)은 구조가 달라 넣지 않는다.
+  const LAYOUT_A_KINDS = Object.freeze(["selector", "parts"]);
+  const FIG_RATIO = 0.45, FIG_MIN = 72; // 시안 A 의 '카드 높이의 45%' [사용자 2026-12-21 안 A 선택] · 접힌 도식 최소 높이 [사용자 2026-12-19]
+  const layoutOf = (kind) => (LAYOUT_A_KINDS.includes(kind) ? "a" : "");
+  const figCap = (height) => Math.max(FIG_MIN, Math.round(height * FIG_RATIO));
+  // 접힌 카드의 도식 높이(px, null = 표식으로 줄임). room = 도식 자리를 뺀 나머지 내용이 남긴 높이, max = 상한.
+  // 입력칸이 도식 옆(app.css 760px '도식 옆 입력')이면 도식 높이가 카드 내용 높이를 늘리지 않으니 room 과 상관없이 상한까지 [사용자 2026-12-21 "근거를 안 누르면 그림이 여전히 작네"].
+  // 쌓인 배치는 room 에 맞추고, 모자라면 선정기·부품(keepFig)은 상한 그대로 두고 본문이 스크롤된다 [사용자 2026-12-18·12-20], 그 밖은 표식.
+  const foldFigH = (room, max, keepFig, beside) => (beside ? max : room >= FIG_MIN ? Math.min(max, room) : keepFig ? max : null);
+  // 입력칸(.sel-form 상자)이 도식 상자 오른쪽에 있나 — 숨은 입력칸(높이 0·없음)은 아니다
+  const besideOf = (fig, form) => !!form && form.height > 0 && form.left >= fig.right - 1;
 
   function create(ctx) {
     const { document, host } = ctx;
@@ -241,11 +254,13 @@
       const fit = folded && !g.sized;
       s.height = fit ? "auto" : `${g.height}px`;
       s.maxHeight = fit ? `${g.height}px` : "";
+      if (card.dataset.layout === "a") s.setProperty("--fig-cap", `${figCap(g.height)}px`); // 안 A(선정기·부품) 도식 높이 상한(펼침은 board.css, 접힘은 fitFold 가 읽는다)
+      else s.removeProperty("--fig-cap");
       if (folded || card._fig) fitSoon(card);
     }
     // 접힌 카드의 도식은 저장된 높이(위 상한)를 넘지 않는다 — 머리 줄·한 줄 요약·칩 띠를 먼저 두고 남은 높이에 도식을 맞춘다(비율 유지).
     // 남은 높이로 FIG_MIN 만큼도 못 그리면 도식 대신 작은 표식. 저장된 높이는 바꾸지 않고 옆 카드도 밀지 않는다 [사용자 2026-12-19]
-    const FIG_MAX = 150, FIG_MIN = 72;
+    const FIG_MAX = 150; // 안 A 가 아닌 카드(편람 등)의 접힌 도식 높이 상한(안 A 는 카드 높이 비례 --fig-cap)
     const FIG_HOST = ".region :is(.sel-3d:not(.sel-tail), .sel-fig, .hb-fig, .hb-figs)";
     function fitFold(card) {
       card._fitQ = 0;
@@ -255,31 +270,28 @@
       const host = [...card._body.querySelectorAll(FIG_HOST)].find((e) => e.offsetHeight > 0 && e.querySelector("svg, img"));
       if (!host) return;
       const lim = parseFloat(card.style.maxHeight) || parseFloat(card.style.height);
+      const max = parseFloat(card.style.getPropertyValue("--fig-cap")) || FIG_MAX; // 도식 높이 상한: 안 A 는 카드 높이 비례(place), 아니면 고정
       if (!(lim > 0)) return;
       const h0 = card.style.height;
       card.style.height = "auto"; // 높이를 정한 접힌 카드도 내용 높이를 잰다
       host.setAttribute("data-fold-fig", "");
       card._fig = host;
       const media = host.querySelector("svg, img"), kx = card.getBoundingClientRect().width / (card.offsetWidth || 1) || 1;
-      card.style.setProperty("--fold-fig-h", `${FIG_MAX}px`);
+      card.style.setProperty("--fold-fig-h", `${max}px`);
       const over = host.offsetHeight - media.getBoundingClientRect().height / kx; // 도식 둘레(표식·라벨 줄)
+      const beside = besideOf(host.getBoundingClientRect(), host.closest(".sel-main")?.querySelector(".sel-form")?.getBoundingClientRect());
       card.classList.add("bd-fig-mini", "bd-fig-probe"); // 도식 자리를 표식으로 줄이고 빈 메모 띠도 접은 채 나머지 내용 높이를 잰다
       const rest = lim - (card.offsetHeight - card._body.clientHeight + card._body.scrollHeight - host.offsetHeight); // 도식 자리를 뺀 나머지 내용이 차지하고 남는 높이
       const room = Math.floor(rest - over);
       card.classList.remove("bd-fig-probe");
-      // 접힌 선정기·부품 카드는 도식(FIG_MAX 그대로) → 입력칸 → 요약·칩 차례를 지키고, 남은 높이가 모자라면 표식으로 줄이지 않고 카드 안(본문)에서 아래쪽이 스크롤된다 [사용자 2026-12-18·12-20]
+      // 접힌 선정기·부품 카드는 도식(상한 그대로) → 입력칸 → 요약·칩 차례를 지키고, 남은 높이가 모자라면 표식으로 줄이지 않고 카드 안(본문)에서 아래쪽이 스크롤된다 [사용자 2026-12-18·12-20]
       // (부품 카드도 입력칸이 늘 보이므로 같은 규칙 — R0752 2차)
-      const keepFig = card.dataset.kind === "selector" || card.dataset.kind === "parts";
-      if (room < FIG_MIN && keepFig) { card.classList.remove("bd-fig-mini"); card.style.setProperty("--fold-fig-h", `${FIG_MAX}px`); }
-      else if (room >= FIG_MIN) {
-        card.classList.remove("bd-fig-mini");
-        card.style.setProperty("--fold-fig-h", `${Math.min(FIG_MAX, room)}px`);
+      const keepFig = LAYOUT_A_KINDS.includes(card.dataset.kind); // 선정기·부품
+      const set = (h) => { card.classList.toggle("bd-fig-mini", h == null); card.style.setProperty("--fold-fig-h", `${h ?? max}px`); };
+      set(foldFigH(room, max, keepFig, beside));
+      if (!beside && room >= FIG_MIN) {
         const extra = card._body.scrollHeight - card._body.clientHeight; // 잰 값과 실제가 어긋나 아직 넘치면(글 줄바꿈 등) 그만큼 더 줄인다
-        if (extra > 1) {
-          if (room - extra >= FIG_MIN) card.style.setProperty("--fold-fig-h", `${Math.min(FIG_MAX, room - extra)}px`);
-          else if (keepFig) card.style.setProperty("--fold-fig-h", `${FIG_MAX}px`);
-          else { card.classList.add("bd-fig-mini"); card.style.setProperty("--fold-fig-h", `${FIG_MAX}px`); }
-        }
+        if (extra > 1) set(foldFigH(room - extra, max, keepFig, false));
       }
       card.style.height = h0;
     }
@@ -355,6 +367,8 @@
         }
         live.add(card.id);
         cEl.dataset.kind = card.kind;
+        const layout = card.id === LOOSE ? "" : layoutOf(card.kind); // 안 A 배치 표시(place 의 --fig-cap·board.css 가 읽는다)
+        if (layout) cEl.dataset.layout = layout; else delete cEl.dataset.layout;
         const folded = card.id !== LOOSE && F.folded(card.view, card.kind);
         cEl.classList.toggle("bd-folded", folded);
         place(cEl, geom(card), folded);
@@ -1204,5 +1218,5 @@
     };
   }
 
-  root.padBoard = { create };
+  root.padBoard = { create, LAYOUT_A_KINDS, layoutOf, figCap, foldFigH, besideOf };
 })(window);

@@ -58,6 +58,14 @@ struct Saved {
     tabs: TabsState,
     #[serde(default, skip_serializing_if = "Vec::is_empty", deserialize_with = "read_tabs_off")]
     tabs_off: Vec<String>,
+    #[serde(default, skip_serializing_if = "String::is_empty", deserialize_with = "read_open_key")]
+    open_key: String,
+}
+
+/// 받는 조합키만 남긴다(`open_key::check`) — `read_tabs_off` 처럼 꼴이 틀려도 오류를 내지 않는다
+fn read_open_key<'de, D: serde::Deserializer<'de>>(d: D) -> Result<String, D::Error> {
+    let v = serde_json::Value::deserialize(d)?;
+    Ok(v.as_str().filter(|s| crate::open_key::check(s).is_ok()).unwrap_or_default().to_owned())
 }
 
 /// 끌 수 있는 탭만 남긴다 — 칸의 꼴이 틀려도 오류를 내지 않는다(오류면 파일 전체가 기본값이 되어 창 자리·열린 탭까지 잃는다)
@@ -76,6 +84,8 @@ pub struct Persist {
     write_lock: Mutex<()>,
     /// 시작 때 되살리는 중인(아직 안 만들어진) 탭 — 목록을 적을 때 열린 탭 뒤에 그대로 붙여, 되살리는 도중 끝나도 목록이 줄지 않게 한다
     reviving: Mutex<Vec<String>>,
+    /// `--tray` 로 켜서 아직 되살리지 않은 창 — 처음 보일 때 되살린다(`tabs::raise_main`). 그동안 숨은 창의 자리는 기억하지 않는다
+    deferred: Mutex<Option<WinState>>,
     /// 볼트를 쓰는 실행이면(R0743) 열어 둔 탭·마지막 탭을 볼트 `settings/designer.json` 의 `tabs` 에도 쓰고 거기서 읽는다 — **이 PC 파일에도 같이 쓴다**(이중 쓰기: 볼트를 바꾸거나 해제한 뒤에도 최신이 남게)
     vault_file: Option<PathBuf>,
     /// 볼트 `designer.json` 의 `tabs` 로 마지막에 **본 것**(시작 때 읽은 값, 쓴 뒤에는 쓴 값) — 지금 탭이 이것과 같으면 볼트에 다시 쓰지 않는다: 이 PC 가 안 바꾼 탭을
@@ -99,7 +109,7 @@ impl Persist {
                 seen = Some(t);
             }
         }
-        Persist { dir, cache: Mutex::new(saved), pending: AtomicBool::new(false), write_lock: Mutex::new(()), reviving: Mutex::default(), vault_file, vault_seen: Mutex::new(seen) }
+        Persist { dir, cache: Mutex::new(saved), pending: AtomicBool::new(false), write_lock: Mutex::new(()), reviving: Mutex::default(), deferred: Mutex::default(), vault_file, vault_seen: Mutex::new(seen) }
     }
 
     pub fn window(&self) -> Option<WinState> {
@@ -130,6 +140,27 @@ impl Persist {
             self.cache.lock().unwrap().tabs_off = before;
             format!("설정을 저장하지 못했습니다: {e}")
         })
+    }
+
+    pub fn open_key(&self) -> String {
+        self.cache.lock().unwrap().open_key.clone()
+    }
+
+    /// 조합키 값을 바로 쓴다(`""` = 없음). 못 쓰면 되돌리고 오류
+    pub fn set_open_key(&self, value: &str) -> Result<(), String> {
+        let before = std::mem::replace(&mut self.cache.lock().unwrap().open_key, value.to_owned());
+        self.try_flush().map_err(|e| {
+            self.cache.lock().unwrap().open_key = before;
+            format!("설정을 저장하지 못했습니다: {e}")
+        })
+    }
+
+    pub fn defer_restore(&self, s: WinState) {
+        *self.deferred.lock().unwrap() = Some(s);
+    }
+
+    pub fn take_deferred(&self) -> Option<WinState> {
+        self.deferred.lock().unwrap().take()
     }
 
     /// 되살릴 탭들을 '되살리는 중'으로 건다
@@ -201,7 +232,7 @@ impl Persist {
 
     /// 창이 움직이거나 크기가 바뀌었다 — 보통 크기면 자리·크기를, 최대화면 플래그만 갱신한다
     pub fn note_window(&self, app: &AppHandle, win: &Window) {
-        if self.dir.is_none() || win.is_minimized().unwrap_or(false) || win.is_fullscreen().unwrap_or(false) {
+        if self.dir.is_none() || self.deferred.lock().unwrap().is_some() || win.is_minimized().unwrap_or(false) || win.is_fullscreen().unwrap_or(false) {
             return;
         }
         let maximized = win.is_maximized().unwrap_or(false);
@@ -493,6 +524,26 @@ mod tests {
         assert_eq!(serde_json::to_string(&s).unwrap(), text);
     }
 
+    /// 조합키 칸의 꼴이 틀리면 없음으로 읽고 다른 칸은 잃지 않는다. 쓴 값은 다시 켜도 남고, 지우면 칸이 사라진다
+    #[test]
+    fn open_key_is_read_leniently_and_saved_on_this_pc() {
+        for bad in ["3", "null", "[]", "{}", r#""KeyD""#, r#""Ctrl+KeyC""#, r#""Meta+KeyD""#] {
+            let s: Saved = serde_json::from_str(&format!(r#"{{"tabs":{{"open":["hub"],"active":"hub"}},"open_key":{bad}}}"#)).unwrap();
+            assert_eq!((s.open_key.as_str(), s.tabs.active.as_deref()), ("", Some("hub")), "{bad}");
+        }
+        let t = tempfile::tempdir().unwrap();
+        let p = Persist::with_vault(Some(t.path().into()), None);
+        p.set_open_key("Ctrl+Alt+KeyQ").unwrap();
+        assert_eq!(Persist::with_vault(Some(t.path().into()), None).open_key(), "Ctrl+Alt+KeyQ");
+        p.set_open_key("").unwrap();
+        assert!(!std::fs::read_to_string(t.path().join(FILE)).unwrap().contains("open_key"));
+        // 파일 자리에 폴더가 있으면 쓰지 못한다 — 값은 앞의 것 그대로
+        p.set_open_key("Ctrl+Alt+KeyQ").unwrap();
+        std::fs::create_dir(t.path().join(format!("{FILE}.tmp"))).unwrap();
+        assert!(p.set_open_key("Ctrl+Alt+KeyW").is_err());
+        assert_eq!(p.open_key(), "Ctrl+Alt+KeyQ");
+    }
+
     /// 깨진 칸·허브·모르는 탭은 무시하고, 같은 파일의 열린 탭은 잃지 않는다
     #[test]
     fn edge_bad_tabs_off_values_are_ignored_without_losing_the_rest() {
@@ -512,7 +563,7 @@ mod tests {
         let (pc, vf) = (t.join("pc"), t.join("v/.ergo/settings/designer.json"));
         std::fs::create_dir_all(&pc).unwrap();
         std::fs::create_dir_all(t.join("v/.ergo")).unwrap();
-        let old = Saved { window: Some(WinState { x: 1, y: 2, w: 800, h: 600, maximized: false }), tabs: TabsState { open: vec!["note".into()], active: Some("note".into()) }, tabs_off: vec![] };
+        let old = Saved { window: Some(WinState { x: 1, y: 2, w: 800, h: 600, maximized: false }), tabs: TabsState { open: vec!["note".into()], active: Some("note".into()) }, tabs_off: vec![], open_key: String::new() };
         std::fs::write(pc.join(FILE), serde_json::to_string(&old).unwrap()).unwrap();
         let p = Persist::with_vault(Some(pc.clone()), Some(vf.clone()));
         let steps: [(&str, bool, &[&str]); 5] = [("pad", true, &["pad"]), ("note", true, &["note", "pad"]), ("note", true, &["note", "pad"]), ("pad", false, &["note"]), ("note", false, &[])];
@@ -538,7 +589,7 @@ mod tests {
         let (pc, vf) = (t.join("pc"), t.join("v/.ergo/settings/designer.json"));
         std::fs::create_dir_all(&pc).unwrap();
         std::fs::create_dir_all(t.join("v/.ergo")).unwrap();
-        let old = Saved { window: Some(WinState { x: 1, y: 2, w: 800, h: 600, maximized: false }), tabs: TabsState { open: vec!["note".into()], active: Some("note".into()) }, tabs_off: vec![] };
+        let old = Saved { window: Some(WinState { x: 1, y: 2, w: 800, h: 600, maximized: false }), tabs: TabsState { open: vec!["note".into()], active: Some("note".into()) }, tabs_off: vec![], open_key: String::new() };
         std::fs::write(pc.join(FILE), serde_json::to_string(&old).unwrap()).unwrap();
         let p = Persist::with_vault(Some(pc.clone()), Some(vf.clone()));
         assert_eq!(p.tabs(), old.tabs, "볼트에 탭이 없으면 PC 의 옛 탭을 쓴다");

@@ -43,6 +43,17 @@
     </fieldset>
     <label class="check"><input id="tray-close" type="checkbox"> 창의 X 를 누르면 끝내지 않고 트레이로 보내기</label>
     <p id="tray-note" class="muted" hidden>지금은 트레이 아이콘을 올리지 못해서 X 를 누르면 바로 끝나요.</p>
+    <div id="open-key-row" hidden>
+      <label class="field">디자이너 바로 열기 조합키
+        <span class="row"><input id="open-key" type="text" readonly spellcheck="false" data-keycapture placeholder="눌러서 정하기" aria-describedby="open-key-help open-key-note"><button id="open-key-clear" type="button" disabled>지우기</button></span>
+      </label>
+      <p id="open-key-help" class="muted">칸을 누른 뒤 Ctrl·Alt 와 함께 키를 누르면 정해져요. 디자이너가 켜져 있는 동안 다른 앱에서도 이 단축키로 앞에 나와요.</p>
+      <p id="open-key-note" class="muted" role="status" hidden></p>
+    </div>
+    <div id="autostart-row" hidden>
+      <label class="check"><input id="autostart" type="checkbox" aria-describedby="autostart-help"> 윈도를 켤 때 트레이에 함께 켜 두기</label>
+      <p id="autostart-help" class="muted">켜면 시작할 때 창 없이 자동 실행돼서 조합키가 바로 들어요.</p>
+    </div>
     <label class="check"><input id="tab-note" type="checkbox" aria-describedby="tab-note-help"> 노트 탭 보이기</label>
     <p id="tab-note-help" class="muted">노트를 끄면 다음에 켤 때부터 노트 탭이 열리지 않아요.</p>
     <label class="check"><input id="tab-pad" type="checkbox"> 패드 탭 보이기</label>
@@ -59,8 +70,8 @@
   <div class="app-holder" id="app-pad" data-app="pad"></div>
   <div class="app-holder" id="app-hub" data-app="hub"></div>
   <section id="cad-section" aria-labelledby="cad-h" data-cat="cad">
-    <h2 id="cad-h">캐드 플러그인</h2>
-    <p id="cad-help" class="muted">AutoCAD 2025·인벤터 2025 에 쓰는 TT 플러그인을 이 PC 에 설치하거나 새 판으로 바꿉니다. 설치 파일은 ErgoDesigner 공개 릴리스에서 받아 크기·sha256 을 확인한 뒤 설치합니다. 설치할 때 AutoCAD·인벤터가 켜져 있으면 닫을 때까지 기다리고, 억지로 끄지 않습니다.</p>
+    <h2 id="cad-h">에르고캐드플러그인</h2>
+    <p id="cad-help" class="muted">AutoCAD 2025·인벤터 2025 에 쓰는 에르고캐드플러그인(TT 명령)을 이 PC 에 설치하거나 새 판으로 바꿉니다. 설치 파일은 ErgoDesigner 공개 릴리스에서 받아 크기·sha256 을 확인한 뒤 설치합니다. 설치할 때 AutoCAD·인벤터가 켜져 있으면 닫을 때까지 기다리고, 억지로 끄지 않습니다.</p>
     <p id="cad-installed"></p>
     <p id="cad-latest"></p>
     <p id="cad-unsupported" class="note" hidden></p>

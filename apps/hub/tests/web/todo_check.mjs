@@ -124,6 +124,17 @@ try {
   check("편집 창(단독판): 붙임 입력 줄이 없음(R0726 2단계 — 탭 안에서만)", (await ev(`(() => { const r = document.querySelector('.td-task-dlg input[aria-label="링크 붙여넣기"]'); return !r || r.offsetParent === null; })()`)) === true);
   await shotAt("t02-dialog");
   await audit("할 일 편집 창");
+  // 색상 라벨 단추: 메뉴가 편집 창 위에 떠서 눌려야 한다(전에는 창 뒤에 깔려 반응이 없어 보였음, 사용자 2026-12-23)
+  const LAB = ".td-task-dlg button[aria-label='색상 라벨']";
+  await click(LAB); await settle(300);
+  check("편집 창 색상 라벨: 메뉴가 편집 창 위에 보임", (await ev(`(() => { const b = [...document.querySelectorAll('.menu .mi')].find((x) => x.textContent.includes('파랑')); if (!b) return false; const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)); })()`)) === true);
+  await shotAt("t02b-dialog-label");
+  await key("Escape"); await settle(300);
+  check("편집 창 색상 라벨: Esc 는 메뉴만 닫음(편집 창 그대로)", !(await visible(".menu")) && (await visible(".td-task-dlg")));
+  await click(LAB); await settle(300); await clickText(".menu .mi", "파랑"); await settle(300);
+  const labDot = await ev(`(() => { const d = document.querySelector("${LAB} .td-dot"); return d.getBoundingClientRect().width + ' ' + getComputedStyle(d).backgroundColor; })()`);
+  check("편집 창 색상 라벨: 고르면 단추에 색 점이 보임", labDot === "9 rgb(59, 130, 246)", labDot);
+  await click(LAB); await settle(300); await clickText(".menu .mi", "없음"); await settle(300);
   await ev(`(() => { const i = document.querySelector('.td-task-dlg input[aria-label=제목]'); i.value = '보고서 정리 2차'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
   await clickText(".td-task-dlg .btn", "저장"); await settle(500);
   check("편집 창: 저장 → 카드 제목 바뀜", (await T(".td-card .td-card-title")).includes("보고서 정리 2차"));

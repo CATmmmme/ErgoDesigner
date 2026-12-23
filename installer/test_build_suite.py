@@ -512,6 +512,18 @@ class WineInstall(Base):
         """Wine 안 `C:\\odytest\\<name>` 와 그 리눅스 경로."""
         return f"C:\\odytest\\{name}", self.prefix / "drive_c" / "odytest" / name
 
+    def test_uninstall_removes_the_run_value_only_when_it_points_at_this_install(self):
+        v = self.build("run")
+        win, lin = self.folder("run")
+        key = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run"
+        self.addCleanup(self.reg, "delete", key, "/v", "ErgoDesigner", "/f")
+        for value, kept in (('"C:\\other\\ergo-designer.exe" --tray', True), (f'"{win}\\designer\\ergo-designer.exe" --tray', False)):
+            self.assertEqual(self.run_wine(v, "/S", f"/D={win}"), 0)
+            self.reg("add", key, "/v", "ErgoDesigner", "/d", value, "/f")
+            self.assertEqual(self.reg_value(key, "ErgoDesigner"), value)
+            self.assertEqual(self.run_wine(lin / "uninstall.exe", "/S", f"_?={win}"), 0)
+            self.assertEqual(self.reg_value(key, "ErgoDesigner"), value if kept else None)
+
     def test_install_reinstall_foreign_folder_and_uninstall(self):
         v1 = self.build("v1", extra=("helper.exe",))
         v2 = self.build("v2")

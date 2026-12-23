@@ -211,7 +211,7 @@ pub fn inspect_zip(path: &Path, current: &str, app: &AppProfile) -> Inspect {
     inspect_zip_with(path, current, app, &app.exe_name())
 }
 
-/// [`inspect_zip`] 와 같은 검사에서 '꼭 들어 있어야 하는 파일'(`required`, zip 최상위 폴더 아래 경로)만 부르는 쪽이 정한다 — 실행 파일이 없는 배포물(캐드 플러그인 `ErgoCadPlugin`, 필수 `Install-TT.ps1`)이 같은 update.json 검사(크기·sha256·위험한 경로)를 쓰게 한다.
+/// [`inspect_zip`] 와 같은 검사에서 '꼭 들어 있어야 하는 파일'(`required`, zip 최상위 폴더 아래 경로)만 부르는 쪽이 정한다 — 실행 파일이 없는 배포물(에르고캐드플러그인 `ErgoCadPlugin`, 필수 `Install-TT.ps1`)이 같은 update.json 검사(크기·sha256·위험한 경로)를 쓰게 한다.
 pub fn inspect_zip_with(path: &Path, current: &str, app: &AppProfile, required: &str) -> Inspect {
     let me = app.name.as_str();
     let top = app.pack.as_str();

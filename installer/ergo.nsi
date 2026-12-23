@@ -853,6 +853,11 @@ Section Uninstall
 
   Delete "$SMPROGRAMS\ErgoDesigner.lnk"
   Delete "$DESKTOP\ErgoDesigner.lnk"
+  ; 설정의 '윈도를 켤 때 트레이에 함께 켜 두기'가 쓴 값(shell/src/open_key.rs) — 이 설치 폴더의 exe 를 가리킬 때만 지운다
+  ReadRegStr $R0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "ErgoDesigner"
+  StrCmp $R0 '"$INSTDIR\designer\ergo-designer.exe" --tray' 0 un_run_done
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "ErgoDesigner"
+  un_run_done:
 
   ; 파일 연결: 이 연결이 아직 우리 것일 때만 이전 연결로 되돌린다. 되돌릴 값이 없거나 그 연결이 이미 사라졌으면 기본값을 지운다.
   ReadRegStr $R0 HKCU "Software\Classes\.odpad" ""

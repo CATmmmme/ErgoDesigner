@@ -127,6 +127,29 @@
 @container (max-width: 380px) {
   .bd-body > .region:not(.sel) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "tools" "band" "body" "steps" "out"; }
 }
+/* 안 A(근거를 펼친 카드 [사용자 2026-12-21] — 모든 팩 도구의 선정기·부품 카드, board.js LAYOUT_A_KINDS → 카드의 data-layout="a"):
+   영역 폭 560px 이상이면 위 줄 [도식 | 입력칸], 결과와 긴 것은 그 아래 카드 전체 폭. 900px 이상이면 위 줄 [도식 | 입력칸 | 결과], 긴 것(자세히·구조 그림·후보 표·후보 그래프·목록 단추)만 아래 전체 폭.
+   옆 칸(.sel-side)·결과 칸(.sel-out)·결과(.sel-res)를 풀어(contents) 자식을 격자에 바로 놓는다 — 읽는 차례(DOM)는 도식 → 입력칸 → 결과 → 긴 목록 그대로, 560px 미만은 app.css 대로 위에서 아래로.
+   900px 이상: 결과 줄(1~6)은 결과 칸의 자식만으로 높이가 정해지고 마지막 1fr 줄이 도식·입력칸의 남는 높이를 받는다(app.css 넓은 배치와 같은 수). 입력칸은 2열까지.
+   도식은 자기 칸 폭을 따르고 높이 상한은 카드 높이 비례(--fig-cap, board.js place) — 접힌 카드는 fitFold 가 같은 상한을 쓴다. */
+.bd-card[data-layout="a"]:not(.bd-folded) .sel3d-panel { max-width: none; }
+.bd-card[data-layout="a"]:not(.bd-folded) .sel3d-panel :is(svg, img):not(.si-print) { max-height: var(--fig-cap); }
+@container (min-width: 560px) {
+  .bd-card[data-layout="a"]:not(.bd-folded) .sel-wrap:not(.is-card) .sel-main { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); grid-template-rows: none; grid-template-areas: none; grid-auto-flow: row dense; align-items: start; }
+  .bd-card[data-layout="a"]:not(.bd-folded) .sel-wrap:not(.is-card) :is(.sel-main > .sel-side, .sel-main > .sel-out, .sel-out > .sel-res) { display: contents; }
+  .bd-card[data-layout="a"]:not(.bd-folded) .sel-wrap:not(.is-card) .sel-main > .sel-3d { grid-area: 1 / 1; }
+  .bd-card[data-layout="a"]:not(.bd-folded) .sel-wrap:not(.is-card) .sel-side > .sel-form { grid-area: 1 / 2; padding-top: 0; grid-template-columns: repeat(auto-fill, minmax(max(min(18em, 100%), calc(50% - 6px)), 1fr)); column-gap: 12px; }
+  .bd-card[data-layout="a"]:not(.bd-folded) .sel-wrap:not(.is-card) :is(.sel-side > .sel-fig, .sel-main > .sel-calc, .sel-out > *, .sel-res > *) { grid-column: 1 / -1; min-width: 0; }
+}
+@container (min-width: 900px) {
+  .bd-card[data-layout="a"]:not(.bd-folded) .sel-wrap:not(.is-card) .sel-main { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(min-content, 1fr); grid-template-rows: repeat(6, auto) 1fr; }
+  .bd-card[data-layout="a"]:not(.bd-folded) .sel-wrap:not(.is-card) :is(.sel-main > .sel-3d, .sel-side > .sel-form) { grid-row: 1 / -1; }
+  .bd-card[data-layout="a"]:not(.bd-folded) .sel-wrap:not(.is-card) :is(.sel-out > .sel-ev, .sel-res > :not(.sel-more)) { grid-column: 3; }
+  /* 결과 칸은 판정 요약 표가 잘리지 않는 폭(min-content) — 전체 폭 줄(넓은 후보 표 등)의 내용 폭은 그 칸을 늘리지 않는다(제 안에서 가로 스크롤) */
+  .bd-card[data-layout="a"]:not(.bd-folded) .sel-wrap:not(.is-card) :is(.sel-side > .sel-fig, .sel-main > .sel-calc, .sel-out > :not(.sel-ev, .sel-res), .sel-res > .sel-more) { contain: inline-size; }
+}
+/* 풀린 결과(.sel-res)는 상자가 없어 app.css 의 흐림(계산 중·실패)이 안 먹는다 — 자식에 건다 */
+.bd-card[data-layout="a"]:not(.bd-folded) .region.sel:is(.pending, .failed) .sel-res > * { opacity: 0.45; }
 
 /* 판 빈 곳 두 번 누르기·머리 줄 '＋' 의 찾기 상자, 끌기 그림자 */
 .bd-pop {

@@ -11,6 +11,7 @@
   const max0 = __ERGO_MAX__; // 이 웹뷰를 만들 때 창이 최대화·전체화면이었나 — 최대화한 채 처음 여는 탭이 둥근 틀로 뜨지 않게(껍데기가 이후 바뀜은 `__setMax` 로 알린다)
   const frame = __ERGO_FRAME__; // 창 모서리 둥글림(윈도만): {side:"top"|"bottom", r:<px>, edge:{dark,light}} — 막대는 위쪽 두 모서리, 보이는 탭은 아래쪽 두 모서리를 맡는다. 아니면 null
   const cellR = __ERGO_CELLR__; // 칸 모서리 반지름(px) — 앱 탭의 단독판 값(24)을 덮는다
+  const startedHidden = __ERGO_HIDDEN__; // 창이 숨은 채(`--tray`·트레이) 만든 웹뷰인가
   const READY_MAX_MS = 20000;
   const invoke = (cmd, args) => window.__TAURI_INTERNALS__.invoke(cmd, args);
   const report = (kind, data) => invoke("page_report", { kind, data: data === undefined ? null : data });
@@ -84,6 +85,7 @@
   addEventListener("keydown", (e) => {
     if (e.repeat || e.altKey || !(e.ctrlKey || e.metaKey) || e.shiftKey !== CHORD.shift) return;
     // 한글 입력 중에는 key 가 'ㅎ'·Process 이고 Shift 판 부호는 key 가 다른 글자(`.` → `>`)라 code 로 먼저 본다 — 자판 배열이 달라 code 가 안 맞는 글자 키만 key 로도 본다
+    if (e.target?.hasAttribute?.("data-keycapture")) return; // 설정의 조합키 칸은 누른 키를 그대로 받는다(R0758)
     if (e.code !== CHORD.code && !(/^[a-z]$/.test(CHORD.key) && String(e.key).toLowerCase() === CHORD.key)) return;
     e.preventDefault();
     e.stopImmediatePropagation();
@@ -94,6 +96,7 @@
   addEventListener("keydown", (e) => {
     if (e.repeat || e.altKey || e.shiftKey || !(e.ctrlKey || e.metaKey)) return;
     if (e.code !== "KeyK" && String(e.key).toLowerCase() !== "k") return;
+    if (e.target?.hasAttribute?.("data-keycapture")) return;
     const sel = getSelection && getSelection();
     if (sel && !sel.isCollapsed && e.target && e.target.closest && e.target.closest(".cm-editor")) return;
     e.preventDefault();
@@ -115,7 +118,8 @@
   window.__ergoSettingsChanged = pushSettings;
   addEventListener("load", () => setTimeout(() => { pushCommands(); pushSettings(); }, 1500));
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { pushCommands(); pushSettings(); } });
-  const frames = (fn) => requestAnimationFrame(() => requestAnimationFrame(fn));
+  // 숨은 창에서는 그림 틀이 안 돌 수 있다 — '준비'가 안 오면 시작 뒤의 일(업데이트 표식·파일 열기·알람)이 기다린 만큼 늦으므로 그림을 기다리지 않는다
+  const frames = startedHidden ? (fn) => setTimeout(fn, 0) : (fn) => requestAnimationFrame(() => requestAnimationFrame(fn));
   const done = (appReady) => frames(() => report("ready", { w: innerWidth, h: innerHeight, app_ready: appReady }));
   addEventListener("load", () => {
     if (!selector) return done(true);

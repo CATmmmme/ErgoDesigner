@@ -1,4 +1,4 @@
-// 설정 탭(R0714 3차) — 캐드 플러그인 설치·업데이트(src/cad_plugin.rs, R0752 0.1.6)·한 볼트(R0739, src/vault.rs)·패드 폴더(고르기·지우기, src/pad_folder.rs)와 자기 업데이트: 확인 폴더·시작 확인·지금 확인·업데이트·건너뛰기. 명령은 껍데기가 이 웹뷰에만 준다(capabilities/tab-settings.json).
+// 설정 탭(R0714 3차) — 에르고캐드플러그인 설치·업데이트(src/cad_plugin.rs, R0752 0.1.6)·한 볼트(R0739, src/vault.rs)·패드 폴더(고르기·지우기, src/pad_folder.rs)와 자기 업데이트: 확인 폴더·시작 확인·지금 확인·업데이트·건너뛰기. 명령은 껍데기가 이 웹뷰에만 준다(capabilities/tab-settings.json).
 // 정하는 규칙(어느 판이 새 판인가·zip 검증·교체)은 모두 Rust 쪽이고 여기는 보이기만 한다.
 // 알림(저장했습니다·확인 결과·오류)은 공용 토스트(`../ui/toast.js`, R0721) — 옆 줄(#status)에는 진행 중 글(확인하는 중…)만 둔다.
 import { toast } from "../ui/toast.js";
@@ -105,6 +105,13 @@ function renderPrefs(st) {
   $("tray-close").checked = !!st.tray_close;
   $("tray-note").hidden = !(st.tray_close && !st.tray_icon);
   for (const t of ["note", "pad"]) $(`tab-${t}`).checked = !!st[`tab_${t}`];
+  openKey = st.open_key || "";
+  openKeyError = st.open_key_error || "";
+  $("open-key-row").hidden = !st.open_key_ok;
+  $("open-key-clear").disabled = !openKey;
+  showKey();
+  $("autostart-row").hidden = !st.autostart_ok;
+  $("autostart").checked = !!st.autostart;
 }
 async function refreshPrefs() { renderPrefs(await invoke("prefs_state")); }
 async function setPref(key, value) {
@@ -113,6 +120,52 @@ async function setPref(key, value) {
 for (const t of ["dark", "light"]) $(`theme-${t}`).addEventListener("change", (e) => { if (e.target.checked) setPref("theme", t); });
 $("tray-close").addEventListener("change", () => setPref("tray_close", $("tray-close").checked));
 for (const t of ["note", "pad"]) $(`tab-${t}`).addEventListener("change", (e) => setPref(`tab_${t}`, e.target.checked));
+$("autostart").addEventListener("change", () => setPref("autostart", $("autostart").checked));
+
+// 조합키로 바로 열기(R0758, src/open_key.rs) — 칸에서 누른 누름쇠와 `code` 를 `+` 로 이어 보낸다. 받고 거절하는 규칙은 Rust 쪽이고, Rust 값 꼴에 없는 것(누름쇠 없음·Win)만 여기서 거절한다.
+let openKey = "", openKeyError = "", openKeyReject = "", previewing = false;
+const KEY_NAMES = { Backquote: "`", Minus: "-", Equal: "=", BracketLeft: "[", BracketRight: "]", Backslash: "\\", Semicolon: ";", Quote: "'", Comma: ",", Period: ".", Slash: "/", ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→" };
+const keyName = (code) => KEY_NAMES[code] ?? code.replace(/^(Key|Digit)(?=.$)/, "").replace(/^Numpad(?=.$)/, "숫자판 ");
+const held = (e) => [e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && "Shift"].filter(Boolean);
+/** 칸과 까닭 줄을 저장된 값으로 */
+function showKey() {
+  previewing = false;
+  $("open-key").value = openKey.split("+").map(keyName).join(" + ");
+  const why = openKeyReject || openKeyError;
+  $("open-key-note").textContent = why;
+  $("open-key-note").hidden = !why;
+}
+/** 누름쇠만 눌린 동안의 보이기 — 저장하지 않는다 */
+function previewKey(e) {
+  const mods = held(e);
+  if (!mods.length) return showKey();
+  previewing = true;
+  $("open-key").value = `${mods.join(" + ")} + …`;
+}
+function rejectKey(why) { openKeyReject = why; showKey(); tell(why, "error"); }
+async function setOpenKey(value) {
+  openKeyReject = "";
+  previewing = false;
+  try { renderPrefs(await invoke("prefs_set", { key: "open_key", value })); }
+  catch (e) { openKeyReject = String(e); tell(openKeyReject, "error"); await refreshPrefs(); }
+}
+$("open-key").addEventListener("keydown", (e) => {
+  if (e.code === "Tab" && !e.ctrlKey && !e.altKey && !e.metaKey) return; // Tab·Shift+Tab 은 초점 이동
+  e.preventDefault();
+  if (e.repeat) return;
+  if (/^(Control|Alt|Shift|Meta)(Left|Right)$/.test(e.code)) return previewKey(e);
+  const mods = held(e);
+  if (!mods.length && !e.metaKey) {
+    if (e.code === "Escape") { openKeyReject = ""; return showKey(); }
+    if (e.code === "Backspace" || e.code === "Delete") return openKey ? setOpenKey("") : undefined;
+    return rejectKey("Ctrl 이나 Alt 를 같이 눌러 주세요");
+  }
+  if (e.metaKey) return rejectKey("Win 키가 든 조합은 쓸 수 없어요");
+  setOpenKey([...mods, e.code].join("+"));
+});
+$("open-key").addEventListener("keyup", (e) => { e.preventDefault(); if (previewing) previewKey(e); });
+$("open-key").addEventListener("blur", () => { if (previewing) showKey(); });
+$("open-key-clear").addEventListener("click", () => setOpenKey(""));
 
 // 패드 폴더 — 쓰는 폴더(effective)를 보인다. 시험 인자가 정한 폴더면 저장값보다 앞선다는 것과, 쓰는 폴더가 사라졌으면 그 말을 줄 밑에 적는다.
 function renderPad(st) {
@@ -180,7 +233,7 @@ $("skip").addEventListener("click", async () => {
   try { tell(await invoke("update_skip", { version: found.version })); showFound(null); } catch (e) { tell(String(e), "error"); }
 });
 
-// 캐드 플러그인(TT, src/cad_plugin.rs) — 깔린 판(install-state.json)·릴리스의 새 판·[설치]/[업데이트]. 받기·검사·설치는 Rust 쪽 백그라운드이고 여기는 1초마다 상태를 읽어 보이기만 한다.
+// 에르고캐드플러그인(TT, src/cad_plugin.rs) — 깔린 판(install-state.json)·릴리스의 새 판·[설치]/[업데이트]. 받기·검사·설치는 Rust 쪽 백그라운드이고 여기는 1초마다 상태를 읽어 보이기만 한다.
 const CAD_BUSY_CANCELABLE = ["listing", "downloading", "checking", "waiting"];
 const CAD_ACT = { install: "설치", update: "업데이트", current: "다시 설치" };
 let cadTimer = 0, cadShown = "", cadChecked = false, cadLooked = false;
@@ -197,7 +250,7 @@ function cadStatusText(j) {
 function renderCad(st, checkError) {
   const j = st.job;
   $("cad-installed").textContent = st.installed.text;
-  $("cad-latest").textContent = st.latest ? `릴리스의 새 판 ${st.latest.version}` : checkError ? `새 판을 확인하지 못했어요 — ${checkError}` : cadChecked ? "릴리스에 캐드 플러그인 설치 파일이 아직 없어요" : "새 판을 아직 확인하지 않았어요 — [새 판 확인]을 눌러 주세요";
+  $("cad-latest").textContent = st.latest ? `릴리스의 새 판 ${st.latest.version}` : checkError ? `새 판을 확인하지 못했어요 — ${checkError}` : cadChecked ? "릴리스에 에르고캐드플러그인 설치 파일이 아직 없어요" : "새 판을 아직 확인하지 않았어요 — [새 판 확인]을 눌러 주세요";
   const un = $("cad-unsupported");
   un.hidden = st.supported;
   un.textContent = st.unsupported_text;
@@ -258,7 +311,7 @@ let curCat = null, navReady = false;
 window.__ergoAppSettingsChanged = () => { refreshApps().catch(() => {}); }; // 앱이 줄을 알렸다(껍데기가 부른다)
 
 // 갈래·찾기(R0746 나2) — 구역 하나가 갈래 안의 한 묶음이다. 갈래는 자료(볼트)·화면·창·노트·패드·허브(앱별 설정)·업데이트
-const CATS = [{ id: "data", label: "자료" }, { id: "look", label: "화면·창" }, { id: "note", label: "노트" }, { id: "pad", label: "패드" }, { id: "hub", label: "허브" }, { id: "cad", label: "캐드 플러그인" }, { id: "update", label: "업데이트" }];
+const CATS = [{ id: "data", label: "자료" }, { id: "look", label: "화면·창" }, { id: "note", label: "노트" }, { id: "pad", label: "패드" }, { id: "hub", label: "허브" }, { id: "cad", label: "에르고캐드플러그인" }, { id: "update", label: "업데이트" }];
 let store = null;
 try { store = window.localStorage; } catch { /* 저장소를 못 쓰면 첫 갈래 */ }
 let saved = null;

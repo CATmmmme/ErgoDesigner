@@ -1,4 +1,4 @@
-//! 캐드 플러그인(TT) 설치·업데이트 — 설정 탭 '캐드 플러그인' 칸의 뒤쪽(0.1.6, 요청 2026-12-18 16:10).
+//! 에르고캐드플러그인(TT) 설치·업데이트 — 설정 탭 '에르고캐드플러그인' 칸의 뒤쪽(0.1.6, 요청 2026-12-18 16:10).
 //!
 //! - 설치판은 공개 ErgoDesigner 릴리스에 따로 올린 `ergo-cad-plugin-<판>.zip` 이다(만드는 쪽: 비공개 ErgoPlugins `m3d/install/Pack-Release.ps1`).
 //!   zip 안은 `ErgoCadPlugin/{Install-TT.ps1, 설치.bat, files/…, update.json}` — 디자이너 자기 업데이트와 같은 `update.json`(크기·sha256)이라 판정·풀기는 `drawbom-core` 의 `inspect_zip_with`·`stage` 를 그대로 쓴다.
@@ -37,7 +37,7 @@ const WAIT_STEP: Duration = Duration::from_secs(2);
 const CAD_EXES: [(&str, &str); 2] = [("acad.exe", "AutoCAD"), ("inventor.exe", "인벤터")];
 
 fn profile() -> AppProfile {
-    AppProfile { name: PACK.into(), pack: PACK.into(), exe_stem: "Install-TT".into(), display: "캐드 플러그인".into(), local_dir: PACK.into(), ..appinfo::drawbom() }
+    AppProfile { name: PACK.into(), pack: PACK.into(), exe_stem: "Install-TT".into(), display: "에르고캐드플러그인".into(), local_dir: PACK.into(), ..appinfo::drawbom() }
 }
 
 // ---- 설치 기록(읽기) -----------------------------------------------------------------------------
@@ -200,7 +200,7 @@ fn run_installer(script: &Path, install_dir: &Path, log: &Path) -> Result<RunOut
 
 #[cfg(not(windows))]
 fn run_installer(_script: &Path, _install_dir: &Path, _log: &Path) -> Result<RunOut, String> {
-    Err("캐드 플러그인은 윈도에서만 설치해요.".into())
+    Err("에르고캐드플러그인은 윈도에서만 설치해요.".into())
 }
 
 // ---- 설치 한 번(백그라운드) ----------------------------------------------------------------------
@@ -279,7 +279,7 @@ pub fn run_job(deps: &Deps, env: &JobEnv, phase: &mut dyn FnMut(Phase), cancel: 
     let stopped = || Failed { message: "취소했어요.".into(), tail: vec![], cancelled: true };
     phase(Phase::Listing);
     let assets = (deps.list_assets)().map_err(Failed::msg)?;
-    let latest = pick_latest(&assets).ok_or_else(|| Failed::msg("릴리스에 캐드 플러그인 설치 파일(ergo-cad-plugin-<판>.zip)이 아직 없어요."))?;
+    let latest = pick_latest(&assets).ok_or_else(|| Failed::msg("릴리스에 에르고캐드플러그인 설치 파일(ergo-cad-plugin-<판>.zip)이 아직 없어요."))?;
     if cancel() {
         return Err(stopped());
     }
@@ -299,7 +299,7 @@ pub fn run_job(deps: &Deps, env: &JobEnv, phase: &mut dyn FnMut(Phase), cancel: 
     };
     let info = U::inspect_zip_with(&zip, current, &app, INSTALLER);
     if !info.ok {
-        return Err(Failed::msg(if info.error.is_empty() { "받은 파일이 캐드 플러그인 설치 파일이 아니에요.".to_string() } else { info.error }));
+        return Err(Failed::msg(if info.error.is_empty() { "받은 파일이 에르고캐드플러그인 설치 파일이 아니에요.".to_string() } else { info.error }));
     }
     if info.version != latest.version {
         return Err(Failed::msg(format!("받은 파일의 판({})이 릴리스 이름의 판({})과 달라 설치하지 않았어요.", info.version, latest.version)));
@@ -422,7 +422,7 @@ pub fn state_json() -> Value {
     };
     json!({
         "supported": supported(),
-        "unsupported_text": if supported() { "" } else { "캐드 플러그인은 윈도에서만 설치해요." },
+        "unsupported_text": if supported() { "" } else { "에르고캐드플러그인은 윈도에서만 설치해요." },
         "installed": installed_json(&installed),
         "latest": latest.as_ref().map(|l| json!({ "version": l.version, "name": l.name, "size": l.size })),
         "action": decide(&installed, latest.as_ref()),
@@ -459,7 +459,7 @@ pub fn cad_plugin_check() -> Value {
 #[tauri::command]
 pub fn cad_plugin_install() -> Result<(), String> {
     if !supported() {
-        return Err("캐드 플러그인은 윈도에서만 설치해요.".into());
+        return Err("에르고캐드플러그인은 윈도에서만 설치해요.".into());
     }
     let Some(state_path) = state_file() else { return Err("설치 폴더(%APPDATA%)를 알 수 없어요.".into()) };
     let installed = read_installed(&state_path);

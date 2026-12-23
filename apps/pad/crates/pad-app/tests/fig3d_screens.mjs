@@ -68,6 +68,9 @@ const closeCard = async ({ ev }) => { await ev(`document.querySelector('.bd-card
 const visible = (sel, root = 'document') => `(() => { const e = ${root}.querySelector(${JSON.stringify(sel)}); return !!e && e.checkVisibility(); })()`;
 const top = (sel) => `(() => { const e = document.querySelector(${JSON.stringify(sel)}); return e && e.checkVisibility() ? Math.round(e.getBoundingClientRect().top) : null; })()`;
 
+// 도식 높이 상한 = 카드 높이의 0.45, 최소 72px([사용자 2026-12-21 '근거를 안 누르면 그림이 여전히 작네'], board.js d0111baf) + 반올림 1px
+const figCap = (p) => Math.max(72, p.cap * 0.45) + 1;
+
 for (const [theme, width] of [['dark', 1440], ['light', 1440], ['dark', 640], ['light', 640]]) {
   const tag = `${theme}·${width}`;
   await session(theme, width, async (s) => {
@@ -78,7 +81,7 @@ for (const [theme, width] of [['dark', 1440], ['light', 1440], ['dark', 640], ['
       const probe = () => ev(`(() => { const c = document.querySelector('.bd-card'), b = c.querySelector('.bd-body').getBoundingClientRect(), g = c.querySelector('.sel3d-panel svg'), fig = !!g && g.checkVisibility(), r = fig ? g.getBoundingClientRect() : null, host = c.querySelector('[data-fold-fig]'); return { folded: c.classList.contains('bd-folded'), fig, mini: c.classList.contains('bd-fig-mini') && !!host && host.checkVisibility(), w: r && Math.round(r.width), h: r && Math.round(r.height), bodyW: Math.round(b.width), inside: !r || (r.left >= b.left - 1 && r.right <= b.right + 1 && r.bottom <= b.bottom + 1), cardH: c.offsetHeight, cap: parseFloat(c.style.maxHeight) || parseFloat(c.style.height), form: !!c.querySelector('.sel-form')?.checkVisibility(), tail: !!c.querySelector('.sel-tail')?.checkVisibility(), toggle: !!c.querySelector('.sel3d-toggle')?.checkVisibility(), top: !!c.querySelector('.sel-top')?.checkVisibility() }; })()`);
       // 기본 높이에서는 카드가 저장 높이를 넘지 않고, 도식은 남은 높이에 맞춰 보이거나 모자라면 작은 표식이 된다
       const f = await probe();
-      check(`regression: ${label} 접힌 카드(${tag}) — 저장 높이를 넘지 않고 도식(또는 작은 표식)이 카드 폭 안에 든다`, f.folded && f.cardH <= f.cap + 1 && f.inside && (f.fig ? f.w <= f.bodyW && f.h <= 151 : f.mini), f);
+      check(`regression: ${label} 접힌 카드(${tag}) — 저장 높이를 넘지 않고 도식(또는 작은 표식)이 카드 폭 안에 든다`, f.folded && f.cardH <= f.cap + 1 && f.inside && (f.fig ? f.w <= f.bodyW && f.h <= figCap(f) : f.mini), f);
       check(`golden: 새 ${label} 카드 기본 높이에서 접혀도 도식이 보인다(표식 아님) (${tag})`, f.fig && !f.mini, f);
       // 작업대 도구 카드는 입력칸을 바로 보인다 — 계산·조회(코일 스프링 calc·윤활 lookup, 감사 2612 지적 7, [사용자 2026-12-20] '카드에 입력칸')와
       // 부품(고르기, THK LM가이드 — R0752 2차, [사용자 2026-12-20] '입력칸은 늘 보이기')
@@ -97,7 +100,7 @@ for (const [theme, width] of [['dark', 1440], ['light', 1440], ['dark', 640], ['
       for (let k = 1; k <= 8; k++) await mouse('mouseMoved', g.x, g.y + k * 45);
       await mouse('mouseReleased', g.x, g.y + 360); await sleep(900);
       const t = await probe();
-      check(`regression: ${label} 접힌 카드(${tag}) — 키를 키우면 도식이 보이고 카드 안에 든다`, t.folded && t.fig && t.w <= t.bodyW && t.h <= 151 && t.inside && t.cardH <= t.cap + 1, t);
+      check(`regression: ${label} 접힌 카드(${tag}) — 키를 키우면 도식이 보이고 카드 안에 든다`, t.folded && t.fig && t.w <= t.bodyW && t.h <= figCap(t) && t.inside && t.cardH <= t.cap + 1, t);
       await shot(`folded-tall-${label}`);
       await closeCard(s);
     }
