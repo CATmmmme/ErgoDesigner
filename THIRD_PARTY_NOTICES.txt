@@ -1065,7 +1065,6 @@ For more information, please refer to <http://unlicense.org/>
 [4] 선정기 팩 wasm (사용자가 설치하는 팩 app/pack.wasm)
 ---------------------------------------------------------------------------
 선정기 팩의 wasm(설치한 팩 안 app/pack.wasm)에 들어간 남의 코드·자료의 고지(R0647 M8-S7). 이 wasm 은 OdysseySelector 의 Rust 코드(우리 쪽, 이 제품과 같은 곳에서 관리)를 wasm32-unknown-unknown 으로 번역한 것이고 외부 크레이트 의존이 없다(`cargo tree --target wasm32-unknown-unknown -e normal` 실측, 팩 여섯 모두 pack-core·pycompat 뿐 — 2026-11-22). 아래는 그 코드가 옮겨 쓰거나 품은 남의 것이다.
-팩 키트(apps/pad/packkit/rust 의 pycompat·pack-core — 팩 작성자가 쓰는 공개 사본, MIT)도 같은 코드라 아래 1·2·4~8번이 그대로 걸린다.
 
 1. ARM optimized-routines 의 pow·exp·log 알고리즘과 표 — MIT OR Apache-2.0 WITH LLVM-exception (우리는 MIT 로 쓴다), Copyright (c) Arm Limited
    OdysseySelector rust/pycompat/src/glibc_pow.rs·glibc_explog.rs 가 `math/pow.c`·`math/exp.c`·`math/log.c` 를 Rust 로 옮겼고, glibc_pow_data.rs·glibc_log_data.rs 는 `math/pow_log_data.c`·`exp_data.c`·`log_data.c` 의 표(N = 128)를 옮긴 생성 파일이다. 파이썬 `**`·`math.exp`·`math.log` 와 마지막 자리까지 같게 하려는 이식이다. 각 파일 머리에 같은 출처·라이선스가 적혀 있다.
