@@ -182,7 +182,7 @@ fn invalid_inputs_never_panic() -> TestResult {
     let p = d.join("x.journal");
     let cases: Vec<(&str, Vec<u8>)> = vec![
         ("빈 파일", vec![]),
-        ("다른 판", b"{\"journal\":12,\"base\":\"{}\"}\n".to_vec()),
+        ("다른 판", b"{\"journal\":13,\"base\":\"{}\"}\n".to_vec()),
         ("머리 없음(op 만)", b"{\"op\":\"delete_region\",\"region\":\"a\"}\n".to_vec()),
         ("LF 만", b"\n".to_vec()),
         ("바이너리 쓰레기", (0..=255u8).cycle().take(2000).collect()),

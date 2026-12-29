@@ -9,10 +9,16 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 prof="${1:-release}"
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-${ERGO_TMP:-$HOME/ergo-tmp}/ErgoDesigner/target-shell}"
+# 빌드 폴더 하나는 작업 폴더(worktree) 하나만 쓴다 — 같이 쓰면 카고가 다른 작업 폴더의 산출물(화면 파일 자리까지)을 최신으로 알고 섞는다(2026-12-28·29 두 번).
+own="$CARGO_TARGET_DIR/.ergo-worktree"
+if [ -f "$own" ] && [ "$(cat "$own")" != "$PWD" ]; then echo "빌드 폴더 $CARGO_TARGET_DIR 는 $(cat "$own") 의 것이다 — CARGO_TARGET_DIR 를 따로 주거나 그 폴더를 지운다" >&2; exit 1; fi
+if [ ! -f "$own" ] && [ -d "$CARGO_TARGET_DIR/release" ]; then echo "빌드 폴더 $CARGO_TARGET_DIR 를 누가 썼는지 모른다 — 지우고 다시 한다" >&2; exit 1; fi
+mkdir -p "$CARGO_TARGET_DIR"; printf '%s' "$PWD" > "$own"
 flags="--profile $prof -p ergo-designer"
 if [ "$prof" = release ]; then flags="--release -p ergo-designer"; fi
 if [ "${2:-}" = windows ]; then
-  cmd="source \"\$HOME/.local/opt/win-cross/env.sh\" && cargo build $flags --target x86_64-pc-windows-gnu"
+  # 배포본에 빌드한 PC 의 홈 경로(계정 이름)가 남지 않게 한다 — installer/build_suite.py 가 남은 경로를 보면 멈춘다.
+  cmd="source \"\$HOME/.local/opt/win-cross/env.sh\" && export RUSTFLAGS=\"\${RUSTFLAGS:-} --remap-path-prefix=\$HOME=/build\" && cargo build $flags --target x86_64-pc-windows-gnu"
 else
   cmd="cargo build $flags"
 fi

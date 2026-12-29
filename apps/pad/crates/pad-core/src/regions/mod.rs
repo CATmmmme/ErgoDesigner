@@ -12,6 +12,7 @@ pub mod drawing;
 pub mod frozen;
 pub mod image;
 pub mod include;
+pub mod lmcalc;
 pub mod math;
 pub mod mechanism;
 pub mod plot;
@@ -35,6 +36,9 @@ pub const P5_KINDS: [&str; 2] = ["frozen", "sheet"];
 
 /// 파일 판 1.9 에서 새로 생긴 종류 이름(`type` 값): 교재 인용(`cite.rs`, 교재 팩 설계서 S4). 계산에 들지 않는 정적 영역이라 평가 대상이 아니다.
 pub const P6_KINDS: [&str; 1] = ["cite"];
+
+/// 파일 판 1.11 에서 새로 생긴 종류 이름(`type` 값): LM 가이드 계산 요약(`lmcalc.rs`, R0762). 계산에 들지 않는 정적 영역이다.
+pub const P7_KINDS: [&str; 1] = ["lmcalc"];
 
 /// 알려진 키만 JSON 값 원문으로 쥐는 본문(table 을 뺀 새 종류). 키 순서는 파일에 적힌 순서 그대로다.
 /// 알려진 키 밖은 `Region.extra` 로 가므로 여기에는 `KEYS` 의 키만 들어온다.
@@ -86,6 +90,7 @@ pub enum KindOp {
     Analysis(SetSpec<analysis::Spec>),
     Sheet(SetSpec<sheet::Spec>),
     Cite(SetSpec<cite::Spec>),
+    LmCalc(SetSpec<lmcalc::Spec>),
 }
 
 impl KindOp {
@@ -106,6 +111,7 @@ impl KindOp {
             Self::Analysis(_) => "analysis",
             Self::Sheet(_) => "sheet",
             Self::Cite(_) => "cite",
+            Self::LmCalc(_) => "lmcalc",
         }
     }
 }
@@ -131,13 +137,14 @@ pub fn name(body: &RegionBody) -> &'static str {
         RegionBody::Frozen(_) => "frozen",
         RegionBody::Sheet(_) => "sheet",
         RegionBody::Cite(_) => "cite",
+        RegionBody::LmCalc(_) => "lmcalc",
         RegionBody::Unknown(_) => "unknown",
     }
 }
 
 /// P2·P3 새 종류인가(평가는 unsupported). 인용(`cite`)은 글 영역처럼 평가에서 빠진다.
 pub fn is_p2(body: &RegionBody) -> bool {
-    !matches!(body, RegionBody::Math { .. } | RegionBody::Text(_) | RegionBody::Selector(_) | RegionBody::Cite(_) | RegionBody::Unknown(_))
+    !matches!(body, RegionBody::Math { .. } | RegionBody::Text(_) | RegionBody::Selector(_) | RegionBody::Cite(_) | RegionBody::LmCalc(_) | RegionBody::Unknown(_))
 }
 
 /// 엔진이 다시 평가할지 가르는 지문 글. 글 영역·모르는 영역은 없음(평가 대상이 아니다).
@@ -160,6 +167,7 @@ pub fn signature(body: &RegionBody) -> Option<Cow<'_, str>> {
         RegionBody::Frozen(s) => Cow::Owned(frozen::signature(s)),
         RegionBody::Sheet(s) => Cow::Owned(sheet::signature(s)),
         RegionBody::Cite(s) => Cow::Owned(cite::signature(s)),
+        RegionBody::LmCalc(s) => Cow::Owned(lmcalc::signature(s)),
         RegionBody::Text(_) | RegionBody::Unknown(_) => return None,
     })
 }
@@ -184,6 +192,7 @@ pub fn defines(region: &Region, is_unit: &dyn Fn(&str) -> bool) -> Vec<String> {
         RegionBody::Frozen(s) => frozen::defines(s),
         RegionBody::Sheet(s) => sheet::defines(s),
         RegionBody::Cite(s) => cite::defines(s),
+        RegionBody::LmCalc(s) => lmcalc::defines(s),
         RegionBody::Text(_) | RegionBody::Unknown(_) => Vec::new(),
     }
 }
@@ -208,6 +217,7 @@ pub fn reads(region: &Region, is_unit: &dyn Fn(&str) -> bool) -> Vec<String> {
         RegionBody::Frozen(s) => frozen::reads(s),
         RegionBody::Sheet(s) => sheet::reads(s, is_unit),
         RegionBody::Cite(s) => cite::reads(s),
+        RegionBody::LmCalc(s) => lmcalc::reads(s),
         RegionBody::Text(_) | RegionBody::Unknown(_) => Vec::new(),
     }
 }
@@ -255,6 +265,7 @@ pub fn apply(body: &mut RegionBody, op: KindOp) -> Result<KindOp, String> {
         (RegionBody::Analysis(s), KindOp::Analysis(SetSpec(new))) => KindOp::Analysis(swap(s, new, raw(analysis::KEYS))?),
         (RegionBody::Sheet(s), KindOp::Sheet(SetSpec(new))) => KindOp::Sheet(swap(s, new, raw(sheet::KEYS))?),
         (RegionBody::Cite(s), KindOp::Cite(SetSpec(new))) => KindOp::Cite(swap(s, new, cite::check)?),
+        (RegionBody::LmCalc(s), KindOp::LmCalc(SetSpec(new))) => KindOp::LmCalc(swap(s, new, lmcalc::check)?),
         (body, op) => return Err(format!("{} 영역에 {} 편집을 적용할 수 없습니다", name(body), op.kind())),
     })
 }

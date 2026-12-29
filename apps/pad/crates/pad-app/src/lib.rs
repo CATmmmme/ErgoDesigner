@@ -17,6 +17,7 @@ mod fileio;
 mod image;
 mod held;
 mod mcdx;
+pub mod lmcalc;
 pub mod mysel;
 mod odsel;
 mod project;
@@ -794,7 +795,7 @@ fn spec_view(body: &RegionBody) -> String {
             "cells": t.cells,
         }),
         RegionBody::Image(s) | RegionBody::Control(s) | RegionBody::Include(s) | RegionBody::Drawing(s) | RegionBody::Mechanism(s) | RegionBody::Verify(s) | RegionBody::Block(s)
-        | RegionBody::Program(s) | RegionBody::Solve(s) | RegionBody::Plot(s) | RegionBody::Analysis(s) | RegionBody::Frozen(s) | RegionBody::Sheet(s) | RegionBody::Cite(s) => fields(s),
+        | RegionBody::Program(s) | RegionBody::Solve(s) | RegionBody::Plot(s) | RegionBody::Analysis(s) | RegionBody::Frozen(s) | RegionBody::Sheet(s) | RegionBody::Cite(s) | RegionBody::LmCalc(s) => fields(s),
         _ => Json::Null,
     }
     .to_string()

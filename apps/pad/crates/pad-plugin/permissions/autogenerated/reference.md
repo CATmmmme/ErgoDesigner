@@ -35,6 +35,10 @@
 - `allow-mysel-attach-pdf`
 - `allow-mysel-export`
 - `allow-mysel-save`
+- `allow-lmcalc-list`
+- `allow-lmcalc-read`
+- `allow-lmcalc-write`
+- `allow-lmcalc-delete`
 - `allow-doc-open`
 - `allow-project-open`
 - `allow-project-save`
@@ -1342,6 +1346,110 @@ Enables the library_dir_open command without any pre-configured scope.
 <td>
 
 Denies the library_dir_open command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`ergo-pad-plugin:allow-lmcalc-delete`
+
+</td>
+<td>
+
+Enables the lmcalc_delete command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`ergo-pad-plugin:deny-lmcalc-delete`
+
+</td>
+<td>
+
+Denies the lmcalc_delete command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`ergo-pad-plugin:allow-lmcalc-list`
+
+</td>
+<td>
+
+Enables the lmcalc_list command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`ergo-pad-plugin:deny-lmcalc-list`
+
+</td>
+<td>
+
+Denies the lmcalc_list command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`ergo-pad-plugin:allow-lmcalc-read`
+
+</td>
+<td>
+
+Enables the lmcalc_read command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`ergo-pad-plugin:deny-lmcalc-read`
+
+</td>
+<td>
+
+Denies the lmcalc_read command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`ergo-pad-plugin:allow-lmcalc-write`
+
+</td>
+<td>
+
+Enables the lmcalc_write command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`ergo-pad-plugin:deny-lmcalc-write`
+
+</td>
+<td>
+
+Denies the lmcalc_write command without any pre-configured scope.
 
 </td>
 </tr>

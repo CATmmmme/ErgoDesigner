@@ -103,7 +103,7 @@ const NEWER: &str = r#"{
     "title": "보",
     "format_version": {
       "major": 1,
-      "minor": 11
+      "minor": 12
     },
     "units_system": "SI",
     "page": {
@@ -197,8 +197,8 @@ fn roundtrip_string_and_file() -> TestResult {
 #[test]
 fn newer_minor_opens_with_warnings_and_preserves_unknowns_byte_for_byte() -> TestResult {
     let (doc, warnings) = from_str(NEWER)?;
-    assert_eq!(doc.meta.format_version, (1, 11));
-    assert!(warnings.contains(&Warning::NewerMinor { file: (1, 11) }));
+    assert_eq!(doc.meta.format_version, (1, 12));
+    assert!(warnings.contains(&Warning::NewerMinor { file: (1, 12) }));
     assert!(warnings.contains(&Warning::UnknownRegion { id: "r2".into(), kind: "plot3".into() }));
     assert!(warnings.iter().any(|w| matches!(w, Warning::UnknownKeys { at, keys } if at == "$" && keys == &["styles"])));
     assert!(warnings.iter().any(|w| matches!(w, Warning::UnknownKeys { at, .. } if at == "sections[0].regions[0]")));

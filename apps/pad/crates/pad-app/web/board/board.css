@@ -346,3 +346,8 @@ button.bd-more:focus-visible { outline: 2px solid var(--primary); outline-offset
 .bd-fmt:hover, .bd-fmtclose:hover { background: var(--hover); }
 .bd-fmtclose { margin-inline-start: auto; color: var(--text-muted); }
 :is(.bd-fmt, .bd-fmtclose):focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+
+/* LM 가이드 요약 카드(R0762): 종류·이름은 카드 머리에 있으므로 요약 머리 줄은 '계산기로 열기' 만 */
+.bd-card[data-lm] .lmdoc-head > :is(.chip, .lmdoc-title) { display: none; }
+/* 오른쪽 결과 칸(쓰지 않는다)을 두지 않고 요약이 카드 폭을 다 쓴다 */
+.bd-card[data-lm] .bd-body > .region { grid-template-columns: minmax(0, 1fr); grid-template-areas: "tools" "band" "body" "steps" "out"; }

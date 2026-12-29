@@ -62,7 +62,7 @@
       if (name.maker) b.append(el("span", "bd-maker", name.maker)); // 같은 이름 도구(THK·IKO 'LM 가이드 선정기')를 가르는 작은 표지
       b.append(el("span", "bd-iname", name.title));
       if (it.group) b.append(el("span", "bd-igroup", it.group));
-      b.title = `${name.maker ? `${name.maker} ` : ""}${name.title}${it.group ? ` — ${it.group}` : ""} (끌어 놓거나 두 번 눌러 판에 넣기)`;
+      b.title = `${name.maker ? `${name.maker} ` : ""}${name.title}${it.group ? ` — ${it.group}` : ""} (${ctx.hintOf?.(it) ?? "끌어 놓거나 두 번 눌러 판에 넣기"})`;
       b._item = it;
       return b;
     }

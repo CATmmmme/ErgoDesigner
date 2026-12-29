@@ -202,6 +202,12 @@ fn region(r: &Region, depth: u8, input: &Input, cards: &HashMap<String, CardInfo
                 items.push(note(&format!("(읽을 수 없는 인용: {why})")));
             }
         }
+        RegionBody::LmCalc(spec) => {
+            if let Err(why) = super::lmcalc::region(spec, depth, items) {
+                miss(r, "lmcalc", items, skipped);
+                items.push(note(&format!("(읽을 수 없는 LM 계산 요약: {why})")));
+            }
+        }
         other => miss(r, regions::name(other), items, skipped),
     }
 }

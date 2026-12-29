@@ -1880,7 +1880,7 @@ version = "0.1.0"
 
 [[package]]
 name = "ergo-designer"
-version = "0.1.11"
+version = "0.1.12"
 dependencies = [
  "drawbom-core",
  "ergo-common",

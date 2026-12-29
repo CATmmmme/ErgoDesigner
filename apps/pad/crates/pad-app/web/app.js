@@ -60,6 +60,7 @@ const SEL_DEBOUNCE_MS = 150;
 // 묶인 셀렉터 엔진의 도구 목록(selector_tools: id·title·status·inputs[key,kind,label,unit,value]). 시작 때 한 번 받는다. 엔진이 없으면 빈 목록 — 영역 넣기가 꺼진다.
 let toolList = [];
 const toolOf = (id) => toolList.find((t) => t.id === id) || null;
+const isLmTool = (id) => !!window.padLmLogic?.isTool(id); // 영역을 만들지 않고 전용 화면을 여는 도구
 const mk = (tag, cls, text) => {
   const e = document.createElement(tag);
   e.className = cls;
@@ -161,10 +162,11 @@ const chosenId = () => (current?.chosen && current.order.includes(current.chosen
 const insertAt = () => (current?.board ? {} : chosenId() ? { below: chosenId() } : { after: current.order.at(-1) ?? null });
 const lateItems = [...($("add-pop").children || [])];
 $("add-pop").append(
-  ...[["parts-open", "sel", "부품 넣기…", "Control+Alt+P"], ["book-open", "doc", "설계북 열기…", "Control+Alt+B"], ["books-open", "doc", "교재 열기…", "Control+Alt+J"]].map(([id, icon, label, keys]) => {
+  ...[["parts-open", "sel", "부품 넣기…", "Control+Alt+P"], ["book-open", "doc", "설계북 열기…", "Control+Alt+B"], ["books-open", "doc", "교재 열기…", "Control+Alt+J"], ["lm-open", "sel", "LM 가이드 계산…"]].map(([id, icon, label, keys]) => {
     const b = Object.assign(document.createElement("button"), { id, className: "mi" });
     b.setAttribute?.("role", "menuitem");
-    b.setAttribute?.("aria-keyshortcuts", keys);
+    if (keys) b.setAttribute?.("aria-keyshortcuts", keys);
+    if (id === "lm-open") b.hidden = true; // 팩에 계산기 도구가 있을 때만(useTools)
     b.innerHTML = `<svg class="i" aria-hidden="true"><use href="#i-${icon}"/></svg>`;
     b.append(mk("span", "lb", label));
     return b;
@@ -1278,7 +1280,8 @@ function useTools(list, { keepPanel = false } = {}) {
   figCache.clear(); // 팩을 넣거나 지웠을 수 있다 — 그림도 다시 받는다
   figGen += 1;
   if (!keepPanel) window.padPanel?.closeAll("doc"); // 팩이 바뀌면 열린 작업대·책 창의 도구가 낡았다(팩 목록 판은 도구를 쥐지 않아 남긴다)
-  const options = toolList.filter((t) => !window.padWbState?.specOf(t)).map((t) => {
+  $("lm-open").hidden = !toolList.some((t) => isLmTool(t.id)); // LM 계산기 화면(lmcalc/)은 선정기 영역이 아니라 따로 여는 판
+  const options = toolList.filter((t) => !isLmTool(t.id) && !window.padWbState?.specOf(t)).map((t) => {
     const o = document.createElement("option");
     o.value = t.id;
     o.textContent = t.maker ? `${t.title} (${t.maker})` : t.title;
@@ -1886,7 +1889,9 @@ async function newBoard() {
 }
 const boardLibrary = window.padBoardLibrary?.create({
   document, host: $("regions"), tools: () => toolList,
-  add: (item, at) => boardUI?.addAt(item, at) ?? Promise.resolve(false),
+  // LM 계산기 도구는 입력 칸이 없다 — 빈 카드를 넣지 않고 계산기를 연다
+  add: (item, at) => (isLmTool(item.tool) ? run(() => openLm()) : boardUI?.addAt(item, at) ?? Promise.resolve(false)),
+  hintOf: (item) => (isLmTool(item.tool) ? "두 번 눌러 계산기 열기" : null),
   worldAt: (x, y) => boardUI?.worldAt(x, y) ?? null,
   focusBoard: () => document.querySelector(".bd-view")?.focus({ preventScroll: true }),
 });
@@ -2333,6 +2338,7 @@ document.addEventListener(
   "keydown",
   (e) => {
     if (!(e.ctrlKey || e.metaKey) || !current || questions) return; // 질문에 답하기 전에는 뒤 문서를 바꾸지 않는다
+    if (window.padLm?.live()) return; // LM 계산기가 떠 있으면 되돌리기는 계산의 것(lmcalc/shell.js)
     const k = e.key.toLowerCase();
     const undo = k === "z" && !e.shiftKey;
     if (!undo && k !== "y" && !(k === "z" && e.shiftKey)) return;
@@ -2466,6 +2472,66 @@ function openBooks(returnFocus, at = null) {
 // 인용 영역(regions/cite.js)이 교재 판정·열기를 부르는 길: 판정은 읽기 전용 명령 하나(book_status), 열기는 이 판.
 window.padCite?.connect({ status: (args) => invoke("book_status", args), open: (at, from) => run(() => openBooks(from, at)) });
 $("books-open").onclick = () => run(() => openBooks());
+// LM 가이드 계산기(R0762, lmcalc/shell.js): 문서 없이도 연다. 계산은 파일로 저장되고 다시 열면 마지막 계산이 열린다.
+// 문서의 LM 요약(regions/lmcalc.js)과 잇는 길은 open() 의 ctx 셋: insertToDoc(payload) · updateInDoc(regionId, payload) · linkedRegion.
+// payload = {calcId, name, title, input, result} — `result` 는 `input` 을 보낸 selector_preview 의 result 그대로(답을 기다리는 중이면 부르지 않는다). 돌려주는 값 {ok, regionId} | {ok:false, error}.
+// linkedRegion = {docId, regionId, calcId, title, input, summary, savedAt} | null — 지금 문서에서 이 계산과 이어진 요약 영역. 판이 다른 계산을 열면 onUnlink 로 버린다. 영역 하나를 넣거나 갱신하면 되돌리기 한 번이다.
+let lmLink = null; // {docId, regionId}
+const lmRow = (regionId) => { const row = current?.rows.get(regionId); return row && row.view.kind === "lmcalc" ? row : null; };
+async function lmSpec(payload) {
+  const packs = await invoke("pack_list").catch(() => []);
+  const pack = (Array.isArray(packs) ? packs : []).find((p) => Array.isArray(p.tools) && p.tools.some(isLmTool));
+  const now = new Date(), two = (n) => String(n).padStart(2, "0");
+  const savedAt = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())} ${two(now.getHours())}:${two(now.getMinutes())}`;
+  return window.padLmDoc.buildSpec({ ...payload, packVersion: pack ? `${pack.name} ${pack.version}` : "", savedAt });
+}
+// 넣기·갱신은 단추를 누른 순간의 문서(payload.docId)에만 쓴다. 답을 기다리는 사이 문서가 바뀌었으면 쓰지 않고 알린다(계산기 판은 이미 닫혔을 수 있다).
+function lmMoved(payload, not) {
+  if (!current) return { ok: false, error: "열린 문서가 없습니다" };
+  if (current.id === payload.docId) return null;
+  const error = `문서가 바뀌어 ${not} 않았습니다`;
+  say(error, true);
+  return { ok: false, error };
+}
+async function lmInsert(payload) {
+  const made = await lmSpec(payload);
+  const moved = lmMoved(payload, "넣지");
+  if (moved) return moved;
+  if (made.error) return { ok: false, error: made.error };
+  const doc = current; // 여기부터 edit 를 부를 때까지 await 가 없다 — edit 는 부른 순간의 문서로 간다
+  const before = new Set(doc.order);
+  if (!(await edit({ op: "insert_region", kind: "lmcalc", spec: made.spec, ...insertAt() }))) return { ok: false, error: "문서에 넣지 못했습니다" };
+  const regionId = doc.order.find((id) => !before.has(id)) ?? null;
+  lmLink = regionId ? { docId: doc.id, regionId } : null;
+  return { ok: true, regionId, docId: doc.id };
+}
+async function lmUpdate(regionId, payload) {
+  const made = await lmSpec(payload);
+  const moved = lmMoved(payload, "갱신하지");
+  if (moved) return moved;
+  if (made.error) return { ok: false, error: made.error };
+  const row = lmRow(regionId);
+  if (!row) return { ok: false, error: "문서에 그 요약이 없습니다" };
+  if (window.padLmDoc.linkInfo(regionId, row.view.spec).calcId !== payload.linkCalcId) return { ok: false, error: "그 자리의 요약이 다른 계산의 것이라 갱신하지 않았습니다" };
+  if (!made.spec.title) made.spec.title = row.view.spec?.title || "";
+  const docId = current.id;
+  if (!(await edit({ op: "kind", kind: "lmcalc", region: regionId, spec: made.spec }))) return { ok: false, error: "요약을 갱신하지 못했습니다" };
+  lmLink = { docId, regionId };
+  return { ok: true, regionId };
+}
+/** regionId 를 주면 그 요약의 계산을 연다(파일과 문서의 내용이 다르면 판이 묻는다). */
+function openLm({ regionId = null, returnFocus = null } = {}) {
+  const from = regionId ? lmRow(regionId) : null;
+  if (from) lmLink = { docId: current.id, regionId };
+  const linked = lmLink && current?.id === lmLink.docId ? lmRow(lmLink.regionId) : null;
+  window.padLm?.open({
+    document, invoke, returnFocus: returnFocus || $("add-open"), fromRegion: !!from, docId: () => current?.id ?? null,
+    insertToDoc: lmInsert, updateInDoc: lmUpdate, onUnlink: () => { lmLink = null; },
+    linkedRegion: linked ? { ...window.padLmDoc.linkInfo(lmLink.regionId, linked.view.spec), docId: current.id } : null,
+  });
+}
+window.padLmDoc?.connect({ open: (regionId, from) => run(() => openLm({ regionId, returnFocus: from })) });
+$("lm-open").onclick = () => run(() => openLm());
 document.addEventListener("keydown", (e) => { // Ctrl+Alt+J 교재 판(Ctrl+Alt+P·B 옆, K 는 글 영역의 글 스타일 고르기라 J). 판이 이미 떠 있으면 판이 키를 쓴다.
   if (isImeKeyEvent(e) || questions || window.padPanel?.isOpen()) return;
   if ((e.ctrlKey || e.metaKey) && e.altKey && !e.shiftKey && e.key.toLowerCase() === "j") { e.preventDefault(); e.stopPropagation(); const from = document.activeElement && document.activeElement !== document.body ? document.activeElement : null; run(() => openBooks(from)); } // 닫으면 누르기 전 초점으로 돌아간다
@@ -2896,6 +2962,7 @@ async function quitApp() {
   try {
     const shown = current?.id; // 확인하려고 탭을 돌며 보이므로, 저장은 닫기 전에 보던 탭으로 한다
     if (!(await leaveAll())) return revealForQuit(); // 확정 실패 등으로 멈추면 이유가 숨은 창에 갇히지 않게
+    if ((await window.padLm?.flush()) === false) { say("LM 계산이 저장되지 않았습니다 — LM 계산기를 열어 확인해 주세요", true); return revealForQuit(); }
     if (frame && !(await confirmStateSaved(frame.has(shown) ? shown : undefined))) return; // 탭 모음·테마는 닫기 직전 모습으로 남긴다
     if (gen !== trayGen) return; // 묻는 사이 사용자가 창을 다시 불렀다
     for (const id of frame ? frame.ids() : current ? [current.id] : []) await closeDoc(id); // 닫기 실패는 closeDoc 이 알리고, 저널은 남아 다음에 복구를 묻는다
@@ -2911,7 +2978,7 @@ if (!hosted) listen("tray-quit", quitApp).catch((e) => say(String(e), true));
 // ErgoDesigner 탭 안(R0714, ergo-shell 지적 11 · 결함 찾기 2회차 지적 5): 껍데기가 끝낼 때·업데이트 때 `window.__ergoQuit()` 를 불러 입력칸의 미확정 글을 확정 op 로 보내 저널에 남기게 하고, 결과를 `__ergo.report("quit_flush", {dirty, reason?})` 로 답한다
 // (ErgoNote `initShellQuit` 과 같은 신호 — 단독판의 `tray-quit` → `quitApp` 이 하는 편집 확정 몫만. 저장 질문은 안 한다: 저장 안 한 문서는 저널로 다음에 복구를 묻는다). 확정 못 한 글이 있거나 편집 줄이 밀려 3초 안에 안 끝나면 dirty:true — 껍데기가 끝내지 않고 패드 탭을 보인다(web/shellquit.js).
 if (hosted && typeof window.__ergo?.report === "function") {
-  window.__ergoQuit = padShellQuit.create({ flush: flushBoard, report: (kind, data) => window.__ergo.report(kind, data), say }); // 판은 저장까지(실패해도 편집은 저널에 남는다)
+  window.__ergoQuit = padShellQuit.create({ flush: async () => { const lm = await window.padLm?.flush(); return (await flushBoard()) !== false && lm !== false; }, report: (kind, data) => window.__ergo.report(kind, data), say }); // 판은 저장까지(실패해도 편집은 저널에 남는다)
 }
 if (!hosted) appWindow
   .onCloseRequested(async (event) => {

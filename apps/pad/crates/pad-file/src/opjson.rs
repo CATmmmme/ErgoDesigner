@@ -322,6 +322,8 @@ fn region_body(op: &Json, engine: Option<&dyn SelectorEngine>) -> Result<RegionB
         }
         // 교재 인용: 본문이 있어야 만들 수 있다(빈 인용은 없다) — `spec` 을 함께 받아 영역 하나로 넣으므로 되돌리기도 한 번이다(교재 팩 설계서 4-3).
         Some("cite") => crate::regions::cite_body(op.get("spec").unwrap_or(&Json::Null)).map_err(bad)?,
+        // LM 가이드 계산 요약(R0762): cite 처럼 `spec` 을 함께 받아 한 번에 넣는다.
+        Some("lmcalc") => crate::regions::lmcalc_body(op.get("spec").unwrap_or(&Json::Null)).map_err(bad)?,
         Some(other) => pad_core::regions::empty_body(other).ok_or_else(|| bad(format!("모르는 영역 종류입니다: {other}")))?,
     })
 }

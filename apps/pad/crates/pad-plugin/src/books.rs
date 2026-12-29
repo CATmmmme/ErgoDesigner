@@ -238,15 +238,16 @@ mod tests {
     use crate::book_serve::{Book, Chapter, PackBooks};
 
     /// 지어낸 작은 인용 자료 하나를 임시 폴더에 두고, 그것을 가리키는 색인을 손으로 만든다(서명 팩 없이 `status_in` 의 몸만 본다).
-    fn index_with(cite: &str, sig_sha: Option<String>) -> (BookIndex, PathBuf) {
-        let root = std::env::temp_dir().join("pad-books-status").join(format!("{:x}", cite.len()));
-        let _ = std::fs::remove_dir_all(&root);
+    fn index_with(cite: &str, sig_sha: Option<String>) -> (BookIndex, tempfile::TempDir) {
+        // 시험마다 자기 폴더(끝나면 지워짐) — 한 폴더를 나눠 쓰면 함께 도는 시험이 서로의 파일을 지운다.
+        let dir = tempfile::tempdir().expect("임시 폴더");
+        let root = dir.path().to_path_buf();
         std::fs::create_dir_all(root.join("app/books/b")).expect("폴더");
         std::fs::write(root.join("app/books/b/c1.cite.json"), cite).expect("쓰기");
         let sha = sig_sha.unwrap_or_else(|| book_serve::sha256_hex(cite.as_bytes()));
         let ch = Chapter { id: "c1".into(), title: "표본".into(), file: "app/books/b/c1.html".into(), sha256: "ab".repeat(32), bytes: 1, bg: None, cite: Some("app/books/b/c1.cite.json".into()), cite_sig: Some((cite.len() as u64, sha)) };
-        let pack = PackBooks { pack: "P".into(), version: "v1".into(), root: root.clone(), books: vec![Book { id: "b".into(), title: "책".into(), kind: "book".into(), chapters: vec![ch] }] };
-        (BookIndex { packs: vec![pack], problems: vec![] }, root)
+        let pack = PackBooks { pack: "P".into(), version: "v1".into(), root, books: vec![Book { id: "b".into(), title: "책".into(), kind: "book".into(), chapters: vec![ch] }] };
+        (BookIndex { packs: vec![pack], problems: vec![] }, dir)
     }
 
     const CITE: &str = r#"{"v":1,"anchors":[{"id":"step1"},{"id":"step9"},{"id":"eq-a"}],"aliases":{"step4":"step9","gone":"nowhere"}}"#;
@@ -257,7 +258,7 @@ mod tests {
 
     #[test]
     fn anchors_are_present_aliased_or_missing_and_a_bogus_alias_does_not_count() {
-        let (idx, _) = index_with(CITE, None);
+        let (idx, _dir) = index_with(CITE, None);
         let r = Books::status_in(&idx, "P", "b", "c1", Some(&"ab".repeat(32)), &want(&["step1", "step4", "gone", "zzz"]), false);
         assert_eq!(r["state"], "same");
         assert_eq!(r["anchors"], json!({"present": ["step1"], "missing": ["gone", "zzz"], "alias": {"step4": "step9"}}));
@@ -271,18 +272,17 @@ mod tests {
 
     #[test]
     fn a_cite_file_that_does_not_match_its_signed_row_is_not_read() {
-        let (idx, root) = index_with(CITE, Some("00".repeat(32)));
+        let (idx, _dir) = index_with(CITE, Some("00".repeat(32)));
         let r = Books::status_in(&idx, "P", "b", "c1", None, &want(&["step1"]), true);
         assert_eq!(r["state"], "same", "장 자체 판정은 그대로");
         assert!(r["cite_error"].as_str().is_some_and(|e| e.contains("읽지 못했어요")), "{r}");
         assert!(r.get("cite").is_none() && r.get("anchors").is_none());
         // 깨진 JSON 도 이유 글로 답한다
-        let (idx, _) = index_with("{깨짐", None);
+        let (idx, _dir) = index_with("{깨짐", None);
         assert!(Books::status_in(&idx, "P", "b", "c1", None, &[], true)["cite_error"].as_str().is_some_and(|e| e.contains("올바르지")));
         // 인용 자료가 없는 장
         let mut idx = idx;
         idx.packs[0].books[0].chapters[0].cite = None;
         assert!(Books::status_in(&idx, "P", "b", "c1", None, &[], true)["cite_error"].is_string());
-        let _ = root;
     }
 }

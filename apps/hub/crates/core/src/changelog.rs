@@ -196,7 +196,7 @@ mod tests {
         let data = embedded();
         let d = for_app("drawbom", "2.0.0", &data);
         assert_eq!(d[0].version, "2.0.0");
-        assert_eq!(d[0].items.len(), 10); // 둘(할 일 필터·도면 검색 최신순) 더함
+        assert_eq!(d[0].items.len(), 10); // R0763 둘(할 일 필터·도면 검색 최신순) 더함
         assert!(d[0].items.iter().any(|t| t.contains("[메모판 숨기기]·[메모판 보이기]"))); // ErgoDesigner 0.1.6 — 할 일 메모판 칸 숨기기
         assert!(d[0].items.iter().any(|t| t.contains("창을 닫으면 알림 영역으로 숨습니다")));
         assert!(d[0].items.iter().any(|t| t.contains("맨 앞 탐색기 창에 새 탭으로"))); // 파이썬 판 1.44.0 대응(R0722)

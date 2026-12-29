@@ -2,7 +2,7 @@
 //! 이 파일은 종류 이름으로 부르는 분기와 저널의 종류 op(`kind`) 변환만 둔다. 채우기 갈래는 자기 종류 파일만 고친다.
 use crate::decode::{Ctx, invalid};
 use crate::Result;
-use pad_core::regions::{P2_KINDS, P3_KINDS, P5_KINDS, P6_KINDS, RawSpec};
+use pad_core::regions::{P2_KINDS, P3_KINDS, P5_KINDS, P6_KINDS, P7_KINDS, RawSpec};
 use pad_core::{KindOp, RegionBody, SetSpec};
 use serde_json::{Map, Value, json};
 
@@ -13,6 +13,7 @@ mod drawing;
 mod frozen;
 mod image;
 mod include;
+mod lmcalc;
 mod math;
 mod mechanism;
 mod selector;
@@ -28,7 +29,7 @@ mod analysis;
 
 /// 이 앱이 본문을 아는 `type` 값인가(아니면 영역 객체 전체를 원문으로 보관한다).
 pub(crate) fn is_known(kind: &str) -> bool {
-    matches!(kind, "math" | "text" | "selector") || P2_KINDS.contains(&kind) || P3_KINDS.contains(&kind) || P5_KINDS.contains(&kind) || P6_KINDS.contains(&kind)
+    matches!(kind, "math" | "text" | "selector") || P2_KINDS.contains(&kind) || P3_KINDS.contains(&kind) || P5_KINDS.contains(&kind) || P6_KINDS.contains(&kind) || P7_KINDS.contains(&kind)
 }
 
 /// 영역 객체(`map`)에서 이 종류의 키를 떼어 본문을 만든다. `is_known` 이 아닌 종류는 오류.
@@ -55,6 +56,7 @@ pub(crate) fn decode(kind: &str, map: &mut Map<String, Value>, at: &str, cx: &mu
         "frozen" => RegionBody::Frozen(frozen::decode(map)),
         "sheet" => RegionBody::Sheet(sheet::decode(map)),
         "cite" => RegionBody::Cite(cite::decode(map)),
+        "lmcalc" => RegionBody::LmCalc(lmcalc::decode(map)),
         other => return Err(invalid(at, &format!("본문을 모르는 영역 종류 '{other}'"))),
     })
 }
@@ -80,6 +82,7 @@ pub(crate) fn encode(body: &RegionBody, map: &mut Map<String, Value>, at: &str) 
         RegionBody::Frozen(s) => frozen::encode(s, map, at)?,
         RegionBody::Sheet(s) => sheet::encode(s, map, at)?,
         RegionBody::Cite(s) => cite::encode(s, map, at)?,
+        RegionBody::LmCalc(s) => lmcalc::encode(s, map, at)?,
         RegionBody::Unknown(_) => return Err(invalid(at, "모르는 영역은 본문 키를 따로 쓰지 않습니다")),
     }
     Ok(())
@@ -110,6 +113,18 @@ pub(crate) fn cite_body(spec: &Value) -> std::result::Result<RegionBody, String>
     Ok(RegionBody::Cite(s))
 }
 
+/// 새 LM 계산 요약 영역의 본문(`insert_region` 의 `spec`): `cite_body` 와 같은 규칙.
+pub(crate) fn lmcalc_body(spec: &Value) -> std::result::Result<RegionBody, String> {
+    let Value::Object(map) = spec else { return Err("spec 객체가 없습니다".into()) };
+    let mut map = map.clone();
+    let s = lmcalc::decode(&mut map);
+    if let Some(k) = map.keys().next() {
+        return Err(format!("lmcalc 의 spec 에 모르는 키 '{k}'"));
+    }
+    pad_core::regions::lmcalc::check(&s)?;
+    Ok(RegionBody::LmCalc(s))
+}
+
 /// 저널 한 줄: `{"op":"kind","kind":"table","name":"set","region":"r","spec":{…}}`. `name` 은 종류 op 이름(지금은 `set` 하나).
 pub(crate) fn op_to_value(region: &str, op: &KindOp) -> Result<Value> {
     let at = "journal.op.spec";
@@ -129,6 +144,7 @@ pub(crate) fn op_to_value(region: &str, op: &KindOp) -> Result<Value> {
         KindOp::Analysis(SetSpec(s)) => analysis::encode(s, &mut spec, at)?,
         KindOp::Sheet(SetSpec(s)) => sheet::encode(s, &mut spec, at)?,
         KindOp::Cite(SetSpec(s)) => cite::encode(s, &mut spec, at)?,
+        KindOp::LmCalc(SetSpec(s)) => lmcalc::encode(s, &mut spec, at)?,
     }
     Ok(json!({"op": "kind", "kind": op.kind(), "name": "set", "region": region, "spec": Value::Object(spec)}))
 }
@@ -167,6 +183,11 @@ pub(crate) fn op_from_value(m: &mut Map<String, Value>, cx: &mut Ctx) -> std::re
             let s = cite::decode(&mut spec);
             pad_core::regions::cite::check(&s)?;
             KindOp::Cite(SetSpec(s))
+        }
+        "lmcalc" => {
+            let s = lmcalc::decode(&mut spec);
+            pad_core::regions::lmcalc::check(&s)?;
+            KindOp::LmCalc(SetSpec(s))
         }
         other => return Err(format!("모르는 영역 종류 '{other}'")),
     };

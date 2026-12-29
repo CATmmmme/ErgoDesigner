@@ -178,6 +178,10 @@ pub fn init(options: Options) -> TauriPlugin<Wry> {
             commands::mysel_attach_pdf,
             commands::mysel_export,
             commands::mysel_save,
+            commands::lmcalc_list,
+            commands::lmcalc_read,
+            commands::lmcalc_write,
+            commands::lmcalc_delete,
             commands::doc_open,
             commands::project_open,
             commands::project_save,
@@ -256,6 +260,8 @@ pub fn init(options: Options) -> TauriPlugin<Wry> {
             app.manage(shared);
             app.manage(PrintWaits::default());
             app.manage(commands::MyselDir(homes.library_base.join("mysel")));
+            // LM 계산 파일은 기기 것이다(R0762 8단계 '그 PC 에만') — 볼트를 따라가는 `homes` 가 아니라 로컬 자료 폴더.
+            app.manage(commands::LmCalcDir(local.join("lmcalc")));
             app.manage(CancelFlag(cancel));
             app.manage(host);
             app.manage(LaunchArgs(options.launch_args.clone()));

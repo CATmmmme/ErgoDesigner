@@ -37,3 +37,4 @@ windows-core = "=0.62.2"
 
 [dev-dependencies]
 tempfile = "3" # 찾기(search) 시험의 임시 폴더
+tauri = { version = "=2.12.5", features = ["test"] } # 계산 파일 명령을 IPC 로 끝에서 끝까지 부르는 시험(commands.rs)

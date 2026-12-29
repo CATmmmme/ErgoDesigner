@@ -1,4 +1,4 @@
-//! P5-C5 영역 계약 — 앱 경계: 옛 부 판(1.0~1.6)은 알림 없이 열림, 다음 판(1.11)은 알리고 보존, sheet 삽입·종류 op·View·unsupported·되돌리기. 창 없음.
+//! P5-C5 영역 계약 — 앱 경계: 옛 부 판(1.0~1.6)은 알림 없이 열림, 다음 판(1.12)은 알리고 보존, sheet 삽입·종류 op·View·unsupported·되돌리기. 창 없음.
 use pad_app::Docs;
 use serde_json::{Value, json};
 use std::{error::Error as StdError, fs, path::PathBuf};
@@ -50,12 +50,12 @@ fn regression_next_minor_1_11_is_noticed_and_unknown_content_survives_a_save() -
         { "id": "h1", "type": "hologram", "payload": [1, 2] },
         { "id": "sh", "type": "sheet", "cells": { "A1": "1" }, "merge": [1] }
     ]);
-    let (mut docs, id, summary, path) = open("next", &text(11, &regions))?;
-    assert!(summary["warnings"].to_string().contains("1.11"), "다음 판은 알린다: {summary}");
+    let (mut docs, id, summary, path) = open("next", &text(12, &regions))?;
+    assert!(summary["warnings"].to_string().contains("1.12"), "다음 판은 알린다: {summary}");
     assert_eq!(region(&summary, "sh")?["spec"]["cells"], json!({ "A1": "1" }), "sheet 본문이 View spec 에 실린다");
     docs.save(&id)?;
     let saved: Value = serde_json::from_str(&fs::read_to_string(path)?)?;
-    assert_eq!(saved["meta"]["format_version"], json!({ "major": 1, "minor": 11 }), "더 새 부 판은 낮추지 않는다");
+    assert_eq!(saved["meta"]["format_version"], json!({ "major": 1, "minor": 12 }), "더 새 부 판은 낮추지 않는다");
     assert_eq!((saved["sections"][0]["regions"][1].clone(), saved["sections"][0]["regions"][2]["merge"].clone()), (regions[1].clone(), json!([1])));
     Ok(())
 }

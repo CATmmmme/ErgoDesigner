@@ -35,6 +35,7 @@ use std::{fmt, fs, io, io::Write, path::Path, sync::atomic::{AtomicU64, Ordering
 /// , 1.7 = 셀렉터 영역의 쓴 줄 `used`·선정 이유 `reason`(R0685, 비면 키를 쓰지 않는다; 저널 9판의 `set_selector_evidence` op)
 /// , 1.8 = 셀렉터 영역의 작업대 상태 `workbench`(R0716 ②-B, 비면 키를 쓰지 않는다; 저널 10판의 `set_selector` 선택 키). 1.8 은 작업대 상태가 든 문서만 쓴다 — 아래 [`WORKBENCH_FORMAT_VERSION`].
 /// , 1.9 = 교재 인용 영역 `cite`(교재 팩 설계서 S4; 저널 11판의 `kind` op 이름 `cite`). 1.9 는 인용 영역이 든 문서만 쓴다 — 아래 [`CITE_FORMAT_VERSION`].
+/// , 1.11 = LM 가이드 계산 요약 영역 `lmcalc`(R0762; 저널 13판의 `kind` op 이름 `lmcalc`). 1.11 은 그 영역이 든 문서만 쓴다 — 아래 [`LMCALC_FORMAT_VERSION`].
 /// , 1.10 = 프로젝트 보드 배치 층 최상위 `board` 키(보드 설계서 2.2·2.5; 저널 12판의 `board_patch` op). 1.10 은 보드가 든 문서(`.odboard`)만 쓴다 — 아래 [`BOARD_FORMAT_VERSION`].
 /// — 새 키만 더했으므로 부 판을 올린다(design-plan 2.2). 옛 문서는 키가 없어 꺼진 채 열린다.
 /// 배포용 저장(W6-3)은 평소 문서를 1.4 로 두려고 1.5 를 따로 알았으나(`KNOWN_VERSION`), 1.6 이 현재 판이 되어 그 구분을 없앴다 — 보호 사본·정적 영역 문서도 현재 판으로 쓰인다(옛 판 파일은 '옛 판' 알림만으로 열린다).
@@ -44,13 +45,17 @@ pub const FORMAT_VERSION: (u32, u32) = (1, 7);
 /// 작업대 상태(`SelectorSpec::workbench`)가 든 문서가 저장되는 판(1.8). 읽기는 이 판까지 알림 없이 받는다(그보다 높으면 '더 새 판' 알림).
 pub const WORKBENCH_FORMAT_VERSION: (u32, u32) = (1, 8);
 
-/// 교재 인용 영역(`cite`)이 든 문서가 저장되는 판(1.9) — 이 앱이 아는 가장 높은 판이다. 인용을 안 쓰는 문서의 저장 바이트는 그대로(1.7 또는 1.8)다.
+/// 교재 인용 영역(`cite`)이 든 문서가 저장되는 판(1.9). 인용을 안 쓰는 문서의 저장 바이트는 그대로(1.7 또는 1.8)다.
 /// 옛 판(1.8 이하) 앱은 `cite` 를 모르는 영역으로 원문 그대로 보존하고(`Region.body = Unknown`) 판 표지도 1.9 로 유지해 되쓴다(`encode` 의 '더 큰 부 판 유지').
 pub const CITE_FORMAT_VERSION: (u32, u32) = (1, 9);
 
-/// 프로젝트 보드(`Document.board`)가 든 문서가 저장되는 판(1.10) — 이 앱이 아는 가장 높은 판이다. 보드가 없는 문서의 저장 바이트는 그대로(1.7~1.9)다.
+/// 프로젝트 보드(`Document.board`)가 든 문서가 저장되는 판(1.10). 보드가 없는 문서의 저장 바이트는 그대로(1.7~1.9)다.
 /// 옛 판(1.9 이하) 앱은 `board` 를 모르는 최상위 키로 원문 보존하고 판 표지도 1.10 으로 유지해 되쓴다(`encode` 의 '더 큰 부 판 유지').
 pub const BOARD_FORMAT_VERSION: (u32, u32) = (1, 10);
+
+/// LM 가이드 계산 요약 영역(`lmcalc`, R0762)이 든 문서가 저장되는 판(1.11) — 이 앱이 아는 가장 높은 판이다. 그 영역을 안 쓰는 문서의 저장 바이트는 그대로(1.7~1.10)다.
+/// 옛 판(1.10 이하) 앱은 `lmcalc` 를 모르는 영역으로 원문 그대로 보존하고 판 표지도 1.11 로 유지해 되쓴다(`encode` 의 '더 큰 부 판 유지').
+pub const LMCALC_FORMAT_VERSION: (u32, u32) = (1, 11);
 
 pub type Result<T> = std::result::Result<T, Error>;
 

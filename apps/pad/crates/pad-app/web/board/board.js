@@ -206,7 +206,13 @@
       setView(M.fit(boxes(), vw(), vh()));
     }
     const boxes = () => (model ? model.cards.map(geom) : []);
-    const geom = (card) => ({ ...card, sized: F.sized(card.view), ...(override.get(card.id) || {}) });
+    // LM 요약 카드는 내용 높이로 보인다(크기를 바꾸기 전까지) — 자리·맞춰 보기·빈자리도 보이는 높이로 셈한다
+    const geom = (card) => {
+      const g = { ...card, sized: F.sized(card.view), ...(override.get(card.id) || {}) };
+      const shown = cardEls.get(card.id);
+      if (!g.sized && shown?.dataset.lm && shown.offsetHeight) g.height = shown.offsetHeight;
+      return g;
+    };
     const pointOf = (e) => {
       const r = pane.getBoundingClientRect();
       return { sx: e.clientX - r.left, sy: e.clientY - r.top };
@@ -251,9 +257,9 @@
       s.left = `${g.x}px`;
       s.top = `${g.y}px`;
       s.width = `${g.width}px`;
-      const fit = folded && !g.sized;
+      const fit = (folded || card.dataset.lm) && !g.sized;
       s.height = fit ? "auto" : `${g.height}px`;
-      s.maxHeight = fit ? `${g.height}px` : "";
+      s.maxHeight = fit && folded ? `${g.height}px` : "";
       if (card.dataset.layout === "a") s.setProperty("--fig-cap", `${figCap(g.height)}px`); // 안 A(선정기·부품) 도식 높이 상한(펼침은 board.css, 접힘은 fitFold 가 읽는다)
       else s.removeProperty("--fig-cap");
       if (folded || card._fig) fitSoon(card);
@@ -308,8 +314,12 @@
         card._fitRo.observe(card);
       }
     }
+    // 첫 영역이 LM 가이드 요약인 카드 — 카드 종류(파일 형식)는 그대로 두고 머리만 'LM 가이드 · 계산 이름'
+    const lmView = (card) => { const v = doc?.rows.get(card.regions[0])?.view; return v?.kind === "lmcalc" ? v : null; };
     const headTitle = (card) => {
       if (card.title) return card.title;
+      const lm = lmView(card);
+      if (lm) return lm.spec?.title || "LM 가이드 계산";
       const first = doc?.rows.get(card.regions[0]);
       const tool = first?.view?.selector?.tool_id;
       return (tool && ctx.toolTitle?.(tool)) || M.titleOf(card);
@@ -371,12 +381,15 @@
         if (layout) cEl.dataset.layout = layout; else delete cEl.dataset.layout;
         const folded = card.id !== LOOSE && F.folded(card.view, card.kind);
         cEl.classList.toggle("bd-folded", folded);
+        const lm = !!lmView(card);
+        if (lm) cEl.dataset.lm = "1"; else delete cEl.dataset.lm;
         place(cEl, geom(card), folded);
-        cEl._tag.className = `bd-tag ${TAG[card.kind] || ""}`;
-        cEl._tag.textContent = M.KIND_LABEL[card.kind] || "카드";
+        cEl._tag.className = `bd-tag ${(lm ? "k" : TAG[card.kind]) || ""}`;
+        const kindName = lm ? "LM 가이드" : M.KIND_LABEL[card.kind] || "카드";
+        cEl._tag.textContent = kindName;
         const name = headTitle(card);
         cEl._title.textContent = name;
-        cEl.setAttribute("aria-label", `${M.KIND_LABEL[card.kind] || "카드"} 카드 ${name}`);
+        cEl.setAttribute("aria-label", `${kindName} 카드 ${name}`);
         cEl._head.title = name;
         const at = card.id === LOOSE ? -1 : order.indexOf(card.id);
         cEl._ord.hidden = !previewOn || at < 0;
@@ -1035,7 +1048,7 @@
           if (!c) return;
           e.preventDefault();
           select(id);
-          const fit = cardEl.classList.contains("bd-folded") && !c.sized; // 내용 높이로 보이는 접힌 카드는 보이는 높이에서 시작한다
+          const fit = (cardEl.classList.contains("bd-folded") || !!cardEl.dataset.lm) && !c.sized; // 내용 높이로 보이는 카드(접힌 것·LM 요약)는 보이는 높이에서 시작한다
           gesture = { kind: "size", dir: gripEl.dataset.grip, pointer: e.pointerId, p, ids: [id], fit, base: { x: c.x, y: c.y, width: c.width, height: fit ? Math.round(cardEl.offsetHeight) : c.height }, moved: false };
         } else if (e.target.closest(".bd-head") && !e.target.closest("button")) {
           if (!selected.has(id) || e.shiftKey) select(id, e.shiftKey);
@@ -1190,7 +1203,7 @@
       },
       // 판에서 영역 넣기(결함 찾기 1회차 4): 카드에 든 영역 뒤면 그 카드에, 아니면 보이는 판 가운데 근처 빈자리의 새 카드에(board_model.routeInsert).
       routeInsert(op, kind) {
-        const [w, h] = M.sizeOf(kind);
+        const [w, h] = M.sizeOf(op.kind === "lmcalc" ? "lmcalc" : kind);
         const center = M.toWorld(view, vw() / 2, vh() / 2);
         return M.routeInsert(model, op, M.freeSpot(boxes(), w, h, { x: center.x - w / 2, y: center.y - h / 2 }), kind);
       },

@@ -3,7 +3,7 @@
 //! 대화상자는 웹뷰가 아니라 여기서 열고, 고른 경로만 `Docs` 가 인정 경로로 받는다(웹뷰에 dialog·fs 권한이 없다).
 //! `Window` 는 부른 웹뷰가 속한 창이다 — 단독판에서는 주 창, ErgoDesigner 에서는 탭 웹뷰가 담긴 껍데기 창(대화상자 부모·`doc-trust-changed` 알림용).
 use crate::{LaunchArgs, Options, books::Books, print};
-use pad_app::{BatchImport, CancelFlag, Docs, Extras, ExtrasPlan, IncludeStep, PackHost, PrintWaits, Resolved, Shared, mysel::MySel, scenes::SceneReader, with_scene_images};
+use pad_app::{BatchImport, CancelFlag, Docs, Extras, ExtrasPlan, IncludeStep, PackHost, PrintWaits, Resolved, Shared, lmcalc::LmCalcStore, mysel::MySel, scenes::SceneReader, with_scene_images};
 use pad_sel::pack::BatchConsent;
 use serde_json::{Value, json};
 use std::path::PathBuf;
@@ -418,6 +418,32 @@ pub fn mysel_save(state: State<Shared>, dir: State<MyselDir>, id: Option<String>
     MySel::new(&dir.0, engine.as_deref()).save(id.as_deref(), &text, expected.as_deref())
 }
 
+/// LM 가이드 계산기의 계산 파일 폴더(R0762): 늘 이 PC 의 앱 로컬 자료 폴더 `<로컬>/lmcalc` — 볼트가 있어도 볼트에 두지 않는다. 만들지 않는다(처음 쓸 때).
+pub struct LmCalcDir(pub PathBuf);
+
+/// 계산 파일 목록(최근 것 먼저). 계약은 `pad_app::lmcalc`.
+#[tauri::command(async)]
+pub fn lmcalc_list(dir: State<LmCalcDir>) -> Result<Value, String> {
+    LmCalcStore { dir: &dir.0 }.list()
+}
+
+#[tauri::command(async)]
+pub fn lmcalc_read(dir: State<LmCalcDir>, id: String) -> Result<Value, String> {
+    LmCalcStore { dir: &dir.0 }.read(&id)
+}
+
+/// `id` 가 없으면 새로. 디스크의 rev 가 `baseRev` 와 다르면 `changed: …`.
+#[tauri::command(async)]
+pub fn lmcalc_write(dir: State<LmCalcDir>, id: Option<String>, name: String, data: Value, base_rev: Option<String>) -> Result<Value, String> {
+    LmCalcStore { dir: &dir.0 }.write(id.as_deref(), &name, &data, base_rev.as_deref())
+}
+
+/// 바로 지우지 않고 `_지운것/` 로 옮긴다.
+#[tauri::command(async)]
+pub fn lmcalc_delete(dir: State<LmCalcDir>, id: String) -> Result<(), String> {
+    LmCalcStore { dir: &dir.0 }.delete(&id)
+}
+
 /// 이미 열린 문서의 요약: 탭을 바꿀 때 그 문서를 다시 그린다(문서는 닫히지 않고 undo 스택도 그대로).
 #[tauri::command]
 pub fn doc_summary(state: State<Shared>, id: String) -> Result<Value, String> {
@@ -733,4 +759,65 @@ pub fn doc_take_pending(state: State<Shared>, launch: State<LaunchArgs>) -> Resu
     let args = &launch.0;
     let cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
     with_docs(&state, |d| Ok(d.take_pending(args, &cwd)))
+}
+
+#[cfg(test)]
+mod lmcalc_ipc {
+    //! 계산 파일 명령 넷을 화면이 부르는 모양(IPC 인자 이름 `baseRev` 등) 그대로, 실제 파일까지(R0762).
+    use super::{LmCalcDir, lmcalc_delete, lmcalc_list, lmcalc_read, lmcalc_write};
+    use serde_json::{Value, json};
+    use tauri::test::{INVOKE_KEY, MockRuntime, get_ipc_response, mock_builder, mock_context, noop_assets};
+    use tauri::{WebviewWindow, WebviewWindowBuilder};
+
+    fn call(window: &WebviewWindow<MockRuntime>, cmd: &str, args: Value) -> Result<Value, String> {
+        let origin = if cfg!(windows) { "http://tauri.localhost" } else { "tauri://localhost" };
+        let request = tauri::webview::InvokeRequest {
+            cmd: cmd.into(),
+            callback: tauri::ipc::CallbackFn(0),
+            error: tauri::ipc::CallbackFn(1),
+            url: origin.parse().map_err(|_| "url".to_owned())?,
+            body: tauri::ipc::InvokeBody::Json(args),
+            headers: Default::default(),
+            invoke_key: INVOKE_KEY.to_string(),
+        };
+        match get_ipc_response(window, request) {
+            Ok(body) => body.deserialize::<Value>().map_err(|e| e.to_string()),
+            Err(e) => Err(e.as_str().map_or_else(|| e.to_string(), str::to_owned)),
+        }
+    }
+
+    #[test]
+    fn golden_write_read_list_delete_through_ipc() -> Result<(), String> {
+        let tmp = tempfile::tempdir().map_err(|e| e.to_string())?;
+        let dir = tmp.path().join("lmcalc");
+        let app = mock_builder()
+            .manage(LmCalcDir(dir.clone()))
+            .invoke_handler(tauri::generate_handler![lmcalc_list, lmcalc_read, lmcalc_write, lmcalc_delete])
+            .build(mock_context(noop_assets()))
+            .map_err(|e| e.to_string())?;
+        let window = WebviewWindowBuilder::new(&app, "main", Default::default()).build().map_err(|e| e.to_string())?;
+
+        assert_eq!(call(&window, "lmcalc_list", json!({}))?, json!([]));
+        let data = json!({"version": 1, "input": {"layout": {"rails": 2}}, "summary": {"model": "AAA 15", "verdict": "합격", "order": "AAA15 2"},
+            "draft": {"masses": [{"index": 0, "size": ["100", "", ""], "material": "", "density": ""}]}});
+        let made = call(&window, "lmcalc_write", json!({"id": null, "name": "새 계산", "data": data, "baseRev": null}))?;
+        let (id, rev) = (made["id"].as_str().ok_or("id")?.to_owned(), made["rev"].as_str().ok_or("rev")?.to_owned());
+        assert!(dir.join(format!("{id}.json")).is_file());
+
+        let read = call(&window, "lmcalc_read", json!({"id": id}))?;
+        assert_eq!((&read["name"], &read["rev"], &read["data"]), (&json!("새 계산"), &json!(rev), &data));
+        let listed = call(&window, "lmcalc_list", json!({}))?;
+        assert_eq!((&listed[0]["id"], &listed[0]["model"], &listed[0]["order"]), (&json!(id), &json!("AAA 15"), &json!("AAA15 2")));
+
+        let next = call(&window, "lmcalc_write", json!({"id": id, "name": "이름 바꿈", "data": data, "baseRev": rev}))?;
+        assert_ne!(next["rev"], json!(rev));
+        let stale = call(&window, "lmcalc_write", json!({"id": id, "name": "늦은 창", "data": data, "baseRev": rev}));
+        assert!(stale.as_ref().is_err_and(|e| e.starts_with("changed:")), "{stale:?}");
+        assert!(call(&window, "lmcalc_read", json!({"id": "../x"})).is_err());
+
+        call(&window, "lmcalc_delete", json!({"id": id}))?;
+        assert_eq!(call(&window, "lmcalc_list", json!({}))?, json!([]));
+        assert!(dir.join("_지운것").join(format!("{id}.json")).is_file());
+        Ok(())
+    }
 }

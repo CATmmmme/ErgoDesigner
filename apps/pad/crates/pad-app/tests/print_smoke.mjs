@@ -131,7 +131,7 @@ const problems = () => {
   return out;
 };
 const ok = (cond, msg) => { if (!cond) throw new Error(msg); };
-const readyCalls = async () => (await evaluate('window.__calls')).filter((c) => c.cmd === 'doc_print_ready');
+const readyCalls = async () => (await evaluate('window.__calls')).filter((c) => c.cmd === 'plugin:pad|doc_print_ready'); // host.js 가 패드 명령에 플러그인 접두를 붙인다
 
 // 용지는 문서 요약의 page(mm) 를 따르고(Rust 는 snapshot_page_mm 으로 같은 값을 읽는다), 여백 15 mm: Rust 의 PrintToPdf 설정(src/print.rs)과 같은 값.
 // 돌려주는 mm 는 PDF 첫 쪽 /MediaBox(pt, 1 pt = 25.4/72 mm) 를 읽은 값이다.

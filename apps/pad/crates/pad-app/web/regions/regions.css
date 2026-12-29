@@ -17,6 +17,27 @@
 .verify-judge dl { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; margin: 2px 0; font: 13px var(--font-mono); }
 .verify-judge dd { margin: 0; }
 
+/* LM 가이드 계산 요약(regions/lmcalc.js, R0762): 간추린 카드 한 장 — 누르면 계산기를 그 입력으로 다시 연다. */
+.lmdoc-box { display: block; min-width: 0; cursor: pointer; }
+.lmdoc { display: grid; gap: 6px; min-width: 0; }
+.lmdoc-head, .lmdoc-main, .lmdoc-order { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-width: 0; }
+.lmdoc-title { overflow-wrap: anywhere; }
+.lmdoc-open { margin-inline-start: auto; min-height: 28px; padding: 0 10px; border: 1px solid var(--border-strong); border-radius: 6px; background: var(--input); color: var(--text); font: inherit; cursor: pointer; }
+.lmdoc-open:disabled { color: var(--text-faint); cursor: default; }
+.lmdoc-model { font-size: 1.25em; }
+.lmdoc-pill { padding: 0 8px; border: 1px solid var(--border-strong); border-radius: 10px; font-size: 12px; line-height: 20px; white-space: nowrap; }
+.lmdoc-pill.ok { background: var(--ok-bg); }
+.lmdoc-pill.ng { background: var(--error-bg); }
+.lmdoc-pill.warn { background: var(--warn-bg); }
+.lmdoc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px 12px; margin: 0; }
+.lmdoc-item dt, .lmdoc-sub, .lmdoc-label, .lmdoc-note { color: var(--text-faint); font-size: 12px; }
+.lmdoc-item dd { margin: 0; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.lmdoc-code { font-family: Consolas, monospace; font-weight: 600; overflow-wrap: anywhere; }
+.lmdoc-draft { color: var(--text-faint); font-style: italic; }
+.lmdoc-ng { margin: 0; }
+.lmdoc-todo { margin: 0; padding-inline-start: 1.2em; font-size: 12px; }
+.lmdoc-note { margin: 0; }
+
 /* 교재 인용(regions/cite.js, 설계서 4-4): 간추린 모습 — 칩 한 줄·활용 한 줄·값 칩·접힘. 색은 선정기 한눈 증빙 칩(direct·결과)과 같은 토큰. */
 .cite { display: grid; gap: 6px; min-width: 0; }
 .cite-head, .cite-main { display: grid; gap: 6px; min-width: 0; }
@@ -41,3 +62,4 @@
 .cite-fig { display: block; max-width: 100%; max-height: 320px; margin: 4px 0; background: #fff; border-radius: 4px; }
 .cite-refs ul { margin: 2px 0; padding-inline-start: 1.2em; }
 .cite-ref .chip { margin-inline-start: 6px; }
+.lmdoc-warn summary { cursor: pointer; color: var(--text-muted); font-size: 12px; }

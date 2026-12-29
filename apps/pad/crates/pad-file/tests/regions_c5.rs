@@ -1,4 +1,4 @@
-//! P5-C5 파일 계약(판 1.6, W7-1 — 지금 현재 판은 1.7): 1.0~1.7(1.5 = 배포용 사본 포함) 왕복·다음 판(1.11) 보존·sheet·plot z·include xref 왕복·저널 7판(batch)과 옛 6판 복구.
+//! P5-C5 파일 계약(판 1.6, W7-1 — 지금 현재 판은 1.7): 1.0~1.7(1.5 = 배포용 사본 포함) 왕복·다음 판(1.12) 보존·sheet·plot z·include xref 왕복·저널 7판(batch)과 옛 6판 복구.
 use pad_core::{EditOp, Engine, KindOp, RawSpec, RegionBody, SetSpec, Value as Val, apply_op};
 use pad_file::{FORMAT_VERSION, Journal, JournalWarning, Warning, from_str, to_string};
 use pad_units::UnitTable;
@@ -83,8 +83,8 @@ fn regression_every_minor_from_1_0_to_1_7_opens_and_resaves_with_only_the_versio
 
 #[test]
 fn regression_next_minor_1_11_keeps_unknown_regions_and_keys_and_downstream_is_unsupported() -> TestResult {
-    // 1.11 이 더한 가상 영역·키: 모르는 영역 종류, sheet·plot·include 의 모르는 키와 모르는 plot 종류, 모르는 meta·root 키.
-    let mut v = doc_json(11, json!([
+    // 1.12 가 더한 가상 영역·키: 모르는 영역 종류, sheet·plot·include 의 모르는 키와 모르는 plot 종류, 모르는 meta·root 키.
+    let mut v = doc_json(12, json!([
         {"id": "m1", "type": "math", "calc_on": true, "source": "k := 2"},
         {"id": "m2", "type": "math", "calc_on": true, "source": "d := ghost + k"},
         {"id": "sh", "type": "sheet", "calc_on": true, "cells": {"A1": "1"}, "merge": [{"from": "A1", "to": "B1"}]},
@@ -96,7 +96,7 @@ fn regression_next_minor_1_11_keeps_unknown_regions_and_keys_and_downstream_is_u
     v["future_root"] = json!([null, "x"]);
     let text = pretty(&v)?;
     let (doc, warnings) = from_str(&text)?;
-    assert!(warnings.contains(&Warning::NewerMinor { file: (1, 11) }), "{warnings:?}");
+    assert!(warnings.contains(&Warning::NewerMinor { file: (1, 12) }), "{warnings:?}");
     assert!(warnings.contains(&Warning::UnknownRegion { id: "h1".into(), kind: "hologram".into() }), "{warnings:?}");
     assert_eq!(to_string(&doc)?, text, "모르는 영역·키는 원문 그대로, 부 판 숫자도 유지");
     // 하류: 모르는 영역은 계산하지 않고, 이 앱이 아는 sheet 는 모르는 키를 둔 채 칸을 계산(W8-1, 옛 단언 unsupported 를 바꿈), 모르는 영역이 정의할 이름을 읽는 수식은 오류.
@@ -136,14 +136,14 @@ fn regression_old_journal_v6_recovers_and_new_journal_is_v10_with_batch() -> Tes
     journal.append(std::slice::from_ref(&batch))?;
     drop(journal);
     let text = fs::read_to_string(&path)?;
-    assert!(text.starts_with("{\"journal\":12,"), "{}", &text[..40]);
+    assert!(text.starts_with("{\"journal\":13,"), "{}", &text[..40]);
     assert_eq!(text.lines().count(), 2, "머리 + 묶음 한 줄");
     let rec = Journal::recover(&path)?.ok_or("저널 없음")?;
     assert_eq!((rec.applied, rec.warnings.is_empty()), (1, true), "{:?}", rec.warnings);
     assert_eq!(rec.doc, expected);
-    // 판 13 머리는 거절.
+    // 판 14 머리는 거절.
     let future = d.join("future.journal");
-    fs::write(&future, text.replacen("{\"journal\":12,", "{\"journal\":13,", 1))?;
+    fs::write(&future, text.replacen("{\"journal\":13,", "{\"journal\":14,", 1))?;
     assert!(Journal::recover(&future).is_err());
     Ok(())
 }
@@ -186,7 +186,7 @@ fn set_include(path: &str) -> EditOp {
     EditOp::Kind { region: "i1".into(), op: KindOp::Include(SetSpec(raw(&[("path", &serde_json::to_string(path).unwrap_or_default())]))) }
 }
 
-/// w7-c5 검토 1: 1.11 이 더한 xref 안쪽 키(`poll_s`)를 가진 include 를 아는 모양으로 고친 뒤 undo → redo → 저널 복구해도 원래 xref 가 원문 그대로 돌아온다.
+/// w7-c5 검토 1: 1.12 가 더한 xref 안쪽 키(`poll_s`)를 가진 include 를 아는 모양으로 고친 뒤 undo → redo → 저널 복구해도 원래 xref 가 원문 그대로 돌아온다.
 #[test]
 fn regression_w7_include_edit_undo_redo_journal_keeps_future_xref() -> TestResult {
     let d = dir("xref-undo")?;

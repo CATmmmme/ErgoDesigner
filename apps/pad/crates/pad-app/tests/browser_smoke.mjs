@@ -4309,7 +4309,8 @@ for (const mode of ['off', 'throw', 'standalone']) CASES.push([`PADSENSE-2 ${mod
 
 let failed = 0, ran = 0;
 try {
-  for (const [name, run] of CASES) {
+  const [part, parts] = (process.env.SMOKE_SHARD ?? '1/1').split('/').map(Number); // SMOKE_SHARD=2/4: 넷으로 나눈 둘째 조각 — 조각끼리 동시에 돌린다
+  for (const [name, run] of CASES.filter((_, i) => i % parts === part - 1)) {
     if (process.env.SMOKE_ONLY && !name.startsWith(process.env.SMOKE_ONLY)) continue;
     ran += 1;
     try {

@@ -231,12 +231,16 @@ export function render(summary, root, { document, markup, selView, wb = null }) 
   const ctx = { results, markup, serializer, selView, wb, tools: summary.tools || [], mechInfo: summary.mech_info || {}, sceneImages: summary.scene_images || {}, imageAssets: summary.image_assets || {} };
   const frag = document.createDocumentFragment();
   for (const region of summary.regions) {
-    const row = printRegion(document, region, ctx);
-    row.setAttribute("data-region", region.id);
-    row.setAttribute("id", dest(region.id).id); // 영역으로 가는 문서 안 링크의 목적지
+    // 영역 하나가 덩어리 여럿(배열)을 낼 수 있다(LM 계산서): 첫 덩어리가 영역 줄이고 나머지는 이어지는 덩어리(`printCont`) — paginateDoc 이 덩어리마다 쪽을 나눈다.
+    const made = printRegion(document, region, ctx);
     const pst = styleFor(styles, region);
-    if (pst !== null) row.setAttribute("data-pst", pst);
-    frag.append(row);
+    for (const [k, row] of (Array.isArray(made) ? made : [made]).entries()) {
+      row.setAttribute("data-region", region.id);
+      if (k) row.printCont = true;
+      else row.setAttribute("id", dest(region.id).id); // 영역으로 가는 문서 안 링크의 목적지
+      if (pst !== null) row.setAttribute("data-pst", pst);
+      frag.append(row);
+    }
   }
   root.append(frag);
   return summary.regions.length;
@@ -267,7 +271,16 @@ function hfBand(document, cls, slots, vars) {
 export function paginateDoc(summary, root, { document, measure, now = Date.now }) {
   const cfg = resolveHF(summary.header_footer);
   const regions = summary.regions;
-  const rows = [...root.children];
+  const rows = [];
+  const more = new Map(); // 영역 번호 → 이어지는 덩어리들(덩어리 여럿을 낸 영역만)
+  for (const e of [...root.children]) {
+    if (!e.printCont) rows.push(e);
+    else {
+      const i = rows.length - 1;
+      if (!more.has(i)) more.set(i, []);
+      more.get(i).push(e);
+    }
+  }
   const entries = headingsOf(regions);
   const tocAt = regions.findIndex((r) => (r.tags || []).includes(TOC_TAG));
   const toc = tocAt >= 0 ? drawToc(document, entries) : null;
@@ -287,10 +300,13 @@ export function paginateDoc(summary, root, { document, measure, now = Date.now }
       // 흐름 구역 영역이 정한 크기(canvas 의 w·h): 폭은 쪽 폭을 넘지 않게(max-width 100%)·최소 높이로만, 위치는 흐름 그대로(겹치지 않는다).
       if (hasCanvas(r.canvas) && r.canvas.w > 0) Object.assign(rows[i].style, { boxSizing: "border-box", width: `${r.canvas.w}mm`, maxWidth: "100%", minHeight: `${r.canvas.h}mm` });
       units.push({ rows: [i] });
+      for (const part of more.get(i) ?? []) units.push({ rows: [], part, of: i });
       return;
     }
-    if (!boxes.has(r.section)) { boxes.set(r.section, { rows: [], canvas: true }); units.push(boxes.get(r.section)); }
-    boxes.get(r.section).rows.push(i);
+    if (!boxes.has(r.section)) { boxes.set(r.section, { rows: [], canvas: true, after: [] }); units.push(boxes.get(r.section)); }
+    // 덩어리 여럿(LM 계산서)은 자리에 놓으면 쪽을 넘겨 빈 쪽이 생긴다 — 구역 바로 뒤에 흐름 영역으로, 쪽 폭 그대로 찍는다
+    if (more.has(i)) boxes.get(r.section).after.push({ rows: [i] }, ...more.get(i).map((part) => ({ rows: [], part, of: i })));
+    else boxes.get(r.section).rows.push(i);
   });
   const pxMm = mmToPx(1);
   const avail = bodyHeightPx(summary.page?.height_mm || 297);
@@ -317,14 +333,14 @@ export function paginateDoc(summary, root, { document, measure, now = Date.now }
     }
     for (const i of u.rows) rows[i].className += " pcanvas-item";
   }
-  units.splice(0, units.length, ...units.flatMap((u) => (u.canvas ? [...(u.rows.length ? [u] : []), ...u.big] : [u])));
+  units.splice(0, units.length, ...units.flatMap((u) => (u.canvas ? [...(u.rows.length ? [u] : []), ...u.big, ...u.after] : [u])));
   if (cfg.continuous) {
     root.className = "continuous";
     fill(null);
     if (boxes.size) {
       const frag = document.createDocumentFragment();
       for (const u of units) {
-        if (!u.canvas) { frag.append(rows[u.rows[0]]); continue; }
+        if (!u.canvas) { frag.append(u.part ?? rows[u.rows[0]]); continue; }
         const box = el(document, "div", "pcanvas");
         box.style.minHeight = `${Math.max(0, ...u.items.map((it) => it.y + it.h))}mm`;
         for (const [k, i] of u.rows.entries()) { rows[i].style.top = `${u.items[k].y}mm`; box.append(rows[i]); }
@@ -340,11 +356,20 @@ export function paginateDoc(summary, root, { document, measure, now = Date.now }
     u.rows.forEach((i, k) => tops.set(i, u.lay.at[k].top));
   }
   // 덩이는 쪽 수를 정수로 넘긴다(h 를 px 로 곱했다 다시 나누면 부동소수 오차로 빈 쪽이 붙는다)
-  const flow = units.map((u) => (u.canvas ? { h: u.lay.pages * avail, pages: u.lay.pages, brk: true } : { h: measure(rows[u.rows[0]]), brk: u.rows[0] > 0 && (regions[u.rows[0]].tags || []).includes(BREAK_TAG) }));
+  const flow = units.map((u) => {
+    if (u.canvas) return { h: u.lay.pages * avail, pages: u.lay.pages, brk: true };
+    if (u.part) return { h: measure(u.part), brk: !!u.part.printBreak };
+    const i = u.rows[0];
+    return { h: measure(rows[i]), brk: !!rows[i].printBreak || (i > 0 && (regions[i].tags || []).includes(BREAK_TAG)) };
+  });
   const { start: unitStart, pages } = paginate(flow, avail);
   const start = [];
   const below = []; // 자유 배치 영역이 구역 시작 쪽에서 몇 쪽 아래인지
-  units.forEach((u, k) => u.rows.forEach((i, j) => { start[i] = unitStart[k]; below[i] = u.canvas ? u.lay.at[j].page : 0; }));
+  const partPage = new Map();
+  units.forEach((u, k) => {
+    if (u.part) partPage.set(u.part, unitStart[k]);
+    u.rows.forEach((i, j) => { start[i] = unitStart[k]; below[i] = u.canvas ? u.lay.at[j].page : 0; });
+  });
   const vars = { title: summary.title || "", pages, saved: savedDate(summary.saved_ms ?? now()) };
   const bodies = [];
   const frag = document.createDocumentFragment();
@@ -360,6 +385,7 @@ export function paginateDoc(summary, root, { document, measure, now = Date.now }
   rows.forEach((row, i) => {
     if (tops.has(i)) row.style.top = `${tops.get(i)}mm`;
     bodies[start[i] - 1 + below[i]].append(row);
+    for (const part of more.get(i) ?? []) bodies[partPage.get(part) - 1].append(part);
   });
   root.textContent = "";
   root.append(frag);

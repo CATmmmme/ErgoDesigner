@@ -7,6 +7,7 @@ mod cite;
 mod docx;
 mod html;
 mod items;
+mod lmcalc;
 mod mathtree;
 mod md;
 mod selector;

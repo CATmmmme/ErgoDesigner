@@ -158,8 +158,8 @@ fn newer_major_is_rejected_and_file_is_untouched() -> TestResult {
 
 #[test]
 fn newer_minor_opens_with_warning_and_unknowns_survive_edit_of_other_region() -> TestResult {
-    let (mut d, warnings) = from_str(&versioned(1, 11, r#","styles":{"b":1,"a":2}"#))?;
-    assert!(warnings.contains(&Warning::NewerMinor { file: (1, 11) }));
+    let (mut d, warnings) = from_str(&versioned(1, 12, r#","styles":{"b":1,"a":2}"#))?;
+    assert!(warnings.contains(&Warning::NewerMinor { file: (1, 12) }));
     assert!(warnings.iter().any(|w| matches!(w, Warning::UnknownRegion { kind, .. } if kind == "hologram")));
     d.sections[0].regions[0].body = RegionBody::Math { source: "a := 99".into() };
     let p = dir("minor")?.join("a.odpad");
