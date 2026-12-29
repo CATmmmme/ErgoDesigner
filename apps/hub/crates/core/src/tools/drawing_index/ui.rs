@@ -176,6 +176,26 @@ pub fn rank_status(rank: u8) -> Option<&'static str> {
     }
 }
 
+/// 줄 상태 — 이름이 같은 더 최근 수정본이 있는 과거본은 완전 일치여도 "흐림" [사용자 2026-12-29]
+pub fn hit_status(rank: u8, old: bool) -> Option<&'static str> {
+    if old {
+        Some("흐림")
+    } else {
+        rank_status(rank)
+    }
+}
+
+/// 표의 수정일 칸 — 이 PC 시각 `2026-12-29 09:30`, 모르면 빈 글자
+pub fn time_text(secs: i64) -> String {
+    use chrono::TimeZone;
+    if secs <= 0 {
+        return String::new();
+    }
+    chrono::Local.timestamp_opt(secs, 0).single().map(|t| t.format("%Y-%m-%d %H:%M").to_string()).unwrap_or_default()
+}
+
+/// 수정 시각이 없는 옛 색인일 때 상태 줄에 덧붙이는 글
+pub const NO_TIMES: &str = "수정일이 없는 색인이라 이름 순으로 보입니다. [경로색인]을 한 번 하면 최신순으로 바뀝니다.";
 
 // ---------------------------------------------------------------------------
 // 여러 품번 붙여넣기(DrawBOM 1.45.0 `9b0f8c2`) — 원본 ui/tabs/drawing_index.py `MANY_*`·`many_rows`·`count_text(many=…)`
@@ -212,8 +232,9 @@ pub struct ManyLine {
 }
 
 /// 여러 품번 결과 표 — `rows` = `search_many` 줄. 못 찾은 품번은 첫 칸 품번·경로 칸 '못 찾음'(오류 색), 상한으로 줄이 빠진 찾은 품번은
-/// 경로 칸 `CAPPED`(경고 색). 원본 `many_rows`.
-pub fn many_lines(index: &Index, terms: &[String], rows: &[ManyRow]) -> Vec<ManyLine> {
+/// 경로 칸 `CAPPED`(경고 색). `results` = 품번별 결과(과거본 표시). 원본 `many_rows`.
+pub fn many_lines(index: &Index, terms: &[String], rows: &[ManyRow], results: &[SearchResult]) -> Vec<ManyLine> {
+    let mut nth = vec![0usize; terms.len()]; // 품번마다 몇 번째 찾은 줄인가 — 줄은 품번별 결과 차례 그대로다
     rows.iter().map(|&(g, i, rank)| match i {
         None => {
             let cut = rank == Some(CAPPED_RANK);
@@ -227,9 +248,11 @@ pub fn many_lines(index: &Index, terms: &[String], rows: &[ManyRow]) -> Vec<Many
         }
         Some(i) => {
             let [n, v, p, r] = &index.rows[i];
+            let old = results.get(g).and_then(|x| x.old.get(nth[g])).copied().unwrap_or(false);
+            nth[g] += 1;
             ManyLine {
                 cells: [n.clone(), v.clone(), p.clone(), r.clone()], // 단일 검색 줄과 같이 날것 — 보이는 글·대상 폴더 색 띠는 화면이 정한다
-                status: rank.and_then(|k| u8::try_from(k).ok()).and_then(rank_status),
+                status: rank.and_then(|k| u8::try_from(k).ok()).and_then(|k| hit_status(k, old)),
                 idx: Some(i),
                 group: g,
                 kind: None,

@@ -14,11 +14,12 @@ import { createMemo } from "./memo.js";
 import { createClock } from "./clock.js";
 import { openTaskDialog } from "./task_dialog.js";
 import { taskLabel } from "./task_menu.js";
+import { createFilter } from "./filter.js";
 
 const PAGES = [["kanban", "칸반"], ["calendar", "달력"], ["schedule", "일정"], ["meeting", "회의"], ["memo", "메모"]];
 const MENU_PAGES = [["trash", "휴지통"], ["board", "보드 설정"]];   // 넓어도 머리 [⋯] 안에 둔다(원본 MENU_PAGES, 사용자 2026-11-05)
 const POLL_MS = 2000;                                              // 원본 POLL_SEC
-const SAVED_KEYS = ["page", "hide_done", "calendar_view", "meeting_band_open", "schedule_filter_open", "notes_project", "menu_hidden"];
+const SAVED_KEYS = ["page", "hide_done", "calendar_view", "meeting_band_open", "schedule_filter_open", "notes_project", "menu_hidden", "filters", "filter_active"];
 
 export async function buildTodo(parent, ctx) {
   blockNativeContextMenu();
@@ -43,14 +44,14 @@ export async function buildTodo(parent, ctx) {
   };
 
   /** 쓰기 결과 처리 — 되돌리기 기록·상태 줄·화면 다시 그리기. 결과가 false(할 일이 없음 등)면 false */
-  app.commit = async (r, { board = false, quiet = false, refresh = true } = {}) => {
+  app.commit = async (r, { board = false, quiet = false, refresh = true, note = "" } = {}) => {
     if (!r) return false;
     if (r === false || r.ok === false || r.skipped) { if (r.error || r.msg) ctx.say(r.error || r.msg, "warn"); return false; }
     if (r.warn) { ctx.say(r.warn, "warn"); return false; }
     if (r.state) app.st = r.state;
     const e = board ? (r.changed ? boardEntry(r) : null) : entryOf(r, app.call);
     if (e) app.hist.push(e);
-    if (!quiet && (r.state?.status || r.msg)) ctx.say(r.state?.status || r.msg, r.level || "");
+    if (!quiet && (r.state?.status || r.msg || note)) ctx.say([r.state?.status || r.msg, note].filter(Boolean).join(" — "), note ? "warn" : r.level || "");
     if (refresh) await app.refresh();
     return true;
   };
@@ -93,7 +94,8 @@ export async function buildTodo(parent, ctx) {
   const peek = h("div", { class: "td-peek" }, h("button", { type: "button", class: "btn sm ghost", text: "메뉴 보이기", title: "Ctrl+H", onclick: () => app.setMenuHidden(false) }));
   const band = createBand(app);
   const body = h("div", { class: "td-body" });
-  root.append(head, peek, band.el, body);
+  app.filter = createFilter(app);   // 태그 필터 줄(칸반·달력·일정·회의)
+  root.append(head, peek, band.el, app.filter.el, body);
   app.clock = await createClock(app, { head, peek, body });   // 탭 안 시계(R0707)
 
   // 껍데기가 설정을 바꿨다(허브 탭 밖 설정 탭이 보낸 `hub:settings-changed`) — 이 탭이 메모리에 쥔 설정·태그·시계를 새 값으로 바꾼다.
@@ -106,7 +108,13 @@ export async function buildTodo(parent, ctx) {
     Object.assign(app.set, sec);
     app.labels = await loadLabels("todo").catch(() => app.labels);
     await app.clock?.reload();
+    const now = JSON.stringify(app.filter.arg());
+    app.filter.render();
+    if (now !== app.shownFilter) await app.refresh();
   };
+  // 태그 이름·색이 바뀌었다(태그 관리·새 태그) — 필터 줄과 지금 페이지를 새 이름으로
+  const onLabels = () => { if (!app.disposed) app.refresh(); };
+  window.addEventListener("drawbom:labels", onLabels);
   document.addEventListener("hub:settings-changed", onSettingsChanged);
 
   async function showWarnings() {
@@ -118,6 +126,7 @@ export async function buildTodo(parent, ctx) {
     app.set.menu_hidden = !!hidden;
     head.hidden = !!hidden; peek.hidden = !hidden;
     app.clock?.remount();   // 머리 오른쪽 위 시계는 메뉴를 접어도 그대로 — [메뉴 보이기] 줄로 옮겨 앉는다
+    app.filter.render();
     app.save({ menu_hidden: !!hidden });
   };
 
@@ -139,7 +148,7 @@ export async function buildTodo(parent, ctx) {
     app.page = key;
     for (const [k, p] of Object.entries(app.pages)) p.el.hidden = k !== key;
     if (save && app.set.page !== key) app.save({ page: key });
-    updateHead();
+    updateHead(); app.filter.render();
     await app.refresh();
     return true;
   };
@@ -154,7 +163,8 @@ export async function buildTodo(parent, ctx) {
         app.again = false;
         const st = await app.call("state", {});
         if (st) app.st = st;
-        updateHead();
+        updateHead(); app.filter.render();
+        app.shownFilter = JSON.stringify(app.filter.arg());
         await band.render();
         await app.pages[app.page]?.render();
       } while (app.again);
@@ -163,8 +173,12 @@ export async function buildTodo(parent, ctx) {
 
   app.labelOf = (tid, pos) => taskLabel(app, tid, pos);
   app.gotoMeeting = async (mid) => { if (await app.show("meeting")) await app.pages.meeting.open(mid); };
-  app.gotoTask = async (tid) => { app.selected = tid; await app.show("kanban"); };
-  app.newTask = (defaults = {}) => openTaskDialog(app, { defaults });
+  app.gotoTask = async (tid) => {
+    app.selected = tid;
+    if (app.filter.active() && !app.filter.covers((await app.call("task_get", { tid }))?.task?.label)) await app.filter.apply("");   // 가려는 카드를 필터가 숨기면 전체로
+    await app.show("kanban");
+  };
+  app.newTask = (defaults = {}) => openTaskDialog(app, { defaults: { label: app.filter.defaultLabel(), ...defaults } });
   app.editTask = (tid, opts = {}) => openTaskDialog(app, { tid, ...opts });
 
   // ───── 2초마다 밖에서 바뀐 파일 점검(원본 `_tick`→`poll`) ─────
@@ -195,7 +209,7 @@ export async function buildTodo(parent, ctx) {
 
   const dispose = () => {
     if (app.disposed) return;
-    app.disposed = true; clearInterval(timer); app.clock?.dispose(); document.removeEventListener("keydown", onKey); document.removeEventListener("hub:settings-changed", onSettingsChanged); closeMenu();
+    app.disposed = true; clearInterval(timer); app.clock?.dispose(); document.removeEventListener("keydown", onKey); document.removeEventListener("hub:settings-changed", onSettingsChanged); window.removeEventListener("drawbom:labels", onLabels); closeMenu();
     for (const p of Object.values(app.pages)) { try { p.dispose?.(); } catch (e) { console.error(e); } }
   };
   ctx.onDispose(dispose);

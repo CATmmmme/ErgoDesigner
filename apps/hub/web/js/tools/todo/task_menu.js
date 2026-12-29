@@ -9,7 +9,7 @@ export async function taskMenu(app, tid, pos) {
   const r = await app.call("task_get", { tid });
   const t = r?.task;
   if (!t) return;
-  const k = await app.call("kanban", { show_hidden_done: !!app.showHidden });
+  const k = await app.call("kanban", { show_hidden_done: !!app.showHidden, filter: app.filter.arg() });
   const cols = app.st?.board?.columns || [];
   const cur = t.column;
   let vis = [];
@@ -24,8 +24,8 @@ export async function taskMenu(app, tid, pos) {
   items.push({ head: "칸 이동" });
   for (const c of cols) items.push({ text: c.name, mark: c.id === cur, onClick: () => app.run("move_task", { tid, cid: c.id, index: 0 }) });
   items.push("-",
-    { text: "위로", disabled: !(i > 0), onClick: () => app.run("nudge", { tid, delta: -1, show_hidden_done: !!app.showHidden }) },
-    { text: "아래로", disabled: !(i >= 0 && i < vis.length - 1), onClick: () => app.run("nudge", { tid, delta: 1, show_hidden_done: !!app.showHidden }) },
+    { text: "위로", disabled: !(i > 0), onClick: () => app.run("nudge", { tid, delta: -1, show_hidden_done: !!app.showHidden, filter: app.filter.arg() }) },
+    { text: "아래로", disabled: !(i >= 0 && i < vis.length - 1), onClick: () => app.run("nudge", { tid, delta: 1, show_hidden_done: !!app.showHidden, filter: app.filter.arg() }) },
     "-",
     { text: "오늘 마감", onClick: () => app.run("set_due", { tid, days: 0 }) },
     { text: "내일 마감", onClick: () => app.run("set_due", { tid, days: 1 }) },

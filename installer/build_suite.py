@@ -316,7 +316,8 @@ def sevenzip_paths(sevenzip: str, setup: Path) -> set[str]:
 
 def verify(sevenzip: str, setup: Path, items: list[dict], scratch: Path) -> None:
     """설치 파일 안 목록(`7zz l`)이 files.txt 와 같고, 풀어 낸 파일의 크기·sha256 이 files.txt 와 같은지 본다(manifest.json 포함)."""
-    listed = {p for p in sevenzip_paths(sevenzip, setup) if not p.startswith("$PLUGINSDIR")}
+    # uninstall.exe 는 NSIS 가 스스로 만들어 넣는 것이라 우리 목록에 없다(7-Zip 23 은 안 보여 주고 26 은 보여 준다)
+    listed = {p for p in sevenzip_paths(sevenzip, setup) if not p.startswith("$PLUGINSDIR") and p != "uninstall.exe"}
     want = {i["path"] for i in items}
     if listed != want:
         fail(f"설치 파일 안 목록이 files.txt 와 다릅니다 — 빠짐 {sorted(want - listed)[:5]} · 더 있음 {sorted(listed - want)[:5]}")

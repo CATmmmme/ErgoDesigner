@@ -6,6 +6,7 @@ import { openMenu } from "../../menu.js";
 import { floatFail } from "../../status.js";
 import { modal, labelMenu, labelColor, debounced, ask, dot } from "./util.js";
 import { createPicker } from "./picker.js";
+import { createTagRow } from "./filter.js";
 import { markList } from "../../findmark.js";
 
 const SAVE_DELAY = 800;   // 원본 todo_plan.SAVE_DELAY = 0.8초
@@ -17,7 +18,7 @@ const DESK_OFF = "바탕화면에서 내리기";
 
 // ═════════════ 일정 편집 창 ═════════════
 export async function openScheduleDialog(app, { sid = null, defaults = {} } = {}) {
-  const o = await app.call("sched_open", sid ? { sid } : { defaults });
+  const o = await app.call("sched_open", sid ? { sid } : { defaults: { label: app.filter.defaultLabel(), ...defaults } });
   if (!o) return null;
   if (o.missing) { app.say("그 일정을 찾을 수 없습니다(지워졌을 수 있음)", "warn"); return null; }
   app.busy++;
@@ -31,8 +32,9 @@ export async function openScheduleDialog(app, { sid = null, defaults = {} } = {}
   const msg = h("div", { class: "td-err", role: "alert" });
   const picker = createPicker(app, "range");
   person.value = f.person; kind.value = f.kind; title.value = f.title; start.value = f.start; end.value = f.end; note.value = f.note;
+  const tagRow = createTagRow(); tagRow.set(f.label);
   kind.onchange = () => { if (kind.value === NEW_KIND) { kind.value = o.kinds[0] || ""; openKindsDialog(app); } };
-  const form = () => ({ person: person.value, title: title.value, start: start.value, end: end.value, kind: kind.value, note: note.value });
+  const form = () => ({ person: person.value, title: title.value, start: start.value, end: end.value, kind: kind.value, note: note.value, label: tagRow.get() });
   let saving = false;
   async function save() {
     if (saving) return; saving = true; msg.textContent = "";
@@ -40,7 +42,7 @@ export async function openScheduleDialog(app, { sid = null, defaults = {} } = {}
       const r = await app.call("sched_save", { sid: isNew ? null : o.id, form: form(), opened });
       if (!r) return;
       if (r.ok === false) { msg.textContent = r.error || "저장하지 못했습니다"; return; }
-      m.close(); await app.commit(r);
+      m.close(); await app.commit(r, { note: app.filter.hiddenNote(tagRow.get()) });
     } finally { saving = false; }
   }
   const lab = (t, el) => h("label", { class: "td-lab" }, h("span", { text: t }), el);
@@ -49,7 +51,7 @@ export async function openScheduleDialog(app, { sid = null, defaults = {} } = {}
   const body = h("div", { class: "td-form" },
     h("div", { class: "td-row" }, lab("사람", person), lab("종류", kind)), lab("제목", title),
     h("div", { class: "td-row" }, lab("기간", start), h("span", { text: "~" }), end, h("button", { type: "button", class: "btn", text: "달력", onclick: () => picker.toggle(start, end) })),
-    picker.el, lab("메모", note),
+    picker.el, tagRow.el, lab("메모", note),
     h("div", { class: "faint td-hint", text: "날짜: 2026-10-06 · 10/6 · 오늘 · 내일 · +3 — 끝을 비우면 하루" }), msg);
   const m = modal({ title: isNew ? "새 일정" : "일정 편집", body, buttons, wide: true, cls: "td-sched-dlg", onCancel: (c) => c(), onClose: () => { app.busy = Math.max(0, app.busy - 1); } });
   (isNew ? person : title).focus();
@@ -147,7 +149,7 @@ export function createSchedule(app) {
     sel.clear(); await app.refresh();
   }
   async function render() {
-    const r = await app.call("schedule_list", { ...f, person: f.person, kind: f.kind, deleted });
+    const r = await app.call("schedule_list", { ...f, person: f.person, kind: f.kind, deleted, filter: app.filter.arg() });
     if (!r) return;
     rows = r.rows;
     for (const id of [...sel]) if (!rows.some((x) => x.id === id)) sel.delete(id);
@@ -193,7 +195,7 @@ export function createMeeting(app) {
 
   async function drawList() {
     const my = ++listSeq;
-    const r = await app.call("meeting_list", { query: search.value, deleted: meetDeleted });
+    const r = await app.call("meeting_list", { query: search.value, deleted: meetDeleted, filter: app.filter.arg() });
     if (!r || my !== listSeq) return;
     delChk.checked = meetDeleted;
     const rowEl = (m) => { const lab = m.label ? labelColor(m.label) : ""; const b = h("button", { type: "button", class: "td-meet-row" + (m.id === sel ? " sel" : "") + (m.deleted ? " gone" : ""), text: m.text, title: m.text, style: lab ? { "--lab": lab } : null, onclick: () => open(m.id) });
@@ -223,10 +225,10 @@ export function createMeeting(app) {
   }
   async function newMeeting() {
     if (!(await flush())) return;
-    const r = await app.call("meeting_new", { day: app.st?.today, title: "" });
+    const r = await app.call("meeting_new", { day: app.st?.today, title: "", label: app.filter.defaultLabel() });
     if (!r) return;
     if (r.ok === false) { app.say(r.error || "새 회의를 만들지 못했습니다", "warn"); return; }
-    await app.commit(r, { refresh: false });
+    await app.commit(r, { refresh: false, note: app.filter.hiddenNote(app.filter.defaultLabel()) });
     await open(r.plan.id);
     editor.querySelector(".td-m-title")?.focus();
   }

@@ -88,7 +88,7 @@ export function createCalendar(app) {
     const my = ++gridSeq;
     const emPx = parseFloat(getComputedStyle(weeksEl).fontSize) || 14;
     const lanesFor = (n) => Math.max(0, Math.floor((weeksEl.clientHeight / n / emPx - NUM_EM - MORE_EM) / BAR_EM));
-    const ask = (n) => app.call("calendar", { view: cal.view, month: cal.month, sel: cal.sel, hide_done: hideDone, lanes: lanesFor(n), selected: app.selected || null, plan_sel: cal.planSel });
+    const ask = (n) => app.call("calendar", { view: cal.view, month: cal.month, sel: cal.sel, hide_done: hideDone, lanes: lanesFor(n), selected: app.selected || null, plan_sel: cal.planSel, filter: app.filter.arg() });
     let c = await ask(cal.lanesFor);
     if (c && c.weeks.length !== cal.lanesFor) { cal.lanesFor = c.weeks.length; c = await ask(cal.lanesFor); }
     if (!c || my !== gridSeq) return;
@@ -200,7 +200,7 @@ export function createCalendar(app) {
 
   // ───── 날짜 목록 ─────
   async function drawDay() {
-    const d = await app.call("day_list", { date: cal.sel, view: cal.view, hide_done: hideDone, orders: app.set.calendar_day_order || {} });
+    const d = await app.call("day_list", { date: cal.sel, view: cal.view, hide_done: hideDone, orders: app.set.calendar_day_order || {}, filter: app.filter.arg() });
     if (!d) return;
     dayLab.textContent = d.label; daySub.textContent = d.sub;
     dayPlan.replaceChildren(...d.plan.map((p) => h("button", { type: "button", class: "td-plan-row", style: { color: p.color }, title: p.text, onclick: () => openPlanItem(app, p.kind, p.id) },
@@ -223,7 +223,7 @@ export function createCalendar(app) {
           const t = document.elementFromPoint(ev.clientX, ev.clientY)?.closest("[data-drop=dayrow],[data-drop=dayend]");
           markOver(null, dayRows);
           if (!ok || !t) return;
-          const o = await app.call("day_order", { date: cal.sel, moved: r.id, target: t.dataset.drop === "dayrow" ? t.dataset.tid : null, hide_done: hideDone, orders: app.set.calendar_day_order || {} });
+          const o = await app.call("day_order", { date: cal.sel, moved: r.id, target: t.dataset.drop === "dayrow" ? t.dataset.tid : null, hide_done: hideDone, orders: app.set.calendar_day_order || {}, filter: app.filter.arg() });
           if (!o || !o.planned) return;
           // 중첩 객체는 합쳐 저장된다 — 이 날짜 것만 넘겨 다른 창이 저장한 다른 날짜 순서를 덮지 않는다(원본 drop_day)
           await app.save({ calendar_day_order: { [cal.sel]: o.planned } });
@@ -240,7 +240,7 @@ export function createCalendar(app) {
 
   // ───── 날짜 없음 목록 ─────
   async function drawUndated() {
-    const u = await app.call("undated", { hide_done: hideDone });
+    const u = await app.call("undated", { hide_done: hideDone, filter: app.filter.arg() });
     if (!u) return;
     undCount.textContent = `날짜 없음 ${u.count}건`;
     undList.replaceChildren(...(u.rows.length ? u.rows.map(undRow) : [h("div", { class: "faint", text: "없음" })]));

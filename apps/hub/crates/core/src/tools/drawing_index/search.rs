@@ -3,12 +3,13 @@
 //! 색인 파일 `user_path("data/drawing_search/index.json")` (`SCHEMA` = 2):
 //! `{"schema": 2, "source": "scan"|"legacy", "created_at": "YYYY-MM-DD HH:MM:SS", "roots": [...], "rules_stamp": 12자,
 //!  "root_results": [{root, ok, reason, rows, scanned, denied, carried}], "elapsed": 초, "stats": {...},
-//!  ["copy_inventory": {...},] "row_count": n, "dwg_count": n, "rows": [[제품명, 업체명, 경로, 루트], ...], "dwg_rows": [...]}`
+//!  ["copy_inventory": {...},] "row_count": n, "dwg_count": n, "rows": [[제품명, 업체명, 경로, 루트], ...], "dwg_rows": [...],
+//!  ["row_times": [초, ...], "dwg_times": [초, ...]]}` — 시각 두 칸은 줄과 나란한 수정 시각(1970년부터 초, 0 = 모름). 없는 옛 색인도 그대로 읽는다(그때는 이름 순).
 //! — 파이썬 판과 키 순서까지 같게 쓴다(두 판을 오가도 같은 파일). 옛 도구 캐시(schema 1)도 읽는다.
 //!
 //! 검색 규칙은 원본 머리말 그대로: 공백·쉼표로 나눈 단어가 **모두**(AND), 대소문자·전각/반각(NFKC)·공백·하이픈·언더바 무시, `/` 는 `\`,
 //! 한글 자음만 친 단어는 초성 검색, `%` 는 아무 글자 0개 이상, 접두어 `제품:` `업체:` `경로:`(영문 name: vendor: path:),
-//! 순위 제품명 완전 일치 > 앞부분 일치 > 제품명·업체명에 포함 > 경로에만.
+//! 순위 제품명 완전 일치 > 앞부분 일치 > 제품명·업체명에 포함 > 경로에만. 같은 순위 안에서는 최근에 고친 것이 위이고, 이름이 같은 것끼리는 붙어 있다.
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::AtomicBool;
@@ -214,6 +215,11 @@ pub struct Index {
     pub c_vendor: Vec<String>,
     pub n_rel: Vec<String>,
     pub n_path: Vec<String>,
+    /// `rows` 와 나란한 수정 시각(초, 0 = 모름). 시각이 없는 옛 색인이면 비어 있다
+    pub times: Vec<i64>,
+    dwg_times: Vec<i64>,
+    /// 줄마다 '같은 도면' 묶음 번호 — DWG 는 파일 이름, 폴더는 제품명+업체. 업체가 없는 폴더(`도면`·`PDF` 같은 하위 폴더)는 이름이 같아도 판이 아니므로 None
+    family: Vec<Option<u32>>,
     dwg_index: OnceLock<Box<Index>>,
 }
 
@@ -231,9 +237,42 @@ impl Index {
                 meta.shift_remove("dwg_count");
             }
         }
-        let mut ix = Index { rows, meta, dwg_rows, n_name: vec![], c_name: vec![], n_vendor: vec![], c_vendor: vec![], n_rel: vec![], n_path: vec![], dwg_index: OnceLock::new() };
+        let mut ix = Index { rows, meta, dwg_rows, n_name: vec![], c_name: vec![], n_vendor: vec![], c_vendor: vec![], n_rel: vec![], n_path: vec![], times: vec![], dwg_times: vec![], family: vec![], dwg_index: OnceLock::new() };
         ix.prepare();
         ix
+    }
+
+    /// 수정 시각을 붙인다 — 줄 수와 다르면(깨진 줄을 버렸거나 다른 프로그램이 줄만 바꿔 씀) 엉뚱한 시각을 붙이느니 버린다
+    pub fn with_times(mut self, times: Vec<i64>, dwg_times: Vec<i64>) -> Index {
+        self.times = if times.len() == self.rows.len() { times } else { vec![] };
+        self.dwg_times = if self.dwg_rows.as_ref().is_some_and(|d| d.len() == dwg_times.len()) { dwg_times } else { vec![] };
+        let dwg = self.meta.get("kind").and_then(|v| v.as_str()) == Some("dwg");
+        let mut ids: std::collections::HashMap<String, u32> = std::collections::HashMap::new();
+        self.family = if self.times.is_empty() {
+            vec![]
+        } else {
+            self.rows
+                .iter()
+                .map(|[name, vendor, ..]| {
+                    if !dwg && vendor.is_empty() {
+                        return None;
+                    }
+                    let key = if dwg { name.to_lowercase() } else { format!("{}\u{1}{}", name.to_lowercase(), vendor.to_lowercase()) };
+                    let next = ids.len() as u32;
+                    Some(*ids.entry(key).or_insert(next))
+                })
+                .collect()
+        };
+        self
+    }
+
+    /// 수정 시각이 든 색인인가(없으면 최신순이 안 된다 — 한 번 다시 훑어야 한다)
+    pub fn has_times(&self) -> bool {
+        self.is_empty() || !self.times.is_empty()
+    }
+
+    pub fn time(&self, i: usize) -> i64 {
+        self.times.get(i).copied().unwrap_or(0)
     }
 
     fn prepare(&mut self) {
@@ -277,7 +316,7 @@ impl Index {
             m.insert("kind".into(), json!("dwg"));
             m.insert("created_at".into(), json!(self.created_at()));
             m.insert("source".into(), json!(self.source()));
-            Box::new(Index::new(self.dwg_rows.clone().unwrap_or_default(), m, None))
+            Box::new(Index::new(self.dwg_rows.clone().unwrap_or_default(), m, None).with_times(self.dwg_times.clone(), vec![]))
         })
     }
 
@@ -310,6 +349,11 @@ impl Index {
             out.insert("dwg_rows".into(), Value::Array(d.iter().map(|r| json!(r)).collect()));
         } else {
             out.shift_remove("dwg_count");
+        }
+        for (k, t) in [("row_times", &self.times), ("dwg_times", &self.dwg_times)] {
+            if !t.is_empty() {
+                out.insert(k.into(), json!(t));
+            }
         }
         Value::Object(out)
     }
@@ -458,12 +502,13 @@ pub fn index_from_json(raw: &Value) -> Result<Index, String> {
     let rows = to_rows(rows_in);
     let mut meta = Map::new();
     for (k, v) in o {
-        if k != "rows" && k != "dwg_rows" {
+        if !["rows", "dwg_rows", "row_times", "dwg_times"].contains(&k.as_str()) {
             meta.insert(k.clone(), v.clone());
         }
     }
     let dwg = raw.get("dwg_rows").and_then(|v| v.as_array()).map(to_rows);
-    Ok(Index::new(rows, meta, dwg))
+    let times = |k: &str| -> Vec<i64> { raw.get(k).and_then(|v| v.as_array()).map(|a| a.iter().map(|t| t.as_i64().unwrap_or(0)).collect()).unwrap_or_default() };
+    Ok(Index::new(rows, meta, dwg).with_times(times("row_times"), times("dwg_times")))
 }
 
 /// 파일 하나를 읽는다(schema 2·1). 없거나 깨졌으면 Err. 다른 창이 바꿔 끼우는 순간에는 잠깐 다시 읽는다.
@@ -608,6 +653,8 @@ pub fn wild_pattern(term: &str) -> Option<Wild> {
 pub struct SearchResult {
     pub hits: Vec<usize>,
     pub ranks: Vec<u8>,
+    /// 과거본인가 — 찾은 것 가운데 이름이 같은 더 최근 수정본이 있다
+    pub old: Vec<bool>,
     pub total: usize,
     pub empty: bool,
     pub elapsed_ms: f64,
@@ -635,6 +682,36 @@ fn test(t: &str, w: &Option<Wild>, s: &str) -> bool {
         Some(w) => w.search(s),
         None => s.contains(t),
     }
+}
+
+/// 수정 시각이 이만큼(초) 안으로 같으면 같은 판(사본) — 저장 장치마다 시각을 2초 단위로 자르기도 한다
+const SAME_TIME: i64 = 2;
+
+/// 찾은 줄을 순위 → 최신순으로 놓는다. 이름이 같은 것끼리(`family`)는 가장 최근 것의 자리에 붙여 최신 → 과거로 늘어놓고, 묶음마다의 가장 최근 시각을 돌려준다.
+/// 시각이 없는 색인이면 (순위, 색인 차례) 그대로.
+fn newest_first(index: &Index, matched: &mut [(u8, usize)]) -> std::collections::HashMap<u32, i64> {
+    let mut newest: std::collections::HashMap<u32, i64> = std::collections::HashMap::new();
+    if index.times.is_empty() {
+        matched.sort();
+        return newest;
+    }
+    for &(_, i) in matched.iter() {
+        if let Some(f) = index.family[i] {
+            let e = newest.entry(f).or_insert(0);
+            *e = (*e).max(index.times[i]);
+        }
+    }
+    matched.sort_by_cached_key(|&(rank, i)| {
+        let t = index.times[i];
+        let head = index.family[i].map(|f| newest[&f]).unwrap_or(t);
+        (rank, std::cmp::Reverse(head), index.family[i], std::cmp::Reverse(t), i)
+    });
+    newest
+}
+
+fn is_old(index: &Index, newest: &std::collections::HashMap<u32, i64>, i: usize) -> bool {
+    let t = index.time(i);
+    t > 0 && index.family.get(i).copied().flatten().and_then(|f| newest.get(&f)).is_some_and(|n| n - t > SAME_TIME)
 }
 
 /// 색인에서 찾는다. 검색어·경로 포함어가 둘 다 비면 `empty`(결과 없음). 원본 `search`.
@@ -739,9 +816,10 @@ pub fn search(index: Option<&Index>, query: &str, path_query: &str, limit: i64) 
         };
         matched.push((rank, i));
     }
-    matched.sort();
+    let newest = newest_first(index, &mut matched);
     let shown = &matched[..matched.len().min(limit)];
-    SearchResult { hits: shown.iter().map(|x| x.1).collect(), ranks: shown.iter().map(|x| x.0).collect(), total: matched.len(), empty: false, elapsed_ms: ms(t0), limit }
+    let old = shown.iter().map(|&(_, i)| is_old(index, &newest, i)).collect();
+    SearchResult { hits: shown.iter().map(|x| x.1).collect(), ranks: shown.iter().map(|x| x.0).collect(), old, total: matched.len(), empty: false, elapsed_ms: ms(t0), limit }
 }
 
 /// 여러 품번 붙여넣기 한 번에 찾는 품번 수 — 원본 `BATCH_MAX` [사용자 2026-12-04]. (DrawBOM 1.45.0 `9b0f8c2`)
@@ -956,10 +1034,11 @@ pub fn scan(
         }
         return Err(format!("훑을 수 있는 대상 폴더가 없습니다 — {}", m.skipped.iter().map(|(r, w)| format!("{r}({w})")).collect::<Vec<_>>().join("; ")));
     }
-    let mut rows = m.rows.clone();
-    let mut dwg = m.dwg.clone().unwrap_or_default();
-    let mut seen: std::collections::HashSet<String> = rows.iter().map(|r| super::win_path(&r[2]).to_lowercase()).collect();
-    let mut dwg_seen: std::collections::HashSet<String> = dwg.iter().map(|r| super::win_path(&r[2]).to_lowercase()).collect();
+    // 줄과 수정 시각을 짝지어 다룬다(옮겨 담고 다시 늘어놓아도 어긋나지 않게)
+    let mut rows: Vec<(Row4, i64)> = m.rows.iter().cloned().zip(m.row_times.iter().copied()).collect();
+    let mut dwg: Vec<(Row4, i64)> = m.dwg.iter().flatten().cloned().zip(m.dwg_times.iter().copied()).collect();
+    let mut seen: std::collections::HashSet<String> = rows.iter().map(|(r, _)| super::win_path(&r[2]).to_lowercase()).collect();
+    let mut dwg_seen: std::collections::HashSet<String> = dwg.iter().map(|(r, _)| super::win_path(&r[2]).to_lowercase()).collect();
     let mut dwg_carried = 0;
     let mut results: Vec<Value> = Vec::new();
     for rm in &m.root_meta {
@@ -970,18 +1049,18 @@ pub fn scan(
             if let Some(prev) = prev {
                 let key = rm.get("root").and_then(|v| v.as_str()).unwrap_or("").to_lowercase();
                 let mut c = 0;
-                for r in &prev.rows {
+                for (i, r) in prev.rows.iter().enumerate() {
                     if r[3].to_lowercase() == key && !seen.contains(&r[2].to_lowercase()) {
-                        rows.push(r.clone());
+                        rows.push((r.clone(), prev.time(i)));
                         seen.insert(r[2].to_lowercase());
                         c += 1;
                     }
                 }
                 rm["carried"] = json!(c);
                 out.carried += c;
-                for r in prev.dwg_rows.iter().flatten() {
+                for (i, r) in prev.dwg_rows.iter().flatten().enumerate() {
                     if r[3].to_lowercase() == key && !dwg_seen.contains(&r[2].to_lowercase()) {
-                        dwg.push(r.clone());
+                        dwg.push((r.clone(), prev.dwg_times.get(i).copied().unwrap_or(0)));
                         dwg_seen.insert(r[2].to_lowercase());
                         dwg_carried += 1;
                     }
@@ -991,13 +1070,15 @@ pub fn scan(
         results.push(rm);
     }
     if out.carried > 0 {
-        rows.sort_by(|a, b| a[0].cmp(&b[0]));
+        super::sort_rows(&mut rows);
     }
     if dwg_carried > 0 {
-        dwg.sort_by(|a, b| (a[0].to_lowercase(), a[2].to_lowercase()).cmp(&(b[0].to_lowercase(), b[2].to_lowercase())));
+        super::sort_dwg(&mut dwg);
     }
+    let (rows, row_times): (Vec<Row4>, Vec<i64>) = rows.into_iter().unzip();
+    let (dwg, dwg_times): (Vec<Row4>, Vec<i64>) = dwg.into_iter().unzip();
     let inv = json!({"version": inventory::VERSION, "directories": m.inventory.iter().map(|d| d.to_json()).collect::<Vec<_>>()});
-    let idx = make_index(rows, roots, rules, Some(inv), results, m.elapsed, stats_json(&m.stats, &m), "scan", Some(m.created_at.clone()), Some(dwg));
+    let idx = make_index(rows, roots, rules, Some(inv), results, m.elapsed, stats_json(&m.stats, &m), "scan", Some(m.created_at.clone()), Some(dwg)).with_times(row_times, dwg_times);
     if save {
         out.path = Some(save_index(&idx, index_file).map_err(|e| format!("색인을 저장하지 못했습니다: {e}"))?);
     }

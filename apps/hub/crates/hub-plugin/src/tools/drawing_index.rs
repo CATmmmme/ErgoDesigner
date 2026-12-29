@@ -123,7 +123,10 @@ fn status_value(roots: &[String], dwg_on: bool) -> Result<Value, String> {
         None => (ui::IDLE_NO_INDEX.to_string(), "warn", vec![], chips_of(roots, None)),
         Some(ix) => {
             let st = search::staleness(ix, Some(&rules), Some(roots), now, sset.stale_days, dwg_on);
-            let (t, lv) = ui::index_status(Some(ix), &st);
+            let (mut t, mut lv) = ui::index_status(Some(ix), &st);
+            if !ix.has_times() {
+                (t, lv) = (format!("{t}\n{}", ui::NO_TIMES), "warn");
+            }
             (t, lv, ui::root_rows(&ix.meta), chips_of(roots, Some(ix)))
         }
     };
@@ -225,8 +228,9 @@ fn on_view<R>(dwg: bool, disabled: &[String], f: impl FnOnce(&Index, &Index) -> 
             Some((k, f)) if *k == key => f.clone(),
             _ => {
                 let off: HashSet<&str> = dis.iter().map(String::as_str).collect();
-                let rows: Vec<Row4> = base.rows.iter().filter(|r| !off.contains(r[3].as_str())).cloned().collect();
-                let f = Arc::new(Index::new(rows, base.meta.clone(), None));
+                let (rows, times): (Vec<Row4>, Vec<i64>) = base.rows.iter().enumerate().filter(|(_, r)| !off.contains(r[3].as_str())).map(|(i, r)| (r.clone(), base.time(i))).unzip();
+                let times = if base.times.is_empty() { vec![] } else { times };
+                let f = Arc::new(Index::new(rows, base.meta.clone(), None).with_times(times, vec![]));
                 sh.filter = Some((key, f.clone()));
                 f
             }
@@ -235,7 +239,8 @@ fn on_view<R>(dwg: bool, disabled: &[String], f: impl FnOnce(&Index, &Index) -> 
     Ok(Some(f(&view, &index)))
 }
 
-/// 검색 — 결과 행 `[이름, 업체, 경로, 루트, 상태]`(상태: "완료" 제품명 완전 일치 · "흐림" 경로에만 걸림 · null)와 건수 글
+/// 검색 — 결과 행 `[이름, 업체, 경로, 루트, 상태, null, null, 수정일]`(상태: "완료" 제품명 완전 일치 · "흐림" 경로에만 걸림·이름이 같은 과거본 · null)와 건수 글.
+/// 다섯째·여섯째 칸은 여러 품번 결과의 (품번 번호, 종류) 자리다
 #[tauri::command(async)]
 pub fn drawing_index_search(args: SearchArgs) -> Result<Value, String> {
     let limit = search::load_search_settings(None).max_results_view;
@@ -247,9 +252,9 @@ pub fn drawing_index_search(args: SearchArgs) -> Result<Value, String> {
 }
 
 fn reply(view: &Index, index: &Index, r: &search::SearchResult, dwg: bool) -> Value {
-    let rows: Vec<Value> = r.hits.iter().zip(&r.ranks).map(|(i, rank)| {
+    let rows: Vec<Value> = r.hits.iter().zip(&r.ranks).zip(&r.old).map(|((i, rank), old)| {
         let [n, v, p, root] = &view.rows[*i];
-        json!([n, v, p, root, ui::rank_status(*rank)])
+        json!([n, v, p, root, ui::hit_status(*rank, *old), null, null, ui::time_text(view.time(*i))])
     }).collect();
     json!({"rows": rows, "total": r.total, "truncated": r.truncated(), "empty": r.empty, "elapsed_ms": r.elapsed_ms, "count_text": ui::count_text(r, Some(index), dwg), "dwg": dwg})
 }
@@ -314,7 +319,7 @@ fn many_latest() -> &'static ManyLatest {
     L.get_or_init(ManyLatest::default)
 }
 
-/// 품번마다 같은 검색 규칙으로 찾는다(원본 `search_many`). 응답 줄 `[이름, 업체, 경로, 루트, 상태, 품번 번호, 종류]` — 종류 "missing"(못 찾음)·"capped"(표 상한으로 생략)·null.
+/// 품번마다 같은 검색 규칙으로 찾는다(원본 `search_many`). 응답 줄 `[이름, 업체, 경로, 루트, 상태, 품번 번호, 종류, 수정일]` — 종류 "missing"(못 찾음)·"capped"(표 상한으로 생략)·null.
 /// 진행은 이벤트 `drawing_index:many` `{seq, text}`(품번마다, 50ms 에 한 번쯤). 더 새 `seq` 가 시작되면 `{cancelled: true}`.
 #[tauri::command(async)]
 pub fn drawing_index_search_many(app: AppHandle, args: ManyArgs) -> Result<Value, String> {
@@ -343,10 +348,10 @@ pub fn drawing_index_search_many(app: AppHandle, args: ManyArgs) -> Result<Value
     let out = on_view(args.dwg, &args.disabled, |view, index| {
         let got = search::search_many(Some(view), &terms, &args.path_query, limit, None, Some(&mut step));
         got.map(|(rows, results)| {
-            let lines = ui::many_lines(view, &terms, &rows);
+            let lines = ui::many_lines(view, &terms, &rows, &results);
             let shown = lines.iter().filter(|l| l.idx.is_some()).count();
             let found: usize = results.iter().map(|r| r.hits.len()).sum();
-            let out: Vec<Value> = lines.iter().map(|l| json!([l.cells[0], l.cells[1], l.cells[2], l.cells[3], l.status, l.group, l.kind])).collect();
+            let out: Vec<Value> = lines.iter().map(|l| json!([l.cells[0], l.cells[1], l.cells[2], l.cells[3], l.status, l.group, l.kind, l.idx.map(|i| ui::time_text(view.time(i))).unwrap_or_default()])).collect();
             json!({"rows": out, "count_text": ui::count_text_many(Some(index), &results, shown, found, args.dwg), "dwg": args.dwg, "cancelled": false})
         })
     })?;

@@ -242,24 +242,39 @@ try {
   const dbl = async (nth) => { const c = await T.center(".di-table .dp-tr", nth); await T.clickAt(c.x, c.y); await T.send("Input.dispatchMouseEvent", { type: "mousePressed", x: c.x, y: c.y, button: "left", buttons: 1, clickCount: 2 }); await T.send("Input.dispatchMouseEvent", { type: "mouseReleased", x: c.x, y: c.y, button: "left", buttons: 0, clickCount: 2 }); await sleep(300); };
   const flat = () => ev("[...document.querySelectorAll('.di-table .dp-tr')].map((r) => [...r.children].map((c) => c.textContent).join('|'))");
 
+  // 최신순·과거본 — 차례와 상태는 앱(Rust 시험)이 정하고, 여기는 수정일 열과 흐린 줄이 그대로 보이는지
+  await ev(`(() => { const row = (d, st, t) => ["겹침판-1", "가나", "D:\\\\모의\\\\도면A\\\\" + d + "\\\\겹침판-1", "D:\\\\모의\\\\도면A", st, null, null, t]; window.__di.extra = [row("새", "완료", "2026-12-20 10:00"), row("중간", "흐림", "2026-08-01 09:00"), row("옛", "흐림", "2024-03-05 17:20")]; })()`);
+  await T.type(".di-query", "겹침판-1"); await sleep(400);
+  { const t = await flat(); check("수정일 열: 최신 수정본이 위", t.length === 3 && t[0].endsWith("|2026-12-20 10:00") && t[2].endsWith("|2024-03-05 17:20"), t.join(" / ")); }
+  { const col = await ev("[...document.querySelectorAll('.di-table .dp-tr')].map((r) => getComputedStyle(r.children[0]).color)"); check("과거본 줄은 흐린 글자색, 최신본은 아님", col[1] === col[2] && col[0] !== col[1], col.join(" / ")); }
+  await shot("07b-newest-first");
+  await hdr(4);
+  check("수정일 머리 1번: 오래된 것부터", (await flat())[0].endsWith("|2024-03-05 17:20") && (await sortOf()) === "none,none,none,none,ascending", await sortOf());
+  await hdr(4); await hdr(4);
+  check("수정일 머리 3번: 원래(최신순)로", (await flat())[0].endsWith("|2026-12-20 10:00") && (await sortOf()) === "none,none,none,none,none");
+  await click(".di-table .dp-tr", 1); await sleep(300);
+  check("상세 창에 수정일", (await ev("document.querySelector('.di-drows').textContent")).includes("수정일: 2026-08-01 09:00"));
+  await click("[data-act=drawer-close]");
+  await ev("(() => { window.__di.extra = []; })()");
+
   // ③ 표 머리 정렬
   await T.type(".di-query", "제품0"); await sleep(400);
-  check("머리 넷이 정렬 단추(처음은 정렬 없음)", (await ev("[...document.querySelectorAll('.di-table .dp-hc.sortable')].length")) === 4 && (await sortOf()) === "none,none,none,none", await sortOf());
+  check("머리 다섯이 정렬 단추(처음은 정렬 없음)", (await ev("[...document.querySelectorAll('.di-table .dp-hc.sortable')].length")) === 5 && (await sortOf()) === "none,none,none,none,none", await sortOf());
   await hdr(1);
-  check("업체 머리 1번: 오름차순 — 가나 줄이 위(같으면 원래 순서)", (await rowsText()).slice(0, 3).join() === "제품001,제품003,제품005" && (await sortOf()) === "none,ascending,none,none" && (await ev("document.querySelectorAll('.di-table .dp-hc')[1].classList.contains('sort-asc')")), (await rowsText()).slice(0, 3).join() + " / " + await sortOf());
+  check("업체 머리 1번: 오름차순 — 가나 줄이 위(같으면 원래 순서)", (await rowsText()).slice(0, 3).join() === "제품001,제품003,제품005" && (await sortOf()) === "none,ascending,none,none,none" && (await ev("document.querySelectorAll('.di-table .dp-hc')[1].classList.contains('sort-asc')")), (await rowsText()).slice(0, 3).join() + " / " + await sortOf());
   await hdr(1);
-  check("2번: 내림차순 — 마바 줄이 위", (await rowsText()).slice(0, 2).join() === "제품025,제품026" && (await sortOf()) === "none,descending,none,none", (await rowsText()).slice(0, 2).join());
+  check("2번: 내림차순 — 마바 줄이 위", (await rowsText()).slice(0, 2).join() === "제품025,제품026" && (await sortOf()) === "none,descending,none,none,none", (await rowsText()).slice(0, 2).join());
   await hdr(1);
-  check("3번: 원래 순서(제품001 이 위) · 화살표 없음", (await rowsText())[0] === "제품001" && (await rowsText())[1] === "제품002" && (await sortOf()) === "none,none,none,none");
+  check("3번: 원래 순서(제품001 이 위) · 화살표 없음", (await rowsText())[0] === "제품001" && (await rowsText())[1] === "제품002" && (await sortOf()) === "none,none,none,none,none");
   await hdr(0); await hdr(0);
-  check("제품명 오름 → 내림: 숫자는 크기 순", (await rowsText())[0] === "제품040" && (await sortOf()) === "descending,none,none,none", (await rowsText())[0]);
+  check("제품명 오름 → 내림: 숫자는 크기 순", (await rowsText())[0] === "제품040" && (await sortOf()) === "descending,none,none,none,none", (await rowsText())[0]);
   await hdr(2);
   await shot("08-sorted-header");
-  check("다른 열을 누르면 그 열 오름차순부터(앞 열 화살표는 사라짐)", (await sortOf()) === "none,none,ascending,none", await sortOf());
+  check("다른 열을 누르면 그 열 오름차순부터(앞 열 화살표는 사라짐)", (await sortOf()) === "none,none,ascending,none,none", await sortOf());
   check("정렬은 앱 명령(sort_order)에 값 열을 보내 받음(보통 검색은 묶음 없음)", (await ev("window.__di.sorts.length")) >= 5 && (await ev("window.__di.sorts.at(-1).groups")) === null);
   await hdr(0); await hdr(0);   // 제품명 오름 → 내림
   await T.type(".di-query", "제품00"); await sleep(450);
-  check("정렬은 새 검색에도 그대로(제품명 내림차순)", (await rowsText())[0] === "제품009" && (await sortOf()) === "descending,none,none,none", (await rowsText())[0]);
+  check("정렬은 새 검색에도 그대로(제품명 내림차순)", (await rowsText())[0] === "제품009" && (await sortOf()) === "descending,none,none,none,none", (await rowsText())[0]);
   await click(".di-table .dp-tr", 2); await sleep(300);
   const pickedName = (await selNames())[0];
   check("줄을 골라 상세 창이 열림", pickedName === "제품007" && (await drawerOpen()), pickedName);
@@ -268,12 +283,12 @@ try {
   await hdr(0);   // 오름
   const opened0 = await ev("window.__di.opened.length");
   await ev("document.querySelectorAll('.di-table .dp-hc')[0].focus()"); await press("Enter", "Enter", 13); await sleep(250);
-  check("머리에 초점을 두고 Enter: 오름 → 내림", (await sortOf()) === "descending,none,none,none", await sortOf());
+  check("머리에 초점을 두고 Enter: 오름 → 내림", (await sortOf()) === "descending,none,none,none,none", await sortOf());
   check("머리 Enter 는 정렬만 — 고른 줄 열기는 부르지 않음", (await selNames()).length >= 1 && (await ev("window.__di.opened.length")) === opened0, String((await ev("window.__di.opened.length")) - opened0));
   await press(" ", "Space", 32); await sleep(250);
-  check("Space: 내림 → 원래", (await sortOf()) === "none,none,none,none", await sortOf());
+  check("Space: 내림 → 원래", (await sortOf()) === "none,none,none,none,none", await sortOf());
   check("머리 Space 도 열기를 부르지 않음", (await ev("window.__di.opened.length")) === opened0);
-  check("머리 정렬은 칸 폭 끌기 손잡이를 누른 것으로 치지 않음", await (async () => { const g = await T.center(".di-table .dp-colgrip", 0); await T.clickAt(g.x, g.y); await sleep(250); return (await sortOf()) === "none,none,none,none"; })(), await sortOf());
+  check("머리 정렬은 칸 폭 끌기 손잡이를 누른 것으로 치지 않음", await (async () => { const g = await T.center(".di-table .dp-colgrip", 0); await T.clickAt(g.x, g.y); await sleep(250); return (await sortOf()) === "none,none,none,none,none"; })(), await sortOf());
   await click("[data-act=drawer-close]");
 
   // ② 여러 품번 붙여넣기
@@ -285,7 +300,7 @@ try {
   check("앱 명령에 품번 네 개(첫 줄 순서)·경로 포함어·조건이 감", JSON.stringify((await ev("window.__di.manys.at(-1)")).terms) === JSON.stringify(["제품001", "제품010", "없는품번A", "제품02"]), JSON.stringify(await ev("window.__di.manys.at(-1).terms")));
   check("건수 줄: 품번 4개 — 찾음 3 · 못 찾음 1 · 여러 개 1", (await count()) === "품번 4개 — 찾음 3 · 못 찾음 1 · 여러 개 1", await count());
   { const t = await rowsText(); check("표: 품번 순서대로 찾은 줄 + 못 찾은 품번 줄(제품 열에 품번)", t.length === 13 && t[0] === "제품001" && t[1] === "제품010" && t[2] === "없는품번A" && t[3] === "제품020", t.join()); }
-  check("못 찾음 줄: 경로 칸 '못 찾음'·오류 색·회색 띠", (await flat())[2] === "없는품번A||못 찾음|" && (await ev("(() => { const r = document.querySelectorAll('.di-table .dp-tr')[2]; return r.classList.contains('st-오류') && r.classList.contains('tinted') && r.style.getPropertyValue('--tint') === '#9ca3af'; })()")), (await flat())[2]);
+  check("못 찾음 줄: 경로 칸 '못 찾음'·오류 색·회색 띠", (await flat())[2] === "없는품번A||못 찾음||" && (await ev("(() => { const r = document.querySelectorAll('.di-table .dp-tr')[2]; return r.classList.contains('st-오류') && r.classList.contains('tinted') && r.style.getPropertyValue('--tint') === '#9ca3af'; })()")), (await flat())[2]);
   check("찾은 줄은 대상 폴더 색 띠(회색 아님) · 처음 고른 줄은 첫 찾은 줄", (await ev("document.querySelectorAll('.di-table .dp-tr')[0].style.getPropertyValue('--tint') !== '#9ca3af'")) && (await selNames()).join() === "제품001", (await selNames()).join());
   check("붙인 뒤 초점은 검색어 칸을 떠남(다음 글자는 새 검색어)", (await ev("document.activeElement === document.querySelector('.di-query')")) === false);
   await click(".di-table .dp-tr", 2); await sleep(300);
@@ -407,9 +422,9 @@ try {
   await T.type(".di-query", "제품00");                  // 새 검색 시작(9건)
   await sleep(220); await click(".di-table .dp-hc", 0); // 새 결과가 놓이기 전에 머리를 누름(오름 → 내림)
   await sleep(1700);
-  check("늦게 온 정렬 답이 새 결과(9건)를 옛 결과(40건)로 덮지 않고, 내림차순으로 다시 맞춤", (await rowsText()).length === 9 && (await rowsText())[0] === "제품009" && (await sortOf()) === "descending,none,none,none", (await rowsText()).length + " " + (await rowsText())[0] + " " + await sortOf());
+  check("늦게 온 정렬 답이 새 결과(9건)를 옛 결과(40건)로 덮지 않고, 내림차순으로 다시 맞춤", (await rowsText()).length === 9 && (await rowsText())[0] === "제품009" && (await sortOf()) === "descending,none,none,none,none", (await rowsText()).length + " " + (await rowsText())[0] + " " + await sortOf());
   await hdr(0); await sleep(300);                       // 정렬 풀기(원래)
-  check("정렬 머리 상태가 어긋나지 않음", (await sortOf()) === "none,none,none,none", await sortOf());
+  check("정렬 머리 상태가 어긋나지 않음", (await sortOf()) === "none,none,none,none,none", await sortOf());
 
   // 되돌리기·최근 검색어로 검색어가 바뀐 뒤에는 이어 씀(원본 set_query 가 '연 뒤' 표시를 지운다)
   await T.type(".di-query", "제품00"); await sleep(450); await click(".dp-head"); await sleep(500);

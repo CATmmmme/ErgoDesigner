@@ -6,8 +6,10 @@ use std::collections::BTreeSet;
 
 use serde_json::{json, Value};
 
-use super::{err, gb, gdate, gi, gobj, gos, gs, gstrs, iso, js, saved, Env, R};
+use super::{err, gb, gdate, gi, gobj, gos, gs, gstrs, iso, js, saved, Env, TagFilter, R};
+use crate::labeltags;
 use crate::tools::todo::dates::*;
+use crate::tools::todo::repeat::task_label;
 use crate::tools::todo::schedule as S;
 use crate::tools::todo::schedule::ItemKind;
 use crate::tools::todo::task::NewOpts;
@@ -112,7 +114,7 @@ fn kind_id_by_name(kinds: &[Obj], name: &str) -> Option<String> {
     kinds.iter().find(|k| s_of(k, "name") == name).map(|k| s_of(k, "id").to_string())
 }
 
-/// 일정 표에 보이는 줄 — 거르기(`person`·`kind`·`from`·`to`·`text`·`deleted`)와 정렬(`sort`·`reverse`). 화면 표(`schedule_list`)가 쓴다.
+/// 일정 표에 보이는 줄 — 거르기(`person`·`kind`·`from`·`to`·`text`·`deleted`·태그 `filter`)와 정렬(`sort`·`reverse`). 화면 표(`schedule_list`)가 쓴다.
 pub(super) fn visible_schedules(env: &Env, all: &[Obj], kinds: &[Obj], a: &Value) -> Vec<Obj> {
     let person = gs(a, "person");
     let kind = gs(a, "kind");
@@ -120,6 +122,7 @@ pub(super) fn visible_schedules(env: &Env, all: &[Obj], kinds: &[Obj], a: &Value
     let (from, _) = parse_date(&gs(a, "from"), env.today);
     let (to, _) = parse_date(&gs(a, "to"), env.today);
     let items = S::filter_schedules(all, if person == ALL { "" } else { &person }, kid.as_deref(), from, to, &gs(a, "text"), gb(a, "deleted"));
+    let items = TagFilter::of(a).apply(items);
     let sort = Some(gs(a, "sort")).filter(|s| !s.is_empty()).unwrap_or_else(|| "start".into());
     S::sort_schedules(&items, &sort, gb(a, "reverse"), kinds)
 }
@@ -143,7 +146,7 @@ fn schedule_list(env: &mut Env, a: &Value) -> R {
     let filters_on = [person != ALL && !person.is_empty(), !kind.is_empty() && kind != ALL, !gs(a, "from").is_empty(), !gs(a, "to").is_empty()].iter().filter(|x| **x).count();
     let empty = if deleted {
         "지운 일정이 없습니다."
-    } else if filters_on > 0 || !gs(a, "text").is_empty() {
+    } else if filters_on > 0 || !gs(a, "text").is_empty() || TagFilter::of(a).is_on() {
         "조건에 맞는 일정이 없습니다."
     } else {
         "일정이 없습니다. [+ 새 일정]으로 추가하세요."
@@ -152,7 +155,7 @@ fn schedule_list(env: &mut Env, a: &Value) -> R {
         "sorts": S::SORT_KEYS.iter().map(|(k, n)| json!({"key": k, "name": n})).collect::<Vec<_>>(), "filters_on": filters_on, "empty": empty}))
 }
 
-/// 일정 편집 창 처음 값 — 인자 `sid`(없으면 새)·`defaults`{start,end,person}
+/// 일정 편집 창 처음 값 — 인자 `sid`(없으면 새)·`defaults`{start,end,person,label}
 fn sched_open(env: &mut Env, a: &Value) -> R {
     let kinds = env.sched.load_kinds();
     let (item, is_new) = match gos(a, "sid").filter(|s| !s.is_empty()) {
@@ -164,11 +167,11 @@ fn sched_open(env: &mut Env, a: &Value) -> R {
             let d = a.get("defaults").cloned().unwrap_or(Value::Null);
             let start = gdate(&d, "start").unwrap_or(env.today);
             let end = gdate(&d, "end").unwrap_or(start);
-            (json!({"person": gs(&d, "person"), "start": iso(start), "end": iso(end), "kind": kinds.first().map(|k| s_of(k, "id")).unwrap_or("")}).as_object().cloned().unwrap_or_default(), true)
+            (json!({"person": gs(&d, "person"), "start": iso(start), "end": iso(end), "kind": kinds.first().map(|k| s_of(k, "id")).unwrap_or(""), "label": gs(&d, "label")}).as_object().cloned().unwrap_or_default(), true)
         }
     };
     let k = S::kind_of(&kinds, if s_of(&item, "kind").is_empty() { kinds.first().map(|k| s_of(k, "id")).unwrap_or("") } else { s_of(&item, "kind") });
-    let fields = json!({"person": s_of(&item, "person"), "title": s_of(&item, "title"), "start": s_of(&item, "start"), "end": s_of(&item, "end"), "kind": s_of(&k, "name"), "note": s_of(&item, "note")});
+    let fields = json!({"person": s_of(&item, "person"), "title": s_of(&item, "title"), "start": s_of(&item, "start"), "end": s_of(&item, "end"), "kind": s_of(&k, "name"), "note": s_of(&item, "note"), "label": task_label(&item).unwrap_or_default()});
     Ok(json!({"is_new": is_new, "id": item.get("id"), "fields": fields, "kinds": kinds.iter().map(|k| s_of(k, "name")).collect::<Vec<_>>(), "item": item,
         "week_start": env.board().get("week_start").cloned().unwrap_or(js("mon")), "today": iso(env.today)}))
 }
@@ -189,7 +192,7 @@ fn sched_form(env: &Env, f: &Value, kinds: &[Obj]) -> Result<Obj, String> {
     if a > b {
         std::mem::swap(&mut a, &mut b);
     }
-    Ok(json!({"person": gs(f, "person").trim(), "title": gs(f, "title").trim(), "start": iso(a), "end": iso(b), "kind": kid, "note": gs(f, "note")}).as_object().cloned().unwrap_or_default())
+    Ok(json!({"person": gs(f, "person").trim(), "title": gs(f, "title").trim(), "start": iso(a), "end": iso(b), "kind": kid, "note": gs(f, "note"), "label": labeltags::norm_key(&gs(f, "label")).unwrap_or_default()}).as_object().cloned().unwrap_or_default())
 }
 
 /// 일정 저장 — 인자 `sid`(없으면 새)·`form`·`opened`(연 때 칸 값 — 바꾼 칸만 저장, 원본 L170-1)
@@ -206,10 +209,13 @@ fn sched_save(env: &mut Env, a: &Value) -> R {
     let Some(sid) = gos(a, "sid").filter(|s| !s.is_empty()) else {
         let (all, _) = env.sched.load_all();
         let taken: Vec<String> = all.iter().map(|s| s_of(s, "id").to_string()).collect();
-        let s = match S::new_schedule(s_of(&v, "person"), s_of(&v, "title"), Some(s_of(&v, "start")), Some(s_of(&v, "end")), s_of(&v, "kind"), s_of(&v, "note"), env.now, &mut env.rng, &taken) {
+        let mut s = match S::new_schedule(s_of(&v, "person"), s_of(&v, "title"), Some(s_of(&v, "start")), Some(s_of(&v, "end")), s_of(&v, "kind"), s_of(&v, "note"), env.now, &mut env.rng, &taken) {
             Ok(s) => s,
             Err(e) => return Ok(json!({"ok": false, "error": e})),
         };
+        if !s_of(&v, "label").is_empty() {
+            s.insert("label".into(), v["label"].clone());
+        }
         let mut r = save_item(env, "schedule", &s, &[], None, true, "새 일정")?;
         let new = r["item"].as_object().cloned().unwrap_or_default();
         r["msg"] = js(format!("일정을 더했습니다 — {} ({})", S::sched_text(&new, &kinds), S::span_text(&new)));
@@ -218,7 +224,8 @@ fn sched_save(env: &mut Env, a: &Value) -> R {
     };
     if env.sched.load(&sid).is_none() { return Ok(json!({"ok": false, "error": "일정을 찾지 못했습니다(다른 곳에서 지웠을 수 있음)"})); }
     let opened = gobj(a, "opened").unwrap_or_default();
-    let changed: Obj = v.iter().filter(|(k, x)| opened.get(*k) != Some(*x)).map(|(k, x)| (k.clone(), x.clone())).collect();
+    // 태그 칸이 없는 입력(다른 화면·옛 화면)이면 저장된 태그를 건드리지 않는다
+    let changed: Obj = v.iter().filter(|(k, x)| opened.get(*k) != Some(*x) && (*k != "label" || f.get("label").is_some())).map(|(k, x)| (k.clone(), x.clone())).collect();
     if changed.is_empty() {
         return Ok(json!({"ok": true, "unchanged": true}));
     }
@@ -341,11 +348,12 @@ fn kinds_put(env: &mut Env, a: &Value) -> R {
 // ════════════════════════════════════════════════════════════════════════
 //  회의
 // ════════════════════════════════════════════════════════════════════════
-/// 회의 목록 — 인자 `query`·`deleted`
+/// 회의 목록 — 인자 `query`·`deleted`·`filter`(태그)
 fn meeting_list(env: &mut Env, a: &Value) -> R {
     let (all, _) = env.meet.load_all();
     let q = gs(a, "query");
-    let found = S::search_meetings(&all, &q, gb(a, "deleted"));
+    let filter = TagFilter::of(a);
+    let found = filter.apply(S::search_meetings(&all, &q, gb(a, "deleted")));
     let (mut recent, mut old) = S::fold_meetings(&found, env.today, S::RECENT_DAYS);
     if !q.trim().is_empty() {
         recent = found.clone();
@@ -353,7 +361,7 @@ fn meeting_list(env: &mut Env, a: &Value) -> R {
     }
     let row = |m: &Obj| json!({"id": s_of(m, "id"), "text": S::meeting_text(m), "label": m.get("label"), "deleted": is_true(m, "deleted")});
     Ok(json!({"recent": recent.iter().map(row).collect::<Vec<_>>(), "old": old.iter().map(row).collect::<Vec<_>>(), "found": found.len(), "old_days": S::RECENT_DAYS,
-        "empty": if q.trim().is_empty() { "회의가 없습니다. [+ 새 회의]로 만드세요." } else { "찾은 회의가 없습니다" }}))
+        "empty": if filter.is_on() { "조건에 맞는 회의가 없습니다" } else if q.trim().is_empty() { "회의가 없습니다. [+ 새 회의]로 만드세요." } else { "찾은 회의가 없습니다" }}))
 }
 
 fn meeting_get(env: &mut Env, a: &Value) -> R {
@@ -368,14 +376,18 @@ fn meeting_get(env: &mut Env, a: &Value) -> R {
     Ok(json!({"meeting": m, "linked": linked, "line_kinds": S::LINE_KINDS.iter().map(|(k, n)| json!({"key": k, "name": n})).collect::<Vec<_>>()}))
 }
 
+/// 새 회의 — 인자 `day`·`title`·`label`(태그 — 태그 하나만 보는 필터에서 만들 때)
 fn meeting_new(env: &mut Env, a: &Value) -> R {
     let (all, _) = env.meet.load_all();
     let taken: Vec<String> = all.iter().map(|m| s_of(m, "id").to_string()).collect();
     let day = Some(gs(a, "day")).filter(|d| !d.is_empty()).unwrap_or_else(|| iso(env.today));
-    let m = match S::new_meeting(&day, &gs(a, "title"), "", env.now, &mut env.rng, &taken) {
+    let mut m = match S::new_meeting(&day, &gs(a, "title"), "", env.now, &mut env.rng, &taken) {
         Ok(m) => m,
         Err(e) => return Ok(json!({"ok": false, "error": e})),
     };
+    if let Some(l) = labeltags::norm_key(&gs(a, "label")) {
+        m.insert("label".into(), js(l));
+    }
     let mut r = save_item(env, "meeting", &m, &[], None, true, "새 회의")?;
     r["ok"] = json!(true);
     Ok(r)

@@ -51,7 +51,7 @@ export function createKanban(app) {
           const d = dropAt(ev); markOver(null, row);
           if (!ok || !d) return;
           app.selected = c.id;
-          const opts = { moved: c.id, show_hidden_done: !!app.showHidden };
+          const opts = { moved: c.id, show_hidden_done: !!app.showHidden, filter: app.filter.arg() };
           if (d.dataset.drop === "card") await app.run("drop_card", { ...opts, target: d.dataset.tid });
           else if (d.dataset.drop === "col") await app.run("drop_column", { ...opts, cid: d.dataset.cid });
         },
@@ -66,14 +66,14 @@ export function createKanban(app) {
   }
 
   async function render() {
-    const k = await app.call("kanban", { show_hidden_done: !!app.showHidden });
+    const k = await app.call("kanban", { show_hidden_done: !!app.showHidden, filter: app.filter.arg() });
     if (!k) return;
     const left = row.scrollLeft, tops = new Map([...row.querySelectorAll(".td-col")].map((c) => [c.dataset.cid, c.querySelector(".td-col-body")?.scrollTop || 0]));
     order = k.order;
     for (const id of [...sel]) if (!order.includes(id)) sel.delete(id);
     row.replaceChildren(...k.columns.map((c) => {
       const body = h("div", { class: "td-col-body" }, ...c.cards.map(card));
-      if (!c.cards.length) body.append(h("div", { class: "td-empty faint", text: "비어 있습니다. 카드를 여기로 끌어 놓으세요." }));
+      if (!c.cards.length) body.append(h("div", { class: "td-empty faint", text: app.filter.active() ? "이 필터에 맞는 할 일이 없습니다." : "비어 있습니다. 카드를 여기로 끌어 놓으세요." }));
       if (c.done && c.hidden) body.append(h("button", { type: "button", class: "btn sm td-more", text: app.showHidden ? `완료 ${k.done_days}일 지난 ${c.hidden}건 숨기기` : `숨긴 ${c.hidden}건 보기 (완료 ${k.done_days}일 지남)`,
         onclick: () => { app.showHidden = !app.showHidden; render(); } }));
       return h("section", { class: "td-col", "data-cid": c.id, "data-drop": "col", "aria-label": c.name },

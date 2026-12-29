@@ -1865,8 +1865,8 @@ fn count_text_many_dwg_without_list_says_so() {
 fn many_lines_missing_capped_and_found() {
     let idx = many_index();
     let terms = strs(&["AB", "ZZ-9", "CD", "YY-1"]);
-    let (rows, _) = search_many(Some(&idx), &terms, "", 500, Some(2), None).unwrap();
-    let lines = ui::many_lines(&idx, &terms, &rows);
+    let (rows, results) = search_many(Some(&idx), &terms, "", 500, Some(2), None).unwrap();
+    let lines = ui::many_lines(&idx, &terms, &rows, &results);
     assert_eq!(lines.iter().map(|l| l.group).collect::<Vec<_>>(), [0, 0, 1, 2, 3]);
     assert!(lines[0].idx.is_some() && lines[0].kind.is_none());
     assert_eq!((lines[2].status, lines[2].kind, lines[2].idx), (Some(ui::MISSING_STATUS), Some("missing"), None));
@@ -1926,4 +1926,107 @@ fn workbook_found_sheet_keeps_equals_terms_as_text() {
     assert_eq!(cell_text(&ws, 2, 0), "=HYPERLINK(\"x\")");
     let formulas = x.worksheet_formula("품번 검색").unwrap();
     assert!((0..3).all(|r| cell_f(&formulas, r, 0).is_empty()), "수식이 들어갔다");
+}
+
+// ════════════════════════════════════════════════════════════════════════
+//  최신순·과거본 [사용자 2026-12-29] — 이름이 같으면 최근 수정본이 위, 과거본은 흐리게
+// ════════════════════════════════════════════════════════════════════════
+fn write_at(p: &Path, secs: u64) {
+    std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+    std::fs::write(p, b"x").unwrap();
+    crate::testutil::set_mtime(p, std::time::UNIX_EPOCH + std::time::Duration::from_secs(secs));
+}
+
+fn dwg_list(idx: &Index, q: &str) -> Vec<(String, i64, Option<&'static str>)> {
+    let v = idx.dwg();
+    let r = s(v, q);
+    r.hits.iter().zip(&r.ranks).zip(&r.old).map(|((&i, &k), &old)| (v.rows[i][0].clone(), v.time(i), ui::hit_status(k, old))).collect()
+}
+
+const T: u64 = 1_700_000_000;
+
+#[test]
+fn newest_first_same_name_dims_old() {
+    let tmp = tempfile::tempdir().unwrap();
+    let ip = tmp.path().join("user/index.json");
+    let root = tmp.path().join("가짜");
+    write_at(&root.join("가(업체1)/판-1.dwg"), T);
+    write_at(&root.join("나(업체1)/판-1.DWG"), T + 9000); // 대소문자만 다른 같은 이름
+    write_at(&root.join("다(업체1)/판-1.dwg"), T + 5000);
+    write_at(&root.join("라(업체1)/판-1.dwg"), T + 8999); // 최신과 2초 안 — 같은 판의 사본
+    write_at(&root.join("가(업체1)/판-10.dwg"), T + 7000);
+    write_at(&root.join("가(업체1)/새판-1.dwg"), T + 99_000);
+    let idx = scan(&[p(&root)], &rules_default(), None, None, None, &ok_check, true, Some(&ip)).unwrap().index.unwrap();
+    let t = T as i64;
+    let want = vec![
+        ("판-1.DWG".to_string(), t + 9000, None),
+        ("판-1.dwg".to_string(), t + 8999, None),
+        ("판-1.dwg".to_string(), t + 5000, Some("흐림")),
+        ("판-1.dwg".to_string(), t, Some("흐림")),
+        ("판-10.dwg".to_string(), t + 7000, None),
+        ("새판-1.dwg".to_string(), t + 99_000, None), // 앞부분이 맞는 것이 먼저 — 순위는 그대로
+    ];
+    assert_eq!(dwg_list(&idx, "판-1"), want);
+    // 완전 일치여도 과거본이면 흐림
+    assert_eq!(dwg_list(&idx, "판-1.dwg")[0].2, Some("완료"));
+    assert_eq!(dwg_list(&idx, "판-1.dwg")[3].2, Some("흐림"));
+    // 저장했다 읽어도 같다
+    let back = load_current(Some(&ip), None).0.unwrap();
+    assert!(back.has_times());
+    assert_eq!(dwg_list(&back, "판-1"), want);
+}
+
+#[test]
+fn folder_time_is_newest_dwg_below() {
+    let tmp = tempfile::tempdir().unwrap();
+    let ip = tmp.path().join("user/index.json");
+    let root = tmp.path().join("가짜");
+    write_at(&root.join("옛/제품(업체)/도면/a.dwg"), T);
+    write_at(&root.join("새/제품(업체)/도면/깊이/a.dwg"), T + 5000);
+    write_at(&root.join("옛/제품(다른곳)/a.dwg"), T + 100);
+    let idx = scan(&[p(&root)], &rules_default(), None, None, None, &ok_check, true, Some(&ip)).unwrap().index.unwrap();
+    let r = s(&idx, "제품:제품");
+    let got: Vec<(String, i64, bool)> = r.hits.iter().zip(&r.old).map(|(&i, &o)| (idx.rows[i][1].clone(), idx.time(i) - T as i64, o)).collect();
+    assert_eq!(got, vec![("업체".to_string(), 5000, false), ("업체".to_string(), 0, true), ("다른곳".to_string(), 100, false)]);
+    // 업체가 없는 하위 폴더는 이름이 같아도 판이 아니다
+    let rows = vec![row("도면", "", "X:\\a\\도면", "X:\\"), row("도면", "", "X:\\b\\도면", "X:\\")];
+    let idx = Index::new(rows, Map::new(), None).with_times(vec![100, 900], vec![]);
+    let r = s(&idx, "도면");
+    assert_eq!((r.hits, r.old), (vec![1, 0], vec![false, false]));
+}
+
+#[test]
+fn old_index_without_times_keeps_name_order() {
+    let idx = make_idx();
+    assert!(!idx.has_times());
+    let r = s(&idx, "브라켓");
+    assert!(r.old.iter().all(|o| !o));
+    let mut want: Vec<(u8, usize)> = r.ranks.iter().copied().zip(r.hits.iter().copied()).collect();
+    want.sort();
+    assert_eq!(want.iter().map(|x| x.1).collect::<Vec<_>>(), r.hits);
+    // 길이가 맞지 않는 시각은 버린다
+    let mut raw = idx.to_json();
+    raw["schema"] = json!(2);
+    raw["row_times"] = json!([1, 2]);
+    assert!(!index_from_json(&raw).unwrap().has_times());
+}
+
+#[test]
+fn carried_root_keeps_times_and_many_dims_old() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (a, b) = (tmp.path().join("가"), tmp.path().join("나"));
+    write_at(&a.join("x/판-1.dwg"), T);
+    write_at(&b.join("y/판-1.dwg"), T + 5000);
+    let roots = [p(&a), p(&b)];
+    let one = scan(&roots, &rules_default(), None, None, None, &ok_check, false, None).unwrap().index.unwrap();
+    let gone = p(&b);
+    let check = |r: &str| if r == gone { (false, "없음".to_string()) } else { (true, String::new()) };
+    let two = scan(&roots, &rules_default(), Some(&one), None, None, &check, false, None).unwrap().index.unwrap();
+    assert_eq!(dwg_list(&two, "판"), dwg_list(&one, "판"));
+    assert_eq!(dwg_list(&two, "판").iter().map(|x| x.1 - T as i64).collect::<Vec<_>>(), [5000, 0]);
+    let v = two.dwg();
+    let terms = strs(&["없는품번", "판-1.dwg", "판"]);
+    let (rows, results) = search_many(Some(v), &terms, "", 500, None, None).unwrap();
+    let lines = ui::many_lines(v, &terms, &rows, &results);
+    assert_eq!(lines.iter().map(|l| l.status).collect::<Vec<_>>(), [Some("오류"), Some("완료"), Some("흐림"), None, Some("흐림")]);
 }

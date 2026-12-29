@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use chrono::{Datelike, NaiveDate};
 use serde_json::{json, Value};
 
-use super::{cut, err, gb, gi, gobj, gos, gs, gstrs, iso, js, objs, saved, Env, R};
+use super::{cut, err, gb, gi, gobj, gos, gs, gstrs, iso, js, objs, saved, Env, TagFilter, R};
 use crate::labeltags;
 use crate::tools::todo::alarm;
 use crate::tools::todo::board::*;
@@ -153,8 +153,9 @@ fn move_task_cmd(env: &mut Env, a: &Value) -> R {
     move_inner(env, &gs(a, "tid"), &gs(a, "cid"), gi(a, "index").unwrap_or(0))
 }
 
-fn visible_ids(env: &Env, board: &Obj, all: &[Obj], cid: &str, show_hidden: bool) -> Vec<String> {
-    visible_column(all, board, cid, show_hidden, env.today).iter().map(id_of).collect()
+/// 화면에 보이는 카드 — 숨긴 완료(`show_hidden_done`)와 태그 필터(`filter`)를 칸반 그림과 똑같이 뺀다
+fn visible_ids(env: &Env, board: &Obj, all: &[Obj], cid: &str, a: &Value) -> Vec<String> {
+    TagFilter::of(a).apply(visible_column(all, board, cid, gb(a, "show_hidden_done"), env.today)).iter().map(id_of).collect()
 }
 
 /// `moved` 카드를 `target` 카드 앞에 놓는다(target 의 칸으로) — 원본 drop_on_card
@@ -167,7 +168,7 @@ fn drop_card(env: &mut Env, a: &Value) -> R {
         return Ok(Value::Bool(false));
     }
     let cid = effective_column(tt, &board);
-    let vis = visible_ids(env, &board, &all, &cid, gb(a, "show_hidden_done"));
+    let vis = visible_ids(env, &board, &all, &cid, a);
     let rest: Vec<String> = vis.iter().filter(|x| **x != moved).cloned().collect();
     let idx = rest.iter().position(|x| *x == target).unwrap_or(rest.len());
     if vis.iter().position(|x| *x == moved) == Some(idx) {
@@ -185,7 +186,7 @@ fn drop_column(env: &mut Env, a: &Value) -> R {
     if !all.iter().any(|t| s_of(t, "id") == moved) || !column_ids(&board).contains(&cid) {
         return Ok(Value::Bool(false));
     }
-    let vis = visible_ids(env, &board, &all, &cid, gb(a, "show_hidden_done"));
+    let vis = visible_ids(env, &board, &all, &cid, a);
     let rest: Vec<String> = vis.iter().filter(|x| **x != moved).cloned().collect();
     if vis.iter().position(|x| *x == moved) == Some(rest.len()) {
         return Ok(Value::Bool(false));
@@ -201,7 +202,7 @@ fn nudge(env: &mut Env, a: &Value) -> R {
     let all = env.tasks(&board);
     let Some(t) = all.iter().find(|t| s_of(t, "id") == tid) else { return Ok(Value::Bool(false)) };
     let cid = effective_column(t, &board);
-    let vis = visible_ids(env, &board, &all, &cid, gb(a, "show_hidden_done"));
+    let vis = visible_ids(env, &board, &all, &cid, a);
     let Some(p) = vis.iter().position(|x| *x == tid) else { return Ok(Value::Bool(false)) };
     let i = p as i64 + delta;
     if i < 0 || i >= vis.len() as i64 {

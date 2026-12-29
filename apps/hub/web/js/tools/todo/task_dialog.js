@@ -1,6 +1,7 @@
 // 할 일 편집 창 — 원본 ui/tabs/todo.py TaskDialog. 값 검사·저장·충돌 판단은 Rust(`dialog_open`·`save_form`·`check_toggle`·`dialog_hint`·`month_grid`), 여기는 칸을 그리고 값을 모아 보낸다.
 import { h, isImeKeyEvent } from "../../dom.js";
-import { modal, labelMenu, labelColor, dot } from "./util.js";
+import { modal } from "./util.js";
+import { createTagRow } from "./filter.js";
 import { createPicker } from "./picker.js";
 import { embedded, shellInvoke } from "../../host.js";
 import { ergoApp, openErgoUri, parseLinkText, linkAppName } from "../../ergolink.js";
@@ -35,7 +36,7 @@ export async function openTaskDialog(app, { tid = null, defaults = {}, find = ""
   const rep = sel(o.repeat_labels.map((r) => [r.key, r.label]), f.rep_freq, "반복");
   const every = h("input", { class: "input td-num", type: "number", min: "1", max: String(EVERY_MAX), "aria-label": "반복 간격" });
   const repHint = h("span", { class: "faint td-hint" });
-  const labBtn = h("button", { type: "button", class: "btn", "aria-label": "색상 라벨" });
+  const tagRow = createTagRow();
   const mby = sel(o.monthly_by.map((m) => [m.key, m.label]), f.rep_by, "매월 방식");
   const mday = h("input", { class: "input td-num", type: "number", min: "1", max: "31", "aria-label": "매월 일" });
   const mweek = sel(o.week_ordinals.map((w) => [w.key, w.label]), f.rep_week, "몇 번째");
@@ -53,25 +54,18 @@ export async function openTaskDialog(app, { tid = null, defaults = {}, find = ""
     h("button", { type: "button", class: "btn ghost", text: "돌아가기", onclick: () => { conflict.hidden = true; } }));
   const calBtn = (target, label) => h("button", { type: "button", class: "btn", text: "달력", "aria-label": `${label} 달력`, onclick: () => togglePicker(target) });
 
-  let labelKey = "";
-  const setLabel = (key) => {
-    labelKey = key || "";
-    labBtn.replaceChildren(dot(labelColor(labelKey) || "transparent"), h("span", { text: labelKey ? "라벨" : "색상 없음" }));
-  };
-  labBtn.onclick = () => labelMenu(labBtn, labelKey || null, (k) => setLabel(k), "색상 라벨");
-
   const fill = (v) => {
     title.value = v.title; note.value = v.note; col.value = v.cid; pri.value = v.priority; start.value = v.start; due.value = v.due;
     rep.value = v.rep_freq; every.value = v.rep_every; mby.value = v.rep_by; mday.value = v.rep_day; mweek.value = String(v.rep_week); mwd.value = String(v.rep_weekday);
     alarmOn.checked = !!v.alarm_on; adate.value = v.alarm_date; atime.value = v.alarm_time;
-    setLabel(v.label);
+    tagRow.set(v.label);
     links = Array.isArray(base.links) ? base.links.map((l) => ({ ...l })) : [];
     paintLinks();
     fillChecks(); repChanged(false); alarmChanged();
   };
   const form = () => ({ title: title.value, note: note.value, cid: col.value, priority: pri.value, start: start.value, due: due.value,
     rep_freq: rep.value, rep_every: Number(every.value) || 1, rep_by: mby.value, rep_day: Number(mday.value) || 1, rep_week: Number(mweek.value), rep_weekday: Number(mwd.value),
-    label: labelKey, alarm_on: alarmOn.checked, alarm_date: adate.value, alarm_time: atime.value, links });
+    label: tagRow.get(), alarm_on: alarmOn.checked, alarm_date: adate.value, alarm_time: atime.value, links });
 
   async function hints() {
     const r = await app.call("dialog_hint", { form: form() });
@@ -149,7 +143,7 @@ export async function openTaskDialog(app, { tid = null, defaults = {}, find = ""
       if (r.ok === false) { msg.textContent = r.error || "저장하지 못했습니다"; return; }
       if (r.saved_id) app.selected = r.saved_id; else if (!isNew) app.selected = base.id;
       m.close();
-      await app.commit(r);
+      await app.commit(r, { note: app.filter.hiddenNote(tagRow.get()) });
     } finally { saving = false; }
   }
 
@@ -167,9 +161,10 @@ export async function openTaskDialog(app, { tid = null, defaults = {}, find = ""
     row(h("span", { class: "td-lab-t", text: "메모" }), h("button", { type: "button", class: "btn sm", text: "☐ 체크 줄", title: CHECK_TIP, onclick: () => { app.call("add_check_line", { note: note.value, text: "" }).then((r) => { if (r) { note.value = r.note; fillChecks(); note.focus(); } }); } })),
     note, checksBox,
     linksBox, linkRow,
+    tagRow.el,
     row(lab("칸", col), lab("우선순위", pri)),
     row(lab("시작일", start), calBtn("start", "시작일"), lab("마감일", due), calBtn("due", "마감일")),
-    row(lab("반복", rep), lab("간격", every), repHint, h("span", { class: "td-grow" }), h("span", { class: "td-lab-t", text: "색상" }), labBtn),
+    row(lab("반복", rep), lab("간격", every), repHint),
     repMonth,
     row(h("label", { class: "chk" }, alarmOn, h("span", { text: "알람" })), lab("날짜", adate), lab("시간", atime), alarmHint),
     picker.el,

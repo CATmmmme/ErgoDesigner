@@ -18,6 +18,33 @@ async function announce() {
   window.dispatchEvent(new CustomEvent("drawbom:labels"));
 }
 
+// 새 태그에 저절로 줄 색 — 기본 8색 중 이름도 없고 쓰는 곳도 없는 것 먼저, 다 쓰면 아래 색, 그다음은 색상환을 돌며 만든다
+const EXTRA_COLORS = ["#6366f1", "#84cc16", "#06b6d4", "#f43f5e", "#d946ef", "#a16207", "#64748b", "#0f766e"];
+const wheel = (i) => { const f = (n) => { const k = (n + (i * 137.5) / 30) % 12; return Math.round(255 * (0.55 - 0.3 * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, "0"); }; return "#" + f(0) + f(8) + f(4); };
+
+/** 이름만으로 태그 하나 만들기(색은 저절로) → 라벨 키. 같은 이름이 이미 있으면 그 키. 이름이 비었거나 저장하지 못하면 던진다 */
+export async function createTag(name, scope) {
+  const nm = String(name || "").trim();
+  if (!nm) throw new Error("태그 이름을 적으세요");
+  const tags = await labelsTagsGet();
+  const mine = (tags.local[scope] ??= []);
+  if ([...nm].length > (tags.limits.name ?? 30)) throw new Error(`태그 이름은 ${tags.limits.name ?? 30}자까지입니다`);
+  const same = [...mine, ...tags.global].find((e) => e.name === nm);
+  if (same) return same.key;
+  if (mine.length >= (tags.limits.entries ?? 60)) throw new Error(`태그는 ${tags.limits.entries ?? 60}개까지입니다`);
+  const used = new Set([...mine, ...tags.global].map((e) => e.key));
+  let key = null;
+  for (const b of tags.builtin) {   // 이름 없이 색으로만 쓰던 항목이 새 태그에 딸려 들어가지 않게 쓰는 색은 건너뛴다
+    if (!used.has(b.key) && !(await labelsUsage(b.key)).total) { key = b.key; break; }
+  }
+  key ??= EXTRA_COLORS.find((c) => !used.has(c));
+  for (let i = 0; !key; i++) { const c = wheel(i); if (!used.has(c)) key = c; }
+  mine.push({ key, name: nm, desc: "" });
+  await labelsTagsSave({ global: tags.global, local: tags.local });
+  await announce();
+  return key;
+}
+
 /** 태그 관리 한 장. opts: { scope, scopePick, onChange(tags) } → { el, ready, setScope, close() } */
 export function buildTagPage(parent, { scope = "shortcuts", scopePick = false, onChange = null } = {}) {
   const el = h("div", { class: "tg-page" });

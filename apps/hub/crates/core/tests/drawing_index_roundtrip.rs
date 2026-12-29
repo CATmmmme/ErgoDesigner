@@ -57,6 +57,8 @@ fn strip(mut v: Value) -> Value {
     let o = v.as_object_mut().unwrap();
     o.shift_remove("created_at");
     o.shift_remove("elapsed");
+    o.shift_remove("row_times"); // 수정 시각은 파이썬 판에 없는 칸
+    o.shift_remove("dwg_times");
     v
 }
 

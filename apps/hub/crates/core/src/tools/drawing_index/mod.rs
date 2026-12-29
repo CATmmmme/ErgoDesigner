@@ -305,6 +305,12 @@ pub struct Entry {
     /// 링크를 따라가는 폴더 판정(`entry.is_dir()` — 폴더 목록 기록에 쓴다)
     pub follow_dir: bool,
     pub is_symlink: bool,
+    /// 마지막으로 고친 시각(1970년부터 초). 폴더와 DWG 만 — 다른 파일·모르면 0. 윈도에서는 폴더 목록에 함께 와서 따로 읽지 않는다
+    pub mtime: i64,
+}
+
+fn epoch_secs(m: &fs::Metadata) -> i64 {
+    m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs() as i64).unwrap_or(0)
 }
 
 /// `os.scandir` 대응 — 항목마다 폴더인지(링크는 따라가지 않음)·링크인지. 항목 분류 실패는 `Err` 로 센다.
@@ -323,7 +329,8 @@ pub fn scandir(path: &str) -> std::io::Result<Vec<Result<Entry, ()>>> {
         match e.file_type() {
             Ok(ft) => {
                 let follow_dir = if ft.is_symlink() { fs::metadata(&full).map(|m| m.is_dir()).unwrap_or(false) } else { ft.is_dir() };
-                out.push(Ok(Entry { name, path: full, is_dir: ft.is_dir(), follow_dir, is_symlink: ft.is_symlink() }))
+                let mtime = if ft.is_dir() || is_dwg_name(&name) { e.metadata().map(|m| epoch_secs(&m)).unwrap_or(0) } else { 0 };
+                out.push(Ok(Entry { name, path: full, is_dir: ft.is_dir(), follow_dir, is_symlink: ft.is_symlink(), mtime }))
             }
             Err(_) => out.push(Err(())),
         }
@@ -375,8 +382,41 @@ pub type ProgressFn<'a> = &'a mut dyn FnMut(u64, u64, &str);
 /// 드라이브 → 서버 주소 풀이(없으면 None)
 pub type Resolve<'a> = &'a dyn Fn(&str) -> Option<String>;
 
+/// 훑으며 만난 DWG 와 폴더 시각 — 경로는 훑은 그대로의 글자
+#[derive(Debug, Clone, Default)]
+pub struct DwgFound {
+    /// (DWG 경로, 수정 시각)
+    pub files: Vec<(String, i64)>,
+    /// 폴더 경로 → 폴더 자체의 수정 시각
+    pub dirs: std::collections::HashMap<String, i64>,
+}
+
+impl DwgFound {
+    /// 폴더 → 그 아래(깊이 상관없이) DWG 가운데 가장 최근 수정 시각. 폴더 자체의 시각은 파일을 옮기거나 지워도 바뀌어 '도면을 언제 고쳤나' 를 말해 주지 못한다
+    fn newest_below(&self, root: &str) -> std::collections::HashMap<String, i64> {
+        let mut direct: std::collections::HashMap<String, i64> = std::collections::HashMap::new();
+        for (p, t) in &self.files {
+            let e = direct.entry(split(p).0).or_insert(0);
+            *e = (*e).max(*t);
+        }
+        let stop = root.trim_end_matches(is_sep).len();
+        let mut out: std::collections::HashMap<String, i64> = std::collections::HashMap::new();
+        for (folder, t) in direct {
+            let mut f = folder;
+            while f.len() > stop {
+                match out.get(&f) {
+                    Some(have) if *have >= t => break, // 위쪽은 이미 이 시각 이상이다
+                    _ => out.insert(f.clone(), t),
+                };
+                f = split(&f).0;
+            }
+        }
+        out
+    }
+}
+
 /// 대상 루트 아래를 훑어 (rows, stats). 원본 `scan_root`.
-/// `dwg_files`: Some 이면 DWG 파일 경로를 거기에 더하고 제품 폴더 안도 DWG 만 찾으러 끝까지 내려간다.
+/// `dwg_files`: Some 이면 DWG 파일 경로·수정 시각과 폴더 시각을 거기에 더하고 제품 폴더 안도 DWG 만 찾으러 끝까지 내려간다.
 /// `inventory`: Some 이면 폴더별 목록 기록(복사가 공유 색인으로 재사용)을 더한다.
 #[allow(clippy::too_many_arguments)]
 pub fn scan_root(
@@ -386,7 +426,7 @@ pub fn scan_root(
     stop: Option<&AtomicBool>,
     mut progress: Option<ProgressFn>,
     progress_every: u64,
-    mut dwg_files: Option<&mut Vec<String>>,
+    mut dwg_files: Option<&mut DwgFound>,
     mut inventory: Option<&mut Vec<inventory::DirRecord>>,
     all_mode: bool,
 ) -> (Vec<Row3>, Stats) {
@@ -448,13 +488,16 @@ pub fn scan_root(
             if !e.is_dir {
                 if want_dwg && is_dwg_name(&e.name) {
                     if let Some(d) = dwg_files.as_deref_mut() {
-                        d.push(e.path.clone());
+                        d.files.push((e.path.clone(), e.mtime));
                     }
                     stats.dwg += 1;
                 }
                 continue;
             }
             let name = &e.name;
+            if let Some(d) = dwg_files.as_deref_mut() {
+                d.dirs.insert(e.path.clone(), e.mtime);
+            }
             if mode == Mode::Dwg {
                 if exclude_keywords.iter().any(|kw| name.contains(kw.as_str())) || exclude_classes.iter().any(|c| c == name) {
                     continue;
@@ -590,6 +633,10 @@ pub fn fmt_g(f: f64) -> String {
 pub struct MultiResult {
     pub rows: Vec<Row4>,
     pub dwg: Option<Vec<Row4>>,
+    /// `rows` 와 나란한 수정 시각(그 폴더 아래 가장 최근 DWG, 없으면 폴더 자체). DWG 를 모으지 않았으면 모두 0
+    pub row_times: Vec<i64>,
+    /// `dwg` 와 나란한 파일 수정 시각
+    pub dwg_times: Vec<i64>,
     pub stats: Stats,
     pub roots_ok: u64,
     pub roots_skipped: u64,
@@ -631,6 +678,14 @@ pub fn round_to(x: f64, n: i32) -> f64 {
     (x * m).round() / m
 }
 
+/// 색인에 담는 줄 차례 — 폴더는 이름, DWG 는 이름·경로(대소문자 무시). 줄에 딸린 수정 시각이 함께 움직인다
+pub fn sort_rows(rows: &mut [(Row4, i64)]) {
+    rows.sort_by(|a, b| a.0[0].cmp(&b.0[0]));
+}
+pub fn sort_dwg(rows: &mut [(Row4, i64)]) {
+    rows.sort_by(|a, b| (a.0[0].to_lowercase(), a.0[2].to_lowercase()).cmp(&(b.0[0].to_lowercase(), b.0[2].to_lowercase())));
+}
+
 /// 대상 폴더 여러 개를 훑어 하나로 합친다. 원본 `build_index_multi`.
 /// `want_dwg`: DWG 파일도 모은다. `want_inventory`: 폴더별 목록 기록도 모은다(복사의 공유 색인).
 pub fn build_index_multi(
@@ -646,7 +701,8 @@ pub fn build_index_multi(
     let root_list = norm_roots(roots);
     let mut res = MultiResult::default();
     let mut seen: HashSet<String> = HashSet::new();
-    let mut dwg: Vec<Row4> = Vec::new();
+    let mut rows: Vec<(Row4, i64)> = Vec::new();
+    let mut dwg: Vec<(Row4, i64)> = Vec::new();
     let mut dwg_seen: HashSet<String> = HashSet::new();
     let mut vcache = std::collections::HashMap::new();
     let n_roots = root_list.len();
@@ -671,7 +727,7 @@ pub fn build_index_multi(
             continue;
         }
         let (base_s, base_p) = (res.stats.scanned, res.stats.products);
-        let mut r_dwg: Vec<String> = Vec::new();
+        let mut r_dwg = DwgFound::default();
         let mut inv_part: Vec<inventory::DirRecord> = Vec::new();
         let mut sub = |s: u64, p: u64, top: &str| {
             if let Some(pg) = progress.as_deref_mut() {
@@ -698,13 +754,15 @@ pub fn build_index_multi(
         res.stats.denied += r_stats.denied;
         res.stats.dirs_visited += r_stats.dirs_visited;
         let mut kept = 0u64;
+        let newest = r_dwg.newest_below(root);
         for (name, vendor, path) in r_rows {
             let key = win_path(&path).to_lowercase();
             if !seen.insert(key) {
                 res.dup_paths += 1;
                 continue;
             }
-            res.rows.push([name, vendor, path, root.clone()]);
+            let t = newest.get(&path).or_else(|| r_dwg.dirs.get(&path)).copied().unwrap_or(0);
+            rows.push(([name, vendor, path, root.clone()], t));
             kept += 1;
         }
         res.roots_ok += 1;
@@ -712,12 +770,12 @@ pub fn build_index_multi(
         if want_dwg {
             res.stats.dwg_dirs += r_stats.dwg_dirs;
             let mut n_dwg = 0u64;
-            for path in r_dwg {
+            for (path, t) in r_dwg.files {
                 let key = win_path(&path).to_lowercase();
                 if !dwg_seen.insert(key) {
                     continue;
                 }
-                dwg.push(dwg_row(&path, root, &mut vcache));
+                dwg.push((dwg_row(&path, root, &mut vcache), t));
                 n_dwg += 1;
             }
             res.stats.dwg += n_dwg;
@@ -729,10 +787,13 @@ pub fn build_index_multi(
             break;
         }
     }
-    res.rows.sort_by(|a, b| a[0].cmp(&b[0]));
+    sort_rows(&mut rows);
+    (res.rows, res.row_times) = rows.into_iter().unzip();
     if want_dwg {
-        dwg.sort_by(|a, b| (a[0].to_lowercase(), a[2].to_lowercase()).cmp(&(b[0].to_lowercase(), b[2].to_lowercase())));
-        res.dwg = Some(dwg);
+        sort_dwg(&mut dwg);
+        let (d, t) = dwg.into_iter().unzip();
+        res.dwg = Some(d);
+        res.dwg_times = t;
     }
     let elapsed = t0.elapsed().as_secs_f64();
     res.elapsed = elapsed;

@@ -5,7 +5,7 @@
 use chrono::{Datelike, NaiveDate};
 use serde_json::{json, Value};
 
-use super::{gb, gdate, gi, gos, gs, gstrs, gym, iso, js, Env, R};
+use super::{gb, gdate, gi, gos, gs, gstrs, gym, iso, js, Env, TagFilter, R};
 use crate::labeltags;
 use crate::tools::todo::bars::{day_counts, layout_week_bars};
 use crate::tools::todo::board::*;
@@ -89,10 +89,10 @@ fn card(t: &Obj, done_col: bool, today: NaiveDate) -> Value {
     })
 }
 
-/// 칸반 — 칸마다 보이는 카드·전체 수·숨긴 수. 인자 `show_hidden_done`
+/// 칸반 — 칸마다 보이는 카드·전체 수·숨긴 수. 인자 `show_hidden_done`·`filter`(태그 — 카드·건수 모두 거른 것만)
 fn kanban(env: &mut Env, a: &Value) -> R {
     let board = env.board();
-    let all = env.tasks(&board);
+    let all = TagFilter::of(a).apply(env.tasks(&board));
     let show = gb(a, "show_hidden_done");
     let done_id = done_column_id(&board);
     let mut cols = vec![];
@@ -151,7 +151,7 @@ fn bar_json(b: &crate::tools::todo::bars::Bar, segs: &[(usize, usize)], t: &Obj,
         "preview": preview, "fill": fill, "fg": fg, "edge": edge, "segs": segs_v, "lane": b.lane})
 }
 
-/// 달력 그림 — 인자: `view`(month|week)·`month`([년,월])·`sel`(고른 날)·`hide_done`·`lanes`(칸 높이로 잰 막대 줄 수 — 0 이면 "N건" 만)·`selected`·`plan_sel`([kind,id])
+/// 달력 그림 — 인자: `view`(month|week)·`month`([년,월])·`sel`(고른 날)·`hide_done`·`lanes`(칸 높이로 잰 막대 줄 수 — 0 이면 "N건" 만)·`selected`·`plan_sel`([kind,id])·`filter`(태그)
 fn calendar(env: &mut Env, a: &Value) -> R {
     let board = env.board();
     let all = env.tasks(&board);
@@ -167,7 +167,10 @@ fn calendar(env: &mut Env, a: &Value) -> R {
     let (first, last) = (weeks[0][0], weeks[weeks.len() - 1][6]);
     let mut vis = cal_tasks(&all, &board, hide_done);
     vis.extend(repeat_previews(&all, &board, first, last, crate::tools::todo::repeat::PREVIEW_MAX));
+    let filter = TagFilter::of(a);
+    let vis = filter.apply(vis);
     let (schedules, meetings, kinds) = plan_state(env);
+    let (schedules, meetings) = (filter.apply(schedules), filter.apply(meetings));
     let plan_items = S::cal_items(&schedules, &meetings, &kinds, Some(first), Some(last));
     let mut by_id: std::collections::HashMap<String, Obj> = std::collections::HashMap::new();
     for t in vis.iter().chain(plan_items.iter()) {
@@ -215,14 +218,15 @@ fn view_step_cmd(env: &mut Env, a: &Value) -> R {
     Ok(json!({"month": [m.0, m.1], "sel": s.map(iso)}))
 }
 
-/// 날짜 목록 + 그날 일정·회의 — 인자 `date`·`view`·`hide_done`·`orders`(설정 `calendar_day_order`)
+/// 날짜 목록 + 그날 일정·회의 — 인자 `date`·`view`·`hide_done`·`orders`(설정 `calendar_day_order`)·`filter`(태그)
 fn day_list(env: &mut Env, a: &Value) -> R {
     let board = env.board();
     let all = env.tasks(&board);
     let Some(d) = gdate(a, "date") else { return Ok(json!({"date": null, "rows": [], "plan": [], "label": "", "sub": ""})) };
     let orders = norm_day_orders(a.get("orders"));
     let manual: Vec<String> = orders.get(&iso(d)).and_then(Value::as_array).map(|v| v.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_default();
-    let items = day_tasks(&all, &board, d, gb(a, "hide_done"), &manual);
+    let filter = TagFilter::of(a);
+    let items = filter.apply(day_tasks(&all, &board, d, gb(a, "hide_done"), &manual));
     let mut rows = vec![];
     for t in &items {
         let du = date_of(t, "due");
@@ -240,6 +244,7 @@ fn day_list(env: &mut Env, a: &Value) -> R {
             "col": col_label(t, &board), "span": fmt_span(t), "status": status, "label": lab, "done": is_done(t, &board)}));
     }
     let (schedules, meetings, kinds) = plan_state(env);
+    let (schedules, meetings) = (filter.apply(schedules), filter.apply(meetings));
     let mut plan = vec![];
     for s in S::on_day(&schedules, d) {
         let k = S::kind_of(&kinds, s.get("kind").and_then(Value::as_str).unwrap_or(""));
@@ -267,7 +272,7 @@ fn day_order(env: &mut Env, a: &Value) -> R {
     let orders = norm_day_orders(a.get("orders"));
     let manual: Vec<String> = orders.get(&iso(d)).and_then(Value::as_array).map(|v| v.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_default();
     let full: Vec<String> = day_tasks(&all, &board, d, false, &manual).iter().map(|t| s_of(t, "id").to_string()).collect();
-    let visible: Vec<String> = day_tasks(&all, &board, d, gb(a, "hide_done"), &manual).iter().map(|t| s_of(t, "id").to_string()).collect();
+    let visible: Vec<String> = TagFilter::of(a).apply(day_tasks(&all, &board, d, gb(a, "hide_done"), &manual)).iter().map(|t| s_of(t, "id").to_string()).collect();
     let target = gos(a, "target").filter(|t| !t.is_empty());
     let planned = day_order_after_move(&full, &visible, &gs(a, "moved"), target.as_deref());
     Ok(json!({"planned": planned, "msg": format!("{}월 {}일 목록 순서를 저장했습니다", d.month(), d.day())}))
@@ -277,7 +282,7 @@ fn day_order(env: &mut Env, a: &Value) -> R {
 fn undated(env: &mut Env, a: &Value) -> R {
     let board = env.board();
     let all = env.tasks(&board);
-    let items = undated_tasks(&all, &board, gb(a, "hide_done"));
+    let items = TagFilter::of(a).apply(undated_tasks(&all, &board, gb(a, "hide_done")));
     let rows: Vec<Value> = items
         .iter()
         .map(|t| {

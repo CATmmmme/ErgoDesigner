@@ -15,7 +15,7 @@ const DWG_QUERY_HINT = "DWG 파일 이름, 업체, 경로로 찾습니다. 공�
 const PATH_HINT = "경로 포함어 (선택)";
 const DWG_LABEL = ".DWG 검색", DWG_FIRST_COL = "파일 이름";
 const DWG_TIP = "켜면 폴더 대신 DWG 파일을 이름·경로로 찾습니다(더블클릭 = 열기). 경로색인 때 함께 모은 목록";
-const COL_RESET_BUTTON = "칸 폭 기본값", COL_RESET_MENU = "칸 폭 기본값으로", COL_RESET_TIP = "제품명·업체·경로·루트 칸 폭을 처음 값으로 되돌립니다";
+const COL_RESET_BUTTON = "칸 폭 기본값", COL_RESET_MENU = "칸 폭 기본값으로", COL_RESET_TIP = "제품명·업체·경로·루트·수정일 칸 폭을 처음 값으로 되돌립니다";
 const DEBOUNCE_MS = 150;            // 입력 뒤 검색까지 — 원본 DEBOUNCE
 const WATCH_MS = 2000;              // 색인 파일이 다른 창에서 바뀌었는지 보는 간격 — 원본 WATCH_SEC
 const DRAWER_ROWS = 20;             // 상세 창에 자세히 보일 줄 수(나머지는 "외 n개") — 원본 DRAWER_ROWS
@@ -30,6 +30,7 @@ const RULE_DEFS = [
   ["exclude_keywords", "단어 포함", "단어 포함: 경로 어디든 이 말이 '들어 있으면' 그 폴더 안은 훑지 않습니다.\n예) '폐기' → '2023 폐기분', '폐기도면' 모두 건너뜀"],
 ];
 const SERVER_LABEL = "'▶ 열기' 링크를 서버 주소로 — 연결된 드라이브(R: 등)를 \\\\서버\\공유 로 바꿔 넣는다(드라이브 문자가 다른 PC 에서도 열리게)";
+const DATA_AT = [0, 1, 2, 3, 7];     // 표 열 → 결과 줄 자리(4 상태·5 품번 번호·6 종류는 열이 아니다)
 const ROOT_COLS = [{ t: "대상 폴더", fr: 1, min: 120 }, { t: "상태", w: 70, min: 50 }, { t: "사유", w: 160, min: 60 }, { t: "행", w: 70, min: 40 }, { t: "훑은 폴더", w: 90, min: 60 }, { t: "접근 거부", w: 80, min: 60 }];
 
 const comma = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
@@ -90,7 +91,7 @@ export async function build(parent, ctx) {
 
   // 결과 표 + 상세 창
   const table = K.makeTable({
-    cols: [{ t: "제품명", w: 240, min: 80, sort: true }, { t: "업체", w: 130, min: 60, sort: true }, { t: "경로", fr: 3, min: 80, sort: true }, { t: "루트", fr: 1, min: 80, sort: true }],
+    cols: [{ t: "제품명", w: 240, min: 80, sort: true }, { t: "업체", w: 130, min: 60, sort: true }, { t: "경로", fr: 3, min: 80, sort: true }, { t: "루트", fr: 1, min: 80, sort: true }, { t: "수정일", w: 164, min: 60, sort: true }],
     multi: true, label: "검색 결과", cls: "di-table", onSort: (c) => sortClick(c),
     onSelect: () => selectionChanged(), onDouble: (i) => openRow(i), onContext: (i, e) => rowMenu(i, e),
     onResize: (w) => ctx.mem.set("columns", "result", w),
@@ -241,12 +242,12 @@ export async function build(parent, ctx) {
     const keys = (status?.chips || []).map((c) => c.root);
     const rows = result.rows;
     const tint = (x) => (x[6] === "missing" ? manyInfo.missing_key : x[6] === "capped" ? manyInfo.capped_key : colorOf(x[3], keys));   // 못 찾음·상한 생략 줄은 회색 띠(폴더 라벨 색과 안 겹침)
-    table.setRows(rows.map((x) => [x[0], x[1], x[2], x[3]]), rows.map((x) => x[4]), rows, rows.map(tint));
+    table.setRows(rows.map((x) => DATA_AT.map((k) => x[k])), rows.map((x) => x[4]), rows, rows.map(tint));
     table.setSort(sort ? sort.col : null, !!sort?.desc);
   }
 
   // ---------- 표 머리 정렬(1.45.0): 오름 → 내림 → 원래, 숫자는 크기 순·대소문자 무시(앱 `sort_order`), 여러 품번은 품번 묶음 안에서만 ----------
-  const orderOf = (rows, many) => invoke("drawing_index_sort_order", { values: rows.map((x) => x[sort.col]), desc: sort.desc, groups: many ? rows.map((x) => x[5]) : null })
+  const orderOf = (rows, many) => invoke("drawing_index_sort_order", { values: rows.map((x) => String(x[DATA_AT[sort.col]] ?? "")), desc: sort.desc, groups: many ? rows.map((x) => x[5]) : null })
     .catch((e) => { say(`정렬하지 못했습니다: ${e}`, "error"); return null; });
   async function sortClick(col) {
     sort = !sort || sort.col !== col ? { col, desc: false } : !sort.desc ? { col, desc: true } : null;
@@ -258,7 +259,7 @@ export async function build(parent, ctx) {
     const my = ++orderSeq;
     for (;;) {
       const rows = srcRows, mine = searchSeq;
-      const order = sort && rows.length > 1 ? await orderOf(rows, rows.some((x) => x[6] !== undefined)) : null;
+      const order = sort && rows.length > 1 ? await orderOf(rows, rows.some((x) => x[5] != null)) : null;
       if (my !== orderSeq || mine !== searchSeq || manyBusy) return;          // 그 사이 더 새 정렬·검색이 있다
       if (rows !== srcRows) continue;
       const picked = table.selected.map((i) => result.rows[i]), anchor = table.anchor != null ? result.rows[table.anchor] : null;
@@ -336,7 +337,7 @@ export async function build(parent, ctx) {
     const kids = [];
     for (const r of rows.slice(0, DRAWER_ROWS)) {
       kids.push(h("hr"));
-      for (const [label, value, mono] of [["이름", r[0]], ["업체", r[1] || "-"], ["대상 폴더", r[3], true], ["경로", r[2], true]]) kids.push(h("div", { class: "di-dline" + (mono ? " mono" : ""), text: `${label}: ${mono ? display(value) : value}` }));
+      for (const [label, value, mono] of [["이름", r[0]], ["업체", r[1] || "-"], ...(r[7] ? [["수정일", r[7]]] : []), ["대상 폴더", r[3], true], ["경로", r[2], true]]) kids.push(h("div", { class: "di-dline" + (mono ? " mono" : ""), text: `${label}: ${mono ? display(value) : value}` }));
     }
     if (rows.length > DRAWER_ROWS) kids.push(h("div", { class: "dp-muted", text: `외 ${rows.length - DRAWER_ROWS}개` }));
     drawerRows.replaceChildren(...kids);
@@ -609,7 +610,7 @@ export async function build(parent, ctx) {
   // 여러 품번 검색 중이면 엑셀 '품번 검색' 시트 — 표에 보이는 순서, 줄 앞에 검색 품번(원본 `found_rows`)
   function foundRows() {
     if (!manyActive() || !result.rows.length) return null;
-    return { head: ["검색 품번", ...table.headers], rows: result.rows.map((r) => [batch.terms[r[5]] ?? "", r[0], r[1], display(r[2]), display(r[3])]) };
+    return { head: ["검색 품번", ...table.headers.slice(0, 4)], rows: result.rows.map((r) => [batch.terms[r[5]] ?? "", r[0], r[1], display(r[2]), display(r[3])]) };
   }
   async function openXlsx() { if (status?.xlsx_exists) await shellOpen(status.xlsx); }
 

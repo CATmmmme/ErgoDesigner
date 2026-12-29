@@ -84,6 +84,31 @@ pub fn gym(a: &Value, k: &str, today: NaiveDate) -> (i32, u32) {
 pub fn objs(v: Option<&Value>) -> Vec<Obj> {
     v.and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_object).cloned().collect()).unwrap_or_default()
 }
+/// 태그 필터 — 인자 `filter: {tags:[라벨 키…], untagged}`. 없거나 비면(태그도 없고 `untagged` 도 아님) 모두 보인다.
+/// 할 일·일정·회의가 같은 `label` 칸을 쓰므로 한 필터가 셋에 함께 걸린다.
+pub struct TagFilter(Option<(Vec<String>, bool)>);
+impl TagFilter {
+    pub fn of(a: &Value) -> TagFilter {
+        let Some(f) = a.get("filter").filter(|f| f.is_object()) else { return TagFilter(None) };
+        let tags: Vec<String> = gstrs(f, "tags").iter().filter_map(|k| crate::labeltags::norm_key(k)).collect();
+        let untagged = gb(f, "untagged");
+        TagFilter((!tags.is_empty() || untagged).then_some((tags, untagged)))
+    }
+    pub fn is_on(&self) -> bool {
+        self.0.is_some()
+    }
+    pub fn keeps(&self, item: &Obj) -> bool {
+        let Some((tags, untagged)) = &self.0 else { return true };
+        match item.get("label").and_then(Value::as_str).and_then(crate::labeltags::norm_key) {
+            Some(k) => tags.contains(&k),
+            None => *untagged,
+        }
+    }
+    pub fn apply(&self, mut items: Vec<Obj>) -> Vec<Obj> {
+        items.retain(|t| self.keeps(t));
+        items
+    }
+}
 /// 파이썬 `s[:n]` (글자 수 기준)
 pub fn cut(s: &str, n: usize) -> String {
     s.chars().take(n).collect()

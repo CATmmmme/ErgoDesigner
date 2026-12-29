@@ -34,7 +34,7 @@
     if (!words.length) return { rows: [], total: 0, truncated: false, empty: true, elapsed_ms: 0.1, count_text: `검색어를 입력하세요. 색인 ${src.length}건`, dwg: !!args.dwg };
     const q = args.query.toLowerCase().split(/[\s,]+/).filter(Boolean);
     const hit = src.filter((r) => !args.disabled.includes(r[3]) && q.every((w) => `${r[0]} ${r[1]} ${r[2]}`.toLowerCase().includes(w)) && (!args.path_query || r[2].toLowerCase().includes(args.path_query.toLowerCase())));
-    const out = hit.map((r) => [...r, r[0].toLowerCase() === q.join(" ") ? "완료" : null]);
+    const out = [...hit.map((r) => [...r, r[0].toLowerCase() === q.join(" ") ? "완료" : null, null, null, "2026-11-20 08:30"]), ...di.extra.filter((r) => q.every((w) => r[0].toLowerCase().includes(w)))];
     return { rows: out, total: out.length, truncated: false, empty: false, elapsed_ms: 0.4, count_text: out.length ? `${out.length}건 중 ${out.length}건 표시` : `일치하는 결과가 없습니다 (색인 ${src.length}건)`, dwg: !!args.dwg };
   };
   H.drawing_index_recent_add = ({ query }) => { di.recent = [query, ...(di.recent || []).filter((x) => x !== query)].slice(0, 10); return di.recent; };
@@ -67,6 +67,7 @@
   H.drawing_index_copy_files = ({ paths }) => { di.copied.push(...paths); return paths.length; };
 
   // ---- 1.45.0 — 진짜는 core `paste_terms`·`search_many`·`sort_order`(Rust 시험이 본다). 여기는 응답 모양과 가장 단순한 규칙만 ----
+  di.extra = [];   // 시험이 넣는 완성된 결과 줄(상태·수정일까지) — 최신순·과거본 표시를 본다(차례와 상태는 진짜 앱이 정하므로 준 그대로)
   di.pastes = []; di.manys = []; di.sorts = []; di.manyHold = false; di.found = null;
   const comma = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
   H.drawing_index_paste_terms = ({ text }) => {
@@ -87,8 +88,8 @@
     args.terms.forEach((t, g) => {
       window.__emit("drawing_index:many", { seq: args.seq, text: `품번 검색 중 ${g + 1}/${comma(args.terms.length)}` });
       const hit = src.filter((r) => !args.disabled.includes(r[3]) && r[0].toLowerCase().includes(t.toLowerCase()) && (!args.path_query || r[2].toLowerCase().includes(args.path_query.toLowerCase())));
-      if (!hit.length) out.push([t, "", "못 찾음", "", "오류", g, "missing"]);
-      else { found++; if (hit.length > 1) multi++; for (const r of hit) out.push([...r, r[0].toLowerCase() === t.toLowerCase() ? "완료" : null, g, null]); }
+      if (!hit.length) out.push([t, "", "못 찾음", "", "오류", g, "missing", ""]);
+      else { found++; if (hit.length > 1) multi++; for (const r of hit) out.push([...r, r[0].toLowerCase() === t.toLowerCase() ? "완료" : null, g, null, "2026-11-20 08:30"]); }
     });
     if (di.manyHold) await new Promise((res) => { const t = setInterval(() => { if (!di.manyHold) { clearInterval(t); res(); } }, 30); });
     return { rows: out, count_text: `품번 ${comma(args.terms.length)}개 — 찾음 ${found} · 못 찾음 ${args.terms.length - found} · 여러 개 ${multi}`, dwg: !!args.dwg, cancelled: false };
