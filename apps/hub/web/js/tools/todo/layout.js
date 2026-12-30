@@ -12,25 +12,32 @@ const nodeAt = (tree, path) => { let n = tree; for (const c of path) n = n[c]; r
 
 const HIDEABLE = "notes";   // 칸 머리 메뉴로 숨기고 보일 수 있는 칸(Rust `layout::HIDEABLE`)
 
-/** panes: {key: 노드}. `state` = {tree, collapsed, hidden}. onSave(state)로 저장(설정 `calendar_layout`) */
-export function createLayout(app, panes, state, onSave) {
+const GRAB = "끌어서 다른 칸 가장자리에 붙이기 · 두 번 누르면 접기·펴기 · 오른쪽 클릭 메뉴";
+
+/** panes: {key: 노드}. bars: {key: 도구 줄} — 그 칸은 제목 줄 없이 이 줄이 제목 줄 노릇(끌기·접기·우클릭 메뉴)을 한다. `state` = {tree, collapsed, hidden}. onSave(state)로 저장(설정 `calendar_layout`) */
+export function createLayout(app, panes, state, onSave, bars = {}) {
   const root = h("div", { class: "td-lay" });
   const els = {}, heads = {}, foldBtns = {};
   const overlay = h("div", { class: "td-dock", hidden: true });
-  let rects = {}, bars = [], seq = 0, splitEls = [];
+  let rects = {}, seq = 0, splitEls = [];
 
   for (const [key, node] of Object.entries(panes)) {
-    const head = h("button", { type: "button", class: "td-pane-title", text: TITLES[key], title: "끌어서 다른 칸 가장자리에 붙이기 · 두 번 누르면 접기·펴기 · 오른쪽 클릭 메뉴", "data-key": key });
-    const fold = h("button", { type: "button", class: "btn sm sq ghost td-fold", text: "−", "aria-label": `${TITLES[key]} 접기·펴기`, onclick: () => toggle(key) });
+    const head = h("button", { type: "button", class: "td-pane-title", text: TITLES[key], title: GRAB, "data-key": key });
+    const mkFold = () => h("button", { type: "button", class: "btn sm sq ghost td-fold", text: "−", "aria-label": `${TITLES[key]} 접기·펴기`, onclick: () => toggle(key) });
+    const fold = mkFold(), bar = bars[key];
     heads[key] = head; foldBtns[key] = fold;
     const content = h("div", { class: "td-pane-body" }, node);
-    els[key] = h("section", { class: "td-pane", "data-pane": key, "aria-label": TITLES[key] }, h("header", { class: "td-pane-head" }, head, fold), content);
-    head.addEventListener("pointerdown", (e) => startDrag(e, key));
-    head.addEventListener("dblclick", () => toggle(key));
-    head.addEventListener("contextmenu", (e) => { e.preventDefault(); openMenu({ x: e.clientX, y: e.clientY }, [
-      { text: state.collapsed.includes(key) ? "펼치기" : "접기", onClick: () => toggle(key) },
-      { text: `${TITLES[HIDEABLE]} ${isHidden(HIDEABLE) ? "보이기" : "숨기기"}`, onClick: () => setHidden(HIDEABLE, !isHidden(HIDEABLE)) },
-      { text: "기본 배치로", onClick: reset }]); });
+    els[key] = h("section", { class: `td-pane${bar ? " bare" : ""}`, "data-pane": key, "aria-label": TITLES[key] }, h("header", { class: "td-pane-head" }, head, fold), content);
+    if (bar) { bar.append(mkFold()); for (const e of bar.querySelectorAll(".td-grow")) e.title = GRAB; }
+    for (const grip of bar ? [head, bar] : [head]) {
+      const free = (e) => grip === head || !e.target.closest("button, label, input");   // 도구 줄에서는 단추가 아닌 곳만
+      grip.addEventListener("pointerdown", (e) => { if (free(e)) startDrag(e, key); });
+      grip.addEventListener("dblclick", (e) => { if (free(e)) toggle(key); });
+      grip.addEventListener("contextmenu", (e) => { if (!free(e)) return; e.preventDefault(); openMenu({ x: e.clientX, y: e.clientY }, [
+        { text: state.collapsed.includes(key) ? "펼치기" : "접기", onClick: () => toggle(key) },
+        { text: `${TITLES[HIDEABLE]} ${isHidden(HIDEABLE) ? "보이기" : "숨기기"}`, onClick: () => setHidden(HIDEABLE, !isHidden(HIDEABLE)) },
+        { text: "기본 배치로", onClick: reset }]); });
+    }
     root.append(els[key]);
   }
   root.append(overlay);
@@ -55,7 +62,7 @@ export function createLayout(app, panes, state, onSave) {
     const my = ++seq;
     const w = root.clientWidth - 0, hgt = root.clientHeight;
     if (w <= 0 || hgt <= 0) return;
-    const header = heads.calendar.parentElement.offsetHeight || 36;
+    const header = heads.undated.parentElement.offsetHeight || 36;   // 늘 머리가 보이는 칸(달력은 제목 줄이 없고 메모판은 숨길 수 있다)
     for (const k of Object.keys(els)) {
       const closed = state.collapsed.includes(k);
       els[k].classList.toggle("closed", closed);
@@ -65,11 +72,10 @@ export function createLayout(app, panes, state, onSave) {
     const r = await app.call("layout_rects", { tree: state.tree, collapsed: state.collapsed, hidden: state.hidden || [], w, h: hgt, header, gap: GAP });
     if (!r || my !== seq) return;
     rects = r.rects;
-    bars = r.bars;
     for (const [k, [x, y, rw, rh]] of Object.entries(rects)) Object.assign(els[k].style, { left: x + "px", top: y + "px", width: Math.max(1, rw) + "px", height: Math.max(1, rh) + "px" });
     for (const s of splitEls) s.remove();
     splitEls = [];
-    for (const b of bars) {
+    for (const b of r.bars) {
       if (!b.shown) continue;
       const [x, y, bw, bh] = b.rect;
       const s = h("div", { class: "td-split " + (b.axis === "v" ? "vert" : "horz"), title: SPLIT_HINT, role: "separator", "aria-orientation": b.axis === "v" ? "vertical" : "horizontal",

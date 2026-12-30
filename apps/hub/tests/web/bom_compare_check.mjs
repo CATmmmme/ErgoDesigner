@@ -12,7 +12,7 @@ const status = () => ev(NOTICE);
 const clip = (t) => ev(`window.__clip = ${JSON.stringify(t)}, true`);
 const rowsText = () => ev(`[...document.querySelectorAll('${ROOT} .bk-row')].map((r) => [...r.children].map((c) => c.textContent))`);
 const infos = () => ev(`[...document.querySelectorAll('${ROOT} .bc-info')].map((e) => e.textContent)`);
-const unfold = async () => { if (await visible(`${ROOT} .bk-fold`)) await clickText(`${ROOT} .btn`, "≡ 메뉴"); await sleep(120); };
+const unfold = async () => { if (!(await visible(`${ROOT} .bk-menu`))) await click(`${ROOT} .pop-btn`); await sleep(120); };
 const press = (label) => clickText(`${ROOT} .btn`, label);
 
 try {
@@ -22,7 +22,7 @@ try {
 
   // ───────── 처음 모양
   check("뿌리: 제목·부제", (await ev(`document.querySelector('${ROOT} .bk-title').textContent`)).includes("BOM 비교") && (await ev(`document.querySelector('${ROOT} .bk-title').textContent`)).includes("리비전 뗀 P/N 으로 매칭"));
-  check("단추: A/B 붙여넣기·바꾸기·비교·엑셀·도움말", (await texts(`${ROOT} .btn`)).join("|").replace(/\s/g, "") === "A붙여넣기|B붙여넣기|A↔B바꾸기|비교|엑셀로내보내기|▴|?|머리·비고보기".replace(/\s/g, ""), (await texts(`${ROOT} .btn`)).join("|"));
+  check("단추: A/B 붙여넣기·바꾸기·비교·엑셀·도움말·고정·닫기", (await texts(`${ROOT} .btn`)).join("|").replace(/\s/g, "") === "비교|파일▾|머리·비고보기|?|||A붙여넣기|B붙여넣기|A↔B바꾸기|엑셀로내보내기".replace(/\s/g, ""), (await texts(`${ROOT} .btn`)).join("|"));
   check("안내 글: BOM 표를 복사한 뒤 붙여넣으세요 · 아직 비교하지 않았습니다", (await texts(`${ROOT} .bc-info`)).join() === "BOM 표를 복사한 뒤 붙여넣으세요,BOM 표를 복사한 뒤 붙여넣으세요" && (await texts(`${ROOT} .bk-sum`))[0] === "아직 비교하지 않았습니다.");
   check("[자세히] 는 경고가 있을 때만 — 처음엔 숨김", !(await visible(`${ROOT} .bc-file .btn.sm`)));
   check("표 열 머리: 상태·A순서·B순서·P/N·Rev·Part Name·규격·소요량·바뀐 항목(규격은 Part Name 바로 뒤, 1.46.0)", (await texts(`${ROOT} .bk-h`)).join() === "상태,A순서,B순서,P/N,Rev,Part Name,규격,소요량,바뀐 항목");
@@ -50,7 +50,7 @@ try {
   await clip(fixture("bom_compare", "warn.txt"));
   await press("B 붙여넣기"); await sleep(200);
   check("경고 있는 B → 바로 비교·경고 줄", (await status()).startsWith("비교 완료") && (await texts(`${ROOT} .bk-warn`))[0].startsWith("경고 1건 — B: 시험용 경고"), await status());
-  await press("≡ 메뉴"); await sleep(150);
+  await unfold();
   check("[자세히] 보임·경고색", (await visible(`${ROOT} .bc-file:nth-child(2) .btn.sm`)) && (await ev(`document.querySelector('${ROOT} .bc-file:nth-child(2) .bc-info').classList.contains('warn')`)), (await status()));
   await click(`${ROOT} .bc-file:nth-child(2) .btn.sm`); await sleep(150);
   check("[자세히] → B 붙여넣기 경고 글", (await texts(".dialog .db"))[0].includes("B 붙여넣기") && (await texts(".dialog .db"))[0].includes("시험용 경고"));
@@ -61,8 +61,8 @@ try {
   const sum = (await texts(`${ROOT} .bk-sum`))[0];
   check("둘 다 있으면 바로 비교 — 요약 글", sum === "추가 1 · 삭제 1 · 변경 2 · 동일 1  |  머리정보 차이: 품명  |  꼬리 비고 다름", sum);
   check("상태 줄: 비교 완료 — 요약", (await status()) === `비교 완료 — ${sum}`);
-  check("위쪽 메뉴가 접힘 · [≡ 메뉴] 줄에 A/B 품목 수", !(await visible(`${ROOT} .bk-menu`)) && (await texts(`${ROOT} .bk-fold`))[0].includes("A: 4품목") && (await texts(`${ROOT} .bk-fold`))[0].includes("B: 4품목"), (await texts(`${ROOT} .bk-fold`)).join());
-  check("접힘은 저장하지 않음(비교 때)", (await ev("(window.__settings.bom_compare || {}).menu_hidden")) !== true);
+  check("비교가 끝나면 메뉴가 사라짐 · 한 줄에 A/B 품목 수", !(await visible(`${ROOT} .bk-menu`)) && (await texts(`${ROOT} .bk-top`))[0].includes("A: 4품목") && (await texts(`${ROOT} .bk-top`))[0].includes("B: 4품목"), (await texts(`${ROOT} .bk-top`)).join());
+  check("띄우고 지우는 것은 저장하지 않음", !("menu_pinned" in (await ev("window.__settings.bom_compare || {}"))));
   const rows = await rowsText();
   check("표 5줄(B 순서 뼈대 + 삭제 한 줄)", rows.length === 5 && rows[0][0] === "변경" && rows[4][0] === "삭제", JSON.stringify(rows));
   check("표 값: Rev '01 → 02' · 소요량 '8 → 10' · 바뀐 항목", rows[0][4] === "01 → 02" && rows[1][7] === "8 → 10" && rows[1][8] === "소요량" && rows[0][8] === "Rev" && rows[0][6] === "", JSON.stringify(rows.slice(0, 2)));
@@ -96,9 +96,11 @@ try {
   await pick("전체");
 
   // ───────── 바꾸기·되돌리기
-  await press("≡ 메뉴"); await sleep(150);
-  check("[≡ 메뉴] → 메뉴 펼침·접힌 줄 숨김", (await visible(`${ROOT} .bk-menu`)) && !(await visible(`${ROOT} .bk-fold`)));
-  await audit("메뉴 펼침 1360×860", ROOT);
+  const splitTop = () => ev(`document.querySelector('${ROOT} .bk-split').getBoundingClientRect().top`);
+  const top0 = await splitTop();
+  await click(`${ROOT} .pop-btn`); await sleep(150);
+  check("[파일 ▾] → 메뉴가 뜨고 표는 밀리지 않음", (await visible(`${ROOT} .bk-menu`)) && (await splitTop()) === top0);
+  await audit("메뉴 띄움 1360×860", ROOT);
   await press("A ↔ B 바꾸기"); await sleep(250);
   const sum2 = (await texts(`${ROOT} .bk-sum`))[0];
   check("A↔B 바꾸기 → 추가·삭제가 서로 바뀌어 다시 비교", sum2.startsWith("추가 1 · 삭제 1 · 변경 2 · 동일 1") && (await rowsText())[0][3] === "AAA-001" && (await rowsText()).some((r) => r[0] === "추가" && r[3] === "AAA-003"), JSON.stringify(await rowsText()));
@@ -139,10 +141,15 @@ try {
   check("경계 두 번 누르기 → 기본 비율", (await ev("window.__ui.splits['bom_compare.table_detail']")) === 0.68, await ev("window.__ui.splits['bom_compare.table_detail']"));
 
   // ───────── 접기 기억·Ctrl+H
+  await click(`${ROOT} .bk-title`); await sleep(150);
+  check("바깥을 누르면 사라짐", !(await visible(`${ROOT} .bk-menu`)));
   await T.hot("h", { ctrl: true }); await sleep(200);
-  check("Ctrl+H → 메뉴 접힘 저장", !(await visible(`${ROOT} .bk-menu`)) && (await ev("window.__settings.bom_compare.menu_hidden")) === true);
+  check("Ctrl+H → 띄움", await visible(`${ROOT} .bk-menu`));
   await T.hot("h", { ctrl: true }); await sleep(200);
-  check("Ctrl+H 다시 → 펼침 저장", (await visible(`${ROOT} .bk-menu`)) && (await ev("window.__settings.bom_compare.menu_hidden")) === false);
+  check("Ctrl+H 다시 → 사라짐", !(await visible(`${ROOT} .bk-menu`)));
+  await click(`${ROOT} .pop-btn`); await click(`${ROOT} .pop [aria-label="메뉴 고정"]`); await press("비교"); await sleep(250);
+  check("[고정] → 비교해도 남고 저장됨", (await visible(`${ROOT} .bk-menu`)) && (await ev("window.__settings.bom_compare.menu_pinned")) === true);
+  await click(`${ROOT} .pop [aria-label="메뉴 고정"]`);
   await press("?"); await sleep(150);
   check("[?] 도움말 대화 상자(여섯 항목)", (await texts(".dialog h2"))[0] === "BOM 비교 사용법" && (await texts(".dialog .db"))[0].split("\n").length === 6);
   await A.ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`); await sleep(150);
@@ -169,7 +176,7 @@ try {
   check("규격 칸: 잘리면 올려 둘 때 '앞 → 뒤' 전체가 말풍선으로", (await tip("SPC-001", true)) === "M4x10 → M4x12", await tip("SPC-001", true));
   check("규격 칸: 안 잘리는 칸(P10)은 말풍선 없음", (await tip("SPC-002", false)) === "");
   check("규격 칸: 1360 폭에서 실제로 잘리는 '앞 → 뒤'(131px > 121px)도 말풍선으로 전체가 보임", (await tip("SPC-001", false)) === "M4x10 → M4x12");
-  await unfold();   // 비교하면 메뉴가 접힌다 — 아래 좁은 폭 시험은 펼친 채 시작
+  await unfold();   // 비교하면 메뉴가 사라진다 — 아래 좁은 폭 시험은 띄운 채 시작
 
   // ───────── 좁은 폭·글자 크기
   await T.hot("h", { ctrl: true }); await sleep(150);
@@ -178,14 +185,15 @@ try {
   check("좁은 폭(900): 위아래로 쌓임 · 안내 글 '위 표'", (await ev(`document.querySelector('${ROOT} .bk-split').classList.contains('stacked')`)));
   await audit("900×600 접힘", ROOT);
   await shot("bc-02-narrow");
-  await press("≡ 메뉴"); await sleep(150);
-  await audit("900×600 펼침", ROOT);
+  await unfold();
+  await audit("900×600 띄움", ROOT);
+  await shot("bc-02b-narrow-pop");
   await T.hot("h", { ctrl: true }); await sleep(150);
   await size(1360, 860);
   await T.fontScale(130);
   await audit("글자 130% 접힘", ROOT);
-  await press("≡ 메뉴"); await sleep(150);
-  await audit("글자 130% 펼침", ROOT);
+  await unfold();
+  await audit("글자 130% 띄움", ROOT);
   await shot("bc-03-font130");
   await T.fontScale(160);
   await audit("글자 160% 펼침", ROOT);

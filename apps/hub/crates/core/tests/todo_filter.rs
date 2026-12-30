@@ -103,6 +103,7 @@ fn filter_flow() {
     let d = c("day_list", json!({"date": "2026-11-20", "filter": {"tags": [work]}}));
     assert_eq!(titles(&d["rows"], "title"), ["일1"]);
     assert_eq!(d["plan"].as_array().unwrap().len(), 2, "출장·주간 회의");
+    assert!(d["plan"].as_array().unwrap().iter().all(|p| p["label"] == work), "그날 목록의 일정·회의도 태그를 준다(왼쪽 표시 색) {d}");
     assert_eq!(titles(&c("undated", json!({"filter": {"tags": [home]}}))["rows"], "title"), ["집2"]);
 
     // 빈 태그로 저장하면 지워진다

@@ -14,7 +14,7 @@
 .t-shortcuts .sc-sel option { background: var(--card); color: var(--text); }
 .t-shortcuts .sc-scale-t { min-width: 3.2em; text-align: center; font-variant-numeric: tabular-nums; }
 .t-shortcuts .sc-editbar { padding: 6px 0 2px; border-top: 1px solid var(--hair); }
-.t-shortcuts .sc-foldbar { align-items: center; }
+.t-shortcuts .sc-bar > .grow { flex: 1 1 0; }
 
 /* 본문 */
 .t-shortcuts .sc-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding-bottom: 8px; }

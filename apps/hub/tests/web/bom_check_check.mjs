@@ -24,8 +24,8 @@ try {
   await T.openTool("BOM 검사");
 
   // ───────── 처음 모양
-  check("단추 줄: DWG·붙여넣기·엑셀·규칙 폴더·▴·?", (await texts(`${ROOT} .bk-menu .btn`)).join("|") === "DWG 고르기|BOM 붙여넣기|엑셀 고르기|규칙 폴더 열기|▴|?", (await texts(`${ROOT} .bk-menu .btn`)).join("|"));
-  check("검사 줄: [검사]·[엑셀 내보내기]·거르기 칸", (await texts(`${ROOT} > .bk-bar .btn`)).join("|") === "검사|엑셀 내보내기" && (await visible(`${ROOT} .bk-sel`)));
+  check("뜨는 메뉴: DWG·붙여넣기·엑셀·규칙 폴더 — 처음부터 떠 있음", (await texts(`${ROOT} .bk-menu .btn`)).join("|") === "DWG 고르기|BOM 붙여넣기|엑셀 고르기|규칙 폴더 열기", (await texts(`${ROOT} .bk-menu .btn`)).join("|"));
+  check("검사 줄: [검사]·[엑셀 내보내기]·거르기 칸", (await texts(`${ROOT} > .bk-bar .btn`)).join("|") === "검사|엑셀 내보내기|파일 ▾" && (await visible(`${ROOT} .bk-sel`)));
   check("거르기 항목: 전체·걸림만·판정 일곱", (await ev(`[...document.querySelectorAll('${ROOT} .bk-sel option')].map((o) => o.value).join()`)) === "전체,걸림만,맞음,수량 다름,도면에 없음,ERP 에 없음,수량 읽기 실패,경고,비교 안 함");
   check("표 열 머리: 판정·품번·품명·규격·ERP 수량·도면 수량·비고", (await texts(`${ROOT} .bk-h`)).join() === "판정,품번,품명,규격,ERP 수량,도면 수량,비고");
   check("입력 줄(처음): 도면 · 출처 · ERP 0품목", (await input()) === " ·  · ERP 0품목", await input());
@@ -115,7 +115,7 @@ try {
   await press("검사"); await sleep(50);
   check("검사 중 다시 누르면 '검사 중입니다'", (await status()) === "검사 중입니다");
   await clip(fixture("bom_check", "erp.txt") + "경고시험\n");
-  await press("BOM 붙여넣기"); await sleep(120);
+  await ev(`document.querySelector('${ROOT} .bk-menu .btn:nth-child(2)').click(), true`); await sleep(120);   // 검사가 도는 0.5초 안에 들어가야 해서 메뉴를 띄우지 않고 바로
   check("검사 중 입력 변경 → 버린다는 알림", (await status()).startsWith("입력이 바뀌어"), await status());
   await sleep(700);
   check("늦게 온 검사 결과는 표에 안 들어옴", (await rowsText()).length === 0 && !(await visible(`${ROOT} .bk-pulse`)), String((await rowsText()).length));
@@ -142,10 +142,11 @@ try {
   check("DXF 도 도면으로", (await input()).startsWith("C:\\a.dxf · "), await input());
 
   // ───────── 접기·도움말·열 너비
+  if (!(await visible(`${ROOT} .bk-menu`))) await click(`${ROOT} .pop-btn`);
   await T.hot("h", { ctrl: true }); await sleep(200);
-  check("Ctrl+H → 메뉴 접힘·접힌 줄에 [≡ 메뉴]·[?] · 저장", !(await visible(`${ROOT} .bk-menu`)) && (await texts(`${ROOT} .bk-fold .btn`)).join("|") === "≡ 메뉴|?" && (await ev("window.__settings.bom_check.menu_hidden")) === true);
-  await press("≡ 메뉴"); await sleep(150);
-  check("[≡ 메뉴] → 펼침", await visible(`${ROOT} .bk-menu`));
+  check("Ctrl+H → 사라짐 · 한 줄은 그대로", !(await visible(`${ROOT} .bk-menu`)) && (await visible(`${ROOT} .bk-top`)));
+  await click(`${ROOT} .pop-btn`); await sleep(150);
+  check("[파일 ▾] → 뜸", await visible(`${ROOT} .bk-menu`));
   await press("?"); await sleep(150);
   check("[?] 도움말 대화 상자", (await texts(".dialog h2"))[0] === "BOM 검사 사용법");
   await esc();

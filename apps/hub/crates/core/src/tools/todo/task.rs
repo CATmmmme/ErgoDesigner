@@ -181,7 +181,7 @@ pub fn check_done(task: &Obj, board: &Obj, now: NaiveDateTime, done: bool, rng: 
     Some(t)
 }
 
-#[cfg(test)]
+/// 날짜가 지난 할 일 — 마감이 오늘보다 앞이고 아직 완료 전
 pub fn is_overdue(task: &Obj, board: &Obj, today: NaiveDate) -> bool {
     date_of(task, "due").is_some_and(|d| d < today) && !super::board::is_done(task, board)
 }

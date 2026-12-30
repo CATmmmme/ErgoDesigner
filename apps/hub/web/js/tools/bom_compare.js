@@ -5,7 +5,8 @@
 import { h } from "../dom.js";
 import { invoke, saveFile } from "../api.js";
 import { info } from "../dialog.js";
-import { toolRoot, dirname, btn, helpButton, combo, makePulse, makeTable, History, bindUndo, makeFold, unfoldButton, foldButton, makeSplit } from "./bom_kit/kit.js";
+import { toolRoot, dirname, btn, helpButton, combo, makePulse, makeTable, History, bindUndo, makeSplit } from "./bom_kit/kit.js";
+import { makePop } from "../pop_menu.js";
 
 const TITLE = "BOM 비교";
 const INFO_EMPTY = "BOM 표를 복사한 뒤 붙여넣으세요";
@@ -14,13 +15,13 @@ const DETAIL_EMPTY = "왼쪽 표에서 행을 선택하면 상세 비교가 여�
 const DETAIL_EMPTY_STACKED = "위 표에서 행을 선택하면 상세 비교가 여기 표시됩니다.";   // 위아래로 쌓였을 때
 const XLSX_FILTERS = [["엑셀 파일 (*.xlsx)", "*.xlsx"]];
 const HELP_TITLE = "BOM 비교 사용법";
-const HELP = "1. 비교할 BOM 표를 머리글 줄까지 복사하고 [A 붙여넣기]를 누릅니다.\n"
+const HELP = "1. 비교할 BOM 표를 머리글 줄까지 복사하고 [파일 ▾]의 [A 붙여넣기]를 누릅니다.\n"
   + "2. 다른 BOM 표를 복사하고 [B 붙여넣기]를 누릅니다. 둘 다 들어가면 바로 비교합니다(다시 하려면 [비교]).\n"
   + "3. 품목은 리비전을 뗀 P/N 으로 짝짓습니다. 상태: 추가 = B에만, 삭제 = A에만, 변경 = 값이 다름, 동일. '상태 필터'로 거릅니다.\n"
   + "4. 자세히 보기: 표에서 줄을 누르면 옆(좁으면 아래) 칸에 항목별 A·B 값이 나오고, 바뀐 값은 굵게 표시됩니다. "
   + "[머리·비고 보기]는 문서의 품번·품명·규격과 꼬리 비고를 A·B로 보여 줍니다.\n"
   + "5. 읽기 경고가 있으면 붙여넣기 줄의 [자세히]로 봅니다. [A ↔ B 바꾸기]로 두 쪽을 맞바꾸고, [엑셀로 내보내기]로 결과를 저장합니다.\n"
-  + "6. 비교가 끝나면 위쪽 메뉴가 접힙니다. [≡ 메뉴]를 누르면 다시 펼칩니다.";
+  + "6. 비교가 끝나면 파일 창이 사라집니다. [파일 ▾]이나 Ctrl+H 로 다시 띄우고, 창의 핀을 켜면 계속 떠 있습니다.";
 // 표 열 폭(원본 TABLE_COLS) — 이름은 Rust `TABLE_HEAD`(meta.columns, 규격 포함)가 정하고, 여기 없는 열은 늘어나는 열
 const COL_W = { 상태: 56, A순서: 54, B순서: 54, Rev: 90, 소요량: 70 };
 // 규격 칸(1.46.0)이 생기기 전 판은 8열 폭을 기억했다 — 규격 자리(Part Name 바로 뒤)만 처음 폭(늘어남)으로 끼워 넣고 나머지는 살린다
@@ -56,14 +57,12 @@ export async function build(parent, ctx) {
   const swapBtn = btn("A ↔ B 바꾸기", () => swap());
   const compareBtn = btn("비교", () => compare(), "pri");
   const exportBtn = btn("엑셀로 내보내기", () => doExport());
-  let fold;
-  const foldRef = { set: (v) => fold.set(v) };
-  const bar = h("div", { class: "bk-bar" }, swapBtn, compareBtn, exportBtn, pulse.el, h("span", { class: "grow" }), foldButton(foldRef), helpButton(HELP_TITLE, HELP));
-  const menu = h("div", { class: "bk-menu" }, fileRow("a"), fileRow("b"), bar);
   nameEl.a = h("span", { class: "muted", text: "A: 0품목" });
   nameEl.b = h("span", { class: "muted", text: "B: 0품목" });
-  const foldBar = h("div", { class: "bk-fold", hidden: true }, unfoldButton(foldRef), helpButton(HELP_TITLE, HELP), nameEl.a, nameEl.b);
-  fold = makeFold(ctx, { parts: [menu], bar: foldBar, initial: !!sec.menu_hidden });
+  // 붙여넣기 칸은 늘 빈 채로 시작하므로 처음부터 띄운다. 비교가 끝나면 지워 표에 자리를 준다(고정이면 남음)
+  const pop = makePop(ctx, { root, title: "BOM 파일", text: "파일", tip: "붙여넣기·A↔B 바꾸기·내보내기", pinned: !!sec.menu_pinned, open: true, cls: "bk-pop", head: [helpButton(HELP_TITLE, HELP)],
+    body: [h("div", { class: "bk-menu" }, fileRow("a"), fileRow("b"), h("div", { class: "bk-bar" }, swapBtn, exportBtn))] });
+  const topBar = h("div", { class: "bk-bar bk-top" }, nameEl.a, nameEl.b, compareBtn, pulse.el, h("span", { class: "grow" }), pop.btn);
 
   const filterBox = combo(meta.filters, filterValue, (v) => setFilter(v), "상태 필터");
   const docBtn = btn("머리·비고 보기", () => showDocInfo());
@@ -74,9 +73,9 @@ export async function build(parent, ctx) {
   const table = makeTable(ctx, { name: "result", columns: meta.columns.map((label) => ({ label, w: COL_W[label] ?? null })), migrate: migrateWidths, label: "비교 결과", onSelect: (_i, rec) => showDetail(rec) });
   const detail = h("div", { class: "bc-detail", "aria-label": "상세 비교" });
   const split = h("div", {});
-  root.append(
+  root.prepend(
     h("div", { class: "bk-title" }, h("b", { text: TITLE }), h("span", { class: "faint", text: "리비전 뗀 P/N 으로 매칭" })),
-    menu, foldBar, filterBar, warnEl, split);
+    topBar, filterBar, warnEl, split);
   makeSplit(ctx, { host: split, a: table.el, b: detail, key: "table_detail", stackW: 1020, defaults: { h: 0.68, v: 0.56 }, mins: { h: [240, 200], v: [120, 120] },
     onLayout: (s) => { stacked = s; if (detailMode === "empty") showDetail(null); } });
 
@@ -145,7 +144,7 @@ export async function build(parent, ctx) {
     await refreshTable();
     showDocInfo();
     if (announce) ctx.say(`비교 완료 — ${r.summary}`, "ok");
-    await fold.set(true, false);   // 표에 자리를 준다. 저장하지 않음 — 다음 실행은 붙여넣기 칸부터 [사용자 2026-11-05]
+    pop.done();
     return r;
   }
 

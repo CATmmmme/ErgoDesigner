@@ -22,6 +22,7 @@ use std::{
     },
     time::Duration,
 };
+use tauri::AppHandle;
 
 /// zip 최상위 폴더·update.json 의 `app` — 비공개 쪽 `Pack-Release.ps1` 의 `$ReleaseTop` 과 같아야 한다
 pub const PACK: &str = "ErgoCadPlugin";
@@ -381,7 +382,7 @@ fn apply_phase(p: Phase) {
 
 // ---- 자리 ---------------------------------------------------------------------------------------
 
-const ENV_TT_DIR: &str = "ERGODESIGNER_TT_DIR";
+pub(crate) const ENV_TT_DIR: &str = "ERGODESIGNER_TT_DIR";
 
 /// TT 설치 폴더 — 설치기의 기본 `%APPDATA%\Mwork\TT`(시험용 환경변수가 먼저)
 pub fn tt_dir() -> Option<PathBuf> {
@@ -391,6 +392,10 @@ pub fn tt_dir() -> Option<PathBuf> {
 
 fn state_file() -> Option<PathBuf> {
     tt_dir().map(|d| d.join("install-state.json"))
+}
+
+fn installed_now() -> Installed {
+    state_file().map_or(Installed::None, |p| read_installed(&p))
 }
 
 fn work_dir() -> PathBuf {
@@ -414,7 +419,7 @@ fn installed_json(i: &Installed) -> Value {
 
 /// 화면 상태 한 덩어리 — 설치 기록(지금)·마지막 확인한 새 판·진행. 네트워크는 쓰지 않는다.
 pub fn state_json() -> Value {
-    let installed = state_file().map_or(Installed::None, |p| read_installed(&p));
+    let installed = installed_now();
     let latest = LATEST.lock().unwrap_or_else(|e| e.into_inner()).clone();
     let job = {
         let j = JOB.lock().unwrap_or_else(|e| e.into_inner());
@@ -432,27 +437,50 @@ pub fn state_json() -> Value {
 }
 
 #[tauri::command]
-pub fn cad_plugin_state() -> Value {
+pub fn cad_plugin_state(app: AppHandle) -> Value {
+    upd::badge(&app); // 설치가 끝나면 막대의 새 판 점을 끈다
     state_json()
+}
+
+/// 릴리스의 파일 목록에서 새 판을 골라 적어 둔다. 못 읽으면 지난번에 본 것을 그대로 둔다
+fn look(list: impl FnOnce() -> Result<Vec<(String, u64)>, String>) -> Result<(), String> {
+    let r = list().map(|assets| pick_latest(&assets));
+    let note = match &r {
+        Ok(Some(l)) => format!("릴리스의 판 {}", l.version),
+        Ok(None) => "릴리스에 설치 파일이 없음".into(),
+        Err(e) => format!("확인 실패 — {e}"),
+    };
+    upd::note_check(ASSET_STEM, &note);
+    *LATEST.lock().unwrap_or_else(|e| e.into_inner()) = r?;
+    Ok(())
+}
+
+/// 디자이너가 켜질 때의 확인 — 플러그인이 깔려 있을 때만(안 쓰는 사람에게 권하지 않는다). 실패는 기록에만 남는다
+pub fn startup_look(list: impl FnOnce() -> Result<Vec<(String, u64)>, String>) {
+    if matches!(installed_now(), Installed::Ok { .. }) {
+        let _ = look(list);
+    }
+}
+
+#[cfg(test)]
+pub(crate) fn forget_latest() {
+    *LATEST.lock().unwrap_or_else(|e| e.into_inner()) = None;
+}
+
+/// 깔린 플러그인보다 높은 판을 봤으면 그 판
+pub fn new_version() -> Option<String> {
+    let latest = LATEST.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    (decide(&installed_now(), latest.as_ref()) == "update").then(|| latest.map(|l| l.version)).flatten()
 }
 
 /// 릴리스에 올라 있는 새 판 확인(최대 8초쯤, 받지 않는다). 못 확인해도 오류 글만 돌려주고 설치 기록은 그대로 보인다.
 #[tauri::command(async)]
-pub fn cad_plugin_check() -> Value {
-    let o = UC::CheckOpts::new(VERSION, upd::profile());
-    match UG::asset_list(&o) {
-        Ok(assets) => {
-            *LATEST.lock().unwrap_or_else(|e| e.into_inner()) = pick_latest(&assets);
-            let mut v = state_json();
-            v["check_error"] = json!("");
-            v
-        }
-        Err(e) => {
-            let mut v = state_json();
-            v["check_error"] = json!(e);
-            v
-        }
-    }
+pub fn cad_plugin_check(app: AppHandle) -> Value {
+    let r = look(|| UG::asset_list(&UC::CheckOpts::new(VERSION, upd::profile())));
+    upd::badge(&app);
+    let mut v = state_json();
+    v["check_error"] = json!(r.err().unwrap_or_default());
+    v
 }
 
 /// 설치·업데이트를 백그라운드로 시작한다. 한 번에 하나, 윈도에서만.
@@ -505,14 +533,14 @@ pub fn cad_plugin_cancel() {
 
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use sha2::{Digest, Sha256};
     use std::cell::RefCell;
     use std::io::Write;
 
     /// 시험끼리 `JOB`·`LATEST`·환경변수를 같이 쓰므로 한 번에 하나
-    static SERIAL: Mutex<()> = Mutex::new(());
+    pub(crate) static SERIAL: Mutex<()> = Mutex::new(());
 
     fn hex(b: &[u8]) -> String {
         Sha256::digest(b).iter().map(|x| format!("{x:02x}")).collect()

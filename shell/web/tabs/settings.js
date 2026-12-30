@@ -26,11 +26,16 @@ function render(st) {
   $("ver").textContent = `${st.app} ${st.version}`;
   $("dir").value = st.folder.update_dir;
   $("on-start").checked = st.folder.update_on_start;
-  $("last").textContent = st.last_text;
   const inst = $("install");
   inst.hidden = st.install.ok;
   inst.textContent = st.install.ok ? "" : st.install.reason;
   $("apply").disabled = !st.install.ok;
+  renderFound(st);
+}
+
+/** 확인 결과만 다시 그린다 — 입력하던 칸은 안 건드린다 */
+function renderFound(st) {
+  $("last").textContent = st.last_text;
   if (st.notice) {
     const n = $("notice");
     n.hidden = false;
@@ -38,6 +43,13 @@ function render(st) {
     n.textContent = st.notice.text;
   }
   showFound(st.pending);
+}
+
+/** 이 화면을 띄워 둔 사이 시작 확인이 찾은 새 판(디자이너·에르고캐드플러그인)을 보인다 */
+async function refreshFound() {
+  const st = await invoke("update_state");
+  if (st.pending || st.notice) renderFound(st);
+  await refreshCad(false);
 }
 
 async function refresh() { render(await invoke("update_state")); await refreshVault(); await refreshPrefs(); await refreshPad(); await refreshApps(); refreshDrawbom().catch(() => {}); /* 기다리지 않는다 — DrawBOM 폴더가 느릴 수 있다 */ }
@@ -66,7 +78,7 @@ function renderVault(st) {
 }
 async function refreshVault() { renderVault(await invoke("vault_state")); }
 // 껍데기가 이 탭을 다시 보일 때 부른다(`tabs::open_or_show`) — 숨어 있는 동안 노트가 볼트를 열어 바뀐 한 볼트·패드 폴더를 다시 읽는다
-window.__ergoShown = () => { asked.clear(); /* 보기 전 갈래도 다음에 볼 때 다시 묻는다(나2 1회차 3) */ Promise.all([refreshVault(), refreshPrefs(), refreshPad(), refreshApps(), askApp(null, true)]).catch(() => {}); };
+window.__ergoShown = () => { asked.clear(); /* 보기 전 갈래도 다음에 볼 때 다시 묻는다(나2 1회차 3) */ Promise.all([refreshFound(), refreshVault(), refreshPrefs(), refreshPad(), refreshApps(), askApp(null, true)]).catch(() => {}); };
 $("vault-pick").addEventListener("click", async () => {
   $("vault-pick").disabled = true;
   try { const st = await invoke("vault_pick"); renderVault(st); await refreshPad(); if (st.picked) tell("한 볼트를 정했습니다 — 다음에 켤 때 적용돼요", "ok"); } catch (e) { tell(String(e), "error"); }
@@ -236,7 +248,7 @@ $("skip").addEventListener("click", async () => {
 // 에르고캐드플러그인(TT, src/cad_plugin.rs) — 깔린 판(install-state.json)·릴리스의 새 판·[설치]/[업데이트]. 받기·검사·설치는 Rust 쪽 백그라운드이고 여기는 1초마다 상태를 읽어 보이기만 한다.
 const CAD_BUSY_CANCELABLE = ["listing", "downloading", "checking", "waiting"];
 const CAD_ACT = { install: "설치", update: "업데이트", current: "다시 설치" };
-let cadTimer = 0, cadShown = "", cadChecked = false, cadLooked = false;
+let cadTimer = 0, cadShown = "", cadErr = "", cadChecked = false, cadLooked = false;
 function cadStatusText(j) {
   switch (j.phase) {
     case "listing": return "릴리스를 확인하는 중…";
@@ -274,13 +286,12 @@ function renderCad(st, checkError) {
   return j.busy;
 }
 async function refreshCad(check) {
-  let st, err = "";
+  let st;
   try {
     st = await invoke(check ? "cad_plugin_check" : "cad_plugin_state");
-    err = st.check_error || "";
-    if (check) cadChecked = true;
+    if (check) { cadChecked = true; cadErr = st.check_error || ""; }
   } catch (e) { toast(String(e), { level: "error" }); return; }
-  const busy = renderCad(st, err);
+  const busy = renderCad(st, cadErr);
   if (busy && !cadTimer) cadTimer = setInterval(async () => { try { if (!renderCad(await invoke("cad_plugin_state"), "")) { clearInterval(cadTimer); cadTimer = 0; } } catch { clearInterval(cadTimer); cadTimer = 0; } }, 1000);
   if (!busy && cadTimer) { clearInterval(cadTimer); cadTimer = 0; }
 }
@@ -329,8 +340,8 @@ navReady = true;
 // 화면이 구역을 접거나 펴면(볼트가 생기고 없어짐 — 패드 폴더 구역) '맞는 설정 없음' 판단을 다시 한다(결함 찾기 2회차 4)
 const foldWatch = new MutationObserver(() => nav.show());
 for (const el of navSections) foldWatch.observe(el, { attributes: true, attributeFilter: ["hidden"] });
-// 앱 안에서 '설정'을 눌렀다(껍데기 `page_report("settings_open")`) — 그 앱 갈래로
-window.__ergoSettingsGo = (app) => { if (CATS.some((c) => c.id === app)) nav.select(app); };
+// 앱 안에서 '설정'을, 막대의 새 판 알림에서 [보기]를 눌렀다(껍데기 `page_report("settings_open")`) — 그 갈래로
+window.__ergoSettingsGo = (cat) => { if (!CATS.some((c) => c.id === cat)) return; nav.select(cat); if (cat === "update" || cat === "cad") refreshFound().catch(() => {}); };
 
 refreshCad(false).catch(() => {});
 refresh().then(() => window.__ergo.report("settings_ready"));

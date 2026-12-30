@@ -71,7 +71,7 @@ const AUDIT = `(() => {
       if (r.left < hd.left - 1 || r.right > hd.right + 1) out.push('머리 줄 밖 ' + Math.round(r.left) + '~' + Math.round(r.right) + ' / ' + Math.round(hd.left) + '~' + Math.round(hd.right));
       for (const s of ck.parentElement.children) if (s !== ck && vis(s) && !s.matches('.td-grow') && area(r, s.getBoundingClientRect()) > 1) out.push('머리 줄 형제와 겹침: ' + nm(s));
     }
-    const chrome = [...document.querySelectorAll('.head button, .tabbar button, .tabbar .tab, .status, .t-todo .td-head .btn, .t-todo .td-peek .btn')].filter(vis).filter((e) => !ck.contains(e));
+    const chrome = [...document.querySelectorAll('.head button, .tabbar button, .tabbar .tab, .status, .t-todo .td-head .btn')].filter(vis).filter((e) => !ck.contains(e));
     for (const e of chrome) { const a = area(r, e.getBoundingClientRect()); if (a > 1) out.push('시계가 ' + nm(e) + ' 와 겹침 ' + Math.round(a) + 'px²'); }
   }
   const de = document.documentElement; if (de.scrollWidth > innerWidth + 1) out.push('문서가 창보다 넓음');
@@ -124,7 +124,7 @@ try {
   await boot({});
   {
     const i = await info();
-    check("기본 자리 tr — 머리 줄(.td-head) 안, 시각 09:30", i && i.pos === "tr" && /td-head/.test(i.parent) && /9:30/.test(i.time || ""), JSON.stringify(i));
+    check("기본 자리 tr — 탭 줄의 시계 자리(.td-ckline) 안, 시각 09:30", i && i.pos === "tr" && /td-ckline/.test(i.parent) && /9:30/.test(i.time || ""), JSON.stringify(i));
     check("기본은 단추 줄 숨김·시계 얼굴 보임", i && !i.btns && i.face);
     await audit("tr 기본 1360×860");
     await contrast("tr 기본");
@@ -268,12 +268,15 @@ try {
   }
 
   // ───────── ⑧ 좁은 칸 ─────────
+  await boot({ seed: { ...shown, clock_scale: 2.0, clock_pos: "tl" } });
+  const full = (await info()).timePx;   // 본문 위에 둔 200% 시계의 글자 크기 — 머리 줄에서는 탭 줄 높이에 맞게 줄어 보인다(bar.js)
   for (const theme of ["dark", "light"]) {
     await boot({ theme, seed: { ...shown, clock_scale: 2.0 } });
     const wide = await info();
+    check(`${theme}: 200% 시계가 머리 줄에서는 탭 줄 높이에 맞게 줄어 보임`, wide.timePx < full - 4 && wide.r.h <= 46.5, `${full} → ${wide.timePx}, 높이 ${wide.r.h}`);
     await size(560, 800); await sleep(1800);
     const nar = await info(), sv = await savedTodo();
-    check(`${theme} 560px: data-narrow 표지·보이는 글자가 줄어듦·저장 배율은 그대로`, (await ev("document.querySelector('.pane').hasAttribute('data-narrow')")) && nar.timePx < wide.timePx - 4 && sv.clock_scale === 2, `${wide.timePx} → ${nar.timePx} ${JSON.stringify(sv)}`);
+    check(`${theme} 560px: data-narrow 표지·보이는 글자가 줄어듦·저장 배율은 그대로`, (await ev("document.querySelector('.pane').hasAttribute('data-narrow')")) && nar.timePx < full - 4 && nar.timePx <= wide.timePx && sv.clock_scale === 2, `${full} → ${wide.timePx} → ${nar.timePx} ${JSON.stringify(sv)}`);
     await audit(`${theme} 560px`);
     await contrast(`${theme} 560px`);
     await shot(`${theme}-narrow560`);

@@ -37,6 +37,7 @@ pub fn call(env: &mut Env, name: &str, a: &Value) -> Option<R> {
         "restore_tasks" => restore_tasks(env, a),
         "set_label" => set_label(env, a),
         "toggle_done" => toggle_done(env, a),
+        "complete_late" => complete_late(env, a),
         "finalize_pending" => finalize_pending(env, a),
         "revert_pending" => revert_pending_cmd(env, a),
         "drop_undated" => drop_undated(env, a),
@@ -155,7 +156,7 @@ fn move_task_cmd(env: &mut Env, a: &Value) -> R {
 
 /// 화면에 보이는 카드 — 숨긴 완료(`show_hidden_done`)와 태그 필터(`filter`)를 칸반 그림과 똑같이 뺀다
 fn visible_ids(env: &Env, board: &Obj, all: &[Obj], cid: &str, a: &Value) -> Vec<String> {
-    TagFilter::of(a).apply(visible_column(all, board, cid, gb(a, "show_hidden_done"), env.today)).iter().map(id_of).collect()
+    TagFilter::of(a).tasks(visible_column(all, board, cid, gb(a, "show_hidden_done"), env.today), board, env.today).iter().map(id_of).collect()
 }
 
 /// `moved` 카드를 `target` 카드 앞에 놓는다(target 의 칸으로) — 원본 drop_on_card
@@ -297,6 +298,19 @@ fn toggle_done(env: &mut Env, a: &Value) -> R {
     let Some(t2) = check_done(&t, &board, env.now, done, &mut env.rng) else { return Ok(Value::Bool(false)) };
     let msg = if done { format!("완료: {}", s_of(&t, "title")) } else { format!("완료 취소: {} → {}", s_of(&t, "title"), column_name(&board, &effective_column(&t2, &board))) };
     save_tasks(env, vec![t2], &format!("{msg} (Ctrl+Z 되돌리기)"))
+}
+
+/// 날짜 지난 할 일 한꺼번에 완료 — 화면이 보여 준 `ids` 가운데 지금도 지난 것만. 한 번에 저장하므로 되돌리기 기록도 하나고, 이미 완료였던 것은 기록에 안 들어간다
+fn complete_late(env: &mut Env, a: &Value) -> R {
+    let ids = gstrs(a, "ids");
+    let board = env.board();
+    let late: Vec<Obj> = env.tasks(&board).into_iter().filter(|t| ids.iter().any(|i| i == s_of(t, "id")) && is_overdue(t, &board, env.today)).collect();
+    let done: Vec<Obj> = late.iter().filter_map(|t| check_done(t, &board, env.now, true, &mut env.rng)).collect();
+    if done.is_empty() {
+        return Ok(Value::Bool(false));
+    }
+    let msg = format!("지난 할 일 {}건 완료 (Ctrl+Z 되돌리기)", done.len());
+    save_tasks(env, done, &msg)
 }
 
 fn finalize_pending(env: &mut Env, a: &Value) -> R {

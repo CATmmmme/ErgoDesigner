@@ -59,12 +59,12 @@ try {
   // ───────── 처음 모양
   const bars = async (i) => ev(`[...document.querySelectorAll('${ROOT} > .bk-bar')][${i}] ? [...document.querySelectorAll('${ROOT} > .bk-bar')][${i}].querySelectorAll('.btn').length : -1`);
   check("작업 칸 항목 셋", (await ev(`[...document.querySelectorAll('${KIND} option')].map((o) => o.value).join()`)) === "저장 형식 바꾸기,레이어 정리,글자 찾아 바꾸기");
-  check("위 줄: 작업·[규칙 편집…]·안내문·▴", (await texts(`${ROOT} .bk-menu > .bk-bar .btn`)).join("|") === "규칙 편집…|▴" && (await texts(`${ROOT} .de-note`))[0] === "도면 폴더는 읽기만 합니다 — 원본은 고치지 않습니다");
+  check("뜨는 메뉴: 작업·[규칙 편집…]·안내문 — 폴더를 안 골랐으니 처음부터 떠 있음", (await texts(`${ROOT} .bk-menu > .bk-bar .btn`)).join("|") === "규칙 편집…" && (await texts(`${ROOT} .de-note`))[0] === "도면 폴더는 읽기만 합니다 — 원본은 고치지 않습니다");
   check("경로 줄 둘: ① 도면 폴더 · ② 결과 폴더, 끌어놓기 안내", (await texts(`${ROOT} .bk-pl`)).join() === "① 도면 폴더,② 결과 폴더" && (await ev(`document.querySelector('${ROOT} .bk-path').placeholder`)) === "찾아보기 또는 여기에 폴더를 끌어놓기");
-  check("단추 줄: [미리 보기]·[실행]·[중지]·[?]", (await ev(`[...document.querySelectorAll('${ROOT} > .bk-bar')][0].textContent`)).includes("미리 보기실행중지") && (await texts(`${ROOT} > .bk-bar .btn`)).slice(0, 4).join("|") === "미리 보기|실행|중지|?");
+  check("단추 줄: [미리 보기]·[실행]·[중지]·[폴더 ▾]", (await ev(`[...document.querySelectorAll('${ROOT} > .bk-bar')][0].textContent`)).includes("미리 보기실행중지") && (await texts(`${ROOT} > .bk-bar .btn`)).slice(0, 4).join("|") === "미리 보기|실행|중지|폴더 ▾");
   check("거르기 항목: 전체·통과·수정됨·사람 확인 필요·오류", (await ev(`[...document.querySelectorAll('${FILTER} option')].map((o) => o.value).join()`)) === "전체,통과,수정됨,사람 확인 필요,오류");
   check("표 열 머리: 결과·도면·원래 형식·이유", (await texts(`${ROOT} .bk-h`)).join() === "결과,도면,원래 형식,이유");
-  check("[결과 폴더 열기]·[결과 엑셀 열기] 가 맨 아래", (await texts(`${ROOT} > .bk-bar:last-child .btn`)).join("|") === "결과 폴더 열기|결과 엑셀 열기");
+  check("[결과 폴더 열기]·[결과 엑셀 열기] 가 맨 아래", (await texts(`${ROOT} > .bk-bar:nth-last-child(2) .btn`)).join("|") === "결과 폴더 열기|결과 엑셀 열기");
   check("처음 잠금: [규칙 편집…]·[중지]·열기 둘 꺼짐, [미리 보기]·[실행] 켜짐", (await btnDisabled("규칙 편집…")) && (await btnDisabled("중지")) && (await btnDisabled("결과 폴더 열기")) && (await btnDisabled("결과 엑셀 열기")) && !(await btnDisabled("미리 보기")) && !(await btnDisabled("실행")));
   check("처음엔 요약 줄 없음 · 표 비어 있음", (await summary()) === "" && (await rowsText()).length === 0);
   await audit("처음 1360×860", ROOT);
@@ -200,6 +200,7 @@ try {
   await typeIn(`${ROOT} .bk-path`, 1, "/work/결과");
 
   // ───────── 도는 동안 잠금·진행·중지
+  await A.reveal(`${ROOT} .bk-path`); await click(`${ROOT} .pop [aria-label="메뉴 고정"]`);   // 잠긴 줄을 보며 시험하도록 메뉴를 고정해 둔다
   await ev("window.__delay = 900, window.__dwg.length = 0, true");
   await press("실행"); await sleep(250);
   check("1초가 안 되는 일엔 진행 막대 없음(R0721)", !(await visible(`${ROOT} .bk-pulse`)));
@@ -224,6 +225,7 @@ try {
   await press("중지"); await sleep(2300);
   check("멈추면 진행 막대가 숨음", !(await visible(`${ROOT} .bk-pulse`)));
   await ev("window.__delay = 0, true");
+  await click(`${ROOT} .pop [aria-label="메뉴 고정"]`);
 
   // ───────── 끌어놓기(폴더 줄)
   await dropAt(`${ROOT} .bk-pathrow`, 0, ["/work/끌어온 폴더"]);
@@ -245,10 +247,15 @@ try {
 
   // ───────── 접기·도움말·열 너비·되돌리기 없음
   await T.hot("h", { ctrl: true }); await sleep(200);
-  check("Ctrl+H → 위쪽 메뉴 접힘(단추 줄은 남음)·접힌 줄에 [≡ 메뉴]·[?] · 저장", !(await visible(`${ROOT} .bk-menu`)) && (await visible(`${ROOT} > .bk-bar`)) && (await texts(`${ROOT} .bk-fold .btn`)).join("|") === "≡ 메뉴|?" && (await ev("window.__settings.dwg_edit.menu_hidden")) === true);
-  await audit("접힘 1360×860", ROOT);
-  await press("≡ 메뉴"); await sleep(150);
-  check("[≡ 메뉴] → 펼침", await visible(`${ROOT} .bk-menu`));
+  check("Ctrl+H → 사라짐(한 줄은 남음)", !(await visible(`${ROOT} .bk-menu`)) && (await visible(`${ROOT} .bk-top`)));
+  check("한 줄에 작업·도면 폴더 → 결과 폴더", /^.+ · 도면 → 끌어온 결과$/.test((await texts(`${ROOT} .de-names`))[0]), (await texts(`${ROOT} .de-names`))[0]);
+  await ev(`window.__emit('tauri://drag-enter', { paths: ["/work/x"], position: { x: 400, y: 400 } }), true`); await sleep(150);
+  check("폴더를 끌고 들어오면 놓을 줄이 보이게 저절로 뜸", await visible(`${ROOT} .bk-menu`));
+  await ev(`window.__emit('tauri://drag-leave', {}), true`); await T.hot("h", { ctrl: true }); await sleep(150);
+  await audit("메뉴 없음 1360×860", ROOT);
+  await click(`${ROOT} .pop-btn`); await sleep(150);
+  await audit("메뉴 띄움 1360×860", ROOT); await shot("dw-04b-pop");
+  check("[폴더 ▾] → 뜸", await visible(`${ROOT} .bk-menu`));
   await press("?"); await sleep(150);
   check("[?] 도움말 대화 상자", (await texts(".dialog h2"))[0] === "도면 수정 사용법");
   await esc();

@@ -35,6 +35,14 @@ export class History {
 
   /** 하나 되돌림 → 규칙이 돌려준 결과(없으면 null) */
   async undo() { const e = this.past.pop(); if (!e) return null; this.future.push(e); return { label: e.label, result: await e.undo() }; }
+  /** 고른 기록 하나만 되돌림(맨 끝이 아니면 다시 하기 목록에는 안 넣는다 — 순서가 어긋난다) */
+  async undoEntry(e) {
+    const i = this.past.indexOf(e);
+    if (i < 0) return null;
+    if (i === this.past.length - 1) return this.undo();
+    this.past.splice(i, 1);
+    return { label: e.label, result: await e.undo() };
+  }
   async redo() { const e = this.future.pop(); if (!e) return null; this.past.push(e); return { label: e.label, result: await e.redo() }; }
 }
 

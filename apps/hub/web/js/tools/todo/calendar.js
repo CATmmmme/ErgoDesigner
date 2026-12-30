@@ -19,7 +19,7 @@ export function createCalendar(app) {
   const set = app.set;
   const today = app.st?.today || isoOf(new Date());
   const cal = { view: ["month", "week"].includes(set.calendar_view) ? set.calendar_view : "month", month: [Number(today.slice(0, 4)), Number(today.slice(5, 7))], sel: today, planSel: null, lanesFor: 6 };
-  let hideDone = !!set.hide_done;
+  let hideDone = !!set.hide_done, dayHideDone = !!set.day_hide_done;   // 그날 목록은 달력의 [완료 숨기기]와 따로 — 기본으로 완료도 보인다(사용자 2026-12-30)
   const el = h("div", { class: "td-page td-calendar" });
 
   // ── 달력 칸 ──
@@ -44,10 +44,12 @@ export function createCalendar(app) {
 
   // ── 그날 목록 칸 ──
   const dayLab = h("div", { class: "td-day-lab" });
+  const dayHideChk = h("input", { type: "checkbox", "aria-label": "그날 목록 완료 숨기기", onchange: (e) => { dayHideDone = e.target.checked; app.save({ day_hide_done: dayHideDone }); drawDay(); } });
+  const dayTop = h("div", { class: "td-day-top" }, dayLab, h("label", { class: "chk", title: "이 목록에만 듣습니다 — 달력의 [완료 숨기기]와 따로" }, dayHideChk, h("span", { text: "완료 숨기기" })));
   const daySub = h("div", { class: "faint" });
   const dayPlan = h("div", { class: "td-day-plan" });
   const dayRows = h("div", { class: "td-day-rows", "data-drop": "dayend" });
-  const dayBox = h("div", { class: "td-daybox" }, dayLab, daySub, dayPlan, h("div", { class: "faint td-hint", text: DAY_HINT }), dayRows,
+  const dayBox = h("div", { class: "td-daybox" }, dayTop, daySub, dayPlan, h("div", { class: "faint td-hint", text: DAY_HINT }), dayRows,
     h("div", { class: "td-day-foot" },
       h("button", { type: "button", class: "btn pri grow", text: "이 날짜로 새 할 일", onclick: () => app.newTask({ due: cal.sel }) }),
       h("button", { type: "button", class: "btn", text: "새 일정", title: "이 날짜로 새 일정(참고용 — 팀원 휴가 등). 달력에서 빈 날짜를 끌면 그 기간으로.\nCtrl 을 누른 채 끌면 그 기간으로 새 할 일.", onclick: () => openScheduleDialog(app, { defaults: { start: cal.sel, end: cal.sel } }) })));
@@ -56,7 +58,7 @@ export function createCalendar(app) {
   const notes = createCanvasView(app, { key: "calendar_notes_canvas", compact: true });
 
   const state = { tree: null, collapsed: [], hidden: [] };
-  const layout = createLayout(app, { calendar: calBox, undated: undBox, notes: notes.el, day: dayBox }, state, async (s) => { await app.save({ calendar_layout: { tree: s.tree, collapsed: s.collapsed, hidden: s.hidden } }, { replace: true }); });
+  const layout = createLayout(app, { calendar: calBox, undated: undBox, notes: notes.el, day: dayBox }, state, async (s) => { await app.save({ calendar_layout: { tree: s.tree, collapsed: s.collapsed, hidden: s.hidden } }, { replace: true }); }, { calendar: bar });
   el.append(layout.el);
   layout.el.addEventListener("td-arranged", () => { if (!app.loading) drawGrid(); notes.resize?.(); });
   (async () => {
@@ -200,15 +202,16 @@ export function createCalendar(app) {
 
   // ───── 날짜 목록 ─────
   async function drawDay() {
-    const d = await app.call("day_list", { date: cal.sel, view: cal.view, hide_done: hideDone, orders: app.set.calendar_day_order || {}, filter: app.filter.arg() });
+    const d = await app.call("day_list", { date: cal.sel, view: cal.view, hide_done: dayHideDone, orders: app.set.calendar_day_order || {}, filter: app.filter.arg() });
     if (!d) return;
     dayLab.textContent = d.label; daySub.textContent = d.sub;
     dayPlan.replaceChildren(...d.plan.map((p) => h("button", { type: "button", class: "td-plan-row", style: { color: p.color }, title: p.text, onclick: () => openPlanItem(app, p.kind, p.id) },
-      h("span", { class: "td-plan-mark", text: "▨" }), h("span", { text: p.text }))));
-    dayRows.replaceChildren(...d.rows.map(dayRow));
+      h("span", { class: "td-plan-mark", style: p.label ? { color: labelColor(p.label) } : null, text: "▨" }), h("span", { text: p.text }))));
+    dayBox.classList.toggle("late", !!d.late);
+    dayRows.replaceChildren(...d.rows.map((r) => dayRow(r, d.late)));
   }
 
-  function dayRow(r) {
+  function dayRow(r, late) {
     const lab = r.label ? labelColor(r.label) : "";
     const chk = h("input", { type: "checkbox", class: "td-chk", "aria-label": `완료: ${r.title}`, onpointerdown: (e) => e.stopPropagation(), onclick: (e) => e.stopPropagation(), onchange: () => app.run("toggle_done", { tid: r.id }) });
     chk.checked = !!r.done;
@@ -217,13 +220,13 @@ export function createCalendar(app) {
     n.addEventListener("pointerdown", (e) => {
       if (e.button !== 0) return;
       dragger(e, {
-        onStart: () => ({ ghost: h("div", { class: "td-ghost-card", text: r.title }) }),
+        onStart: () => (late ? false : { ghost: h("div", { class: "td-ghost-card", text: r.title }) }),
         onMove: (ev) => { const t = document.elementFromPoint(ev.clientX, ev.clientY)?.closest("[data-drop=dayrow],[data-drop=dayend]"); markOver(t && t.dataset.tid !== r.id ? t : null, dayRows); },
         onEnd: async (ev, ok) => {
           const t = document.elementFromPoint(ev.clientX, ev.clientY)?.closest("[data-drop=dayrow],[data-drop=dayend]");
           markOver(null, dayRows);
           if (!ok || !t) return;
-          const o = await app.call("day_order", { date: cal.sel, moved: r.id, target: t.dataset.drop === "dayrow" ? t.dataset.tid : null, hide_done: hideDone, orders: app.set.calendar_day_order || {}, filter: app.filter.arg() });
+          const o = await app.call("day_order", { date: cal.sel, moved: r.id, target: t.dataset.drop === "dayrow" ? t.dataset.tid : null, hide_done: dayHideDone, orders: app.set.calendar_day_order || {}, filter: app.filter.arg() });
           if (!o || !o.planned) return;
           // 중첩 객체는 합쳐 저장된다 — 이 날짜 것만 넘겨 다른 창이 저장한 다른 날짜 순서를 덮지 않는다(원본 drop_day)
           await app.save({ calendar_day_order: { [cal.sel]: o.planned } });
@@ -262,7 +265,7 @@ export function createCalendar(app) {
   }
 
   async function render() {
-    hideChk.checked = hideDone;
+    hideChk.checked = hideDone; dayHideChk.checked = dayHideDone;
     paintView();
     await Promise.all([drawGrid(), drawDay(), drawUndated(), notes.render()]);
   }

@@ -5,7 +5,8 @@
 import { h } from "../dom.js";
 import { invoke, pickFile, saveFile, shellOpen } from "../api.js";
 import { info } from "../dialog.js";
-import { toolRoot, dirname, btn, helpButton, combo, makePulse, makeTable, History, bindUndo, makeFold, unfoldButton, foldButton, dropZones } from "./bom_kit/kit.js";
+import { toolRoot, dirname, btn, helpButton, combo, makePulse, makeTable, History, bindUndo, dropZones } from "./bom_kit/kit.js";
+import { makePop } from "../pop_menu.js";
 
 const TITLE = "BOM 검사";
 // 표 열(원본 TABLE_COLS) — 폭이 없으면 늘어나는 열
@@ -29,22 +30,17 @@ export async function build(parent, ctx) {
 
   // ---- 화면 만들기
   const pulse = makePulse();
-  let fold;
-  const foldRef = { set: (v) => fold.set(v) };
   const inputEl = h("div", { class: "bk-sum bch-input", "aria-label": "입력" });
-  const files = h("div", { class: "bk-menu" },
-    h("div", { class: "bk-bar" },
-      btn("DWG 고르기", () => chooseDrawing()), btn("BOM 붙여넣기", () => paste()), btn("엑셀 고르기", () => chooseExcel()), btn("규칙 폴더 열기", () => openRules()),
-      h("span", { class: "grow" }), foldButton(foldRef), helpButton(meta.help_title, meta.help)),
-    inputEl);
-  const foldBar = h("div", { class: "bk-fold", hidden: true }, unfoldButton(foldRef), helpButton(meta.help_title, meta.help));
-  fold = makeFold(ctx, { parts: [files], bar: foldBar, initial: !!sec.menu_hidden });
+  // 도면·BOM 은 늘 빈 채로 시작하므로 처음부터 띄운다
+  const pop = makePop(ctx, { root, title: "검사할 파일", text: "파일", tip: "도면·BOM 고르기·규칙 폴더", pinned: !!sec.menu_pinned, open: true, cls: "bk-pop", head: [helpButton(meta.help_title, meta.help)],
+    body: [h("div", { class: "bk-menu" }, h("div", { class: "bk-bar" },
+      btn("DWG 고르기", () => chooseDrawing()), btn("BOM 붙여넣기", () => paste()), btn("엑셀 고르기", () => chooseExcel()), btn("규칙 폴더 열기", () => openRules())))] });
 
-    const filterBox = combo(meta.filters, st.filter, (v) => setFilter(v), "거르기");
-  const bar = h("div", { class: "bk-bar" }, btn("검사", () => check(), "pri"), btn("엑셀 내보내기", () => doExport()), pulse.el, filterBox.el);
+  const filterBox = combo(meta.filters, st.filter, (v) => setFilter(v), "거르기");
+  const bar = h("div", { class: "bk-bar bk-top" }, inputEl, btn("검사", () => check(), "pri"), btn("엑셀 내보내기", () => doExport()), pulse.el, filterBox.el, h("span", { class: "grow" }), pop.btn);
   const sumEl = h("div", { class: "bk-sum" });
   const table = makeTable(ctx, { name: "result", columns: COLS, label: "검사 결과" });
-  root.append(files, foldBar, bar, sumEl, table.el);
+  root.prepend(bar, sumEl, table.el);
   dropZones(ctx, root, () => [], (paths) => onDrop(paths));
 
   // ---- 설정(내보내기 폴더·거르기)

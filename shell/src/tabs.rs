@@ -806,7 +806,7 @@ pub fn page_report(webview: Webview, store: State<Store>, kind: String, data: Va
         "palette" => return crate::palette::on_hotkey(webview.app_handle()), // R0746 나3: 공용 명령 팔레트
         "commands" => return crate::palette::on_commands(webview.app_handle(), webview.label(), &data),
         "settings" => return crate::app_settings::on_settings(webview.app_handle(), webview.label(), &data), // 나2 2단계: 앱별 설정 한 틀
-        "settings_open" => return crate::app_settings::on_open(webview.app_handle(), webview.label()),
+        "settings_open" => return crate::app_settings::on_open(webview.app_handle(), webview.label(), &data),
         _ => {}
     }
     if kind == "settings_ready" && webview.label() == tab_label("settings") {

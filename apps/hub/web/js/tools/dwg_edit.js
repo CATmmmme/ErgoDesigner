@@ -5,7 +5,8 @@
 import { h, isImeKeyEvent } from "../dom.js";
 import { leaveModal } from "../motion.js";
 import { invoke, listen, shellOpen } from "../api.js";
-import { toolRoot, btn, helpButton, combo, makePulse, makeTable, makeFold, unfoldButton, foldButton, dropZones, pathRow } from "./bom_kit/kit.js";
+import { toolRoot, btn, helpButton, combo, makePulse, makeTable, dropZones, pathRow, basename } from "./bom_kit/kit.js";
+import { makePop } from "../pop_menu.js";
 
 const TITLE = "도면 수정";
 // 표 열(원본 TABLE_COLS) — 폭이 없으면 늘어나는 열
@@ -28,25 +29,28 @@ export async function build(parent, ctx) {
 
   // ---- 화면 만들기
   const pulse = makePulse();
-  let fold;
-  const foldRef = { set: (v) => fold.set(v) };
-  const kindBox = combo(kinds.map((k) => k.name), kinds.some((k) => k.name === sec.kind) ? sec.kind : kinds[0].name, () => buttons(), "작업"); // 지난번 고른 작업(R0714 상태 기억 — 없는 이름이면 첫 작업)
+  const kindBox = combo(kinds.map((k) => k.name), kinds.some((k) => k.name === sec.kind) ? sec.kind : kinds[0].name, () => { buttons(); names(); }, "작업"); // 지난번 고른 작업(R0714 상태 기억 — 없는 이름이면 첫 작업)
   const rulesBtn = btn("규칙 편집…", () => editRules());
-  const srcRow = pathRow({ label: "① 도면 폴더", value: String(sec.src_dir || ""), title: "도면 폴더 고르기" });
-  const outRow = pathRow({ label: "② 결과 폴더", value: String(sec.out_dir || ""), title: "결과 폴더 고르기" });
+  const srcRow = pathRow({ label: "① 도면 폴더", value: String(sec.src_dir || ""), title: "도면 폴더 고르기", onChange: () => names() });
+  const outRow = pathRow({ label: "② 결과 폴더", value: String(sec.out_dir || ""), title: "결과 폴더 고르기", onChange: () => names() });
   const menu = h("div", { class: "bk-menu" },
     h("div", { class: "bk-bar" },
       h("span", { class: "bk-lbl", text: "작업" }), kindBox.el, rulesBtn,
-      h("span", { class: "de-note", text: "도면 폴더는 읽기만 합니다 — 원본은 고치지 않습니다" }),
-      foldButton(foldRef)),
+      h("span", { class: "de-note", text: "도면 폴더는 읽기만 합니다 — 원본은 고치지 않습니다" })),
     srcRow.el, outRow.el);
   const previewBtn = btn("미리 보기", () => preview());
   const runBtn = btn("실행", () => run(), "pri");
   const stopBtn = btn("중지", () => stop());
-  const help = helpButton(meta.help_title, meta.help);
-  const bar = h("div", { class: "bk-bar" }, previewBtn, runBtn, stopBtn, pulse.el, help);
-  const foldBar = h("div", { class: "bk-fold", hidden: true }, unfoldButton(foldRef), helpButton(meta.help_title, meta.help));
-  fold = makeFold(ctx, { parts: [menu, help], bar: foldBar, initial: !!sec.menu_hidden });
+  // 한 줄에는 무엇을 어디로 하는지(작업 · 도면 폴더 → 결과 폴더)와 실행 단추만 — 고르기는 뜨는 창에. 폴더를 아직 안 골랐으면 처음부터 띄운다
+  const nameEl = h("div", { class: "de-names", "aria-label": "작업과 폴더" });
+  const pop = makePop(ctx, { root, title: "작업과 폴더", text: "폴더", tip: "작업·도면 폴더·결과 폴더·규칙", pinned: !!sec.menu_pinned, open: !srcRow.get() || !outRow.get(), cls: "bk-pop de-pop", head: [helpButton(meta.help_title, meta.help)], body: [menu] });
+  const bar = h("div", { class: "bk-bar bk-top" }, nameEl, previewBtn, runBtn, stopBtn, pulse.el, h("span", { class: "grow" }), pop.btn);
+  function names() {
+    const s = srcRow.get(), o = outRow.get();
+    nameEl.textContent = `${kindBox.value} · ${s ? basename(s) : "도면 폴더 없음"} → ${o ? basename(o) : "결과 폴더 없음"}`;
+    nameEl.title = `작업: ${kindBox.value}\n도면 폴더: ${s || "-"}\n결과 폴더: ${o || "-"}`;
+  }
+  names();
 
   const filterBox = combo(["전체"], "전체", () => refresh(), "거르기");
   const sumEl = h("div", { class: "bk-sum" });
@@ -55,17 +59,17 @@ export async function build(parent, ctx) {
   const openDirBtn = btn("결과 폴더 열기", () => openFolder());
   const openXlsBtn = btn("결과 엑셀 열기", () => openExcel());
   const openBar = h("div", { class: "bk-bar" }, openDirBtn, openXlsBtn);
-  root.append(menu, bar, foldBar, h("div", { class: "bk-sep" }), filterBar, table.el, openBar);
+  root.prepend(bar, h("div", { class: "bk-sep" }), filterBar, table.el, openBar);
 
   // 폴더 줄에 폴더를 끌어놓기 — 폴더 하나만 받는다(원본 PathRow.accept_drop). 도는 동안은 줄이 잠겨 있어 받지 않는다
   const folderZone = (row) => ({ el: row.el, accept: async (paths) => {
     if (running) return false;
     const p = await invoke("dwg_edit_drop_folder", { paths });
     if (!p) return false;
-    row.set(p);
+    row.set(p); names();
     return true;
   } });
-  dropZones(ctx, root, () => [folderZone(srcRow), folderZone(outRow)]);
+  dropZones(ctx, root, () => [folderZone(srcRow), folderZone(outRow)], null, () => pop.open());   // 폴더를 끌고 들어오면 놓을 줄이 보이게 창을 띄운다
 
   // ---- 설정(폴더 둘) — 끝날 때와 작업을 시작할 때 저장
   const saveState = () => ctx.save({ src_dir: srcRow.get(), out_dir: outRow.get(), kind: kindBox.value });

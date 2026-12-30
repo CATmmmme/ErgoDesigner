@@ -307,7 +307,7 @@ async function loadSettings() {
   if (!Array.isArray(S.settings.bookmarks)) S.settings.bookmarks = [];
   if (!Array.isArray(S.settings.hiddenPages)) S.settings.hiddenPages = []; // 목록에서 숨긴 페이지(app.json)
   S.settingsMtime = S.index.files.get(".odyssey/app.json")?.mtime || 0;
-  window.__ergoSettingsChanged?.(); // 다른 기기에서 받은 설정이 바뀌었을 수 있다 — 설정 탭이 따라온다(준비 전이면 {ready:false} 로 알릴 뿐)
+  window.__ergoSettingsChanged?.(); // 앱 밖에서 설정 파일이 바뀌었을 수 있다 — 설정 탭이 따라온다(준비 전이면 {ready:false} 로 알릴 뿐)
 }
 async function saveSettings() {
   try {

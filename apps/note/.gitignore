@@ -10,7 +10,6 @@ src-tauri/icons/StoreLogo.png
 src-tauri/icons/icon.icns
 src-tauri/icons/64x64.png
 __pycache__/
-server/target/
 core/target/
 
 # html 그려 보기 실기 시험 도구가 만드는 것(scripts/html_probe.sh, R0690)

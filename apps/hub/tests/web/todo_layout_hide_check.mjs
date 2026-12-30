@@ -22,7 +22,7 @@ const layoutSetting = () => ev("JSON.stringify(window.__settings.todo?.calendar_
 const persisted = () => ev(`JSON.parse(localStorage.getItem("mock.hub.persist") || "{}").settings?.todo?.calendar_layout ?? null`);
 const settle = (ms = 350) => sleep(ms);
 const titles = () => T(".td-pane-title").then((l) => l.join("|"));
-const ALL4 = "달력|날짜 없음|메모판|그날 목록", NO_NOTES = "달력|날짜 없음|그날 목록";
+const ALL4 = "날짜 없음|메모판|그날 목록", NO_NOTES = "날짜 없음|그날 목록";   // 달력 칸은 제목 줄이 없다 — 도구 줄의 "2026년 11월" 이 제목 줄 노릇
 
 async function openTodo(query = "") {
   await send("Page.navigate", { url: base + query });
@@ -36,7 +36,7 @@ async function openTodo(query = "") {
 }
 /** 칸 머리를 오른쪽 눌러 메뉴를 열고 글자들을 돌려준다 */
 async function headMenu(title) {
-  const r = await rectOf(".td-pane-title", title); await clickAt(r.x, r.y, "right"); await settle(250);
+  const r = await rectOf(title === "달력" ? ".td-cal-title" : ".td-pane-title", title === "달력" ? null : title); await clickAt(r.x, r.y, "right"); await settle(250);
   return T(".menu .mi");
 }
 async function pick(title, item) { await headMenu(title); await clickText(".menu .mi", item); await settle(800); }
@@ -86,6 +86,18 @@ try {
   check("golden_ 메모판 칸 머리 우클릭에도 `메모판 숨기기`", (await headMenu("메모판")).includes("메모판 숨기기"));
   await send("Input.dispatchKeyEvent", { type: "keyDown", key: "Escape", code: "Escape" }); await settle(300);
 
+  // ───────── golden_: 제목 줄 없는 달력 칸 — 도구 줄로 접고 펴고 옮긴다 ─────────
+  await click(".td-cal-bar .td-fold"); await settle(700);
+  check("golden_ 달력 줄의 [−] 로 접으면 '달력' 머리가 남음", (await titles()) === `달력|${ALL4}` && !(await q(".td-cal-box")).toString().match(/^0$/) && JSON.stringify((await layoutSetting())?.collapsed) === '["calendar"]', `${await titles()} ${JSON.stringify(await layoutSetting())}`);
+  check("golden_ 접은 채 겹침·넘침 없음", (await audit()).length === 0, (await audit()).join("; "));
+  await click(".td-pane[data-pane=calendar] .td-pane-head .td-fold"); await settle(700);
+  check("golden_ [+] 로 펴면 처음 자리로, 제목은 다시 없음", (await titles()) === ALL4 && JSON.stringify(await paneRect("calendar")) === JSON.stringify(before.cal), await titles());
+  const ct = await rectOf(".td-cal-title"), dy = await paneRect("day");
+  await A.drag(ct.x, ct.y, dy.l + dy.w - 12, dy.t + dy.h / 2); await settle(900);
+  check("golden_ 도구 줄을 끌면 달력 칸이 옮겨짐", (await paneRect("calendar")).l > (await paneRect("day")).l && (await audit()).length === 0, JSON.stringify(await paneRect("calendar")));
+  await pick("달력", "기본 배치로");
+  check("golden_ 기본 배치로 → 처음 자리", JSON.stringify(await paneRect("calendar")) === JSON.stringify(before.cal), JSON.stringify(await paneRect("calendar")));
+
   // ───────── regression_: 메모 자료 그대로 · 접기와 같이 · 다시 켜도 유지 · 기본 배치로 ─────────
   await pick("메모판", "메모판 숨기기");
   check("regression_ 메모판 칸 머리 메뉴로도 숨겨짐", (await titles()) === NO_NOTES, await titles());
@@ -103,7 +115,7 @@ try {
   // 칸 끌어 붙이기도 숨김을 건드리지 않는다(날짜 없음 머리를 그날 목록 왼쪽 가장자리로)
   const hs = await rectOf(".td-pane-title", "날짜 없음"), dr = await paneRect("day");
   await A.drag(hs.x, hs.y, dr.l + 12, dr.t + dr.h / 2); await settle(900);
-  check("regression_ 칸을 끌어 옮겨도 숨김 유지·세 칸", JSON.stringify((await layoutSetting())?.hidden) === '["notes"]' && (await titles()).split("|").length === 3, `${await titles()} ${JSON.stringify(await layoutSetting())}`);
+  check("regression_ 칸을 끌어 옮겨도 숨김 유지·세 칸", JSON.stringify((await layoutSetting())?.hidden) === '["notes"]' && (await q(".td-pane:not([hidden])")) === 3, `${await titles()} ${JSON.stringify(await layoutSetting())}`);
   check("regression_ 옮긴 뒤에도 겹침·넘침 없음", (await audit()).length === 0, (await audit()).join("; "));
   await pick("그날 목록", "기본 배치로");   // 끌기로 바뀐 배치도 되돌리며 보이게
   check("regression_ 기본 배치로 → 메모판도 다시 보임·hidden 비어 있음", (await titles()) === ALL4 && JSON.stringify((await layoutSetting())?.hidden) === "[]", `${await titles()} ${JSON.stringify(await layoutSetting())}`);
@@ -150,6 +162,7 @@ try {
   await pick("달력", "메모판 보이기");
   check("edge_ 창 크기를 바꾼 뒤에도 보이기가 네 칸·겹침 없음", (await titles()) === ALL4 && (await audit()).length === 0, `${await titles()} ${(await audit()).join("; ")}`);
   check("콘솔 오류·잡히지 않은 예외 없음", consoleErrors.length === 0, consoleErrors.join(" | "));
+} catch (e) { check("시험이 끝까지 돎", false, String(e));   // 아래 process.exit 가 예외를 가리지 않게
 } finally {
   const { pass, fail } = results();
   console.log(`\n${pass} 통과, ${fail} 실패`);

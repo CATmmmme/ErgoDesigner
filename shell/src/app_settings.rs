@@ -60,10 +60,18 @@ fn go_script(tab: &str) -> String {
     format!("window.__ergoSettingsGo && window.__ergoSettingsGo({})", json!(tab))
 }
 
-/// 앱 안에서 설정을 열라고 했다(`page_report("settings_open")`) — 설정 탭을 그 앱 갈래로. 탭 만들기는 비동기로 넘긴다(add_child 교착, 윈도).
+/// 설정을 열라고 한 웹뷰가 가리키는 갈래: 앱 탭은 자기 갈래, 막대(새 판 알림의 [보기])는 보낸 `{cat}` 중 새 판을 보이는 두 갈래만
+fn cat_of<'a>(label: &'a str, data: &'a Value) -> Option<&'a str> {
+    if label == tabs::BAR {
+        return data["cat"].as_str().filter(|c| ["update", "cad"].contains(c));
+    }
+    app_of(label)
+}
+
+/// 앱 안이나 막대에서 설정을 열라고 했다(`page_report("settings_open")`) — 설정 탭을 그 갈래로. 탭 만들기는 비동기로 넘긴다(add_child 교착, 윈도).
 /// 설정 탭이 아직 없었으면 갈래를 기억해 두었다가 그 탭의 준비 신호([`on_settings_ready`])에 다시 보낸다.
-pub fn on_open(app: &AppHandle, label: &str) {
-    let Some(tab) = app_of(label).map(str::to_owned) else { return };
+pub fn on_open(app: &AppHandle, label: &str, data: &Value) {
+    let Some(tab) = cat_of(label, data).map(str::to_owned) else { return };
     let app = app.clone();
     if app.get_webview(&tabs::tab_label("settings")).is_none() {
         GO.put(&tab);
@@ -163,5 +171,15 @@ mod tests {
         assert_eq!(app_of("tab-note"), Some("note"));
         assert_eq!(app_of("tab-search"), None, "앱 탭이 아닌 웹뷰는 설정을 못 알린다");
         assert_eq!(app_of("settings"), None);
+    }
+
+    /// golden_·edge_: 막대의 새 판 알림 [보기]는 새 판 갈래 둘만 연다. 앱 탭은 무엇을 보내든 자기 갈래다
+    #[test]
+    fn golden_the_bar_opens_only_the_two_update_categories() {
+        assert_eq!(cat_of(tabs::BAR, &json!({ "cat": "update" })), Some("update"));
+        assert_eq!(cat_of(tabs::BAR, &json!({ "cat": "cad" })), Some("cad"));
+        assert_eq!(cat_of(tabs::BAR, &json!({ "cat": "note" })), None);
+        assert_eq!(cat_of(tabs::BAR, &Value::Null), None);
+        assert_eq!(cat_of("tab-hub", &json!({ "cat": "cad" })), Some("hub"));
     }
 }

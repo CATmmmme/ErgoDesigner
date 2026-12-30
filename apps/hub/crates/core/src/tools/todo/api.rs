@@ -13,8 +13,9 @@ use super::board::default_board;
 use super::rng::Sys;
 use super::schedule::{ItemKind, ItemStore};
 use super::store::Store;
+use super::task::is_overdue;
 use super::uicalc::status_summary;
-use super::{jstr, notes, Error, Obj, Res};
+use super::{jstr, notes, s_of, Error, Obj, Res};
 
 mod clock;
 mod memo;
@@ -86,19 +87,23 @@ pub fn objs(v: Option<&Value>) -> Vec<Obj> {
 }
 /// 태그 필터 — 인자 `filter: {tags:[라벨 키…], untagged}`. 없거나 비면(태그도 없고 `untagged` 도 아님) 모두 보인다.
 /// 할 일·일정·회의가 같은 `label` 칸을 쓰므로 한 필터가 셋에 함께 걸린다.
-pub struct TagFilter(Option<(Vec<String>, bool)>);
+/// `late: true` = 날짜 지난 할 일만([`TagFilter::tasks`] — 일정·회의 목록은 태그만 본다).
+pub struct TagFilter {
+    tags: Option<(Vec<String>, bool)>,
+    pub late: bool,
+}
 impl TagFilter {
     pub fn of(a: &Value) -> TagFilter {
-        let Some(f) = a.get("filter").filter(|f| f.is_object()) else { return TagFilter(None) };
+        let Some(f) = a.get("filter").filter(|f| f.is_object()) else { return TagFilter { tags: None, late: false } };
         let tags: Vec<String> = gstrs(f, "tags").iter().filter_map(|k| crate::labeltags::norm_key(k)).collect();
         let untagged = gb(f, "untagged");
-        TagFilter((!tags.is_empty() || untagged).then_some((tags, untagged)))
+        TagFilter { tags: (!tags.is_empty() || untagged).then_some((tags, untagged)), late: gb(f, "late") }
     }
     pub fn is_on(&self) -> bool {
-        self.0.is_some()
+        self.tags.is_some()
     }
     pub fn keeps(&self, item: &Obj) -> bool {
-        let Some((tags, untagged)) = &self.0 else { return true };
+        let Some((tags, untagged)) = &self.tags else { return true };
         match item.get("label").and_then(Value::as_str).and_then(crate::labeltags::norm_key) {
             Some(k) => tags.contains(&k),
             None => *untagged,
@@ -106,6 +111,14 @@ impl TagFilter {
     }
     pub fn apply(&self, mut items: Vec<Obj>) -> Vec<Obj> {
         items.retain(|t| self.keeps(t));
+        items
+    }
+    /// 할 일 목록에 거는 필터 — 태그에 더해 `late` 면 날짜 지난 것만
+    pub fn tasks(&self, items: Vec<Obj>, board: &Obj, today: NaiveDate) -> Vec<Obj> {
+        let mut items = self.apply(items);
+        if self.late {
+            items.retain(|t| is_overdue(t, board, today));
+        }
         items
     }
 }
@@ -189,6 +202,8 @@ fn state(env: &mut Env, a: &Value) -> R {
     let shown = board.clone().unwrap_or_else(default_board);
     let (tasks, tw) = env.store.load_tasks(Some(&shown));
     warnings.extend(tw);
+    let mut late: Vec<Obj> = TagFilter::of(a).apply(tasks.clone());
+    late.retain(|t| is_overdue(t, &shown, env.today));
     let mut sg = sigs(env);
     if board_error.is_some() {
         sg["tasks"] = Value::Null; // 파일이 그대로여도 다음 폴링마다 다시 읽는다
@@ -196,6 +211,7 @@ fn state(env: &mut Env, a: &Value) -> R {
     Ok(json!({
         "today": iso(env.today), "now": super::dates::iso_now(env.now),
         "board": board, "board_ok": board_error.is_none(), "board_error": board_error,
+        "late": late.iter().map(|t| s_of(t, "id")).collect::<Vec<_>>(),
         "warnings": warnings, "warn": !warnings.is_empty(),
         "status": status_summary(&tasks, &shown, warnings.len(), &msg),
         "sig": sg, "data_dir": env.store.data_dir.to_string_lossy(),

@@ -32,7 +32,8 @@
 #tabs button[aria-selected="true"], .tools button[aria-selected="true"] { color: var(--text); background: var(--tab-sel); }
 #tabs button[aria-selected="true"]::after, .tools button[aria-selected="true"]::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: 0; height: 3px; border-radius: var(--r-pill); background: var(--fill); }
 @media (max-width: 720px) { #tabs button { padding: 0 8px; } #tabs button[aria-selected="true"]::after { left: 8px; right: 8px; } }
-#tabs button[data-badge]::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--acc-ink); }
+/* 새 판 점 — 단추 오른쪽 위에 겹쳐 그려 폭을 늘리지 않는다 */
+#tabs button[data-badge]::before, .tools button[data-badge]::before { content: ""; position: absolute; top: 4px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: var(--acc-ink); }
 /* 탭을 처음 여는 동안(1초 넘을 때만 bar.js 가 단다) 오른쪽 안쪽 여백에 도는 고리 — transform 만 움직인다 */
 #tabs .busy, .tools .busy { position: absolute; right: 2px; top: calc(50% - 4.5px); width: 9px; height: 9px; box-sizing: border-box; border: 2px solid var(--text-faint); border-top-color: transparent; border-radius: 50%; animation: bar-spin 800ms linear infinite; pointer-events: none; }
 @keyframes bar-spin { to { transform: rotate(360deg); } }
@@ -43,6 +44,8 @@
 .otoast { padding: 3px 6px 3px 10px; }
 .otoast-text { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .otoast-badge, .otoast-panel { display: none; }
+.otoast-info .otoast-sym { display: none; }   /* 새 판 알림 — 280px 안에 판 번호까지 다 보이게 */
+@media (max-width: 720px) { .otoast-root { max-width: 240px; } }   /* 닫을 때까지 남는 알림이 탭 단추를 덮지 않게 */
 /* 상태 점(bar.js `paintStatus`) — 점 색이 상태: ok 초록·warn 노랑(대기 중 볼트·설정 보류)·error 빨강(볼트 폴더 없음)·off 회색(볼트 없음). 이름은 좁은 창에서 숨긴다(아이콘 탭과 같은 기준). 색만으로 말하지 않게 title·aria-label 에 글이 있다 */
 #status { font: inherit; font-size: 0.9em; color: var(--text-muted); background: transparent; border: 0; border-radius: var(--r-pill); height: 30px; padding: 0 10px; margin: auto 4px; cursor: pointer; display: flex; align-items: center; gap: 7px; max-width: 220px; }
 #status:hover { background: var(--hover); }

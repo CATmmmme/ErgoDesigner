@@ -2,11 +2,30 @@
    클래스는 모두 .t-todo(화면)·.t-todo-dlg(떠 있는 상자)·.td-ghost*(끌 때 따라오는 이름표) 아래. 인라인 style 속성은 CSP 가 막아 값이 계산되는 것만 CSSOM 으로 준다.
    예외 하나: `.td-ck`(탭 안 시계)는 앱 안 떠 있는 창(float)일 때 `document.body` 에 붙으므로 `.t-todo` 밖 규칙으로 둔다(맨 아래). */
 .t-todo { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-.t-todo .td-head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; flex: none; }
+/* 메뉴 한 줄 — 어느 페이지에서나 탭 줄 바로 아래 같은 자리. 좁으면 bar.js 가 접는다 */
+.t-todo .td-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; flex: none; padding: 4px 5px 3px 13px; margin-bottom: -6px; }
+.t-todo .td-head .btn { height: var(--h-sm); padding: 0 10px; font-size: var(--fs-small); }
+.t-todo .td-head .btn.sq { width: var(--h-sm); padding: 0; }
+.pane[data-tight] .tool-host .t-todo .td-head .btn:not(.sq) { line-height: var(--h-sm); }   /* loop.css 의 좁은 칸 단추는 보통 높이 기준이다 */
+.t-todo .td-head .td-filter::before { content: ""; flex: none; width: 1px; height: 16px; margin: 0 4px 0 0; background: var(--field-line); }
+.t-todo .td-head [data-edit] { display: none; }   /* 줄에서는 칩 우클릭 메뉴로 편집 */
+.tool-host:has(> .t-todo) { padding-top: 0; }
+.pane > .stage:has(> .tool-host:not([hidden]) > .t-todo) { margin-top: -2px; }
+/* 시계 자리(bar.js) — 탭 줄의 빈칸(.grow) 위에 겹친다. 빈 곳은 밑으로 통과시켜 창 끌기를 그대로 둔다 */
+.t-todo .td-ckline { display: flex; align-items: center; min-width: 0; margin-left: auto; }
+.t-todo .td-ckline:empty { display: none; }
+.t-todo .td-ckline.line { position: fixed; z-index: 1; pointer-events: none; }
+.t-todo .td-ckline.line > * { pointer-events: auto; }
+.t-todo .td-ckline.nodate :is(.ck-date, .td-ck-adt) { display: none; }
+.pane:has(> .stage > .tool-host:not([hidden]) > .t-todo) > .tabbar > .grow { min-width: var(--bar-min, 0); }   /* 탭이 많으면 시계가 아니라 탭들이 굴림으로 줄어든다 */
+.t-todo .td-probe { position: fixed; left: 0; top: 0; width: max-content; margin: 0; flex-wrap: nowrap; visibility: hidden; }   /* 폭만 재고 바로 지운다 */
+.t-todo .td-probe > * { flex: none; }
+.t-todo .td-probe :is(.td-pages, .td-acts, .td-filter) { flex-wrap: nowrap; }
 .t-todo .td-pages { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .t-todo .td-acts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .t-todo .td-grow { flex: 1 1 0; min-width: 0; }
-.t-todo .td-peek { flex: none; display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 6px 10px; }   /* 메뉴를 접으면 머리 오른쪽 위 시계도 이 줄로 온다(R0707) */
+.t-todo .td-pop { width: min(460px, 100%); }
+.t-todo .td-pop-sec { display: flex; flex-direction: column; gap: 6px; }
 .t-todo .td-body { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; position: relative; }
 .t-todo .td-page { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 10px; overflow: auto; }
 .t-todo .td-hint { font-size: var(--fs-small); }
@@ -77,6 +96,9 @@
 .t-todo .td-pane-title { flex: 1; min-width: 0; text-align: left; border: 0; background: transparent; color: var(--text-muted); font-weight: 600; cursor: grab; padding: 0; height: var(--h-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; touch-action: none; }
 .t-todo .td-pane-body { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
 .t-todo .td-pane.closed .td-pane-body { display: none; }
+.t-todo .td-pane.bare:not(.closed) > .td-pane-head { display: none; }   /* 달력 — 켜진 보기 단추가 이름을 말해 준다(사용자 2026-12-30). 접으면 다시 펼 자리로 머리만 남는다 */
+.t-todo .td-pane.bare .td-pane-body :is(.td-cal-title, .td-grow) { cursor: grab; }
+.t-todo .td-cal-bar > .td-grow { align-self: stretch; }
 .t-todo .td-dock { position: absolute; z-index: 6; pointer-events: none; border-radius: var(--r-card); background: var(--primary-bg); border: 2px solid var(--primary); }
 .t-todo .td-split { position: absolute; z-index: 4; touch-action: none; border-radius: 4px; }
 .t-todo .td-split.vert { cursor: col-resize; }
@@ -107,7 +129,7 @@
 .t-todo .td-bar { position: absolute; pointer-events: auto; display: flex; align-items: center; min-width: 0; overflow: hidden; padding: 0 6px; border: 1px solid var(--edge); border-radius: 7px; background: var(--primary-bg); color: var(--text); cursor: pointer; touch-action: none; }
 .t-todo .td-bar.lo { border-top-left-radius: 0; border-bottom-left-radius: 0; border-left-width: 0; }
 .t-todo .td-bar.ro { border-top-right-radius: 0; border-bottom-right-radius: 0; border-right-width: 0; }
-.t-todo .td-bar.plan { background: color-mix(in srgb, var(--pc, var(--text-faint)) 28%, transparent); border-color: color-mix(in srgb, var(--pc, var(--text-faint)) 60%, transparent); border-left: 3px solid var(--pc, var(--text-faint)); }
+.t-todo .td-bar.plan { background: color-mix(in srgb, var(--pc, var(--text-faint)) 28%, transparent); border-color: color-mix(in srgb, var(--pc, var(--text-faint)) 60%, transparent); border-left: 3px solid var(--lab, var(--pc, var(--text-faint))); }   /* 왼쪽 띠 = 태그 색 먼저, 없으면 일정 종류 색 */
 .t-todo .td-bar.labeled:not(.plan) { box-shadow: inset 4px 0 0 var(--lab); }
 .t-todo .td-bar.preview { opacity: 0.5; border-style: dashed; pointer-events: none; }
 .t-todo .td-bar.sel { outline: 2px solid var(--primary); outline-offset: -1px; }
@@ -115,6 +137,10 @@
 
 .t-todo .td-daybox, .t-todo .td-und { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 4px 10px 10px; gap: 6px; }
 .t-todo .td-day-lab, .t-todo .td-und-count { font-weight: 600; flex: none; }
+.t-todo .td-day-top { flex: none; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.t-todo .td-day-top .td-day-lab { flex: 1 1 auto; min-width: 0; }
+.t-todo .td-day-top .chk { display: flex; align-items: center; min-width: 0; line-height: 1; font-size: var(--fs-small); color: var(--text-muted); }
+.t-todo .td-daybox.late > .td-hint, .t-todo .td-daybox.late .td-day-top .chk { visibility: hidden; }   /* 지난 것만 볼 때는 순서 끌기·완료 숨기기가 없다 — 자리는 그대로 두어 줄이 안 밀린다 */
 .t-todo .td-day-plan { flex: none; display: flex; flex-direction: column; gap: 2px; max-height: 6em; overflow-y: auto; }
 .t-todo .td-plan-row { display: flex; align-items: center; gap: 6px; border: 0; background: transparent; text-align: left; padding: 0 4px; border-radius: 8px; min-width: 0; }
 .t-todo .td-plan-row:hover { background: var(--hover); }
@@ -130,7 +156,7 @@
 .t-todo .td-day-rows.td-over { background: var(--primary-bg); border-radius: var(--r-tile); }
 .t-todo .td-dr-title { flex: 1 1 8em; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .t-todo .td-dr-col, .t-todo .td-dr-span { flex: none; font-size: var(--fs-small); max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.t-todo .td-dayrow.st-done .td-dr-title, .t-todo .td-undrow.done { text-decoration: line-through; color: var(--text-faint); }
+.t-todo .td-dayrow.st-dim .td-dr-title, .t-todo .td-undrow.done { text-decoration: line-through; color: var(--text-faint); }
 .t-todo .td-und-list { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
 .t-todo .td-undrow > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -140,6 +166,9 @@
 .t-todo .td-notes { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .t-todo .td-calendar .td-notes { padding: 0 8px 8px; }
 .t-todo .td-notebar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+/* 좁은 칸·넓은 글꼴: 단추·라벨은 칸 폭까지만 — 넘는 글은 줄을 바꾼다(프로젝트 이름은 길이가 정해져 있지 않다) */
+.t-todo .td-notebar > .btn, .t-todo .td-notebar > .td-delchk { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.t-todo .td-notebar > .btn { height: auto; min-height: var(--h-sm); }
 .t-todo .td-nb-find { display: flex; align-items: center; gap: 6px; flex: 1 1 10em; min-width: min(8em, 100%); }
 .t-todo .td-search { flex: 1; min-width: 0; height: var(--h-sm); font-size: var(--fs-small); }
 .t-todo .td-delchk { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-small); color: var(--text-muted); white-space: nowrap; }

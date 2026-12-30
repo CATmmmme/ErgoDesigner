@@ -10,6 +10,7 @@
 //! - 업데이트·종료 때 노트·패드·허브 탭의 저장 안 된 것을 먼저 본다(`tray::prepare_tabs` — 탭은 저장만 하고 하던 일은 멈추지 않는다) — 남았으면 그 탭을 보이고 업데이트하지 않는다.
 //!   탭의 마무리 훅(색인 취소 등)을 부르는 확정(`tray::finish_tabs`)은 교체 스크립트를 띄우기 직전 한 번뿐이다 — 풀기·검증이 실패해도 색인이 그대로다.
 use crate::{
+    cad_plugin,
     embed::{self, ModelFetch},
     report::Store,
     tabs, tray,
@@ -222,7 +223,7 @@ fn check_with(manual: bool, github: impl FnOnce(&UC::CheckOpts) -> UC::CheckResu
     let st = match read_settings_strict() {
         Ok(m) => UC::state(&Value::Object(m)),
         Err(e) => {
-            eprintln!("[ErgoDesigner] 업데이트를 확인하지 않았습니다: {e}");
+            note_check(APP_NAME, &format!("확인하지 않음 — {e}"));
             return json!({ "result": fail("설정 파일을 읽지 못해 확인하지 않았습니다"), "last_text": "" });
         }
     };
@@ -237,6 +238,7 @@ fn check_with(manual: bool, github: impl FnOnce(&UC::CheckOpts) -> UC::CheckResu
         set_found(None);
         res = fail("확인하는 사이 업데이트 확인 폴더가 바뀌었습니다. [지금 확인]을 다시 눌러 주세요.");
     }
+    note_check(APP_NAME, &format!("{} {}", res.status, res.message));
     let mut last = UC::last_record(&res, None);
     last["current"] = json!(VERSION);
     if let Err(e) = save_settings(&[("update_last", last)]) {
@@ -275,23 +277,63 @@ pub fn update_skip(app: AppHandle, version: String) -> Result<String, String> {
     Ok(format!("새 판 {version} 는 건너뜁니다"))
 }
 
-/// 막대의 설정 탭에 새 판 표시(점)를 켜거나 끈다
-fn badge(app: &AppHandle) {
-    let on = PENDING.lock().unwrap().is_some();
+/// 새 판 확인 기록 `<자리>/update-check.log` — 화면이 없는 시작 확인이 왜 조용했는지 나중에 본다. 마지막 [`CHECK_LOG_LINES`]줄만 남긴다
+const CHECK_LOG: &str = "update-check.log";
+const CHECK_LOG_LINES: usize = 200;
+
+pub(crate) fn note_check(what: &str, text: &str) {
+    static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _one = ONE_AT_A_TIME.lock().unwrap_or_else(|e| e.into_inner());
+    let path = state_dir().join(CHECK_LOG);
+    let old = std::fs::read_to_string(&path).unwrap_or_default();
+    let mut lines: Vec<&str> = old.lines().collect();
+    let line = format!("{} {what} {}", M::now_iso(), text.split_whitespace().collect::<Vec<_>>().join(" "));
+    lines.push(&line);
+    let keep = &lines[lines.len().saturating_sub(CHECK_LOG_LINES)..];
+    let _ = std::fs::create_dir_all(state_dir()).and_then(|()| std::fs::write(&path, keep.join("\n") + "\n"));
+}
+
+/// 막대의 설정 단추에 새 판 표시(점)를 켜거나 끈다 — 디자이너나 에르고캐드플러그인의 새 판, 안 알린 업데이트 결과
+pub(crate) fn badge(app: &AppHandle) {
+    let on = PENDING.lock().unwrap().is_some() || cad_plugin::new_version().is_some();
     if let Some(bar) = app.get_webview(tabs::BAR) {
         let _ = bar.eval(format!("window.__barBadge && window.__barBadge('settings', {on})"));
     }
 }
 
-/// 시작 때 한 번 — 설정이 켜져 있으면 확인하고, 새 판이 있거나 안 알린 결과가 있으면 막대에 표시한다. 확인 실패는 '마지막 확인' 줄에만 남는다. 막대가 뜬 뒤 따로 스레드에서 부른다.
+/// 시작 때의 확인 — 설정이 꺼져 있으면 아무것도 안 본다(`None`). 디자이너를 보고, 깔려 있으면 에르고캐드플러그인도 본다.
+/// 확인 폴더를 정한 사람과 설정을 못 읽은 때는 GitHub 로 가지 않으므로 플러그인(GitHub 에만 있다)은 건너뛴다
+fn startup_look(github: impl FnOnce(&UC::CheckOpts) -> UC::CheckResult, cad_list: impl FnOnce() -> Result<Vec<(String, u64)>, String>) -> Option<Value> {
+    if !folder_state().update_on_start {
+        return None;
+    }
+    let checked = check_with(false, github);
+    if read_settings_strict().is_ok_and(|m| UC::state(&Value::Object(m)).update_dir.trim().is_empty()) {
+        cad_plugin::startup_look(cad_list);
+    }
+    Some(checked)
+}
+
+/// 막대에 글로 알릴 새 판 `[{cat, text}]` — `cat` 은 [보기]가 여는 설정 갈래. 없으면 빈 목록(조용하다)
+fn news() -> Vec<Value> {
+    let designer = PENDING.lock().unwrap_or_else(|e| e.into_inner()).as_ref().and_then(|p| p["version"].as_str().map(|v| json!({ "cat": "update", "text": format!("디자이너 새 판 {v}") })));
+    let cad = cad_plugin::new_version().map(|v| json!({ "cat": "cad", "text": format!("캐드플러그인 새 판 {v}") }));
+    designer.into_iter().chain(cad).collect()
+}
+
+/// 시작 때 한 번 — 설정이 켜져 있으면 확인하고, 새 판은 막대에 글과 점으로, 안 알린 결과는 점으로 표시한다. 확인 실패는 '마지막 확인' 줄과 확인 기록에만 남는다. 막대가 뜬 뒤 따로 스레드에서 부른다.
 /// GitHub 를 쓰는 설치는 그 뒤에 모델도 채운다(이미 최신 판이어도) — 실패하면 적기만 하고 다음에 켤 때 다시 본다.
 pub fn startup_check(app: &AppHandle) {
-    let checked = folder_state().update_on_start.then(|| check(false));
+    let checked = startup_look(UG::check, || UG::asset_list(&UC::CheckOpts::new(VERSION, profile())));
     let unreported = M::read_result(&update_root().join(M::RESULT_NAME)).is_some();
     if unreported && PENDING.lock().unwrap().is_none() {
         *PENDING.lock().unwrap() = Some(json!({ "notice": true }));
     }
     badge(app);
+    let found = if checked.is_some() { news() } else { vec![] };
+    if let Some(bar) = app.get_webview(tabs::BAR).filter(|_| !found.is_empty()) {
+        let _ = bar.eval(format!("window.__barNews && window.__barNews({})", Value::from(found)));
+    }
     if checked.is_some_and(|r| may_fill_model(&r)) {
         let inst = install();
         if inst.ok {
@@ -466,6 +508,88 @@ mod tests {
         std::env::set_var(ENV_STATE_DIR, &d);
         *PENDING.lock().unwrap_or_else(|e| e.into_inner()) = None;
         d
+    }
+
+    /// 시작 확인을 지어낸 릴리스로 돌린다: `designer` 는 디자이너 새 판, `installed`·`released` 는 플러그인의 깔린 판·릴리스 판
+    fn start_with(tag: &str, designer: Option<&str>, installed: Option<&str>, released: Result<&str, &str>) -> (Vec<Value>, String) {
+        let d = fresh_state_dir(tag);
+        let tt = d.join("tt");
+        std::fs::create_dir_all(&tt).unwrap();
+        std::env::set_var(cad_plugin::ENV_TT_DIR, &tt);
+        if let Some(v) = installed {
+            std::fs::write(tt.join("install-state.json"), json!({ "format": 1, "version": v }).to_string()).unwrap();
+        }
+        // 앞 시험이 본 새 판을 지운다
+        cad_plugin::forget_latest();
+        let github = |o: &UC::CheckOpts| match designer {
+            Some(v) => UC::CheckResult { status: "new".into(), version: v.into(), path: "https://x/a.zip".into(), current: o.current.clone(), ..Default::default() },
+            None => UC::CheckResult { status: "none".into(), message: "새 판이 없습니다".into(), current: o.current.clone(), ..Default::default() },
+        };
+        startup_look(github, || released.map(|v| vec![(format!("ergo-cad-plugin-{v}.zip"), 5)]).map_err(str::to_owned));
+        let got = news();
+        std::env::remove_var(cad_plugin::ENV_TT_DIR);
+        cad_plugin::forget_latest();
+        *PENDING.lock().unwrap() = None;
+        (got, std::fs::read_to_string(d.join(CHECK_LOG)).unwrap_or_default())
+    }
+
+    fn texts(v: &[Value]) -> Vec<&str> {
+        v.iter().map(|x| x["text"].as_str().unwrap()).collect()
+    }
+
+    /// 사용자 2026-12-30 "업데이트 발생시 시작시 알람 체크하였음에도 알람 안 옴" — 디자이너와 플러그인 각각
+    #[test]
+    fn regression_startup_tells_both_the_designer_and_the_cad_plugin() {
+        let _g = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        let _c = cad_plugin::tests::SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        let (n, log) = start_with("news-both", Some("9.9.9"), Some("0.2.0"), Ok("0.10.0"));
+        assert_eq!(texts(&n), ["디자이너 새 판 9.9.9", "캐드플러그인 새 판 0.10.0"]);
+        assert_eq!((n[0]["cat"].as_str(), n[1]["cat"].as_str()), (Some("update"), Some("cad")));
+        assert_eq!(log.lines().count(), 2, "{log}");
+        assert_eq!(texts(&start_with("news-cad", None, Some("0.2.0"), Ok("0.2.1")).0), ["캐드플러그인 새 판 0.2.1"], "디자이너는 최신이고 플러그인만 새 판");
+        assert_eq!(texts(&start_with("news-app", Some("9.9.9"), Some("0.2.0"), Ok("0.2.0")).0), ["디자이너 새 판 9.9.9"]);
+    }
+
+    #[test]
+    fn golden_startup_is_silent_when_nothing_is_new() {
+        let _g = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        let _c = cad_plugin::tests::SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        assert!(start_with("news-none", None, Some("0.2.0"), Ok("0.2.0")).0.is_empty());
+        assert!(start_with("news-absent", None, None, Ok("0.2.0")).0.is_empty(), "플러그인을 안 쓰는 사람에게는 권하지 않는다");
+        // 확인에 실패해도 조용하고 까닭은 기록에 남는다
+        let (n, log) = start_with("news-fail", None, Some("0.2.0"), Err("GitHub 에 연결하지\n못했습니다"));
+        assert!(n.is_empty());
+        assert!(log.contains("ergo-cad-plugin 확인 실패 — GitHub 에 연결하지 못했습니다"), "{log}");
+    }
+
+    #[test]
+    fn edge_startup_respects_the_switch_the_folder_and_a_broken_settings_file() {
+        let _g = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        let _c = cad_plugin::tests::SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        let d = fresh_state_dir("news-edge");
+        std::fs::write(d.join("install-state.json"), r#"{"format":1,"version":"0.1.0"}"#).unwrap();
+        std::env::set_var(cad_plugin::ENV_TT_DIR, &d);
+        let run = || startup_look(|o| UC::CheckResult { status: "none".into(), current: o.current.clone(), ..Default::default() }, || panic!("플러그인 목록을 보러 가면 안 된다"));
+        save_settings(&[("update_on_start", json!(false))]).unwrap();
+        assert!(run().is_none(), "꺼 두면 확인하지 않는다");
+        save_settings(&[("update_on_start", json!(true)), ("update_dir", json!(d.to_string_lossy()))]).unwrap();
+        assert!(run().is_some(), "폴더를 정했으면 그 폴더만 본다");
+        std::fs::write(settings_path(), "깨짐").unwrap();
+        assert_eq!(run().unwrap()["result"]["status"], "error");
+        assert!(std::fs::read_to_string(d.join(CHECK_LOG)).unwrap().contains("확인하지 않음"));
+        std::env::remove_var(cad_plugin::ENV_TT_DIR);
+    }
+
+    #[test]
+    fn edge_check_log_keeps_only_the_last_lines() {
+        let _g = SERIAL.lock().unwrap_or_else(|e| e.into_inner());
+        let d = fresh_state_dir("check-log");
+        for i in 0..CHECK_LOG_LINES + 5 {
+            note_check("시험", &format!("줄{i}"));
+        }
+        let log = std::fs::read_to_string(d.join(CHECK_LOG)).unwrap();
+        assert_eq!(log.lines().count(), CHECK_LOG_LINES);
+        assert!(log.lines().next().unwrap().ends_with("줄5") && log.lines().last().unwrap().ends_with(&format!("줄{}", CHECK_LOG_LINES + 4)));
     }
 
     /// 결함 찾기 2회차 지적 5: 업데이트가 멈춘 문구는 탭이 알린 이유를 덧붙이되, 이유 글 자체는 종료 전용 말("끝내지")이 아니어야 한다

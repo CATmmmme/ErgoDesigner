@@ -17,7 +17,7 @@ const OVERLAY = ["tl", "br", "bl", "free"];
 const MOVED = 4;         // 끌기로 보는 최소 거리(px) — 눌렀다 떼기만 하면 자리를 바꾸지 않는다
 
 /** 탭 하나의 시계를 만든다. 규칙 서버를 못 부르면 조용히 null(할 일 화면이 같은 실패를 상태 줄에 알린다) */
-export async function createClock(app, { head, peek, body }) {
+export async function createClock(app, { head, body }) {
   let cfg;
   try { cfg = await rpc("clock_state", { set: app.set }); } catch { return null; }
   let shown = cfg.scale;          // 칸이 좁을 때 한 단계씩 줄여 보이는 배율(저장 안 함 — 원본 `shown_scale`)
@@ -47,10 +47,10 @@ export async function createClock(app, { head, peek, body }) {
     clock_controls_hidden: cfg.controls_hidden, clock_controls_moved: true, clock_locked: !!cfg.locked,
   });
 
-  // ───── 자리 붙이기 — tr·desktop = 머리(메뉴를 접었으면 [메뉴 보이기] 줄), 모서리·끌어 놓은 자리 = 본문 위, float = 앱 맨 위 ─────
+  // ───── 자리 붙이기 — tr·desktop = 머리, 모서리·끌어 놓은 자리 = 본문 위, float = 앱 맨 위 ─────
   const overlay = () => OVERLAY.includes(cfg.pos);
   function mount() {
-    const pos = cfg.pos, parent = pos === "float" ? document.body : overlay() ? body : head.hidden ? peek : head;
+    const pos = cfg.pos, parent = pos === "float" ? document.body : overlay() ? body : head;
     if (el.parentElement !== parent) parent.append(el);
     el.dataset.pos = pos;
     el.classList.toggle("clear", pos === "float" && cfg.float.bg === "clear");
@@ -115,13 +115,36 @@ export async function createClock(app, { head, peek, body }) {
     if (disposed) return;
     if (laying) { again = true; return; }
     laying = true;
-    try { do { again = false; await fit(); await place(); } while (again && !disposed); } catch (e) { console.error(e); } finally { laying = false; }
+    try { do { again = false; await fit(); await place(); } while (again && !disposed); tellBar(); } catch (e) { console.error(e); } finally { laying = false; }
+  }
+
+  let told = "";
+  /** 시계 크기가 달라졌으면 탭 줄의 자리를 다시 맞춘다 */
+  function tellBar() {
+    const r = el.getBoundingClientRect(), key = [cfg.pos, el.hidden, r.width, r.height, tooTall].join();
+    if (key !== told) { told = key; app.bar.arrange(); }
   }
 
   /** 칸이 좁아 머리에 안 들어가면 한 단계 작게, 넉넉해지면 저장한 크기 쪽으로(저장 값은 그대로) — 머리 오른쪽 위·바탕화면 자리만(원본 `_clock_layout`).
    *  폭은 줄바꿈 없이 놓았을 때의 내용 폭(`.td-ck-row` scrollWidth)으로 잰다 — 상자 폭은 머리가 이미 줄여 놓은 값이라 좁아져도 안 줄었다. 가장 작은 배율로도 넘치면 날짜를 시각 아래로 접는다(잘림 방지) */
   let wrapped = false;
+  let lined = false;   // 탭 줄에 있었나 — 메뉴 줄에서 막 올라왔으면 거기서 줄인 크기를 다시 키워 본다
+  let tall = "", tooTall = false;   // 탭 줄에 올라간 자리(bar.js)에서 저장한 크기가 줄보다 높았던 시계 모양 · 가장 작게 해도 높은지(그러면 메뉴 줄로 내려온다)
+  const look = () => JSON.stringify([cfg.mode, cfg.size, cfg.scale, cfg.pos, cfg.controls_hidden, k(), view?.style, !!nextText]);
+  /** 탭 줄 — 폭은 bar.js 가 맞추니 여기는 높이만 줄에 맞게 줄인다. 한 번 높았던 모양은 다시 키워 보지 않는다(줄임↔키움 되풀이 방지) */
+  async function fitLine() {
+    wrapped = false; fitKey = ""; el.classList.remove("wrap");
+    if (!lined) { lined = true; tall = ""; }
+    const over = el.offsetHeight > head.clientHeight, now = look();
+    if (over) tall = now;
+    if (!over && (tall === now || shown >= cfg.scale)) return;
+    const r = await rpc("clock_fit", { shown, saved: cfg.scale, too_wide: over, roomy: !over });
+    if (r.scale !== null && r.scale !== shown) { shown = r.scale; last = ""; await tick(true); } else if (over) tooTall = true;
+  }
   async function fit() {
+    if (tooTall && tall !== look()) tooTall = false;
+    if (!el.hidden && el.parentElement === head && head.classList.contains("line")) return fitLine();
+    lined = false;
     if (el.hidden || (cfg.pos !== "tr" && cfg.pos !== "desktop")) {
       wrapped = false; el.classList.remove("wrap");
       if (shown !== cfg.scale && cfg.pos !== "tr") { shown = cfg.scale; last = ""; await tick(true); }
@@ -129,9 +152,10 @@ export async function createClock(app, { head, peek, body }) {
     }
     const row = el.firstElementChild;
     el.classList.remove("wrap");   // 같은 작업 안에서 다시 놓으니 그 사이 화면이 그려지지 않는다
-    const avail = el.parentElement?.clientWidth || 0, w = row.scrollWidth;
+    const line = el.parentElement === head ? head.parentElement : el.parentElement, lp = line && getComputedStyle(line);   // 시계 자리는 시계만큼만 넓다 — 메뉴 줄 전체 폭으로 본다
+    const avail = line ? line.clientWidth - parseFloat(lp.paddingLeft) - parseFloat(lp.paddingRight) : 0, w = row.scrollWidth;
     const key = [shown, cfg.scale, avail, w].join();
-    if (!avail || !w || key === fitKey) { el.classList.toggle("wrap", wrapped); return; }   // 같은 폭이면 다시 묻지 않는다
+    if (avail <= 0 || !w || key === fitKey) { el.classList.toggle("wrap", wrapped); return; }   // 같은 폭이면 다시 묻지 않는다
     fitKey = key;
     const r = await rpc("clock_fit", { shown, saved: cfg.scale, too_wide: w > avail, roomy: w * Math.max(1.8, cfg.scale / shown) < avail });   // 원본은 1.8 배만 본다 — 저장 크기로 한 번에 돌아가면 그 비율만큼 넓어지니 그만큼 남을 때만 키운다(안 그러면 줄임↔키움이 끝없이 되풀이, 결함 1회차)
     if (r.scale !== null && r.scale !== shown) { shown = r.scale; last = ""; fitKey = ""; wrapped = false; await tick(true); return; }
@@ -329,8 +353,13 @@ export async function createClock(app, { head, peek, body }) {
     /** 지금 자리(바탕화면 시계 메뉴의 [위치] 가 어느 탭을 고를지 정할 때) */
     pos: () => cfg.pos,
     setPos,
-    /** 메뉴를 접거나 편 뒤 — 머리 오른쪽 위 시계는 [메뉴 보이기] 줄로 옮겨 앉는다(원본: 시계는 그대로) */
-    remount: () => mount(),
+    /** 시계의 폭을 잴 사본(머리에 없으면 null) — ratio = 메뉴 줄에서 좁아 줄여 보이던 것이 탭 줄에서 돌아올 비율 */
+    copy() {
+      if (el.hidden || el.parentElement !== head) return null;
+      const c = el.cloneNode(true); c.classList.remove("wrap");
+      return { el: c, ratio: head.classList.contains("line") ? 1 : Math.max(1, cfg.scale / shown) };
+    },
+    tooTall: () => tooTall,
     /** 껍데기가 설정을 바꿨다(`hub:settings-changed`) — 메모리의 시계 설정을 새 값으로 바꾼다. 안 그러면 다음 [−]·[+]·끌기 저장(`persist`)이 옛 값 전부를 다시 써서 바뀐 값을 덮는다.
      *  바탕화면 시계로 가고 오는 것은 이 PC 에서만 정하는 일이라 따르지 않는다 */
     async reload() {

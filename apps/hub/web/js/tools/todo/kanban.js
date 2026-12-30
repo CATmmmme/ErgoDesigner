@@ -73,7 +73,7 @@ export function createKanban(app) {
     for (const id of [...sel]) if (!order.includes(id)) sel.delete(id);
     row.replaceChildren(...k.columns.map((c) => {
       const body = h("div", { class: "td-col-body" }, ...c.cards.map(card));
-      if (!c.cards.length) body.append(h("div", { class: "td-empty faint", text: app.filter.active() ? "이 필터에 맞는 할 일이 없습니다." : "비어 있습니다. 카드를 여기로 끌어 놓으세요." }));
+      if (!c.cards.length) body.append(h("div", { class: "td-empty faint", text: app.filter.arg() ? "이 필터에 맞는 할 일이 없습니다." : "비어 있습니다. 카드를 여기로 끌어 놓으세요." }));
       if (c.done && c.hidden) body.append(h("button", { type: "button", class: "btn sm td-more", text: app.showHidden ? `완료 ${k.done_days}일 지난 ${c.hidden}건 숨기기` : `숨긴 ${c.hidden}건 보기 (완료 ${k.done_days}일 지남)`,
         onclick: () => { app.showHidden = !app.showHidden; render(); } }));
       return h("section", { class: "td-col", "data-cid": c.id, "data-drop": "col", "aria-label": c.name },

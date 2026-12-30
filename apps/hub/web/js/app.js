@@ -73,7 +73,7 @@ async function boot() {
   document.addEventListener("hub:picked", () => { const ws = S.view?.ws; touchVisible(ws && ws.active[ws.focus]); });
   document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushAutosaves(); });
   window.addEventListener("beforeunload", () => { flushAutosaves(); });
-  installFoldKey();                // Ctrl+H — 앞에 보이는 탭이 메뉴 접기를 등록했으면 그것을 접고 편다(web/js/tools/ctx.js)
+  installFoldKey();                // Ctrl+H — 앞에 보이는 탭이 뜨는 메뉴를 등록했으면 띄우고 지운다(web/js/tools/ctx.js)
   await initFloat(); // 떠 있는 창(W8) — 도구 모음·탭 새 창 이벤트·끝낼 때 새 창 탭 저장(단독판·ErgoDesigner 허브 탭 모두, R0748)
   try { await loadLabels("tabs"); } catch (e) { say("색상 라벨 목록을 읽지 못했습니다 — " + e, "error"); }   // 탭의 색 점을 그리려면 첫 그림 전에 필요하다
   renderPanes();

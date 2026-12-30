@@ -1,5 +1,5 @@
-// BOM 비교·BOM 검사·도면 수정이 같이 쓰는 화면 부품 — 표(열 너비 기억)·거르기 칸·되돌리기·메뉴 접기·끌어놓기·진행 막대·경계 끌기·경로 줄.
-// 원본(Dear PyGui)의 `ui/widgets.py`(Table·MenuFold·Pulse·PathRow·HelpButton·Splitter)·`ui/undo.py`(History·bind) 에서 화면 동작만 옮겼다. 규칙·글은 Rust(drawbom-core)가 만든다.
+// BOM 비교·BOM 검사·도면 수정이 같이 쓰는 화면 부품 — 표(열 너비 기억)·거르기 칸·되돌리기·끌어놓기·진행 막대·경계 끌기·경로 줄.
+// 원본(Dear PyGui)의 `ui/widgets.py`(Table·Pulse·PathRow·HelpButton·Splitter)·`ui/undo.py`(History·bind) 에서 화면 동작만 옮겼다. 규칙·글은 Rust(drawbom-core)가 만든다.
 // 모양은 css/tools/bom_compare.css 의 `bk-*`(세 도구 뿌리 클래스 `.t-bom-compare`·`.t-bom-check`·`.t-dwg-edit` 아래에서만 적용). 인라인 style 속성은 쓰지 않는다(CSP) — 값이 계산되는 것만 CSSOM.
 import { h, modalOpen, typing } from "../../dom.js";
 import { dialog } from "../../dialog.js";
@@ -15,7 +15,7 @@ export function toolRoot(parent, cls) {
 /** 경로의 폴더 부분(윈도·유닉스 구분자 둘 다) — 원본 `os.path.dirname` */
 export const dirname = (p) => String(p).replace(/[\\/][^\\/]*$/, "");
 /** 경로의 마지막 이름 */
-const basename = (p) => String(p).replace(/[\\/]+$/, "").split(/[\\/]/).pop();
+export const basename = (p) => String(p).replace(/[\\/]+$/, "").split(/[\\/]/).pop();
 
 
 // ───────── 단추·거르기 칸 ─────────
@@ -209,27 +209,6 @@ export function bindUndo(ctx, hist, hint = "") {
   return run;
 }
 
-// ───────── 위쪽 메뉴 접기(원본 MenuFold) ─────────
-
-/** parts 는 펼친 메뉴 요소들, bar 는 접힌 줄(그 안에 [≡ 메뉴] 가 있다). 접힘은 인스턴스 설정 `menu_hidden` 에 기억. 탭 우클릭·Ctrl+H 는 틀(`ctx.setFold`)이 맡는다 */
-export function makeFold(ctx, { parts, bar, initial, onChange }) {
-  let hidden = !!initial;
-  const apply = () => { for (const p of parts) p.hidden = hidden; bar.hidden = !hidden; if (onChange) onChange(hidden); };
-  const set = async (v, save = true) => {
-    hidden = !!v;
-    apply();
-    if (save) { try { await ctx.save({ menu_hidden: hidden }); } catch (e) { ctx.say(`설정을 저장하지 못했습니다 — ${e}`, "error"); } }
-    return hidden;
-  };
-  ctx.setFold({ hidden: () => hidden, set });   // 탭 우클릭 [메뉴 숨기기]·Ctrl+H 는 틀이 듣고 이것을 부른다
-  apply();
-  return { set, get hidden() { return hidden; } };
-}
-
-/** [≡ 메뉴] 단추(접힌 줄에 둔다) · 펼친 메뉴 안의 [▴] 단추 */
-export const unfoldButton = (fold) => h("button", { type: "button", class: "btn sm", text: "≡ 메뉴", title: "위쪽 메뉴 보이기(Ctrl+H)", onclick: () => fold.set(false) });
-export const foldButton = (fold) => h("button", { type: "button", class: "btn sm sq ghost", text: "▴", title: "메뉴 숨기기(Ctrl+H) — 본문만 보이게", "aria-label": "메뉴 숨기기", onclick: () => fold.set(true) });
-
 // ───────── 경계 끌기(원본 Splitter) ─────────
 
 /** host 안에 a | 경계 | b — 본문이 stackW 보다 좁으면 위아래로 쌓는다. 비율(a 쪽 몫)은 가로·세로 따로 기억(ctx.mem `splits`).
@@ -282,7 +261,7 @@ const describe = (paths) => (paths.length ? (paths.length === 1 ? basename(paths
  *  업데이트·설정 zip 을 걸러낸 뒤 `drawbom:drop` {paths, x, y(CSS px)} 로 넘겨 주고, 끌고 있는 동안의 `tauri://drag-enter/over/leave` 는 여기서 직접 들어 칸을 밝힌다.
  *  zones: () => [{ el, accept(paths) → Promise<true|문구|거짓> }] — 앞에 보이는 탭 안에서 점이 든 첫 칸. 받으면 true·문구(상태 줄에), 안 받으면 거짓 → "[도구] 화면에서 쓸 수 없습니다".
  *  끌고 있는 동안 그 칸에 `drop-hot`. tab: 칸 밖(탭 어디든)에 놓았을 때 받는 처리기(없으면 못 받음) */
-export function dropZones(ctx, root, zones, tab = null) {
+export function dropZones(ctx, root, zones, tab = null, onEnter = null) {
   const inside = (x, y) => {
     if (!ctx.visible() || modalOpen()) return null;
     const r = root.getBoundingClientRect();
@@ -292,7 +271,7 @@ export function dropZones(ctx, root, zones, tab = null) {
   const at = (pt) => zones().find((z) => { if (z.el.closest("[hidden]")) return false; const r = z.el.getBoundingClientRect(); return r.width > 0 && pt.x >= r.left && pt.x <= r.right && pt.y >= r.top && pt.y <= r.bottom; }) || null;
   let hot = null;
   const heat = (el) => { if (hot === el) return; hot?.classList.remove("drop-hot"); hot = el; hot?.classList.add("drop-hot"); };
-  const aim = (p) => { const k = window.devicePixelRatio || 1, pt = p.position && inside(p.position.x / k, p.position.y / k); if (!pt) return heat(null); heat((at(pt)?.el) || (tab ? root : null)); };
+  const aim = (p) => { const k = window.devicePixelRatio || 1, pt = p.position && inside(p.position.x / k, p.position.y / k); if (!pt) return heat(null); if (onEnter) onEnter(); heat((at(pt)?.el) || (tab ? root : null)); };
   const offs = [];
   let dead = false;
   const sub = (name, fn) => listen(name, fn).then((off) => { if (dead) off(); else offs.push(off); }, () => {});

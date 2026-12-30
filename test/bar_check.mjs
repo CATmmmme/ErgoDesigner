@@ -8,6 +8,7 @@ import vm from "node:vm";
 const src = fs.readFileSync(new URL("../shell/web/bar.js", import.meta.url), "utf8").replace(/^import .*$/m, "");
 
 function run(max, tabs = [], svg = "", more = {}) {
+  const toasts = [], reports = [];
   const attrs = new Set();
   const el = () => ({ title: "", children: [], dataset: {}, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, toggleAttribute() {}, addEventListener() {}, append(...c) { this.children.push(...c); }, remove() {}, hasAttribute: () => false });
   const calls = [];
@@ -20,9 +21,9 @@ function run(max, tabs = [], svg = "", more = {}) {
     createElementNS: el,
     documentElement: { toggleAttribute: (n, on) => (on ? attrs.add(n) : attrs.delete(n)) },
   };
-  const win = { __ergo: { max, invoke: (cmd, args) => { calls.push([cmd, args]); return Promise.resolve({ tabs, active: null, ...more }); } } };
-  vm.runInNewContext(src, { window: win, document: doc, Element: class {}, toast() {}, setTimeout, clearTimeout, fetch: () => Promise.resolve({ text: () => Promise.resolve(svg) }) });
-  return { win, attrs, btn: els["wc-max"], tabsEl: els.tabs, status: els.status, label, calls };
+  const win = { __ergo: { max, report: (kind, data) => { reports.push([kind, data]); return Promise.resolve(); }, invoke: (cmd, args) => { calls.push([cmd, args]); return Promise.resolve({ tabs, active: null, ...more }); } } };
+  vm.runInNewContext(src, { window: win, document: doc, Element: class {}, toast(text, opts) { toasts.push({ text, opts }); }, setTimeout, clearTimeout, fetch: () => Promise.resolve({ text: () => Promise.resolve(svg) }) });
+  return { win, attrs, btn: els["wc-max"], tabsEl: els.tabs, status: els.status, label, calls, toasts, reports };
 }
 
 // 1) 최대화로 시작 — 껍데기가 아직 막대에 아무것도 부를 수 없는 때(웹뷰가 없었다)
@@ -123,5 +124,19 @@ function run(max, tabs = [], svg = "", more = {}) {
   t.win.__barActive("note");
   t.win.__barOff(["note", "pad"]);
   assert.equal(t.shown(), "note hub", "edge_active_tab_stays_until_left");
+}
+// 8) 새 판 알림 — 시작 확인이 찾은 것을 글로 띄우고(닫을 때까지 남는다) [보기]는 설정 탭의 그 갈래를 연다
+{
+  // golden_: 디자이너·캐드플러그인이 같이 나오면 하나씩
+  const { win, toasts, reports } = run(false);
+  assert.equal(typeof win.__barNews, "function", "golden_new_version_is_told_in_words: 새 판이 있어도 글 알림이 없다");
+  win.__barNews([{ cat: "update", text: "디자이너 새 판 9.9.9" }, { cat: "cad", text: "캐드플러그인 새 판 8.8.8" }]);
+  assert.equal(JSON.stringify(toasts.map((t) => [t.text, t.opts.timeout, t.opts.action.label])), '[["디자이너 새 판 9.9.9",0,"보기"],["캐드플러그인 새 판 8.8.8",0,"보기"]]');
+  toasts[1].opts.action.onClick();
+  assert.equal(JSON.stringify(reports), '[["settings_open",{"cat":"cad"}]]');
+  // edge_: 새 판이 없으면 조용하다
+  const quiet = run(false);
+  quiet.win.__barNews([]);
+  assert.equal(quiet.toasts.length, 0, "edge_no_news_is_silent");
 }
 console.log("bar_check: 통과");

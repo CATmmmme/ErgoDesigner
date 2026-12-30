@@ -143,6 +143,7 @@ export function renderPanes() {
   dropGone(live);
   const front = ws.active[ws.focus] || null;
   if (front !== frontId) { frontId = front; if (front) showStatusOf(front); }   // 앞에 온 탭이 기억해 둔 알림을 보인다(원본 on_focus)
+  document.dispatchEvent(new CustomEvent("hub:panes"));   // 탭 줄에 시계를 올린 도구(할 일 bar.js)가 자리를 다시 맞춘다
 }
 
 /** 경계 끌기 — 놓을 때 저장. 끄는 동안은 CSS 변수만 바꾸고, 움직임이 몰려도 한 프레임에 한 번만 잰다(rAF 묶음, R0721) */

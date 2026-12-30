@@ -1,18 +1,12 @@
 # ErgoNote
 
-마크다운 폴더를 노트 볼트로 쓰는 앱(ErgoDesigner 의 노트 탭). 계정·구독 없음. 앱은 빌드 없는 정적 파일(`web/`)이고 설치형은 Tauri 로 감싼다. 기기 사이 동기화 기능은 R0752 로 걷었다(노트는 볼트 폴더만 쓴다).
+마크다운 폴더를 노트 볼트로 쓰는 앱(ErgoDesigner 의 노트 탭). 계정·구독 없음. 앱은 빌드 없는 정적 파일(`web/`)이고 디자이너가 싣는다. 기기 사이 동기화 기능은 R0752 로 걷었다(노트는 볼트 폴더만 쓴다).
 기능·보안·명세는 [SPEC.md](SPEC.md).
 라이선스: MIT ([LICENSE](LICENSE)) · 제3자 고지 [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt)(`py -3 scripts/gen_third_party.py`).
 
-## 설치형(Windows, Tauri 2)
+## 앱에 싣기
 
-`web/` 을 그대로 감싼 설치형 앱(`src-tauri/`, 앱 로직은 `web/js` 이고 Rust 는 플러그인 등록 말고 볼트 목록·본문 묶어 읽기 · 저장 임시 파일 디스크 내림 · 기본 앱 열기·큰 미디어 주소 · 트레이·끝내기를 맡는다 — 명령 목록은 `src-tauri/src/main.rs` 의 `generate_handler!`). PC 폴더 볼트는 Tauri 폴더 고르기 대화로 열고(`web/js/vault-tauri.js`), 접근 범위는 고른 폴더만(다시 켜도 기억).
-
-- 설치: `src-tauri/target/x86_64-pc-windows-gnu/release/bundle/nsis/ErgoNote_0.1.0_x64-setup.exe`(사용자 설치, 관리자 권한 없음).
-- 빌드 준비(한 번): Rust stable GNU 툴체인(`rustup default stable-x86_64-pc-windows-gnu`), MinGW-w64 gcc 를 PATH 에, Node 24. 이 폴더에서 `npm ci`.
-- 빌드: `npx tauri build --target x86_64-pc-windows-gnu`(처음 약 6분, NSIS 도구는 첫 빌드 때 받아 옴). 개발: `npx tauri dev --target x86_64-pc-windows-gnu`(web/ 을 고치면 창을 새로 고침). 설치 없이 쓰려면 빌드 출력의 `release/ergo-note.exe` 하나만 복사해 띄우면 된다(R0635 — WebView2Loader.dll·라이선스 고지를 exe 안에서 읽음, WebView2 런타임은 윈도 11 에 있음).
-- 아이콘: `python3 scripts/make_app_icons.py`(원본 `design/icon/note.svg`·작은 크기용 `note_small.svg`).
-- 창 제목 줄(2026-10-25): Windows 기본 틀은 끄고(`decorations: false`) 맨 위 탭 줄·칸 머리를 제목 줄로 쓴다 — 빈 곳 끌기 = 창 옮기기, 두 번 누르기 = 최대화·복원, 오른쪽 위 최소화·최대화·닫기(`web/js/ui/titlebar.js`·`css/titlebar.css`, 웹 판에는 없음). 권한은 창 끌기·최소화·최대화·닫기 넷만 더함. 가장자리 크기 조절·Win+화살표 스냅은 그대로, 최대화 단추 위 스냅 레이아웃 칸은 안 나옴. 창 상태 기억에서 틀 켬/끔은 뺌(옛 저장값으로 기본 틀이 되살아나지 않게).
+`web/` 은 ErgoDesigner 빌드가 `shell/web/note/` 로 비추고, Rust 쪽은 플러그인 `crates/ergo-note-plugin`(명령 목록은 그 `src/lib.rs`)이다. PC 폴더 볼트는 폴더 고르기 대화로 열고(`web/js/vault-tauri.js`), 접근 범위는 고른 폴더만(다시 켜도 기억). 단독 설치형은 접었다(R0748) — `src-tauri/` 는 그때 코드이고 빌드하지 않는다. 빌드·설치 파일은 저장소 루트 `test/build.sh`·`installer/build_suite.py`.
 
 ## 시험
 

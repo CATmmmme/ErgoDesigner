@@ -61,7 +61,7 @@ async function tabMenu(id, e) {
   if (!m) return; // 메뉴를 기다리는 사이 탭이 닫혔다
   const side = ws.panes.right.includes(id) ? "right" : "left", other = side === "left" ? "right" : "left";
   const colorItems = labels.choices.map((c) => ({ text: c.text, swatch: c.hex, title: c.tip, mark: m.color === c.key, onClick: () => act("ws_update_meta", { id, patch: { color: c.key } }) }));
-  const fold = foldOf(id);   // 도구가 메뉴 접기를 등록했으면 [메뉴 숨기기/보이기](원본 `label_side_menu` 의 `fold`)
+  const fold = foldOf(id);   // 도구가 뜨는 메뉴를 등록했으면 [메뉴 띄우기/닫기]
   openMenu(at, [
     { text: "이름 바꾸기…", onClick: () => rename(id) },
     { text: m.pinned ? "고정 풀기" : "고정", onClick: () => act("ws_update_meta", { id, patch: { pinned: !m.pinned } }) },
@@ -72,7 +72,7 @@ async function tabMenu(id, e) {
     { text: MANAGE_TEXT, onClick: () => openTagManager(SCOPE) },
     "-",
     { text: `${SIDE_NAME[other]} 칸으로 옮기기`, hint: other === "right" && !ws.split.on ? "분할을 켬" : "", onClick: () => act("ws_move", { id, to: other }) },
-    ...(fold ? [{ text: fold.hidden() ? "메뉴 보이기" : "메뉴 숨기기", hint: "Ctrl+H", onClick: () => fold.set(!fold.hidden()) }] : []),
+    ...(fold ? [{ text: fold.hidden() ? "메뉴 띄우기" : "메뉴 닫기", hint: "Ctrl+H", onClick: () => fold.set(!fold.hidden()) }] : []),
     ...floatTabItems(id),
     { text: "닫기", hint: m.pinned ? "고정됨" : "", onClick: () => closeTab(id) },
   ]);

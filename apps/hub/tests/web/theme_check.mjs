@@ -274,7 +274,7 @@ try {
     await clickText(".t-bom-compare .btn", "A 붙여넣기"); await sleep(200);
     await ev(`window.__clip = ${JSON.stringify(fixture("bom_compare", "warn.txt"))}, true`);
     await clickText(".t-bom-compare .btn", "B 붙여넣기"); await sleep(300);
-    if (await A.visible(".t-bom-compare .bk-fold")) { await clickText(".t-bom-compare .btn", "≡ 메뉴"); await sleep(200); }
+    if (!(await A.visible(".t-bom-compare .bk-menu"))) { await click(".t-bom-compare .pop-btn"); await sleep(200); }
     await clickText(".t-bom-compare .btn", "비교").catch(() => {}); await sleep(200);
     await look(mode, "tool-bom-compare-warn", theme);
     await ev(`window.__clip = ${JSON.stringify(fixture("bom_compare", "b.txt"))}, true`);

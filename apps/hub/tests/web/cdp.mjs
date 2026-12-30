@@ -26,12 +26,19 @@ export async function connect(wsUrl, outDir) {
   async function size(w, h, scale = 1) { await send("Emulation.setDeviceMetricsOverride", { width: w, height: h, deviceScaleFactor: scale, mobile: false }); await sleep(250); }
   async function waitFor(expr, ms = 3000) { const t0 = Date.now(); for (;;) { try { if (await ev(expr)) return true; } catch { /* 아직 */ } if (Date.now() - t0 > ms) return false; await sleep(60); } }
   async function shot(name) { const r = await send("Page.captureScreenshot", { format: "png" }); writeFileSync(join(outDir, name + ".png"), Buffer.from(r.data, "base64")); return name; }
-  const center = (sel, nth = 0) => ev(`(() => { const e = document.querySelectorAll(${JSON.stringify(sel)})[${nth}]; if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height, l: r.left, t: r.top, r: r.right, b: r.bottom }; })()`);
+  /** 뜨는 메뉴(.pop) 안에 숨어 있는 것이면 사람처럼 그 도구의 [… ▾] 단추를 먼저 눌러 띄운다. text 를 주면 그 글자가 든 것만 본다 */
+  async function reveal(sel, nth = 0, text = null) {
+    const b = await ev(`(() => { const hit = [...document.querySelectorAll(${JSON.stringify(sel)})].filter((x) => ${JSON.stringify(text)} === null || x.textContent.trim().includes(${JSON.stringify(text)})); if (${JSON.stringify(text)} !== null && hit.some((x) => x.getBoundingClientRect().width > 0)) return null; const p = (${JSON.stringify(text)} === null ? hit[${nth}] : hit.find((x) => x.closest('.pop[hidden]')))?.closest('.pop[hidden]'), k = p?.parentElement.querySelector('.pop-btn'); if (!k) return null; const r = k.getBoundingClientRect(); return r.width > 0 ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; })()`);
+    if (b) await clickAt(b.x, b.y);
+  }
+  const center = async (sel, nth = 0) => { await reveal(sel, nth); return centerNow(sel, nth); };
+  const centerNow = (sel, nth) => ev(`(() => { const e = document.querySelectorAll(${JSON.stringify(sel)})[${nth}]; if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height, l: r.left, t: r.top, r: r.right, b: r.bottom }; })()`);
   async function mouse(type, x, y, button = "left", clickCount = 1) { await send("Input.dispatchMouseEvent", { type, x, y, button: type === "mouseMoved" ? "none" : button, buttons: type === "mouseReleased" ? 0 : button === "right" ? 2 : 1, clickCount }); }
   async function clickAt(x, y, button = "left") { await mouse("mouseMoved", x, y); await mouse("mousePressed", x, y, button); await mouse("mouseReleased", x, y, button); await sleep(120); }
   async function click(sel, nth = 0, button = "left") { const c = await center(sel, nth); if (!c) throw new Error("없음: " + sel); await clickAt(c.x, c.y, button); }
   async function drag(x0, y0, x1, y1) { await mouse("mouseMoved", x0, y0); await mouse("mousePressed", x0, y0); for (let i = 1; i <= 12; i++) { await mouse("mouseMoved", x0 + ((x1 - x0) * i) / 12, y0 + ((y1 - y0) * i) / 12); await sleep(15); } await mouse("mouseReleased", x1, y1); await sleep(250); }
-  const centerText = (sel, text) => ev(`(() => { const e = [...document.querySelectorAll(${JSON.stringify(sel)})].find((x) => x.textContent.trim().includes(${JSON.stringify(text)}) && x.getBoundingClientRect().width > 0); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height, l: r.left, t: r.top, r: r.right, b: r.bottom }; })()`);
+  const centerText = async (sel, text) => { await reveal(sel, 0, text); return centerTextNow(sel, text); };
+  const centerTextNow = (sel, text) => ev(`(() => { const e = [...document.querySelectorAll(${JSON.stringify(sel)})].find((x) => x.textContent.trim().includes(${JSON.stringify(text)}) && x.getBoundingClientRect().width > 0); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height, l: r.left, t: r.top, r: r.right, b: r.bottom }; })()`);
   const clickText = async (sel, text, button = "left") => { const c = await centerText(sel, text); if (!c) throw new Error("없음: " + sel + " '" + text + "'"); await clickAt(c.x, c.y, button); };
   const tabs = (side) => ev(`[...document.querySelectorAll('.pane.${side} .tab')].map((t) => t.querySelector('.tx').textContent + (t.getAttribute('aria-selected') === 'true' ? '*' : ''))`);
   const calls = () => ev("window.__calls.slice()");
@@ -71,5 +78,5 @@ export async function connect(wsUrl, outDir) {
     return { secs, bad };
   })()`);
 
-  return { toolList, send, ev, shot, size, mouse, clickAt, click, clickText, center, centerText, drag, waitFor, visible, texts, tabs, calls, consoleErrors, audit: () => ev(AUDIT), close: () => { try { ws.close(); } catch { /* 이미 닫힘 */ } } };
+  return { toolList, send, ev, shot, size, mouse, clickAt, click, clickText, center, centerText, reveal, drag, waitFor, visible, texts, tabs, calls, consoleErrors, audit: () => ev(AUDIT), close: () => { try { ws.close(); } catch { /* 이미 닫힘 */ } } };
 }

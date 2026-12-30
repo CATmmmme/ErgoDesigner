@@ -8,6 +8,7 @@ import { openMenu, closeMenu } from "../menu.js";
 import { labelHex, loadLabels } from "../labels.js";
 import { CHANGED as ACCENT_CHANGED } from "../accent.js";
 import { openTagManager } from "../tags.js";
+import { makePop } from "../pop_menu.js";
 import {
   HINT, LABEL_ALL, MANAGE_TEXT, POLL_MS, SC_SCALE_STEP, SEARCH_HINT, TITLE, ICON_MAX, clampScale, rangeKeys, statusKey, statusNotice,
 } from "./shortcuts/model.js";
@@ -28,7 +29,7 @@ export async function build(parent, ctx) {
   // ---- 상태 --------------------------------------------------------------------------------------------------
   const sc = {
     ctx, data: { version: 1, columns: "자동", size: "보통", categories: [] }, warning: "", broken: false, mtime: null, consts: null,
-    query: "", scale: 1, view: "buttons", catViews: {}, labelFilter: "", edit: false, menuHidden: false,
+    query: "", scale: 1, view: "buttons", catViews: {}, labelFilter: "", edit: false,
     selected: new Set(), anchor: null, msg: "", vis: [], cols: {},
     statusCache: new Map(), iconCache: new Map(), copyUrls: new Map(), labels: { choices: [], map: new Map() },
     drag: { active: false }, fontPx: 14, saved: "",
@@ -55,6 +56,7 @@ export async function build(parent, ctx) {
   sc.manageTags = () => openTagManager("shortcuts");
 
   const el = {};   // 화면 요소 모음
+  let pop;         // 뜨는 메뉴([보기 ▾])
   const say = (text) => { sc.msg = text; setStatus(); };
   sc.say = say;
 
@@ -202,8 +204,8 @@ export async function build(parent, ctx) {
     el.editBar.hidden = !sc.edit;
     el.selText.textContent = sc.selected.size ? `고름 ${sc.selected.size}개` : "클릭·Ctrl·Shift: 여러 개 고르기";
     el.scaleText.textContent = `${Math.round(sc.scale * 100)}%`;
-    el.menu.hidden = sc.menuHidden;
-    el.fold.hidden = !sc.menuHidden;
+    const lf = sc.labelFilter && sc.labelName(sc.labelFilter);
+    pop.setText(lf ? `보기: ${lf}` : "보기");   // 라벨로 거르는 중이면 왜 덜 보이는지 한 줄에서 알 수 있게
   }
   function syncSelects() {
     el.size.value = sc.data.size;
@@ -344,7 +346,7 @@ export async function build(parent, ctx) {
   async function setQuery(q, fromBox = false) {
     if (q !== sc.query) sc.clearSelection();
     sc.query = q;
-    if (!fromBox) { el.search.value = q; el.qInput.value = q; }
+    if (!fromBox) { el.search.value = q; }
     await render();
   }
   async function setView(v) { sc.view = v; await render(); await saveState(); }
@@ -374,14 +376,6 @@ export async function build(parent, ctx) {
     if (!sc.edit) sc.clearSelection();
     await render();
   }
-  async function setMenuHidden(v) {
-    sc.menuHidden = !!v;
-    el.qRow.hidden = true;
-    syncChrome();
-    try { await ctx.save({ menu_hidden: sc.menuHidden }); } catch (e) { ctx.say(`설정을 저장하지 못했습니다 — ${e}`, "error"); }
-    requestAnimationFrame(() => render());
-  }
-  ctx.setFold({ hidden: () => sc.menuHidden, set: setMenuHidden });   // 탭 우클릭 [메뉴 숨기기]·Ctrl+H 는 틀이 듣는다
 
   // ---- 화면 값 저장·복원(원본 save_state·restore_state) ------------------------------------------------------------
   async function saveState() {
@@ -398,8 +392,8 @@ export async function build(parent, ctx) {
     sc.catViews = {};
     if (cv && typeof cv === "object" && !Array.isArray(cv)) for (const [k, v] of Object.entries(cv)) if (sc.consts.views.some((x) => x.key === v)) sc.catViews[String(k)] = v;
     sc.labelFilter = sc.labels.choices.some((c) => c.key === sec.label_filter) ? sec.label_filter : "";
-    sc.menuHidden = !!sec.menu_hidden;
-    el.search.value = el.qInput.value = sc.query;
+    if (sec.menu_pinned) pop.pin();
+    el.search.value = sc.query;
   }
 
   // ---- 틀 ----------------------------------------------------------------------------------------------------
@@ -417,7 +411,7 @@ export async function build(parent, ctx) {
   el.labelFilter.title = "색상 라벨로 거르기";
   el.scaleText = h("span", { class: "sc-scale-t", text: "100%" });
   const scaleTip = "바로가기 버튼 글자 크기(이 탭만 — 앱 전체 글자 크기와 별개). 버튼 크기도 같이 바뀝니다.";
-  el.editBtn = h("button", { type: "button", class: "btn", text: "편집", title: "버튼 추가·카테고리 관리 단추를 보이기/숨기기", onclick: () => toggleEdit() });
+  el.editBtn = h("button", { type: "button", class: "btn", text: "편집", title: "버튼 추가·카테고리 관리 단추를 보이기/숨기기", onclick: () => { toggleEdit(); pop.done(); } });
 
   el.selText = h("span", { class: "faint" });
   el.labelSet = sel("라벨 지정", "ls");
@@ -425,25 +419,26 @@ export async function build(parent, ctx) {
     h("button", { type: "button", class: "btn pri", text: "+ 버튼 추가", onclick: () => addDialog(null) }),
     h("button", { type: "button", class: "btn", text: "+ 카테고리", onclick: addCategory }),
     el.selText, el.labelSet,
-    h("button", { type: "button", class: "btn", text: "선택 해제", onclick: async () => { sc.clearSelection(); await render(); } }));
+    h("button", { type: "button", class: "btn", text: "선택 해제", onclick: async () => { sc.clearSelection(); await render(); } }),
+    h("button", { type: "button", class: "btn on", text: "편집 끝내기", onclick: () => toggleEdit(false) }));
 
-  el.menu = h("div", { class: "sc-menu" },
+  // 늘 보이는 한 줄(이름·검색·[보기 ▾]) — 나머지는 본문 위에 뜨는 창에
+  pop = makePop(ctx, { root, title: "바로가기 보기", text: "보기", tip: "크기·열·보기·라벨·버튼 글자·편집", cls: "sc-pop", head: [helpBtn()], body: [
+    h("div", { class: "sc-row" }, lbl("크기", el.size), lbl("열", el.cols)),
+    h("div", { class: "sc-row" }, lbl("보기", el.view), lbl("라벨", el.labelFilter)),
     h("div", { class: "sc-row" },
-      h("div", { class: "sc-grp" }, h("h2", { class: "sc-title", text: TITLE }), el.count, helpBtn(), h("button", { type: "button", class: "btn sm sq ghost", text: "▴", title: "메뉴 숨기기(Ctrl+H) — 본문만 보이게", "aria-label": "메뉴 숨기기", onclick: () => setMenuHidden(true) })),
-      h("div", { class: "sc-grp" }, el.search, h("button", { type: "button", class: "btn", text: "지우기", onclick: () => setQuery("") })),
-      h("div", { class: "sc-grp" }, lbl("크기", el.size), lbl("열", el.cols)),
-      h("div", { class: "sc-grp" }, lbl("보기", el.view), el.labelFilter),
       h("div", { class: "sc-grp", title: scaleTip }, h("span", { class: "muted", text: "버튼 글자" }),
         h("button", { type: "button", class: "btn sm sq", text: "−", "aria-label": "버튼 글자 줄이기", onclick: () => setScale(sc.scale - SC_SCALE_STEP) }), el.scaleText,
         h("button", { type: "button", class: "btn sm sq", text: "+", "aria-label": "버튼 글자 키우기", onclick: () => setScale(sc.scale + SC_SCALE_STEP) })),
-      h("div", { class: "sc-grp" }, el.editBtn)),
+      h("span", { class: "grow" }), el.editBtn)] });
+  el.menu = h("div", { class: "sc-menu" },
+    h("div", { class: "sc-row sc-bar" },
+      h("div", { class: "sc-grp" }, h("h2", { class: "sc-title", text: TITLE }), el.count),
+      h("div", { class: "sc-grp" }, el.search, h("button", { type: "button", class: "btn", text: "지우기", onclick: () => setQuery("") })),
+      h("span", { class: "grow" }), pop.btn),
     el.editBar);
-  el.qInput = h("input", { class: "input sc-search", type: "text", placeholder: "검색(Ctrl+F) — ESC 로 닫기", "aria-label": "검색", oninput: () => setQuery(el.qInput.value, true) });
-  el.qRow = h("div", { class: "sc-grp", hidden: true }, el.qInput);
-  el.fold = h("div", { class: "sc-row sc-foldbar", hidden: true },
-    h("button", { type: "button", class: "btn sm", text: "≡ 메뉴", title: "위쪽 메뉴 보이기(Ctrl+H)", onclick: () => setMenuHidden(false) }), helpBtn(), el.qRow);
   el.body = h("div", { class: "sc-body" });
-  root.append(el.menu, el.fold, el.body);
+  root.prepend(el.menu, el.body);
 
   // 본문 이벤트(타일은 다시 그릴 때마다 바뀌므로 본문에 한 번만 건다)
   sc.tips = makeTips(sc);
@@ -498,12 +493,11 @@ export async function build(parent, ctx) {
     el.labelSet.value = "__title__";
   }
 
-  // 키(활성 탭에만): 되돌리기·다시 하기, 접힌 채 검색(Ctrl+H 는 틀이 듣는다 — ctx.setFold)
+  // 키(활성 탭에만): 되돌리기·다시 하기, 검색 칸으로(Ctrl+H 는 틀이 듣는다 — ctx.setFold)
   const onKey = (e) => {
     if (!ctx.visible() || modalOpen() || sc.drag.active || isImeKeyEvent(e)) return;
     const k = e.key.toLowerCase();
-    if (e.ctrlKey && k === "f" && sc.menuHidden) { e.preventDefault(); el.qRow.hidden = false; el.qInput.value = sc.query; el.qInput.focus(); return; }
-    if (e.key === "Escape" && sc.menuHidden && !el.qRow.hidden) { el.qRow.hidden = true; return; }
+    if (e.ctrlKey && !e.shiftKey && !e.altKey && k === "f") { e.preventDefault(); el.search.focus(); el.search.select(); return; }
     if (typing(e.target) || !e.ctrlKey) return;
     if (k === "z") { e.preventDefault(); undoRedo(e.shiftKey ? "redo" : "undo"); }
     else if (k === "y") { e.preventDefault(); undoRedo("redo"); }
@@ -524,7 +518,7 @@ export async function build(parent, ctx) {
     const rr = root.getBoundingClientRect();
     if (x < rr.left || x > rr.right || y < rr.top || y > rr.bottom) return;
     const box = [...el.body.querySelectorAll(".sc-cat")].find((c) => { const r = c.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; });
-    if (sc.query) { sc.query = ""; el.search.value = el.qInput.value = ""; }
+    if (sc.query) { sc.query = ""; el.search.value = ""; }
     await commit({ op: "add_paths", paths: p.paths, ci: box ? +box.dataset.ci : null }, (v, d) => (v?.n ? `${v.n}개를 '${d.categories[v.ci]?.name ?? ""}' 에 추가했습니다` : ""));
   };
   window.addEventListener("drawbom:drop", onDropEvt);

@@ -1,4 +1,4 @@
-// 틀 보완 화면 시험(묶음 F) — OS 파일 끌어놓기 전달(`tauri://drag-drop` → `drawbom:drop`)과 메뉴 접기(탭 우클릭 [메뉴 숨기기/보이기]·Ctrl+H)를 헤드리스 크롬 + 모의 명령으로 실제 입력을 보내 본다.
+// 틀 보완 화면 시험(묶음 F) — OS 파일 끌어놓기 전달(`tauri://drag-drop` → `drawbom:drop`)과 뜨는 메뉴(탭 우클릭 [메뉴 띄우기/닫기]·Ctrl+H)를 헤드리스 크롬 + 모의 명령으로 실제 입력을 보내 본다.
 // 진짜 창의 끌어놓기(WebView2 가 HTML5 drop 을 삼키고 Tauri 이벤트만 주는 것)는 여기서 볼 수 없다 — 윈도 실기에서만 확인한다(docs/stage3/frame.md).
 // 사용: node tests/web/frame_check.mjs <크롬 경로> <캡처 폴더>
 import { readFileSync, readdirSync, statSync } from "node:fs";
@@ -51,59 +51,70 @@ try {
   await sleep(400);
   check("뒤에 가려진 도구(도면 검색)는 받지 않음 — 폴더가 하나만", (await ev("window.__di.roots.filter((r) => r.includes('또폴더')).length")) === 0);
 
-  // ───────── 4. 탭 우클릭 [메뉴 숨기기/보이기] — 바로가기는 접기를 등록함
+  // ───────── 4. 탭 우클릭 [메뉴 띄우기/닫기] — 바로가기는 뜨는 메뉴를 등록함
   await T.open();
   await tabMenu();
   const m1 = await items();
-  check("탭 메뉴: 도구가 접기를 등록했으면 [메뉴 숨기기](Ctrl+H) 가 닫기 위에 있음", m1.join("|").includes("메뉴 숨기기") && m1.indexOf("메뉴 숨기기Ctrl+H") > 0 && m1.indexOf("메뉴 숨기기Ctrl+H") < m1.indexOf("닫기"), m1.join("|"));
+  check("탭 메뉴: 도구가 뜨는 메뉴를 등록했으면 [메뉴 띄우기](Ctrl+H) 가 닫기 위에 있음", m1.indexOf("메뉴 띄우기Ctrl+H") > 0 && m1.indexOf("메뉴 띄우기Ctrl+H") < m1.indexOf("닫기"), m1.join("|"));
   check("탭 메뉴: [태그 관리…] 가 색상 라벨 줄 끝에 있음", m1.join("|").includes("색 없음|태그 관리…"));
   await shot("fr-01-tab-menu");
-  await clickText(".menu .mi", "메뉴 숨기기");
+  const bodyTop = () => ev("document.querySelector('.t-shortcuts .sc-body').getBoundingClientRect().top");
+  const top0 = await bodyTop();
+  await clickText(".menu .mi", "메뉴 띄우기");
   await sleep(300);
-  check("[메뉴 숨기기] → 바로가기 위쪽 메뉴가 접힘", !(await visible(".t-shortcuts .sc-menu")));
+  check("[메뉴 띄우기] → 본문 위에 뜨고 본문은 밀리지 않음 · 한 줄은 그대로", (await visible(".t-shortcuts .pop")) && (await visible(".t-shortcuts .sc-bar")) && (await bodyTop()) === top0);
+  await click(".t-shortcuts .pop [aria-label='메뉴 고정']"); await sleep(150);
+  check("[고정] → 설정 menu_pinned 저장", (await ev("window.__settings.shortcuts?.menu_pinned ?? window.__mock?.settings?.shortcuts?.menu_pinned")) === true);
   await tabMenu();
-  check("접힌 뒤에는 [메뉴 보이기]", (await items()).join("|").includes("메뉴 보이기Ctrl+H"));
-  await clickText(".menu .mi", "메뉴 보이기"); await sleep(300);
-  check("[메뉴 보이기] → 다시 펼침", await visible(".t-shortcuts .sc-menu"));
+  check("고정한 창은 바깥(탭)을 눌러도 남고 탭 메뉴가 [메뉴 닫기]", (await visible(".t-shortcuts .pop")) && (await items()).join("|").includes("메뉴 닫기Ctrl+H"));
+  await clickText(".menu .mi", "메뉴 닫기"); await sleep(300);
+  check("[메뉴 닫기] → 사라짐", !(await visible(".t-shortcuts .pop")));
+  await click(".t-shortcuts .pop-btn"); await click(".t-shortcuts .pop [aria-label='메뉴 고정']"); await sleep(150);
+  await click(".t-shortcuts .sc-title"); await sleep(150);
+  check("고정을 풀면 바깥을 눌러 사라짐", !(await visible(".t-shortcuts .pop")));
 
   // ───────── 5. Ctrl+H (실제 키 입력)
   await ctrlH();
-  check("Ctrl+H → 접힘", !(await visible(".t-shortcuts .sc-menu")));
+  check("Ctrl+H → 뜸", await visible(".t-shortcuts .pop"));
   await ctrlH();
-  check("Ctrl+H 다시 → 펼침", await visible(".t-shortcuts .sc-menu"));
+  check("Ctrl+H 다시 → 사라짐", !(await visible(".t-shortcuts .pop")));
+  await ctrlH(); await esc(); await sleep(150);
+  check("Esc → 사라짐", !(await visible(".t-shortcuts .pop")));
   await ev("import('/js/tags.js').then((m) => m.openTagManager('shortcuts'))"); await sleep(400);
   await ctrlH();
-  check("대화 상자(.scrim)가 떠 있으면 Ctrl+H 를 건드리지 않음", await visible(".t-shortcuts .sc-menu"));
+  check("대화 상자(.scrim)가 떠 있으면 Ctrl+H 를 건드리지 않음", !(await visible(".t-shortcuts .pop")));
   await esc();
   await ev("document.querySelector('.tg-scrim') && document.querySelector('.tg-scrim').remove(), true");
 
-  // ───────── 6. 접기를 등록하지 않은 도구(도면 검색)는 항목도 Ctrl+H 도 없음
+  // ───────── 6. 뜨는 메뉴를 등록하지 않은 도구(도면 검색)는 항목도 Ctrl+H 도 없음
   await T.openTool("도면 검색");
   await tabMenu(1);
-  check("접기를 등록하지 않은 도구의 탭 메뉴에는 [메뉴 숨기기] 가 없음", !(await items()).join("|").includes("메뉴 숨기기") && !(await items()).join("|").includes("메뉴 보이기"), (await items()).join("|"));
+  check("뜨는 메뉴를 등록하지 않은 도구의 탭 메뉴에는 [메뉴 띄우기] 가 없음", !(await items()).join("|").includes("메뉴 띄우기") && !(await items()).join("|").includes("메뉴 닫기"), (await items()).join("|"));
   await esc();
   const prevented = await ev("(() => { const e = new KeyboardEvent('keydown', { key: 'h', ctrlKey: true, bubbles: true, cancelable: true }); document.dispatchEvent(e); return e.defaultPrevented; })()");
   check("그 탭이 앞이면 Ctrl+H 는 처리하지 않음(브라우저 몫 그대로)", prevented === false);
 
-  // ───────── 7. BOM 검사: 접힘은 도구 설정에 저장되고 틀 메뉴·Ctrl+H 가 같은 상태를 따름
+  // ───────── 7. BOM 검사: 고를 파일이 없으니 처음부터 떠 있고, 틀 메뉴·Ctrl+H 가 같은 상태를 따름
   await T.openTool("BOM 검사");
+  check("BOM 검사: 파일을 고르기 전이라 처음부터 떠 있음", await visible(".t-bom-check .bk-menu"));
   await ctrlH();
-  check("BOM 검사: Ctrl+H → 접힘 저장", !(await visible(".t-bom-check .bk-menu")) && (await ev("window.__settings.bom_check.menu_hidden")) === true);
+  check("BOM 검사: Ctrl+H → 사라짐", !(await visible(".t-bom-check .bk-menu")));
   await tabMenu(2);
-  check("BOM 검사: 탭 메뉴가 [메뉴 보이기]", (await items()).join("|").includes("메뉴 보이기"), (await items()).join("|"));
-  await clickText(".menu .mi", "메뉴 보이기"); await sleep(300);
-  check("BOM 검사: [메뉴 보이기] → 펼침 저장", (await visible(".t-bom-check .bk-menu")) && (await ev("window.__settings.bom_check.menu_hidden")) === false);
+  check("BOM 검사: 탭 메뉴가 [메뉴 띄우기]", (await items()).join("|").includes("메뉴 띄우기"), (await items()).join("|"));
+  await clickText(".menu .mi", "메뉴 띄우기"); await sleep(300);
+  check("BOM 검사: [메뉴 띄우기] → 뜸", await visible(".t-bom-check .bk-menu"));
   await shot("fr-02-bom-check");
 
-  // ───────── 8. 할 일: 같은 길(머리 줄 [메뉴 숨기기]·접힌 [메뉴 보이기] 단추)
+  // ───────── 8. 할 일: 같은 길(머리 줄은 늘 남음)
   await T.openTool("할 일 관리");
-  check("할 일: 처음엔 머리 줄이 보임", await visible(".t-todo .td-head"));
+  check("할 일: 처음엔 머리 줄만", (await visible(".t-todo .td-head")) && !(await visible(".t-todo .pop")));
   await ctrlH();
-  check("할 일: Ctrl+H → 머리 줄이 접히고 [메뉴 보이기] 작은 단추가 나옴 · 저장", !(await visible(".t-todo .td-head")) && (await visible(".t-todo .td-peek")) && (await ev("window.__settings.todo.menu_hidden")) === true);
+  check("할 일: Ctrl+H → 뜨는 메뉴 · 머리 줄은 그대로", (await visible(".t-todo .td-head")) && (await visible(".t-todo .pop")));
+  await shot("fr-03-todo-pop");
   await tabMenu(3);
-  check("할 일: 탭 메뉴가 [메뉴 보이기]", (await items()).join("|").includes("메뉴 보이기Ctrl+H"), (await items()).join("|"));
-  await clickText(".menu .mi", "메뉴 보이기"); await sleep(300);
-  check("할 일: [메뉴 보이기] → 머리 줄이 다시 보임", await visible(".t-todo .td-head"));
+  check("할 일: 탭을 누르면(바깥) 사라지고 탭 메뉴가 [메뉴 띄우기]", !(await visible(".t-todo .pop")) && (await items()).join("|").includes("메뉴 띄우기Ctrl+H"), (await items()).join("|"));
+  await clickText(".menu .mi", "메뉴 띄우기"); await sleep(300);
+  check("할 일: [메뉴 띄우기] → 뜸", await visible(".t-todo .pop"));
 } catch (e) {
   check("시험 중 예외 없음", false, e.stack || e);
   try { await shot("fr-error"); } catch { /* 무시 */ }

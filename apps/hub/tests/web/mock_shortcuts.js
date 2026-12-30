@@ -177,6 +177,8 @@
     },
     shortcuts_system_libs: () => ["C:\\Windows\\System32\\shell32.dll", "C:\\Windows\\System32\\imageres.dll"],
     shortcuts_path_exists: ({ path }) => !path.includes("없는"),
+    // 허브가 시작할 때 떠 있는 창이 쌓아 둔 일을 가져간다(host.js TAB_FLOAT) — 이 모의만 싣는 시험에는 쌓인 일이 없다. 떠 있는 창 모의(mock_float.js)를 같이 실으면 그쪽이 덮는다
+    float_actions_take: () => [],
   });
   // 시험이 저장돼 있던 화면 설정을 심는 길: ?scsettings=<JSON>
   const seeded = new URLSearchParams(location.search).get("scsettings");

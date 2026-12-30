@@ -57,7 +57,7 @@ pub fn help_text(page: &str) -> String {
         "memo" => "두 번 클릭 새 메모·편집 · Shift+카드 클릭 선택 더하기/빼기 · Shift+빈 곳 끌기 선택 · Ctrl+C/V 복사·붙여넣기 · 우클릭 연결하기 · 테두리·모서리 크기 · 빈 곳 끌기 이동 · 휠 확대·축소 · Ctrl+휠 위아래 이동 · Shift+휠 좌우 이동".into(),
         _ => "카드를 끌어 칸·순서를 바꿉니다 · 더블클릭 편집 · 우클릭 메뉴(칸 이동·위로/아래로·마감·삭제)".into(),
     };
-    format!("{page_hint}\n휠 클릭(카드·막대·목록 줄): 색상 라벨 · 메뉴 숨기기: Ctrl+H\n시계 우클릭: 크기·위치·색, [시계 메뉴 보이기]로 단추 줄 표시")
+    format!("{page_hint}\n휠 클릭(카드·막대·목록 줄): 색상 라벨 · 메뉴 띄우기: Ctrl+H\n시계 우클릭: 크기·위치·색, [시계 메뉴 보이기]로 단추 줄 표시")
 }
 
 fn label_info(t: &Obj, scope: &str) -> (Value, Value) {
@@ -92,7 +92,7 @@ fn card(t: &Obj, done_col: bool, today: NaiveDate) -> Value {
 /// 칸반 — 칸마다 보이는 카드·전체 수·숨긴 수. 인자 `show_hidden_done`·`filter`(태그 — 카드·건수 모두 거른 것만)
 fn kanban(env: &mut Env, a: &Value) -> R {
     let board = env.board();
-    let all = TagFilter::of(a).apply(env.tasks(&board));
+    let all = TagFilter::of(a).tasks(env.tasks(&board), &board, env.today);
     let show = gb(a, "show_hidden_done");
     let done_id = done_column_id(&board);
     let mut cols = vec![];
@@ -168,10 +168,10 @@ fn calendar(env: &mut Env, a: &Value) -> R {
     let mut vis = cal_tasks(&all, &board, hide_done);
     vis.extend(repeat_previews(&all, &board, first, last, crate::tools::todo::repeat::PREVIEW_MAX));
     let filter = TagFilter::of(a);
-    let vis = filter.apply(vis);
+    let vis = filter.tasks(vis, &board, env.today);
     let (schedules, meetings, kinds) = plan_state(env);
     let (schedules, meetings) = (filter.apply(schedules), filter.apply(meetings));
-    let plan_items = S::cal_items(&schedules, &meetings, &kinds, Some(first), Some(last));
+    let plan_items = if filter.late { vec![] } else { S::cal_items(&schedules, &meetings, &kinds, Some(first), Some(last)) };
     let mut by_id: std::collections::HashMap<String, Obj> = std::collections::HashMap::new();
     for t in vis.iter().chain(plan_items.iter()) {
         by_id.insert(s_of(t, "id").to_string(), t.clone());
@@ -218,7 +218,8 @@ fn view_step_cmd(env: &mut Env, a: &Value) -> R {
     Ok(json!({"month": [m.0, m.1], "sel": s.map(iso)}))
 }
 
-/// 날짜 목록 + 그날 일정·회의 — 인자 `date`·`view`·`hide_done`·`orders`(설정 `calendar_day_order`)·`filter`(태그)
+/// 날짜 목록 + 그날 일정·회의 — 인자 `date`·`view`·`hide_done`·`orders`(설정 `calendar_day_order`)·`filter`(태그).
+/// 지난 것만 보는 중(`filter.late`)이면 고른 날과 상관없이 지난 것 전부를 오래된 것부터 — 다른 달 것도 보고 나서 [모두 완료] 를 누르게
 fn day_list(env: &mut Env, a: &Value) -> R {
     let board = env.board();
     let all = env.tasks(&board);
@@ -226,7 +227,13 @@ fn day_list(env: &mut Env, a: &Value) -> R {
     let orders = norm_day_orders(a.get("orders"));
     let manual: Vec<String> = orders.get(&iso(d)).and_then(Value::as_array).map(|v| v.iter().filter_map(Value::as_str).map(str::to_string).collect()).unwrap_or_default();
     let filter = TagFilter::of(a);
-    let items = filter.apply(day_tasks(&all, &board, d, gb(a, "hide_done"), &manual));
+    let items = if filter.late {
+        let mut late = filter.tasks(cal_tasks(&all, &board, false), &board, env.today);
+        late.sort_by_key(|t| (date_of(t, "due"), priority_rank(t.get("priority").and_then(Value::as_str))));
+        late
+    } else {
+        filter.apply(day_tasks(&all, &board, d, gb(a, "hide_done"), &manual))
+    };
     let mut rows = vec![];
     for t in &items {
         let du = date_of(t, "due");
@@ -243,19 +250,22 @@ fn day_list(env: &mut Env, a: &Value) -> R {
         rows.push(json!({"id": s_of(t, "id"), "title": format!("{}{}{}", if s_of(t, "priority") == "high" { "! " } else { "" }, s_of(t, "title"), { let m = marker_text(t); if m.is_empty() { String::new() } else { format!(" {m}") } }),
             "col": col_label(t, &board), "span": fmt_span(t), "status": status, "label": lab, "done": is_done(t, &board)}));
     }
+    if filter.late {
+        return Ok(json!({"date": iso(d), "late": true, "label": "날짜 지난 것", "sub": if rows.is_empty() { "날짜 지난 할 일이 없습니다".to_string() } else { format!("{}건 · 오래된 것부터", rows.len()) }, "rows": rows, "plan": []}));
+    }
     let (schedules, meetings, kinds) = plan_state(env);
     let (schedules, meetings) = (filter.apply(schedules), filter.apply(meetings));
     let mut plan = vec![];
     for s in S::on_day(&schedules, d) {
         let k = S::kind_of(&kinds, s.get("kind").and_then(Value::as_str).unwrap_or(""));
         let text = format!("{} {} ({})", s_of(&k, "name"), S::sched_text(&s, &kinds), S::span_text(&s));
-        plan.push(json!({"kind": "schedule", "id": s_of(&s, "id"), "text": text, "color": k["color"]}));
+        plan.push(json!({"kind": "schedule", "id": s_of(&s, "id"), "text": text, "color": k["color"], "label": s.get("label")}));
     }
     let mk = S::kind_of(&kinds, S::KIND_MEETING);
     let ds = iso(d);
     let todays: Vec<Obj> = meetings.iter().filter(|m| !crate::tools::todo::is_true(m, "deleted") && s_of(m, "date") == ds).cloned().collect();
     for m in S::sort_meetings(&todays) {
-        plan.push(json!({"kind": "meeting", "id": s_of(&m, "id"), "text": format!("회의 {}", S::meeting_title(&m)), "color": mk["color"]}));
+        plan.push(json!({"kind": "meeting", "id": s_of(&m, "id"), "text": format!("회의 {}", S::meeting_title(&m)), "color": mk["color"], "label": m.get("label")}));
     }
     Ok(json!({"date": ds, "label": format!("{}월 {}일 ({})", d.month(), d.day(), WEEKDAY_MON[weekday(d) as usize]),
         "sub": if items.is_empty() { "이 날짜에 할 일이 없습니다".to_string() } else { format!("{}건 · 기간이 이 날짜에 걸친 할 일", items.len()) }, "rows": rows, "plan": plan}))
@@ -282,7 +292,7 @@ fn day_order(env: &mut Env, a: &Value) -> R {
 fn undated(env: &mut Env, a: &Value) -> R {
     let board = env.board();
     let all = env.tasks(&board);
-    let items = TagFilter::of(a).apply(undated_tasks(&all, &board, gb(a, "hide_done")));
+    let items = TagFilter::of(a).tasks(undated_tasks(&all, &board, gb(a, "hide_done")), &board, env.today);
     let rows: Vec<Value> = items
         .iter()
         .map(|t| {

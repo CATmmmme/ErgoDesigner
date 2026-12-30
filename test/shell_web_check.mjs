@@ -5,11 +5,12 @@ import { spawn } from "node:child_process";
 import { createServer } from "node:http";
 import { mkdtempSync, mkdirSync, readFileSync, existsSync } from "node:fs";
 import { join, resolve, extname } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 const [CHROME, OUT] = process.argv.slice(2);
 if (!CHROME || !OUT) { console.error("쓰는 법: node test/shell_web_check.mjs <chrome> <출력 폴더>"); process.exit(2); }
 mkdirSync(OUT + "/home", { recursive: true });
-const ROOT = resolve(new URL("..", import.meta.url).pathname);
-const { connect, sleep } = await import(ROOT + "/apps/hub/tests/web/cdp.mjs");
+const ROOT = fileURLToPath(new URL("..", import.meta.url));
+const { connect, sleep } = await import(pathToFileURL(resolve(ROOT, "apps/hub/tests/web/cdp.mjs")).href);
 const WEB = resolve(ROOT, "shell/web");
 const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml" };
 const server = createServer((req, res) => { const p = decodeURIComponent(new URL(req.url, "http://x").pathname); const f = resolve(WEB, "." + p); if (!f.startsWith(WEB) || !existsSync(f)) { res.writeHead(404); res.end(); return; } res.writeHead(200, { "content-type": MIME[extname(f)] || "application/octet-stream" }); res.end(readFileSync(f)); });
@@ -28,7 +29,7 @@ async function page(url, mock) {
 const CAD0 = { supported: true, unsupported_text: '', installed: { status: 'none', version: null, text: '설치되어 있지 않아요' }, latest: null, action: 'none', job: { busy: false, phase: '', version: '', names: [], message: '', tail: [] }, designer: '0.1.5' };
 const cadWith = (o) => ({ ...CAD0, ...o, job: { ...CAD0.job, ...(o.job || {}) } });
 const settingsMock = (vault, apps) => `window.__cad0=${JSON.stringify(CAD0)};window.__calls=[];window.__ergo={report(){return Promise.resolve()},invoke(c,a){window.__calls.push([c,a]);if(c==='app_setting_set'&&window.__reject===a.id)return Promise.reject('거절됨');const R={
- update_state:{app:'ErgoDesigner',version:'0.1.1',folder:{update_dir:'',update_on_start:true},last_text:'',install:{ok:true},pending:null},
+ update_state:{app:'ErgoDesigner',version:'0.1.1',folder:{update_dir:'',update_on_start:true},last_text:'',install:{ok:true},pending:window.__pending||null},
  vault_state:{saved:${vault ? "'/v'" : "null"},active:${vault ? "'/v'" : "null"},areas:[],failed:[]},
  prefs_state:{theme:'dark',tray_close:true,tray_icon:true,tab_note:true,tab_pad:true},
  prefs_set:{theme:'dark',tray_close:true,tray_icon:true,tab_note:true,tab_pad:true,...(a&&{[a.key]:a.value})},
@@ -179,6 +180,21 @@ try {
     assert.deepEqual(r.order, ["search", "status", "settings"], `${w}px: 오른쪽 순서 찾기·상태·설정`);
     assert.equal(parseInt(r.right), r.w - r.toolsLeft + 8, `${w}px: 알림 오른쪽 여백은 오른쪽 모음 폭`);
   }
+  // regression_: 새 판 점이 설정 톱니에 실제로 그려지고(톱니를 #tabs 밖으로 옮긴 뒤 규칙이 빠져 안 보였다) 단추 폭은 그대로다
+  // golden_: 새 판 알림은 막대 한 줄 안에 보이고(가장 좁은 창에서만 끝이 줄임표) 탭 단추·오른쪽 모음을 덮지 않는다
+  for (const w of [640, 951, 1200]) {
+    await A.size(w, 40);
+    await page("bar.html", barMock);
+    const gear = () => A.ev(`(() => { const b = document.querySelector('#tools-end button'); const s = getComputedStyle(b, '::before'); return { dot: s.content !== 'none' && s.display !== 'none' && parseFloat(s.width) > 0, w: b.offsetWidth }; })()`);
+    const before = await gear();
+    await A.ev(`window.__barBadge('settings', true)`);
+    assert.deepEqual([before.dot, await gear()], [false, { dot: true, w: before.w }], `${w}px: 새 판 점이 보이고 폭이 안 늘어난다`);
+    await A.ev(`window.__barNews([{cat:'cad',text:'캐드플러그인 새 판 10.20.30'}])`); await sleep(300);
+    const n = await A.ev(`(() => { const q = (s) => document.querySelector(s); const r = q('.otoast').getBoundingClientRect(); const t = q('.otoast .otoast-text'); const a = q('.otoast-action').getBoundingClientRect(); const last = [...document.querySelectorAll('#tabs button')].pop().getBoundingClientRect();
+      return { whole: t.scrollWidth <= t.clientWidth, inBar: r.top >= 0 && r.bottom <= innerHeight, action: a.width > 0 && a.height <= r.height, overTabs: r.left < last.right, overTools: r.right > q('#tools').getBoundingClientRect().left, scroll: document.documentElement.scrollHeight > innerHeight }; })()`);
+    assert.deepEqual(n, { whole: w > 720, inBar: true, action: true, overTabs: false, overTools: false, scroll: false }, `${w}px: 알림이 막대 한 줄 안에 보인다`);
+    await A.shot(`bar-news-${w}`);
+  }
   // edge_: 꺼 둔 탭 단추는 실제로 자리를 안 차지하고(css), 보고 있는 동안만 나온다
   {
     await A.size(1200, 40);
@@ -202,6 +218,18 @@ try {
     assert.deepEqual(await check({ status: "new", version: "9.9.9", path: url, message: "새 판 9.9.9 가 있습니다", ignored: [] }), { found: true, last: "마지막 확인 — 시험", busy: false });
     await A.ev(`document.getElementById('apply').click()`); await sleep(100);
     assert.deepEqual(await A.ev(`window.__calls.find(([c]) => c === 'update_apply')[1]`), { path: url, version: "9.9.9" });
+  }
+  // regression_: 설정 탭을 띄워 둔 채 시작 확인이 새 판을 찾아도 [보기]로 오면 단추가 나온다 · edge_: 새 판이 없으면 쓰던 폴더 칸을 안 건드린다
+  {
+    await page("tabs/settings.html", settingsMock(false));
+    await click("update");
+    const seen = () => A.ev(`({ found: !document.getElementById('found').hidden, text: document.getElementById('found-text').textContent.slice(0, 11), cat: document.querySelector('#set-cats [aria-current], #set-cats [aria-selected=true], #set-cats .on')?.dataset.cat })`);
+    await A.ev(`document.getElementById('dir').value = '쓰던 글'; window.__ergoSettingsGo('update')`); await sleep(200);
+    assert.equal((await seen()).found, false);
+    await A.ev(`window.__pending = { version: '9.9.9', path: 'https://github.com/x/ErgoDesigner-9.9.9.zip' }; window.__ergoSettingsGo('update')`); await sleep(200);
+    const s = await seen();
+    assert.ok(s.found && s.text.includes("9.9.9"), JSON.stringify(s));
+    assert.equal(await A.ev(`document.getElementById('dir').value`), "쓰던 글");
   }
   // golden_·edge_: DrawBOM 자료 가져오기 — 자료가 없으면 구역이 없고, 있으면 확인을 받은 뒤에만 예약한다. 예약한 뒤·자료가 없어진 뒤에는 까닭이 보이고 못 누른다
   {
@@ -238,6 +266,10 @@ try {
     await sleep(300);
     assert.ok((await A.ev(vis)).includes("cad-section"), "갈래 '에르고캐드플러그인' 에 구역이 보인다");
     assert.deepEqual(await A.ev(`[document.getElementById('cad-h').textContent, document.querySelector('#set-cats [data-cat=cad]').textContent]`), ['에르고캐드플러그인', '에르고캐드플러그인']);
+    // 왼쪽 갈래: 가장 긴 이름(고르면 굵게)도 칸 안에 들고 오른쪽 여백이 왼쪽만큼 남는다 · 칸 폭은 모두 같다(R0766)
+    const cats = await A.ev(`[...document.querySelectorAll('#set-cats button')].map((b) => { const r = b.getBoundingClientRect(), g = document.createRange(); g.selectNodeContents(b); const t = g.getBoundingClientRect(); return { w: r.width, l: t.left - r.left, r: r.right - t.right }; })`);
+    assert.ok(cats.every((c) => c.r >= c.l - 0.5 && Math.abs(c.w - cats[0].w) < 0.5), "왼쪽 갈래 글자가 칸 안에 든다 " + JSON.stringify(cats));
+    await A.shot("settings-cad-1000");
     assert.ok(!(await A.ev(vis)).includes("pad-section") && !(await A.ev(vis)).includes("vault-h"), "다른 갈래 구역은 숨는다");
     let v = await look();
     assert.deepEqual([v.inst, v.act, v.actOn, v.checks], ["설치되어 있지 않아요", "설치", true, 1], JSON.stringify(v));
@@ -263,6 +295,9 @@ try {
     v = await look();
     assert.deepEqual([v.actOn, v.checkOn], [false, true]);
     assert.match(v.latest, /확인하지 못했어요.*GitHub/);
+    // regression_: 다시 볼 때 상태만 읽어도 실패한 까닭이 남는다(릴리스에 파일이 없다는 말로 바뀌지 않는다)
+    await A.ev(`window.__ergoShown()`); await sleep(150);
+    assert.match((await look()).latest, /확인하지 못했어요.*GitHub/);
     await open(cadWith({}));
     assert.match((await look()).latest, /아직 없어요/, "확인했는데 릴리스에 설치 파일이 없으면 그렇게 말한다");
     await open(cadWith({ installed: { status: "broken", version: null, text: "설치 기록이 깨져 있어요" }, latest: L("0.2.0"), action: "blocked" }));

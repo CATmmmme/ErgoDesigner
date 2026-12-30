@@ -137,6 +137,8 @@ window.__barMax(window.__ergo.max);
 
 /** 탭에 작은 점(새 판이 있거나 안 알린 업데이트 결과가 있을 때) — 껍데기 `update.rs` 가 부른다 */
 window.__barBadge = (id, on) => { for (const b of buttons()) if (b.dataset.tab === id) b.toggleAttribute("data-badge", !!on); };
+/** 시작 확인이 찾은 새 판 `[{cat, text}]` 을 글로 알린다 — 창이 숨은 채 켜져도 볼 수 있게 닫을 때까지 남고, [보기]는 설정 탭의 그 갈래를 연다 */
+window.__barNews = (items) => { for (const { cat, text } of items) toast(text, { timeout: 0, action: { label: "보기", onClick: () => window.__ergo.report("settings_open", { cat }) } }); };
 
 document.addEventListener("mousedown", (e) => {
   if (e.button !== 0 || (e.detail !== 1 && e.detail !== 2)) return;

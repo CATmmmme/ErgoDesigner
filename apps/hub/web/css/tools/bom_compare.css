@@ -11,8 +11,8 @@
 :is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-title b { font-size: calc(17px * var(--k)); font-weight: 600; }
 :is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 :is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-menu { display: flex; flex-direction: column; gap: 8px; }
-:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-menu[hidden], :is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-fold[hidden] { display: none; }
-:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-fold { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-top > .grow { flex: 1 1 0; }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-pop { width: min(640px, 100%); }
 :is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-sum { min-width: 0; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 :is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-bar > .bk-sum { flex: 1 1 200px; }
 :is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-warn { color: var(--warn-ink); overflow-wrap: anywhere; max-height: 5.6em; overflow-y: auto; user-select: text; -webkit-user-select: text; }

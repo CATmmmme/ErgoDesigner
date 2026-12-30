@@ -27,27 +27,30 @@ const toolAuditJs = (root) => `(() => {
   const rr = R.getBoundingClientRect();
   // 1) 도구 뿌리 가로로 안 넘침 · 뿌리의 보이는 직계 자식이 뿌리 안
   if (R.scrollWidth > R.clientWidth + 1) out.push('뿌리 가로 넘침 ' + R.scrollWidth + ' > ' + R.clientWidth);
-  for (const k of R.children) { if (!vis(k)) continue; const r = k.getBoundingClientRect(); if (r.right > rr.right + 0.5 || r.left < rr.left - 0.5) out.push('뿌리 밖으로 나감: ' + name(k)); }
+  for (const k of R.children) { if (!vis(k) || k.matches('.pop')) continue; const r = k.getBoundingClientRect(); if (r.right > rr.right + 0.5 || r.left < rr.left - 0.5) out.push('뿌리 밖으로 나감: ' + name(k)); }
   // 2) 조작 요소(단추·고르기·입력·경계) 서로 겹치지 않음
   const ctl = [...R.querySelectorAll('.btn, select, input, .bk-gutter, .bk-pulse, .bk-lbl, .bk-pl')].filter(vis);
   for (let i = 0; i < ctl.length; i++) for (let j = i + 1; j < ctl.length; j++) {
     const A = ctl[i], B = ctl[j]; if (A.contains(B) || B.contains(A)) continue;
+    if (A.closest('.pop') !== B.closest('.pop')) continue;   // 뜨는 메뉴는 본문 위에 겹쳐 뜬다
     const a = A.getBoundingClientRect(), b = B.getBoundingClientRect();
     if (a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5) out.push('겹침: ' + name(A) + ' / ' + name(B));
   }
   // 3) 단추·라벨의 글이 잘리지 않음
   for (const e of R.querySelectorAll('.btn, .bk-lbl, .bk-pl, .bk-title b')) if (vis(e) && e.scrollWidth > e.clientWidth + 1) out.push('글이 잘림: ' + name(e));
   // 4) 줄(막대·파일 줄·경로 줄)의 자식이 줄 밖으로 안 나감
-  for (const row of R.querySelectorAll('.bk-bar, .bk-fold, .bc-file, .bk-pathrow, .bk-title')) {
+  for (const row of R.querySelectorAll('.bk-bar, .pop > header, .bc-file, .bk-pathrow, .bk-title')) {
     if (!vis(row)) continue; const r = row.getBoundingClientRect();
     for (const k of row.children) { if (!vis(k)) continue; const c = k.getBoundingClientRect(); if (c.right > r.right + 0.5 || c.left < r.left - 0.5) out.push('줄 밖으로 나감: ' + name(k)); }
   }
   // 5) 표·상세·경계가 뿌리 안에서 서로 안 겹침(보이는 직계 자식끼리, 세로로 쌓임)
-  const kids = [...R.children].filter(vis);
+  const kids = [...R.children].filter((k) => vis(k) && !k.matches('.pop'));
   for (let i = 0; i < kids.length - 1; i++) { const a = kids[i].getBoundingClientRect(), b = kids[i + 1].getBoundingClientRect(); if (a.bottom > b.top + 0.5 && R.scrollHeight <= R.clientHeight + 1) out.push('칸이 겹침: ' + name(kids[i]) + ' / ' + name(kids[i + 1])); }
   // 6) 표 머리와 본문 열이 같은 자리
   for (const t of R.querySelectorAll('.bk-table')) { if (!vis(t)) continue; const hs = [...t.querySelectorAll('.bk-h')], cs = [...(t.querySelector('.bk-row')?.children || [])]; hs.forEach((h, i) => { if (cs[i] && Math.abs(h.getBoundingClientRect().left - cs[i].getBoundingClientRect().left) > 1) out.push('표 열 어긋남: ' + name(h)); }); }
-  // 7) 문서가 창보다 크지 않음
+  // 7) 뜨는 메뉴 — 창과 도구 칸 밖으로 안 나가고, 단추 바로 아래
+  for (const p of R.querySelectorAll('.pop')) { if (!vis(p)) continue; const r = p.getBoundingClientRect(), b = R.querySelector('.pop-btn').getBoundingClientRect(); if (r.left < rr.left - 0.5 || r.right > rr.right + 0.5 || r.bottom > innerHeight + 0.5) out.push('뜨는 메뉴가 밖으로 나감'); if (r.top < b.bottom) out.push('뜨는 메뉴가 단추를 가림'); if (p.scrollWidth > p.clientWidth + 1) out.push('뜨는 메뉴 가로 넘침'); }
+  // 8) 문서가 창보다 크지 않음
   const de = document.documentElement; if (de.scrollWidth > innerWidth + 1 || de.scrollHeight > innerHeight + 1) out.push('문서가 창보다 큼');
   return out;
 })()`;

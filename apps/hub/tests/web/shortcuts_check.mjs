@@ -67,6 +67,7 @@ async function fill(label, text) {   // aria-label 로 찾은 칸에 글자를 �
   await send("Input.insertText", { text }); await sleep(150);
 }
 async function setSel(label, value) {   // 목록 값을 바꾸고 change 를 보낸다
+  await A.reveal(`select[aria-label="${label}"]`);
   await ev(`(() => { const e = [...document.querySelectorAll('select')].filter((x) => x.getBoundingClientRect().width > 0).find((x) => x.getAttribute('aria-label') === ${JSON.stringify(label)}); e.value = ${JSON.stringify(value)}; e.dispatchEvent(new Event('change', { bubbles: true })); })()`);
   await sleep(250);
 }
@@ -88,7 +89,7 @@ const LAYOUT = `(() => {
   const body = root.querySelector('.sc-body'), br = body.getBoundingClientRect();
   if (body.scrollWidth > body.clientWidth + 1) out.push('본문 가로 넘침 ' + body.scrollWidth + '>' + body.clientWidth);
   const overlap = (a, b) => a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5;
-  const groups = [...root.querySelectorAll('.sc-menu .sc-grp, .sc-menu .sc-row > button, .sc-foldbar > *')].filter(vis);
+  const groups = [...root.querySelectorAll('.sc-menu .sc-grp, .sc-menu .sc-row > button')].filter(vis);
   for (const g of groups) { const r = g.getBoundingClientRect(); if (r.right > rr.right + 0.5 || r.left < rr.left - 0.5) out.push('도구 줄 밖으로 나감: ' + (g.textContent || g.className).trim().slice(0, 16)); }
   for (let i = 0; i < groups.length; i++) for (let j = i + 1; j < groups.length; j++) { if (groups[i].contains(groups[j]) || groups[j].contains(groups[i])) continue; if (overlap(groups[i].getBoundingClientRect(), groups[j].getBoundingClientRect())) out.push('도구 줄 겹침: ' + (groups[i].textContent || '').trim().slice(0, 10) + ' / ' + (groups[j].textContent || '').trim().slice(0, 10)); }
   const inner = [...root.querySelectorAll('.sc-menu .sc-grp > *, .sc-menu .sc-row > .btn, .sc-menu .sc-fld > *')].filter(vis);
@@ -140,7 +141,7 @@ try {
   check("처음: 끊어진 버튼만 흐리게", (await ev("[...document.querySelectorAll('.sc-tile.dim')].map((t) => t.dataset.id).join()")) === "s00000005");
   check("처음: 라벨 붉은 띠·칩 '빨강'이 계산기 앱에만", (await ev("[...document.querySelectorAll('.sc-lbar')].length")) === 1 && (await ev("document.querySelector('.sc-chip')?.textContent")) === "빨강");
   check("처음: 셸 아이콘(훑기에서 받은 그림)·종류 그림이 섞여 보임", (await ev("document.querySelectorAll('.sc-ico svg').length")) >= 6);
-  const ctl = await ev(`['이름·경로 검색','크기','열','보기','라벨 거르기','버튼 글자 줄이기','버튼 글자 키우기'].map((a) => !!document.querySelector('.sc-menu [aria-label="' + a + '"]'))`);
+  const ctl = await ev(`['이름·경로 검색','크기','열','보기','라벨 거르기','버튼 글자 줄이기','버튼 글자 키우기'].map((a) => !!document.querySelector('.t-shortcuts [aria-label="' + a + '"]'))`);
   check("도구 줄: 검색·크기·열·보기·라벨·글자 −/+ 가 모두 있음", ctl.every(Boolean), JSON.stringify(ctl));
   const sizes = await ev("[...document.querySelectorAll('.sc-tile[data-id]')].slice(0, 2).map((t) => [Math.round(t.getBoundingClientRect().width), Math.round(t.getBoundingClientRect().height)])");
   check("보통 크기 버튼 칸 164×92(원본 tile_size 보통 14px)", JSON.stringify(sizes[0]) === "[164,92]", JSON.stringify(sizes));
@@ -167,7 +168,7 @@ try {
   // ───────── 5. 편집 모드 — 추가·수정·삭제·복제·순서
   await btn("편집");
   check("편집: 켜면 편집 줄과 '+ 버튼 추가' 칸·카테고리 도구가 나옴", (await visible(".sc-editbar")) && (await ev("document.querySelectorAll('.sc-add').length")) === 3 && (await ev("document.querySelectorAll('.sc-cat-tools').length")) === 3);
-  check("편집: 단추 글자가 '편집 끝내기'", (await texts(".t-shortcuts .sc-menu .btn.on"))[0] === "편집 끝내기");
+  check("편집: 단추 글자가 '편집 끝내기'", (await texts(".t-shortcuts .sc-editbar .btn.on"))[0] === "편집 끝내기");
   await btn("+ 버튼 추가");
   check("추가 창: 열림·기본 종류 '폴더 열기'·안내 줄 예시", (await hasDialog()) && (await ev("[...document.querySelectorAll('.scrim select')].find((s) => s.getAttribute('aria-label') === '종류').value")) === "folder" && (await msgText()).includes("예)  D:\\자료\\도면"));
   await dlgBtn("저장");
@@ -496,22 +497,36 @@ try {
   check("창을 닫으면 곧 다시 읽음", (await ev("document.querySelectorAll('.sc-tile[data-id]').length")) === 8);
   await btn("편집 끝내기");
 
-  // ───────── 13. 메뉴 접기·접힌 채 검색
+  // ───────── 13. 뜨는 메뉴·Ctrl+F 검색
   await open();
+  const popOn = () => visible(".t-shortcuts .pop");
+  const bodyTop = () => ev("document.querySelector('.sc-body').getBoundingClientRect().top");
+  check("처음: 한 줄만 있고 메뉴는 안 떠 있음", (await visible(".sc-bar")) && !(await popOn()));
+  const top0 = await bodyTop();
+  await click(".t-shortcuts .pop-btn");
+  check("[보기 ▾]: 메뉴가 뜨고 본문은 밀리지 않음", (await popOn()) && (await bodyTop()) === top0);
+  await setSel("크기", "크게");
+  check("띄운 채 크기를 바꾸면 뒤 화면에 바로 반영 · 메뉴는 남음", (await popOn()) && (await ev("Math.round(document.querySelector('.sc-tile[data-id]').getBoundingClientRect().width)")) > 164);
+  await setSel("크기", "보통");
+  await setSel("라벨 거르기", "red");
+  check("라벨로 거르는 동안 단추에 라벨 이름", (await texts(".t-shortcuts .pop-btn"))[0] === "보기: 빨강 ▾", (await texts(".t-shortcuts .pop-btn"))[0]);
+  await setSel("라벨 거르기", "");
+  await audit("메뉴 띄움"); await layout("메뉴 띄움");
+  await shot("sc-07-pop");
+  await click(".t-shortcuts .sc-title");
+  check("바깥을 누르면 사라짐", !(await popOn()));
   await key("h", { code: "KeyH", vk: 72, ctrl: true });
-  check("Ctrl+H: 위쪽 메뉴가 접히고 '≡ 메뉴' 막대가 나옴", !(await visible(".sc-menu")) && (await visible(".sc-foldbar")));
-  check("Ctrl+H: 접힘이 화면 설정(menu_hidden)에 저장", (await ev("window.__mock.settings.shortcuts.menu_hidden")) === true);
-  await key("f", { code: "KeyF", vk: 70, ctrl: true });
-  check("접힌 채 Ctrl+F: 검색 칸이 나타나 포커스", (await ev("document.activeElement?.getAttribute('aria-label')")) === "검색");
-  await send("Input.insertText", { text: "매뉴얼" }); await sleep(350);
-  check("접힌 채 검색: 거르기 동작", (await ev("document.querySelectorAll('.sc-tile[data-id]').length")) === 1);
-  await audit("메뉴 접힘"); await layout("메뉴 접힘");
-  await shot("sc-07-folded");
+  check("Ctrl+H: 띄움", await popOn());
   await esc();
-  check("Esc: 접힌 검색 칸이 닫힘", !(await visible(".sc-foldbar .sc-search")));
-  await ev("document.querySelector('.sc-foldbar .btn').blur()");
-  await clickText(".sc-foldbar button", "≡ 메뉴");
-  check("[≡ 메뉴]: 메뉴가 다시 보임", (await visible(".sc-menu")) && !(await visible(".sc-foldbar")));
+  check("Esc: 사라짐", !(await popOn()));
+  await click(".t-shortcuts .pop-btn"); await aria("메뉴 고정"); await click(".t-shortcuts .sc-title");
+  check("[고정]: 바깥을 눌러도 남고 화면 설정(menu_pinned)에 저장", (await popOn()) && (await ev("window.__mock.settings.shortcuts.menu_pinned")) === true);
+  await click(".t-shortcuts .pop-x");
+  check("[×]: 사라지고 저장도 풀림", !(await popOn()) && (await ev("window.__mock.settings.shortcuts.menu_pinned")) === false);
+  await key("f", { code: "KeyF", vk: 70, ctrl: true });
+  check("Ctrl+F: 검색 칸에 포커스", (await ev("document.activeElement?.getAttribute('aria-label')")) === "이름·경로 검색");
+  await send("Input.insertText", { text: "매뉴얼" }); await sleep(350);
+  check("Ctrl+F 로 검색: 거르기 동작", (await ev("document.querySelectorAll('.sc-tile[data-id]').length")) === 1);
   await btn("지우기");
 
   // ───────── 14. 파일 끌어놓기(앱이 보내는 tauri://drag-drop 이벤트 흉내)
@@ -536,12 +551,13 @@ try {
   await dlgBtn("확인");
   await ev("window.__sc.failSave = false");
   // 화면 값 복원 — 저장돼 있던 화면 설정(원본 restore_state)을 모의가 질의 값으로 받아 심는다
-  await open("?scsettings=" + encodeURIComponent(JSON.stringify({ query: "", font_scale: 1.3, view: "list", label_filter: "red", cat_views: { "업무": "icons", "없는 이름": "list", "참고": "엉터리" }, menu_hidden: false })));
+  await open("?scsettings=" + encodeURIComponent(JSON.stringify({ query: "", font_scale: 1.3, view: "list", label_filter: "red", cat_views: { "업무": "icons", "없는 이름": "list", "참고": "엉터리" }, menu_pinned: true })));
   check("복원: 글자 배율 130%·보기 '목록'·라벨 거르기 '빨강'", (await texts(".sc-scale-t"))[0] === "130%" && (await ev("document.querySelector('[aria-label=\"보기\"]').value")) === "list" && (await ev("document.querySelector('[aria-label=\"라벨 거르기\"]').value")) === "red");
   check("복원: 라벨 거르기가 적용돼 계산기 앱 하나만 보임", (await ev("document.querySelectorAll('.sc-tile[data-id]').length")) === 1);
   await setSel("라벨 거르기", "");
   check("복원: 카테고리별 보기 — 업무만 아이콘만(폭 52=40×1.3), 틀린 값 '엉터리'는 무시", (await ev("Math.round(document.querySelector('.sc-cat[data-ci=\"0\"] .sc-tile').getBoundingClientRect().width)")) === 52 && (await ev("Math.round(document.querySelector('.sc-cat[data-ci=\"1\"] .sc-tile').getBoundingClientRect().height)")) === 31, String(await ev("Math.round(document.querySelector('.sc-cat[data-ci=\"1\"] .sc-tile').getBoundingClientRect().height)")));
   await open("?scsettings=" + encodeURIComponent(JSON.stringify({ font_scale: "x", view: "zzz", label_filter: "없는라벨", cat_views: [1, 2] })));
+  await A.reveal(".sc-scale-t");
   check("복원: 틀린 값은 기본으로 — 100%·버튼 보기·라벨 전체", (await texts(".sc-scale-t"))[0] === "100%" && (await ev("document.querySelector('[aria-label=\"보기\"]').value")) === "buttons" && (await ev("document.querySelector('[aria-label=\"라벨 거르기\"]').value")) === "");
 
   // ───────── 16. 크기·글꼴 배율별 겹침·넘침

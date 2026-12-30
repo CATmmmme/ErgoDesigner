@@ -1,4 +1,4 @@
-// 태그 필터 — 이름 붙여 저장한 필터(어느 태그를 볼지)를 머리 아래 한 줄로 두고, 고른 필터로 칸반·달력·일정·회의를 함께 거른다.
+// 태그 필터 — 이름 붙여 저장한 필터(어느 태그를 볼지)를 머리 줄 [필터 ▾] 로 뜨는 메뉴에 두고, 고른 필터로 칸반·달력·일정·회의를 함께 거른다.
 // 태그는 기존 색상 라벨 그대로다(항목마다 하나 — 할 일·일정·회의가 같은 `label` 칸). 거르기는 Rust(`TagFilter`)가 하고 여기는 필터 목록 저장·고르기·편집만 한다.
 // 저장: 설정 todo 의 `filters: [{id, name, tags:[라벨 키], untagged}]` · `filter_active: id`("" = 전체).
 import { h } from "../../dom.js";
@@ -8,6 +8,7 @@ import { createTag, openTagManager, MANAGE_TEXT } from "../../tags.js";
 import { modal, ask, askFields, labelMenu, labelColor, dot } from "./util.js";
 
 const PAGES = ["kanban", "calendar", "schedule", "meeting"];   // 필터가 걸리는 페이지(메모·휴지통·보드 설정은 그대로)
+const LATE_PAGES = ["kanban", "calendar"];   // [지난 것] 은 할 일에만 — 일정·회의에는 마감이 없다
 const NAME_MAX = 30;
 
 /** 태그 이름을 물어 새로 만든다 → 라벨 키|null. 같은 이름이 이미 있으면 그 태그를 준다 */
@@ -46,19 +47,27 @@ export function createFilter(app) {
   const el = h("div", { class: "td-filter", role: "toolbar", "aria-label": "태그 필터" });
   const list = () => (Array.isArray(app.set.filters) ? app.set.filters.filter((f) => f && typeof f === "object" && f.id) : []);
   const active = () => list().find((f) => f.id === app.set.filter_active) || null;
+  let late = false, bulk = null;   // 날짜 지난 것만 보기(앱을 끄면 풀린다) · 방금 한꺼번에 완료한 되돌리기 기록
+  const lateOn = () => late && LATE_PAGES.includes(app.page);
 
   /** 규칙 호출에 붙이는 인자 — 전체면 null */
-  const arg = () => { const f = active(); return f ? { tags: Array.isArray(f.tags) ? f.tags : [], untagged: !!f.untagged } : null; };
+  const arg = () => { const f = active(); return f || lateOn() ? { tags: Array.isArray(f?.tags) ? f.tags : [], untagged: !!f?.untagged, late: lateOn() } : null; };
   /** 지금 필터에 이 태그를 단 항목이 보이는가 */
   const covers = (label) => { const f = arg(); return !f || (!f.tags.length && !f.untagged) || (label ? f.tags.includes(label) : f.untagged); };
   /** 새 항목에 미리 넣을 태그 — 태그 하나만 보는 필터일 때 그 태그 */
   const defaultLabel = () => { const f = arg(); return f && f.tags.length === 1 && !f.untagged ? f.tags[0] : ""; };
   /** 이 태그로 저장한 항목이 지금 필터에서 안 보이면 상태 줄에 덧붙일 글(보이면 "") */
-  const hiddenNote = (label) => (covers(label) ? "" : `지금 필터(${active().name})에서는 보이지 않습니다`);
+  const hiddenNote = (label) => (covers(label) ? (lateOn() ? "지난 것만 보는 중이라 보이지 않을 수 있습니다" : "") : `지금 필터(${active().name})에서는 보이지 않습니다`);
 
   async function apply(id) {
     if ((app.set.filter_active || "") !== id) { app.set.filter_active = id; app.save({ filter_active: id }); }
     render(); await app.refresh();
+  }
+  async function setLate(on) { late = on; render(); await app.refresh(); }
+  /** 보이는 지난 것(`app.lateIds` — 단추에 적힌 건수와 같은 목록)을 한꺼번에 완료로 */
+  async function completeLate() {
+    if (!(await app.run("complete_late", { ids: app.lateIds }))) return;
+    bulk = app.hist.past.at(-1); render();
   }
   async function saveList(filters, id = app.set.filter_active || "") {
     Object.assign(app.set, { filters, filter_active: id });
@@ -127,15 +136,30 @@ export function createFilter(app) {
 
   function render() {
     const cur = active(), l = list();
-    el.hidden = !PAGES.includes(app.page) || (!!app.set.menu_hidden && !cur);   // 메뉴를 접어도 거르는 중이면 보인다(왜 안 보이는지 알 수 있게)
+    el.hidden = !PAGES.includes(app.page);
     const pill = (text, on, onclick, extra = {}, ...dots) => h("button", { type: "button", class: "btn sm td-chip" + (on ? " on" : ""), "aria-pressed": String(on), onclick, ...extra }, ...dots, h("span", { text }));
     el.replaceChildren(
-      pill("전체", !cur, () => apply("")),
+      pill("전체", !cur && !lateOn(), () => { late = false; return apply(""); }),
       ...l.map((f) => pill(f.name, f === cur, () => apply(f === cur ? "" : f.id), { "data-filter": f.id, title: "눌러서 이 태그만 보기 · 우클릭 = 편집·순서·지우기", oncontextmenu: (e) => menu(f, e) },
         ...(f.tags || []).slice(0, 4).map((k) => dot(labelColor(k))))),
       h("button", { type: "button", class: "btn sm ghost", text: "+ 필터", title: "볼 태그를 골라 이름을 붙여 저장합니다", onclick: () => edit() }),
-      ...(cur ? [h("button", { type: "button", class: "btn sm ghost", text: "필터 편집", onclick: () => edit(cur) })] : []));
+      ...(cur ? [h("button", { type: "button", class: "btn sm ghost", text: "필터 편집", "data-edit": "", onclick: () => edit(cur) })] : []));
+    const off = !LATE_PAGES.includes(app.page);   // 일정·회의에서는 흐리게 남겨 둔다 — 빼면 뒤의 필터 단추가 밀린다
+    const n = app.lateIds.length, undo = app.hist.past.includes(bulk);
+    el.children[0].after(
+      pill(`지난 것 ${n}`, lateOn(), () => setLate(!late), { "data-late": "", disabled: off, title: off ? "칸반·달력에서만 씁니다" : "마감이 지났는데 아직 완료하지 않은 할 일만 보기" }),
+      ...(late && (n || !undo) ? [h("button", { type: "button", class: "btn sm td-late-act", disabled: off || !n, text: "모두 완료", title: `보이는 지난 할 일 ${n}건을 한꺼번에 완료로 바꿉니다`, onclick: completeLate })] : []),
+      ...(late && undo ? [h("button", { type: "button", class: "btn sm td-late-act", disabled: off, text: "되돌리기", title: "방금 한꺼번에 완료한 것만 원래대로 돌립니다", onclick: () => app.undoEntry(bulk) })] : []));
   }
 
-  return { el, render, arg, active, covers, defaultLabel, hiddenNote, apply, edit };
+  /** 폭을 잴 사본 — [지난 것]·[모두 완료] 자리를 늘 비워 둬, 켜고 끄거나 페이지를 옮겨도 머리 줄의 모습이 바뀌지 않게 한다 */
+  function probe() {
+    const c = el.cloneNode(true), b = (cls, text) => h("button", { type: "button", class: `btn sm ${cls}`, text });
+    c.hidden = false;
+    if (!c.querySelector("[data-late]")) c.append(b("td-chip", "지난 것 0"));
+    if (!c.querySelector(".td-late-act")) c.append(b("", "모두 완료"));
+    return c;
+  }
+
+  return { el, probe, render, lateOn, late: () => late, setLate, arg, active, covers, defaultLabel, hiddenNote, apply, edit };
 }

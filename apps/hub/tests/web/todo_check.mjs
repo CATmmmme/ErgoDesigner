@@ -68,7 +68,7 @@ const AUDIT = `(() => {
   for (const sel of rows) for (const row of document.querySelectorAll(sel)) {
     if (!vis(row)) continue;
     const rr = row.getBoundingClientRect();
-    const kids = [...row.children].filter(vis).filter((k) => !k.matches('.td-grow, .grow, .sep'));
+    const kids = [...row.children].filter(vis).filter((k) => !k.matches('.td-grow, .grow, .sep, .td-ckline.line'));
     for (const k of kids) { const r = k.getBoundingClientRect(); if (r.right > rr.right + 1 || r.left < rr.left - 1) out.push(sel + ' 가로로 줄 밖: ' + (k.textContent || k.className).trim().slice(0, 20)); }
     for (let i = 0; i < kids.length; i++) for (let j = i + 1; j < kids.length; j++) { const a = kids[i].getBoundingClientRect(), b = kids[j].getBoundingClientRect(); if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) out.push(sel + ' 겹침: ' + (kids[i].textContent || kids[i].className).trim().slice(0, 14) + ' / ' + (kids[j].textContent || kids[j].className).trim().slice(0, 14)); }
   }
@@ -94,7 +94,12 @@ try {
   // ───────── 칸반 ─────────
   const titles0 = await T(".td-card .td-card-title");
   check("칸반: 칸 넷과 지어낸 카드 여섯", (await q(".td-col")) === 4 && titles0.length === 6 && titles0.includes("보고서 정리") && titles0.includes("자재 발주"), JSON.stringify(titles0));
-  check("칸반: 머리 줄 단추(페이지 다섯·새 할 일·업무 보고서)", (await T(".td-head .btn")).join("|").includes("칸반") && (await T(".td-head .btn")).join("|").includes("+ 새 할 일") && (await T(".td-head .btn")).join("|").includes("업무 보고서"));
+  check("칸반: 메뉴 줄에 페이지 다섯·필터·새 할 일·[메뉴 ▾]", (await T(".td-head .btn")).join("|").replace(/지난 것 \d+/, "지난 것") === "칸반|달력|일정|회의|메모|전체|지난 것|+ 필터|+ 새 할 일|메뉴 ▾", (await T(".td-head .btn")).join("|"));
+  await click(".t-todo .pop-btn"); await settle(200);
+  check("뜨는 메뉴: 휴지통·보드 설정·업무 보고서", await ev(`["휴지통", "보드 설정", "업무 보고서"].every((t) => [...document.querySelectorAll('.t-todo .pop .btn')].some((b) => b.textContent.trim() === t && b.getBoundingClientRect().width > 0))`), (await T(".t-todo .pop .btn")).join("|"));
+  await audit("뜨는 메뉴"); await shotAt("t01b-pop");
+  await key("Escape"); await settle(200);
+  check("뜨는 메뉴: Esc 로 사라짐", !(await visible(".t-todo .pop")));
   check("칸반: 상태 줄·콘솔 오류 없음", consoleErrors.length === 0, consoleErrors.join(" | "));
   await audit("칸반 1360×860");
   await shotAt("t01-kanban");
@@ -144,7 +149,7 @@ try {
   await clickText(".td-pages .btn", "달력"); await settle(700);
   check("달력: 월 제목", (await T(".td-cal-title"))[0] === "2026년 11월", (await T(".td-cal-title")).join());
   check("달력: 날짜 칸 42개·막대 있음", (await q(".td-week .td-day")) >= 35 && (await q(".td-bar")) >= 3, `${await q(".td-day")} ${await q(".td-bar")}`);
-  check("달력: 네 칸(달력·날짜 없음·메모판·그날 목록)이 놓임 — 숨긴 칸 없는 기본 상태(메모판 숨기기는 todo_layout_hide_check)", (await T(".td-pane-title")).join("|") === "달력|날짜 없음|메모판|그날 목록" && (await q(".td-pane:not([hidden])")) === 4, (await T(".td-pane-title")).join("|"));
+  check("달력: 네 칸(달력·날짜 없음·메모판·그날 목록)이 놓임 — 숨긴 칸 없는 기본 상태(메모판 숨기기는 todo_layout_hide_check)", (await T(".td-pane-title")).join("|") === "날짜 없음|메모판|그날 목록" && (await q(".td-pane:not([hidden])")) === 4, (await T(".td-pane-title")).join("|"));
   check("달력: 라벨 있는 할 일 막대에 라벨 색(--lab)", (await cssVar(".td-bar[data-kind=task]", "점검표 작성", "--lab")) === "#ef4444", String(await cssVar(".td-bar[data-kind=task]", "점검표 작성", "--lab")));
   check("달력: 그날 목록 줄에 라벨 색(--lab)", (await cssVar(".td-dayrow", "점검표 작성", "--lab")) === "#ef4444", String(await cssVar(".td-dayrow", "점검표 작성", "--lab")));
   check("달력: 일정 막대에 종류 색(--pc)", /^#[0-9a-f]{6}$/i.test((await cssVar(".td-bar.plan", "연차", "--pc")) || ""), String(await cssVar(".td-bar.plan", "연차", "--pc")));
@@ -182,6 +187,30 @@ try {
   await click(".td-day[data-date='2026-11-18']", 0); await settle(500);
   check("달력: 날짜 누르면 그날 목록(11월 18일)", (await T(".td-day-lab"))[0].includes("18"), (await T(".td-day-lab")).join());
   check("달력: 그날 목록에 회의록 보내기", (await T(".td-dayrow .td-dr-title")).includes("회의록 보내기"), (await T(".td-dayrow .td-dr-title")).join());
+
+  // 그날 목록의 완료는 달력의 [완료 숨기기]와 따로(사용자 2026-12-30) — 기본으로 보이고, 목록 자기 체크로만 숨긴다
+  const dayTitles = () => T(".td-dayrow .td-dr-title"), memoChk = ".td-dayrow input[aria-label='완료: 회의록 보내기']";
+  const dayTop0 = (await rectOf(".td-day-rows")).t;
+  await click(memoChk); await settle(600);
+  await click("input[aria-label='완료 숨기기']"); await settle(600);
+  check("그날 목록: 달력에서 완료를 숨겨도 완료한 일이 남고 줄이 그어짐", (await dayTitles()).includes("회의록 보내기") && !(await T(".td-bar")).some((t) => t.includes("끝난 일")) && (await ev(`getComputedStyle(document.querySelector("${memoChk}").parentElement.querySelector(".td-dr-title")).textDecorationLine`)) === "line-through", (await dayTitles()).join());
+  await click("input[aria-label='그날 목록 완료 숨기기']"); await settle(500);
+  check("그날 목록: 자기 체크로 숨기고 설정 day_hide_done 에 기억", !(await dayTitles()).includes("회의록 보내기") && (await ev("window.__settings.todo.day_hide_done")) === true, (await dayTitles()).join());
+  await click("input[aria-label='완료 숨기기']"); await settle(500);
+  check("그날 목록: 달력에서 완료를 보여도 목록 숨기기는 그대로", !(await dayTitles()).includes("회의록 보내기") && (await T(".td-bar")).some((t) => t.includes("끝난 일")));
+  await click("input[aria-label='그날 목록 완료 숨기기']"); await settle(400);
+  await key("z", 2); await settle(500);
+  check("그날 목록: 체크를 풀고 되돌리면 처음 목록·같은 높이", (await dayTitles()).includes("회의록 보내기") && (await rectOf(".td-day-rows")).t === dayTop0);
+
+  // 일정 막대 왼쪽 띠 — 태그 색 먼저, 태그가 없으면 종류 색
+  const leftOf = () => ev(`getComputedStyle([...document.querySelectorAll('.td-bar.plan')].find((b) => b.textContent.includes('연차'))).borderLeftColor`);
+  const kindLeft = await leftOf(), schedId = (await rpc("schedule_list", {})).rows.find((r) => r.title === "연차").id;
+  await rpc("plan_update", { kind: "schedule", id: schedId, values: { label: "blue" }, label: "라벨" });
+  await waitFor("[...document.querySelectorAll('.td-bar.plan.labeled')].some((b) => b.textContent.includes('연차'))", 6000);
+  check("달력: 태그를 단 일정은 왼쪽 띠가 태그 색(파랑)", (await leftOf()) === "rgb(59, 130, 246)" && kindLeft !== "rgb(59, 130, 246)", `${kindLeft} → ${await leftOf()}`);
+  await rpc("plan_update", { kind: "schedule", id: schedId, values: { label: "" }, label: "라벨" });
+  await waitFor("!document.querySelector('.td-bar.plan.labeled')", 6000);
+  check("달력: 태그를 떼면 띠가 종류 색으로", (await leftOf()) === kindLeft, await leftOf());
 
   // 날짜 없음 → 날짜에 끌어 놓기
   const und = await rectOf(".td-undrow", "날짜 없는 일"); const tgt = await rectOf(".td-day[data-date='2026-11-12']");
@@ -299,8 +328,8 @@ try {
   await menuAt(".td-card", "날짜 없는 일");
   await clickText(".menu .mi", "삭제 (휴지통)"); await settle(500);
   check("우클릭 → 삭제 → 카드가 칸반에서 빠짐", !(await T(".td-card .td-card-title")).includes("날짜 없는 일"));
-  await click(".td-pages .btn:last-child"); await settle(200);   // ⋯
-  await clickText(".menu .mi", "휴지통"); await settle(600);
+  await clickText(".td-pages .btn", "휴지통"); await settle(600);
+  check("메뉴에 든 페이지를 보는 동안 머리 줄에 그 이름", (await T(".td-head [aria-current=page]")).join() === "휴지통" && !(await visible(".t-todo .pop")), (await T(".td-head [aria-current=page]")).join());
   check("휴지통 페이지: 지운 할 일 한 줄", (await q(".td-trash .td-tr:not(.td-th)")) === 1, String(await q(".td-trash .td-tr")));
   await shotAt("t09-trash");
   await click(".td-trash .td-tr:not(.td-th)"); await clickText(".td-trash .btn", "되살리기"); await settle(600);
@@ -333,7 +362,7 @@ try {
   check("충돌: 덮어쓰기 → 내 제목이 저장됨", !!(await byTitle("회의록 보내기 (고침)")));
 
   // 보드 설정
-  await click(".td-pages .btn:last-child"); await settle(200); await clickText(".menu .mi", "보드 설정"); await settle(600);
+  await clickText(".td-pages .btn", "보드 설정"); await settle(600);
   check("보드 설정: 칸 넷이 표로", (await q(".td-board .td-tr:not(.td-th)")) === 4, String(await q(".td-board .td-tr")));
   await setVal(".td-board input[aria-label='칸 이름']", "검토"); await clickText(".td-board .btn", "추가"); await settle(700);
   check("보드 설정: 칸 추가 → 다섯", (await q(".td-board .td-tr:not(.td-th)")) === 5, String(await q(".td-board .td-tr")));
@@ -344,7 +373,7 @@ try {
 
   // 업무 보고서
   await clickText(".td-pages .btn", "칸반"); await settle(400);
-  await clickText(".td-head .btn", "업무 보고서"); await settle(600);
+  await clickText(".t-todo .pop .btn", "업무 보고서"); await settle(600);
   check("업무 보고서: 상자가 열리고 오늘 완료한 일이 보임", (await visible(".td-report-dlg")) && (await ev("document.querySelector('.td-report-dlg').textContent")).includes("끝난 일"), (await ev("document.querySelector('.td-report-dlg')?.textContent.slice(0, 200)")));
   await shotAt("t11-report");
   await audit("업무 보고서 상자");
@@ -480,21 +509,31 @@ try {
     await clickText(".td-pages .btn", page); await settle(500);
     await audit(`${page} 1360×860`);
   }
-  await size(900, 600);
+  /** 줄이 좁으면 보기 단추가 [칸반 ▾] 하나다 — 그때는 그 메뉴에서 고른다 */
+  const goPage = async (page) => {
+    if (await ev(`!![...document.querySelectorAll('.td-pages .btn')].find((b) => b.textContent.trim() === '${page}')`)) return clickText(".td-pages .btn", page);
+    await click(".td-head .td-pages .btn"); await settle(150); await clickText(".menu .mi", page);
+  };
+  await size(900, 600); await settle(300);
   for (const page of ["칸반", "달력", "일정", "회의", "메모"]) {
-    await clickText(".td-pages .btn", page); await settle(500);
+    await goPage(page); await settle(500);
     await audit(`${page} 900×600`);
     if (page === "달력") await shotAt("t07-calendar-900");
   }
   for (const k of [1.3, 1.6]) {
     await setScale(k); await settle(300);
     for (const page of ["칸반", "달력", "일정", "회의", "메모"]) {
-      await clickText(".td-pages .btn", page); await settle(500);
+      await goPage(page); await settle(500);
       await audit(`${page} 900×600 글자 ${Math.round(k * 100)}%`);
       if (k === 1.6 && page === "칸반") await shotAt("t08-kanban-160");
       if (k === 1.6 && page === "달력") await shotAt("t07-calendar-900-160");
     }
   }
+  // 메모판 칸은 이 크기에서 여유가 거의 없다 — 글꼴이 더 넓은 PC(윈도)를 글자 사이를 벌려 흉내 낸다. 프로젝트 이름이 긴 경우도 같은 줄이다(R0764)
+  await goPage("달력"); await settle(500);
+  await ev(`document.querySelector('.td-calendar .td-notebar').querySelectorAll('.btn, label').forEach((e) => (e.style.letterSpacing = '0.2em'))`); await settle(300);
+  await audit("달력 900×600 글자 160% — 넓은 글꼴의 메모판 줄");
+  await ev(`document.querySelector('.td-calendar .td-notebar').querySelectorAll('.btn, label').forEach((e) => (e.style.letterSpacing = ''))`);
   await setScale(1);
 
   // ───────── 앱 사이 링크(R0726 연동 1단계): 단독판은 글자, ErgoDesigner 탭 안(`window.__ergo`)은 링크 ─────────
@@ -510,11 +549,13 @@ try {
   await clickText(".td-pages .btn", "메모"); await settle(500);
   await clickText(".td-memo .btn", "제자리"); await settle(400);
   check("링크(단독판): 메모의 ergo:// 링크는 이름만 글자로 보임(링크 조각 없음)", (await q(".td-memo .td-note a.ergo-link")) === 0 && (await T(".td-memo .td-note")).some((t) => t.includes("축 노트") && t.includes("허브 할 일")), (await T(".td-memo .td-note")).join("|"));
+  await size(1360, 860);
   // 껍데기 탭처럼 다시 불러온다 — 이 뒤로 새로 열리는 문서에만 `__ergo` 가 있다
   await send("Page.addScriptToEvaluateOnNewDocument", { source: "window.__ergoCalls = []; window.__ergo = { id: 'tab-hub', report() {}, invoke(c, a) { window.__ergoCalls.push([c, a]); return c === 'ergo_link_of' ? Promise.resolve('ergo://hub/' + a.path) : Promise.resolve(null); } };" });
   await send("Page.navigate", { url: base });
   await waitFor("window.__calls && window.__calls.includes('app_started')", 8000); await sleep(300);
-  await click(".head button[data-opener]"); await click(".toolbox [data-tool=todo]");
+  await click(".pane.left .tabbar [data-opener]");   // 탭 안에서는 머리 줄(.head)이 없다
+  await click(".toolbox [data-tool=todo]");
   await waitFor("!!document.querySelector('.t-todo .td-cols .td-card')", 8000); await sleep(300);
   check("링크(탭 안): __ergoLink 가 서 있음", (await ev("typeof window.__ergoLink")) === "function");
   // 대기열: 준비(ready) 전에 온 링크는 쌓았다가 순서대로, 그 뒤는 바로
@@ -549,7 +590,7 @@ try {
     await ev(`window.__ergoLink({ kind: ${JSON.stringify(kind)}, id: 'no-such-id-0000' })`); await settle(700);
     const note = await ev(NOTICE);
     check(`링크(탭 안): 없는 ${what} 링크 → '찾을 수 없습니다' 알림`, String(note).includes("찾을 수 없습니다") && String(note).includes(what), String(note));
-    if (await visible("[role=dialog], .dialog")) { await key("Escape"); await settle(300); }
+    if (await visible("[role=dialog]:not(.pop), .dialog")) { await key("Escape"); await settle(300); }
   }
   await ev(`window.__ergoLink({ kind: 'memo', id: 'any' })`); await settle(600);   // 회의 링크가 회의 페이지로 옮겨 놓았으니 메모판으로 돌아온다
   // 메모 안 링크: 조각으로 그려지고 누르면 ergo_open
@@ -599,6 +640,7 @@ try {
   // 다른 기기가 모르는 사이 붙인 줄(저장 충돌 아님 — 제목만 고침)이 폼에 links 가 없는 옛 저장에도 지켜지는지는 Rust 시험(todo_links)이 본다
 
   check("콘솔 오류·잡히지 않은 예외 없음", consoleErrors.length === 0, consoleErrors.join(" | "));
+} catch (e) { check("시험이 끝까지 돎", false, String(e));   // 아래 process.exit 가 예외를 가리지 않게
 } finally {
   const { pass, fail } = results();
   console.log(`\n${pass} 통과, ${fail} 실패`);

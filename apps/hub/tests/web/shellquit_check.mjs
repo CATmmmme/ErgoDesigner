@@ -4,12 +4,12 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const src = readFileSync(resolve(here, "../../web/js/shellquit.js"), "utf8");
 const { initShellQuit } = await import("data:text/javascript;base64," + Buffer.from(src).toString("base64"));
-const exit = await import(resolve(here, "../../web/js/exit.js")); // 진짜 훅 목록(DOM 없이 불러진다)
+const exit = await import(pathToFileURL(resolve(here, "../../web/js/exit.js")).href); // 진짜 훅 목록(DOM 없이 불러진다)
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const mk = () => { const reports = []; return { reports, w: { __ergo: { report: (k, d) => reports.push([k, d]) } } }; };
