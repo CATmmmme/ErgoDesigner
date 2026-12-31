@@ -1,20 +1,22 @@
-"""셀렉터 wasm 팩 묶기(M8-S6, R0647 · R0716 ①-C): 셀렉터 저장소의 지정 판에서 팩 wasm 과 그 자료를 모아 '팩 폴더'로 묶는다. 팩 구성(어느 maker 가 어느 팩인지)은 셀렉터 `webapp/tools/packs.json` 이 정하고, 내 선정기(MYSEL)는 여기서 더한다.
+"""셀렉터 wasm 팩 묶기(M8-S6, R0647 · R0716 ①-C): 셀렉터 폴더(비공개 저장소 ErgoPacks 의 `packs/`)의 지정 판에서 팩 wasm 과 그 자료를 모아 '팩 폴더'로 묶는다. 팩 구성(어느 maker 가 어느 팩인지)은 셀렉터 `webapp/tools/packs.json` 이 정하고, 내 선정기(MYSEL)는 여기서 더한다.
 `--pack <이름>`(여러 번)으로 팩을 골라 묶는다(R0768) — 고르지 않은 팩의 wasm·도구·입력 계약은 요구하지 않는다. 안 주면 packs.json 의 모든 줄이고, 내 선정기는 `--pack MYSEL` 로 고를 때만 넣는다.
 
-    <셀렉터>/.venv/bin/python scripts/bundle_selector.py --selector <셀렉터 체크아웃> --rev <태그 또는 커밋> --out <새 폴더> --wasm-dir <wasm 폴더>
-    <셀렉터>/.venv/bin/python scripts/bundle_selector.py --selector <셀렉터 체크아웃> --rev <태그 또는 커밋> --out <새 폴더> --build
+    python3 scripts/bundle_selector.py --out <새 폴더> --wasm-dir <wasm 폴더>
+    python3 scripts/bundle_selector.py --out <새 폴더> --build
+  `--selector <폴더>` 로 다른 체크아웃(저장소 맨 위나 그 하위 폴더)을, `--rev <태그 또는 커밋>` 으로 기대하는 판을 준다(기본은 이 저장소 옆에 받아 둔 `ErgoPacks/packs` 와 HEAD, 다른 자리면 환경변수 ERGO_PACKS).
 
 - 파이썬 엔진은 더 없다. 팩은 `pack_api` 4 — 안에 `app/pack.wasm`(셀렉터 `rust/pack-*` 를 wasm32 로 번역한 것, ABI v1 — 부품·설계북은 옛 제조사 크레이트 여럿을 한 인스턴스에 담은 묶음 크레이트)과 그 팩이 읽는 자료가 든다(docs/설계도.md 'M8-S3·S6').
   내 선정기 `pack_mysel.wasm` 은 제조사 도구가 아니라 packs.json 에 없다 — `MYSEL_PACK`(이름·한도)으로 묶는다. 화면이 패드에 있어 tool.json·입력 계약은 싣지 않는다.
 - wasm 은 셀렉터 체크아웃에서 만든 것을 받는다: `--build` 는 그 저장소의 `scripts/build_packs_wasm.sh` 로 만들고(약 4분), `--wasm-dir` 은 이미 만든 폴더(`pack_<이름>.wasm` 들)를 받는다.
   어느 쪽이든 sha256 목록(`--sums`, 없으면 `<wasm 폴더>/../SHA256SUMS`·`<wasm 폴더>/SHA256SUMS`)이 있으면 모든 팩 wasm 이 그 목록과 같아야 한다.
   wasm 파일 이름은 packs.json 의 `crate` 에서 나온다(`pack-parts` → `pack_parts.wasm`). `--build` 에 목록을 주면 '다시 빌드했을 때 같은 바이트인가' 점검이 된다.
-- 셀렉터 체크아웃의 HEAD 가 --rev 와 같고 추적 파일이 깨끗해야 한다. 자료·tool.json·그림은 작업 폴더가 아니라 `git archive <커밋>` 으로 푼 사본(<out>.src, 끝나면 지움)에서만 모은다.
+- 셀렉터 체크아웃의 HEAD 가 --rev 와 같고 셀렉터 폴더의 추적 파일이 깨끗해야 한다. 자료·tool.json·그림은 작업 폴더가 아니라 `git archive <커밋>:<폴더>` 로 푼 사본(<out>.src, 끝나면 지움)에서만 모은다.
+- 팩 판 번호는 셀렉터가 저장소 맨 위면 태그(없으면 커밋 12자), 하위 폴더면 늘 커밋 12자다 — 앱 릴리스 태그가 팩 판이 되지 않게.
 - 팩 소개: 팩 wasm 이 스스로 밝히는 `pack_info()`(도구·자료 글로브·카탈로그 파일 이름)를 패드 호스트로 읽는다(`--info-cmd`, 기본 `cargo run -q --release -p pad-sel --features wasmtime --example wasm_info --`,
   환경변수 PAD_WASM_INFO 로 바꿀 수 있다). 도구 이름·글로브를 손으로 옮겨 적지 않는다. 이 소개와 `webapp/tools/*/tool.json` 의 도구 목록이 팩마다 같아야 한다.
 - 팩 구성: `webapp/tools/packs.json` 한 곳이 원본이다(tool.json 의 `maker` → 팩 이름). 한 maker 가 두 팩에 있거나 어느 팩에도 없으면 실패한다(고르지 않은 팩의 것도 — 구성 자체는 늘 전부 본다). 팩마다 `replaces`(이 팩이 대신하는 옛 팩 이름, 패드가 한 번 묻고 옛 팩을 지운다)·`limits`(wasm 한도 덮어쓰기)·`tool_limits`(요청 이름별 연료 상한, 그 요청만 팩 한도 대신 쓴다)를 pack.json 에 옮긴다. 모르는 키(오타)는 여기서 막는다 — 앱은 모르는 키를 무시한다(R0768).
 - 계산기 화면(R0768): 셀렉터 사본의 `screens/<폴더>/screens.json` 이 적은 화면을 그 도구가 든 팩의 `app/screens/<id>.html` 한 파일로 묶고(`screen_html.py`) pack.json `screens` 에 적는다. 화면이 없는 팩에는 그 키가 없다.
-- 입력 계약(`input_keys`)은 셀렉터 도구 모듈의 WEB_KEYS 라 그 저장소 파이썬 모듈(`bridge`)에서 읽는다 — 그래서 셀렉터의 `.venv` 파이썬으로 돌린다(wasm 을 읽는 데는 파이썬이 안 든다).
+- 입력 계약(`input_keys`)은 셀렉터 도구 모듈의 WEB_KEYS 라 그 저장소 파이썬 모듈(`bridge`)에서 읽는다 — `native_only` 가 아닌 도구가 든 팩을 묶을 때만이고, 그때는 셀렉터 `requirements.txt` 를 깐 파이썬으로 돌린다.
 - 지문 `abi_api_sha256`(scripts/pack_api.json): 셀렉터 `rust/pack-core/src/abi.rs` 의 sha256 과 `ABI_VERSION` 값. 호스트·팩 사이 약속이 바뀌었는데 번호가 그대로면 묶기가 실패한다.
 - 결과 배치: <out>/packs/<이름>/{pack.json, app/pack.wasm, app/<자료>…, data/tools/<도구 이름>/{tool.json,figure.json}, data/scene/…}, <out>/bundle.json(어디서 무엇을 만들었는지)
   + <out>/tool_packs.json(도구 id → 팩 이름 표 — 부품 → PARTS, 설계북 → BOOK. packs.json 에 `"private": true` 인 팩은 뺀다). 패드는 지금 내놓는 팩의 표를 `crates/pad-sel/data/tool_packs.json` 에 두고 exe 에 넣는다 — 묶음이 그 표와 어긋나면 출력 폴더를 만들기 전에 멈춘다(`check_guide`). 표에 아직 없는 새 도구는 경고만 한다 — 새 계산기 팩은 앱을 고치지 않고 낸다(R0768).
@@ -44,6 +46,9 @@ from pathlib import Path
 import screen_html
 
 PAD_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = PAD_ROOT.parents[1]
+#: 셀렉터 폴더 — 팩 원본은 비공개 저장소 ErgoPacks 에 있다. 이 저장소 옆에 받아 두거나 ERGO_PACKS 로 준다.
+SELECTOR = Path(os.environ.get("ERGO_PACKS") or REPO_ROOT.parent / "ErgoPacks" / "packs")
 PACK_FORMAT = 1
 #: 팩 규약 번호와 ABI 지문 `[사용자 2026-11-22 R0647]` — 공용 약속(abi.rs·ABI_VERSION)이 바뀌었는데 번호가 그대로면 묶기가 실패한다.
 PACK_API_FILE = Path(__file__).with_name("pack_api.json")
@@ -103,25 +108,29 @@ def git(selector: Path, *args: str) -> str:
 
 
 def checkout_info(selector: Path, rev: str) -> dict:
-    """HEAD 가 rev 이고 추적 파일이 깨끗한지 확인하고 {commit, tag, describe}."""
+    """HEAD 가 rev 이고 셀렉터 폴더의 추적 파일이 깨끗한지 확인하고 {commit, tag, describe}. 하위 폴더면 tag 는 None(저장소의 태그는 앱 릴리스 것)."""
     commit = git(selector, "rev-parse", "--verify", f"{rev}^{{commit}}")
     if git(selector, "rev-parse", "HEAD") != commit:
         raise SystemExit(f"셀렉터 체크아웃의 HEAD 가 {rev}({commit[:12]}) 가 아니다 — 그 판을 체크아웃한 뒤 다시 돌린다")
-    if git(selector, "status", "--porcelain", "--untracked-files=no"):
+    if git(selector, "status", "--porcelain", "--untracked-files=no", "--", "."):
         raise SystemExit("셀렉터 체크아웃에 커밋하지 않은 변경이 있다")
+    if git(selector, "rev-parse", "--show-prefix"):
+        return {"commit": commit, "tag": None, "describe": commit[:12]}
     tags = git(selector, "tag", "--points-at", commit).split()
     return {"commit": commit, "tag": tags[0] if tags else None, "describe": git(selector, "describe", "--tags", "--always")}
 
 
 def untracked_files(selector: Path) -> list[str]:
     """작업 폴더에 있는 추적 안 하는 파일(무시 규칙 밖) — 묶음에서 빠진다는 경고용."""
-    out = git(selector, "status", "--porcelain", "--untracked-files=all")
+    out = git(selector, "status", "--porcelain", "--untracked-files=all", "--", ".")
     return [line[3:] for line in out.splitlines() if line.startswith("?? ")]
 
 
 def export_commit(selector: Path, commit: str, dest: Path) -> None:
-    """지정 커밋의 추적 파일만 dest 에 푼다(git archive). dest 는 없어야 한다."""
-    data = subprocess.run(["git", "-C", str(selector), "archive", "--format=tar", commit], capture_output=True)
+    """지정 커밋에서 셀렉터 폴더의 추적 파일만 dest 에 푼다(git archive). dest 는 없어야 한다.
+    `<커밋>:<하위 폴더>` 로 그 폴더의 트리만 준다 — 커밋째 주면 맨 위 .gitattributes 의 `export-ignore` 가 걸려 빌 수 있다. 줄끝은 packs/.gitattributes 가 정한다."""
+    top, prefix = git(selector, "rev-parse", "--show-toplevel"), git(selector, "rev-parse", "--show-prefix")
+    data = subprocess.run(["git", "-C", top, "archive", "--format=tar", f"{commit}:{prefix}"], capture_output=True)
     if data.returncode:
         raise SystemExit(f"git archive 실패: {data.stderr.decode('utf-8', 'replace').strip()}")
     dest.mkdir(parents=True)
@@ -633,13 +642,13 @@ def figure_sources(tree: Path, stem_pack: dict[str, str]) -> dict[str, bytes]:
 
 
 def selector_input_keys(tree: Path) -> dict[str, list[str]]:
-    """도구 이름(web_id) → 계산 입력 계약의 키(도구 모듈 WEB_KEYS, 없으면 등록표 defaults()의 키) — 셀렉터 사본의 파이썬 모듈 `bridge` 에서. 셀렉터 .venv 파이썬으로 돌려야 한다."""
+    """도구 이름(web_id) → 계산 입력 계약의 키(도구 모듈 WEB_KEYS, 없으면 등록표 defaults()의 키) — 셀렉터 사본의 파이썬 모듈 `bridge` 에서."""
     sys.dont_write_bytecode = True
     sys.path[:0] = [str(tree), str(tree / "webapp" / "py")]
     try:
         bridge = importlib.import_module("bridge")
     except ImportError as e:
-        fail(f"셀렉터의 bridge 를 못 불러왔다({e}) — 셀렉터 .venv 의 파이썬으로 돌린다")
+        fail(f"셀렉터의 bridge 를 못 불러왔다({e}) — 셀렉터 requirements.txt 를 깐 파이썬으로 돌린다")
     return {e.web_id: sorted(getattr(e.module, "WEB_KEYS", None) or e.defaults()) for e in sorted(bridge.REGISTRY.values(), key=lambda e: e.web_id)}
 
 
@@ -652,8 +661,8 @@ def needs_python_contract(specs: dict[str, dict], packs: set[str]) -> bool:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--selector", required=True, type=Path, help="셀렉터 저장소 체크아웃")
-    ap.add_argument("--rev", required=True, help="묶을 태그 또는 커밋 (체크아웃의 HEAD 와 같아야 함)")
+    ap.add_argument("--selector", default=SELECTOR, type=Path, help="셀렉터 폴더(기본: ERGO_PACKS 또는 옆 폴더 ErgoPacks/packs)")
+    ap.add_argument("--rev", default="HEAD", help="묶을 태그 또는 커밋 (체크아웃의 HEAD 와 같아야 함, 기본 HEAD)")
     ap.add_argument("--out", required=True, type=Path, help="새 출력 폴더(없어야 함, 이 저장소 밖)")
     src = ap.add_mutually_exclusive_group(required=True)
     src.add_argument("--wasm-dir", type=Path, help="이미 만든 pack_<이름>.wasm 들이 든 폴더")
@@ -663,11 +672,13 @@ def main(argv=None) -> int:
     ap.add_argument("--serial", type=int, help="pack.json serial(기본: 지금 시각 YYYYMMDDHHMM)")
     ap.add_argument("--pack", action="append", metavar="이름", help="묶을 팩(여러 번 가능). 안 주면 packs.json 의 모든 팩. 내 선정기는 --pack MYSEL")
     args = ap.parse_args(argv)
-    selector, out = args.selector.resolve(strict=True), args.out.resolve()
+    if not args.selector.is_dir():
+        fail(f"셀렉터 폴더가 없다: {args.selector} — 팩 원본은 이 저장소에 없다")
+    selector, out = args.selector.resolve(), args.out.resolve()
     if out.exists():
         raise SystemExit(f"출력 폴더가 이미 있다: {out}")
-    if out.is_relative_to(PAD_ROOT):
-        raise SystemExit("출력 폴더가 패드 저장소 안이다 — 산출물은 저장소에 두지 않는다")
+    if out.is_relative_to(REPO_ROOT):
+        raise SystemExit("출력 폴더가 이 저장소 안이다 — 산출물은 저장소에 두지 않는다")
     sel = checkout_info(selector, args.rev)
     if extra := untracked_files(selector):
         print(f"경고: 추적하지 않는 파일 {len(extra)}개는 묶음에서 제외한다(지정 커밋의 파일만 쓴다): {', '.join(extra[:10])}{' …' if len(extra) > 10 else ''}", file=sys.stderr)

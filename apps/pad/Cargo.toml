@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/pad-parse", "crates/pad-units", "crates/pad-core", "crates/pad-file", "crates/pad-sel", "crates/pad-sym", "crates/pad-num", "crates/pad-app", "crates/pad-plugin", "crates/pad-desktop"]
+members = ["crates/pad-parse", "crates/pad-units", "crates/pad-core", "crates/pad-file", "crates/pad-sel", "crates/pad-sym", "crates/pad-num", "crates/pad-app", "crates/pad-plugin", "crates/pad-desktop", "crates/pad-mcp"]
 
 # 설치본(release): 크기·속도를 위해 한 덩이로 최적화하고 기호를 뗀다. panic 방식은 그대로 unwind —
 # pad-core/src/recompute.rs 의 catch_unwind(식 평가 패닉 → evaluation_panic 오류 값)가 abort 면 앱이 죽는다. opt-level 도 그대로(계산 엔진 속도).

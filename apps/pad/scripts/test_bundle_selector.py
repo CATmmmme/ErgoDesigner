@@ -1,7 +1,7 @@
 """bundle_selector.py 시험(M8-S6, R0716 ①-C 팩 구성 packs.json): git 가장자리, 팩 구성 읽기, wasm 받기·대조, 팩 소개↔tool.json 대조, 자료 글로브, ABI 지문, 장면·그림 모으기, 가짜 셀렉터 사본으로 묶기 전체.
     py -3 -m pytest scripts/test_bundle_selector.py
-진짜 셀렉터·wasm 으로 묶기(wasm 은 미리 만든 폴더)는 환경변수가 있을 때만 돈다 — 셀렉터 .venv 파이썬이 필요하다:
-    PAD_PACK_SELECTOR=<셀렉터 체크아웃> PAD_PACK_REV=<커밋> PAD_PACK_WASM_DIR=<만든 wasm 폴더> <셀렉터>/.venv/bin/python -m pytest scripts/test_bundle_selector.py -k real_bundle
+진짜 셀렉터(ErgoPacks 의 packs/)·wasm 으로 묶기(wasm 은 미리 만든 폴더)는 환경변수가 있을 때만 돈다 — packs/ 에 커밋하지 않은 변경이 없어야 한다:
+    PAD_PACK_WASM_DIR=<만든 wasm 폴더> python3 -m pytest scripts/test_bundle_selector.py -k real_bundle
 """
 import hashlib
 import json
@@ -41,6 +41,31 @@ def test_untracked_tool_module_is_warned_and_not_exported(tmp_path):
     bs.export_commit(repo, commit, dest)
     assert sorted(p.name for p in (dest / "tools").iterdir()) == ["tracked.py"]
     assert (dest / "tools" / "tracked.py").read_text(encoding="utf-8") == "x = 1\n"   # 작업 폴더가 아니라 커밋의 내용
+
+
+def test_a_selector_in_a_subfolder_is_exported_alone_and_app_tags_do_not_name_the_pack(tmp_path):
+    repo = tmp_path / "repo"
+    make_repo(repo)
+
+    def run(*args):
+        subprocess.run(["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", *args], check=True, capture_output=True)
+
+    (repo / "packs/rust").mkdir(parents=True)
+    (repo / "packs/rust/a.rs").write_text("a", encoding="utf-8")
+    (repo / ".gitattributes").write_text("/packs export-ignore\n", encoding="utf-8")   # 공개 사본에서 빼는 표시가 묶기를 비우지 않는다
+    run("add", ".")
+    run("commit", "-q", "-m", "packs")
+    run("tag", "designer-v9")
+    (repo / "tools/tracked.py").write_text("x = 3\n", encoding="utf-8")   # packs/ 밖의 변경은 묶기와 상관없다
+    (repo / "tools/new.py").write_text("", encoding="utf-8")
+    info = bs.checkout_info(repo / "packs", "HEAD")
+    assert info["tag"] is None and info["describe"] == info["commit"][:12] and bs.untracked_files(repo / "packs") == []
+    dest = tmp_path / "tree"
+    bs.export_commit(repo / "packs", info["commit"], dest)
+    assert [p.relative_to(dest).as_posix() for p in dest.rglob("*") if p.is_file()] == ["rust/a.rs"]
+    (repo / "packs/rust/a.rs").write_text("b", encoding="utf-8")
+    with pytest.raises(SystemExit, match="커밋하지 않은 변경"):
+        bs.checkout_info(repo / "packs", "HEAD")
 
 
 # ---- 팩 구성(packs.json) ----
@@ -603,14 +628,16 @@ def test_native_only_tool_takes_its_input_contract_from_tool_json_and_others_sti
     assert meta["input_keys"]["t_book"] == ["a", "b"]
 
 
-def test_main_refuses_an_existing_output_and_an_output_inside_the_pad_repo(tmp_path):
+def test_main_refuses_a_missing_selector_an_existing_output_and_an_output_inside_the_repo(tmp_path):
     existing = tmp_path / "there"
     existing.mkdir()
     base = ["--selector", str(tmp_path), "--rev", "HEAD", "--wasm-dir", str(tmp_path)]
     with pytest.raises(SystemExit, match="이미 있다"):
         bs.main([*base, "--out", str(existing)])
     with pytest.raises(SystemExit, match="저장소 안"):
-        bs.main([*base, "--out", str(bs.PAD_ROOT / "bundle-out")])
+        bs.main([*base, "--out", str(bs.REPO_ROOT / "bundle-out")])
+    with pytest.raises(SystemExit, match="셀렉터 폴더가 없다"):
+        bs.main(["--selector", str(tmp_path / "none"), "--wasm-dir", str(tmp_path), "--out", str(tmp_path / "o")])
 
 
 # ---- 교재(교재 팩 설계서 S2): 선정기 사본의 webapp/books/ → BOOK 팩 app/books/ ----
@@ -761,19 +788,19 @@ def test_books_folder_follows_the_pad_rules_titles_depth_index_size_and_case_col
 
 # ---- 진짜 셀렉터·wasm(환경변수가 있을 때만) ----
 
-@pytest.mark.skipif(not (os.environ.get("PAD_PACK_SELECTOR") and os.environ.get("PAD_PACK_WASM_DIR")), reason="PAD_PACK_SELECTOR·PAD_PACK_REV·PAD_PACK_WASM_DIR 가 있을 때만")
-def test_real_bundle_of_the_shipped_pack_alone_matches_the_guide_table(tmp_path):
+@pytest.mark.skipif(not os.environ.get("PAD_PACK_WASM_DIR"), reason="PAD_PACK_WASM_DIR 가 있을 때만")
+def test_real_bundle_of_the_shipped_packs_matches_the_guide_table(tmp_path):
     out = tmp_path / "bundle"
-    r = subprocess.run([sys.executable, str(Path(bs.__file__)), "--selector", os.environ["PAD_PACK_SELECTOR"], "--rev", os.environ.get("PAD_PACK_REV", "HEAD"), "--pack", "LMCALC",
-                        "--out", str(out), "--wasm-dir", os.environ["PAD_PACK_WASM_DIR"]], capture_output=True, text=True, encoding="utf-8", env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+    r = subprocess.run([sys.executable, str(Path(bs.__file__)), "--out", str(out), "--wasm-dir", os.environ["PAD_PACK_WASM_DIR"]], capture_output=True, text=True, encoding="utf-8", env={**os.environ, "PYTHONIOENCODING": "utf-8"})
     assert r.returncode == 0, r.stderr[-2000:]
-    assert [p.name for p in (out / "packs").iterdir()] == ["LMCALC"]
-    meta = json.loads((out / "packs/LMCALC/pack.json").read_text(encoding="utf-8"))
-    assert json.loads((out / bs.TOOL_PACKS_FILE).read_text(encoding="utf-8")) == bs.load_guide()[0] == {t: "LMCALC" for t in meta["tools"]}
+    metas = {p.name: json.loads((p / "pack.json").read_text(encoding="utf-8")) for p in (out / "packs").iterdir()}
+    assert set(metas) == {"LMCALC", "IKOLM"}
+    assert json.loads((out / bs.TOOL_PACKS_FILE).read_text(encoding="utf-8")) == bs.load_guide()[0] == {t: n for n, m in metas.items() for t in m["tools"]}
     spec = json.loads(bs.PACK_API_FILE.read_text(encoding="utf-8"))
-    assert meta["requires"]["pack_api"] == spec["pack_api"] and meta["abi_api_sha256"] == spec["abi_api_sha256"]
-    rows = {r["path"]: r for r in meta["files"]}
-    assert rows["app/pack.wasm"]["sha256"] == meta["wasm"]["sha256"]
+    for meta in metas.values():
+        assert meta["requires"]["pack_api"] == spec["pack_api"] and meta["abi_api_sha256"] == spec["abi_api_sha256"]
+        rows = {r["path"]: r for r in meta["files"]}
+        assert rows["app/pack.wasm"]["sha256"] == meta["wasm"]["sha256"]
 
 
 def test_file_rows_are_sorted_by_text_not_by_windows_path_order(tmp_path):

@@ -1,0 +1,25 @@
+[package]
+name = "pad-mcp"
+version = "0.1.0"
+description = "화면 없이 THK LM 가이드 팩(lm_calc)을 부르고 답을 간추린다. 실행 파일 ergo-lm 은 MCP(stdio) 서버"
+edition = "2024"
+publish = false
+license = "MIT"
+
+[[bin]]
+name = "ergo-lm"
+path = "src/bin/ergo-lm.rs"
+
+[dependencies]
+pad-core = { path = "../pad-core" }
+pad-sel = { path = "../pad-sel" }
+# 앱 빌드는 pad-file 때문에 이 두 기능이 켜진 serde_json 으로 팩 답을 읽는다. 여기도 같아야 숫자 글자·칸 순서가 앱과 같다.
+serde_json = { version = "1.0.154", features = ["preserve_order", "arbitrary_precision"] }
+# 공식 MCP Rust SDK — Apache-2.0, 최소 rustc 1.88. 2026-12-31 확인: https://crates.io/crates/rmcp/3.17.1 · https://github.com/modelcontextprotocol/rust-sdk
+# 서버와 stdio 만 켠다(http·client·auth·macros 끔).
+rmcp = { version = "=3.17.1", default-features = false, features = ["server", "transport-io"] }
+tokio = { version = "1.54", default-features = false, features = ["rt"] }
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"

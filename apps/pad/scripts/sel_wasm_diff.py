@@ -1,11 +1,11 @@
 """WASM 팩 실행기 ↔ 파이썬 엔진 값 견주기 판정(R0625·R0626·R0627).
 
     cargo run --release -p pad-sel --features wasmtime --example wasm_compare -- diff --engine wasmtime --cases <사례.jsonl> --out dump.jsonl
-    python3 scripts/sel_wasm_diff.py dump.jsonl --rust-diff <셀렉터 저장소>/scripts/rust_diff.py [--float-rel 1e-12] [--json report.json]
+    python3 scripts/sel_wasm_diff.py dump.jsonl --rust-diff ../../../ErgoPacks/packs/scripts/rust_diff.py [--float-rel 1e-12] [--json report.json]
 
-예제가 쏟은 줄(`{"i","tool","fn","in","py":{"ok"|"err"},"wasm":{…}}`)을 셀렉터 저장소의 `rust_diff.py` 와 같은 규칙으로 견준다
+예제가 쏟은 줄(`{"i","tool","fn","in","py":{"ok"|"err"},"wasm":{…}}`)을 셀렉터(비공개 저장소 ErgoPacks 의 `packs/`)의 `rust_diff.py` 와 같은 규칙으로 견준다
 (키·순서·글·정수·불은 정확히, 실수는 비트가 같으면 exact · 상대 1e-12 이내면 near · 실수를 찍은 글은 수로 읽어 같은 기준 — 셀렉터 R0627).
-판정 코드를 두 벌 두지 않으려고 그 파일을 읽어 쓴다(읽기만, 셀렉터 저장소는 고치지 않는다). 표준 라이브러리만 쓴다.
+판정 코드를 두 벌 두지 않으려고 그 파일을 읽어 쓴다(읽기만). 표준 라이브러리만 쓴다.
 """
 from __future__ import annotations
 
