@@ -15,6 +15,7 @@ pub mod pack;
 pub mod packset;
 #[cfg(feature = "py-oracle")]
 mod session;
+pub mod screen_decl;
 pub mod wasm_decl;
 #[cfg(feature = "wasm")]
 pub mod wasm;

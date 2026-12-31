@@ -100,9 +100,9 @@ fn a_1_7_document_gets_1_8_only_when_a_workbench_is_set_and_goes_back_when_clear
 
 #[test]
 fn newer_minor_than_1_8_is_warned_and_the_workbench_is_kept() -> TestResult {
-    let (doc, warnings) = from_str(&file(12, Some(STATE)))?;
-    assert!(warnings.contains(&Warning::NewerMinor { file: (1, 12) }), "{warnings:?}");
-    assert_eq!(version_of(&to_string(&doc)?)?, (1, 12), "더 새 부 판은 낮추지 않는다");
+    let (doc, warnings) = from_str(&file(14, Some(STATE)))?;
+    assert!(warnings.contains(&Warning::NewerMinor { file: (1, 14) }), "{warnings:?}");
+    assert_eq!(version_of(&to_string(&doc)?)?, (1, 14), "더 새 부 판은 낮추지 않는다");
     assert!(!spec_of(&doc)?.workbench.is_empty());
     Ok(())
 }
@@ -140,7 +140,7 @@ fn journal_v10_replays_set_selector_with_workbench() -> TestResult {
     }
     journal.append(&ops)?;
     let head = fs::read_to_string(&path)?;
-    assert!(head.starts_with("{\"journal\":13,"), "{}", &head[..40]);
+    assert!(head.starts_with("{\"journal\":15,"), "{}", &head[..40]);
     // None 인 줄에는 workbench 키가 없다(옛 저널과 같은 모양).
     assert_eq!(head.lines().skip(1).filter(|l| l.contains("workbench")).count(), 1);
     let rec = Journal::recover(&path)?.ok_or("저널 없음")?;

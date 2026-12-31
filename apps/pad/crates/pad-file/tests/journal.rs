@@ -182,7 +182,7 @@ fn broken_head_is_error() -> TestResult {
         ("garbage", "not json\n".into()),
         ("no_lf", good.lines().next().unwrap_or_default().into()),
         ("not_object", "[1]\n".into()),
-        ("bad_version", good.replacen("\"journal\":13", "\"journal\":14", 1)),
+        ("bad_version", good.replacen("\"journal\":15", "\"journal\":16", 1)),
         ("no_base", "{\"journal\":1}\n".into()),
         ("bad_base", "{\"journal\":1,\"base\":\"{}\"}\n".into()),
         ("truncated_head", good[..good.len() / 2].into()),
@@ -364,7 +364,7 @@ fn second_start_on_same_path_is_refused_and_first_keeps_working() -> TestResult 
 
 #[test]
 fn recovery_passes_document_warnings_from_base_and_inserted_regions() -> TestResult {
-    let newer = r#"{"id":"d","meta":{"format_version":{"major":1,"minor":12}},"sections":[{"id":"s1","kind":"flow","regions":[{"id":"g","type":"graph"}],"children":[],"s_extra":1}]}"#;
+    let newer = r#"{"id":"d","meta":{"format_version":{"major":1,"minor":14}},"sections":[{"id":"s1","kind":"flow","regions":[{"id":"g","type":"graph"}],"children":[],"s_extra":1}]}"#;
     let (mut doc, _) = from_str(newer)?;
     let path = dir("warnings")?.join("a.odpad.journal");
     let mut journal = Journal::start(&path, &doc)?;
@@ -381,7 +381,7 @@ fn recovery_passes_document_warnings_from_base_and_inserted_regions() -> TestRes
     let rec = Journal::recover(&path)?.ok_or("저널이 있어야 함")?;
     use pad_file::Warning;
     let w = &rec.doc_warnings;
-    assert!(w.contains(&Warning::NewerMinor { file: (1, 12) }), "{w:?}");
+    assert!(w.contains(&Warning::NewerMinor { file: (1, 14) }), "{w:?}");
     assert!(w.contains(&Warning::UnknownRegion { id: "g".into(), kind: "graph".into() }), "{w:?}");
     assert!(w.contains(&Warning::UnknownRegion { id: "h".into(), kind: "plot3".into() }), "{w:?}");
     assert!(w.iter().any(|x| matches!(x, Warning::UnknownKeys { keys, .. } if keys == &["k"])), "{w:?}");
@@ -474,7 +474,7 @@ fn regression_set_styles_op_round_trips_through_the_journal_in_version_8() -> Te
     let mut journal = Journal::start(&path, &base())?;
     journal.append(std::slice::from_ref(&op))?;
     drop(journal);
-    assert!(fs::read_to_string(&path)?.contains(r#""journal":13"#), "저널은 늘 현재 판(13)으로 열린다 — 8 은 문서 설정 op, 9 는 쓴 줄 op, 10 은 작업대 상태 키, 11 은 교재 인용 kind op, 12 는 보드 board_patch op");
+    assert!(fs::read_to_string(&path)?.contains(r#""journal":15"#), "저널은 늘 현재 판(15)으로 열린다 — 8 은 문서 설정 op, 9 는 쓴 줄 op, 10 은 작업대 상태 키, 11 은 교재 인용 kind op, 12 는 보드 board_patch op");
     let rec = Journal::recover(&path)?.ok_or("저널")?;
     let mut want = base();
     apply_op(&mut want, op)?;

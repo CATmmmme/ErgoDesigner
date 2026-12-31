@@ -150,6 +150,11 @@ impl Manifest {
         merged
     }
 
+    /// 이 팩 규약 번호를 받는가. wasm 호스트는 번호 하나가 아니라 받는 번호 목록([`crate::wasm_decl::HOST_PACK_APIS`])으로 견준다(R0768).
+    pub fn accepts(&self, pack_api: u64) -> bool {
+        self.pack_api == Some(pack_api) || (self.pack_api == Some(crate::wasm_decl::WASM_PACK_API) && crate::wasm_decl::HOST_PACK_APIS.contains(&pack_api))
+    }
+
     /// wasm 호스트가 팩 설치·대조에 내놓는 목록(M8-S3): 파이썬 엔진 폴더가 없어 파일·카탈로그는 비고, 이름을 내줄 수 없는 도구(`nodeflow` — 호스트 내장)와
     /// 팩 규약 번호 [`crate::wasm_decl::WASM_PACK_API`] 만 가진다. 팩은 이 목록으로 `PackStore::scan` 한다.
     pub fn wasm_host() -> Self {
@@ -353,6 +358,7 @@ mod tests {
             wasm: None,
             signer_key: None,
             replaces: Vec::new(),
+            screens: Vec::new(),
         };
         let merged = manifest().with_packs(&[&meta]);
         assert!(merged.supports("a") && merged.supports("c"));

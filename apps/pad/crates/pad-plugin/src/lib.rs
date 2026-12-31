@@ -10,6 +10,7 @@ pub mod book_serve;
 pub mod book_state;
 pub mod books;
 pub mod brand;
+pub mod calc_serve;
 mod commands;
 pub use commands::import_dropped_packs;
 mod print;
@@ -79,7 +80,7 @@ pub const WEBVIEW_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartSc
 /// 패드 화면(`pad-app/web/`)에 거는 CSP — 단독판 `tauri.conf.json` 의 `app.security.csp` 와 같은 글이다(단독판 시험이 대조).
 /// 화면을 사용자 정의 체계로 내주는 호스트(ErgoDesigner 의 `ergoshell`)는 패드 화면 응답에 이 글을 쓴다. 호스트 앱 전체 CSP 를 넓히면 다른 탭까지 풀리기 때문이다.
 /// MathLive·ProseMirror 가 인라인 style 속성을 쓰므로 `style-src-attr 'unsafe-inline'` 이 든다.
-pub const CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost; frame-src 'self' ergobook: http://ergobook.localhost; object-src 'none'; base-uri 'none'; form-action 'none'";
+pub const CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost; frame-src 'self' ergobook: http://ergobook.localhost ergocalc: http://ergocalc.localhost; object-src 'none'; base-uri 'none'; form-action 'none'";
 
 /// 첫 `doc_take_pending` 이 쓸 실행 인자.
 pub(crate) struct LaunchArgs(pub Vec<String>);
@@ -146,6 +147,7 @@ fn spawn_xref_watch(app: AppHandle) {
 pub fn init(options: Options) -> TauriPlugin<Wry> {
     Builder::new(NAME)
         .register_asynchronous_uri_scheme_protocol(book_serve::SCHEME, books::handle)
+        .register_asynchronous_uri_scheme_protocol(calc_serve::SCHEME, books::handle_calc)
         .invoke_handler(tauri::generate_handler![
             brand::app_colors,
             brand::app_color_set,
@@ -178,10 +180,10 @@ pub fn init(options: Options) -> TauriPlugin<Wry> {
             commands::mysel_attach_pdf,
             commands::mysel_export,
             commands::mysel_save,
-            commands::lmcalc_list,
-            commands::lmcalc_read,
-            commands::lmcalc_write,
-            commands::lmcalc_delete,
+            commands::calcfile_list,
+            commands::calcfile_read,
+            commands::calcfile_write,
+            commands::calcfile_delete,
             commands::doc_open,
             commands::project_open,
             commands::project_save,
@@ -220,6 +222,7 @@ pub fn init(options: Options) -> TauriPlugin<Wry> {
             commands::pack_remove_many,
             commands::selector_packs,
             commands::book_index,
+            commands::calc_screens,
             commands::book_state_get,
             commands::book_state_set,
             commands::book_status,
@@ -260,8 +263,11 @@ pub fn init(options: Options) -> TauriPlugin<Wry> {
             app.manage(shared);
             app.manage(PrintWaits::default());
             app.manage(commands::MyselDir(homes.library_base.join("mysel")));
-            // LM 계산 파일은 기기 것이다(R0762 8단계 '그 PC 에만') — 볼트를 따라가는 `homes` 가 아니라 로컬 자료 폴더.
-            app.manage(commands::LmCalcDir(local.join("lmcalc")));
+            // 계산 파일은 기기 것이다(R0762 8단계 '그 PC 에만') — 볼트를 따라가는 `homes` 가 아니라 로컬 자료 폴더. 옛 LM 계산은 여기서 한 번 옮긴다(R0768, 원본은 `lmcalc-옛판`).
+            if let Err(e) = pad_app::calcfile::migrate(&local) {
+                eprintln!("옛 LM 계산을 옮기지 못했습니다(다음에 켤 때 다시 합니다): {e}");
+            }
+            app.manage(commands::CalcFileDir(local.join("calc")));
             app.manage(CancelFlag(cancel));
             app.manage(host);
             app.manage(LaunchArgs(options.launch_args.clone()));

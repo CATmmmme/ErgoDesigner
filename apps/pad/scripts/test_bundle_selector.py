@@ -6,8 +6,10 @@
 import hashlib
 import json
 import os
+import shutil
 import subprocess
 import sys
+import tarfile
 from pathlib import Path
 
 import pytest
@@ -513,7 +515,7 @@ def test_bundle_builds_one_folder_per_pack_in_packs_json_with_wasm_data_replaces
     wasm = bs.collect_wasm(wasm_dir, None, bs.read_packs(tree))
     keys = {t: ["x", "y"] for t in MAKER_OF}
     out = tmp_path / "out"
-    assert bs.bundle(tree, out, SEL, wasm, fake_infos(), keys, None, 202611221000) == 0
+    assert bs.bundle(tree, out, SEL, wasm, fake_infos(), keys, None, 202611221000, only=PACK_NAMES) == 0
     assert sorted(p.name for p in (out / "packs").iterdir()) == ["BOOK", "CYL", "MAKERX", "MYSEL", "PARTS"]
     parts = out / "packs/PARTS"
     meta = json.loads((parts / "pack.json").read_text(encoding="utf-8"))
@@ -555,7 +557,7 @@ def test_bundle_stops_when_the_pack_info_names_are_not_the_packs_json_packs(tmp_
     wasm = bs.collect_wasm(wasm_dir, None, bs.read_packs(tree))
     infos = {k: v for k, v in fake_infos().items() if k != "MAKERX"}
     with pytest.raises(SystemExit, match="팩 소개의 팩.*packs.json 의 팩"):
-        bs.bundle(tree, tmp_path / "o", SEL, wasm, infos, {t: ["x"] for t in MAKER_OF}, None, 1)
+        bs.bundle(tree, tmp_path / "o", SEL, wasm, infos, {t: ["x"] for t in MAKER_OF}, None, 1, only=PACK_NAMES)
     assert not (tmp_path / "o").exists()
 
 
@@ -573,16 +575,16 @@ def test_bundle_stops_when_the_wasm_abi_or_the_tool_list_or_the_fingerprint_does
     keys = {t: ["x"] for t in MAKER_OF}
     args = (tree, tmp_path / "o", SEL, wasm)
     with pytest.raises(SystemExit, match="ABI 가 바뀜"):   # pack_api.json 의 지문은 이 가짜 ABI 와 다르다
-        bs.bundle(*args, fake_infos(), keys, None, 1)
+        bs.bundle(*args, fake_infos(), keys, None, 1, only=PACK_NAMES)
     monkeypatch.setattr(bs, "check_pack_api", lambda computed: 4)
     old_abi = {**fake_infos(), "PARTS": {**fake_infos()["PARTS"], "abi": 2}}
     with pytest.raises(SystemExit, match="PARTS: wasm 의 abi\\(2\\)"):
-        bs.bundle(*args, old_abi, keys, None, 1)
+        bs.bundle(*args, old_abi, keys, None, 1, only=PACK_NAMES)
     extra_tool = {**fake_infos(), "PARTS": {**fake_infos()["PARTS"], "tools": ["t_thk", "t_nsk", "t_misumi", "ghost"]}}
     with pytest.raises(SystemExit, match="도구와 tool.json 이 다르다"):
-        bs.bundle(*args, extra_tool, keys, None, 1)
+        bs.bundle(*args, extra_tool, keys, None, 1, only=PACK_NAMES)
     with pytest.raises(SystemExit, match="입력 계약\\(WEB_KEYS\\)을 못 찾은 도구 \\['t_book'\\]"):
-        bs.bundle(*args, fake_infos(), {k: v for k, v in keys.items() if k != "t_book"}, None, 1)
+        bs.bundle(*args, fake_infos(), {k: v for k, v in keys.items() if k != "t_book"}, None, 1, only=PACK_NAMES)
 
 
 def test_native_only_tool_takes_its_input_contract_from_tool_json_and_others_still_need_the_python_one(tmp_path, monkeypatch):
@@ -594,9 +596,9 @@ def test_native_only_tool_takes_its_input_contract_from_tool_json_and_others_sti
     keys = {t: ["x"] for t in MAKER_OF if t != "t_book"}
     # 러스트 전용 표지가 없으면 파이썬 계약이 없는 도구는 막힌다.
     with pytest.raises(SystemExit, match="입력 계약\\(WEB_KEYS\\)을 못 찾은 도구 \\['t_book'\\]"):
-        bs.bundle(tree, tmp_path / "o1", SEL, wasm, fake_infos(), keys, None, 1)
+        bs.bundle(tree, tmp_path / "o1", SEL, wasm, fake_infos(), keys, None, 1, only=PACK_NAMES)
     spec_file.write_text(json.dumps({**spec, "native_only": True, "inputs": [{"key": "b"}, {"key": "a"}]}), encoding="utf-8")
-    assert bs.bundle(tree, tmp_path / "o2", SEL, wasm, fake_infos(), keys, None, 1) == 0
+    assert bs.bundle(tree, tmp_path / "o2", SEL, wasm, fake_infos(), keys, None, 1, only=PACK_NAMES) == 0
     meta = json.loads((tmp_path / "o2/packs/BOOK/pack.json").read_text(encoding="utf-8"))
     assert meta["input_keys"]["t_book"] == ["a", "b"]
 
@@ -633,7 +635,7 @@ def run_bundle(tmp_path, monkeypatch, tree: Path) -> Path:
     wasm_dir = make_wasm_dir(tmp_path / "wasm")
     wasm = bs.collect_wasm(wasm_dir, None, bs.read_packs(tree))
     out = tmp_path / "out"
-    assert bs.bundle(tree, out, SEL, wasm, fake_infos(), {t: ["x"] for t in MAKER_OF}, None, 202612071000) == 0
+    assert bs.bundle(tree, out, SEL, wasm, fake_infos(), {t: ["x"] for t in MAKER_OF}, None, 202612071000, only=PACK_NAMES) == 0
     return out
 
 
@@ -680,11 +682,11 @@ def test_bundle_stops_before_writing_when_the_books_index_does_not_match_the_fil
     wasm_dir = make_wasm_dir(tmp_path / "wasm")
     wasm = bs.collect_wasm(wasm_dir, None, bs.read_packs(tree))
     with pytest.raises(SystemExit, match=why):
-        bs.bundle(tree, tmp_path / "out", SEL, wasm, fake_infos(), {t: ["x"] for t in MAKER_OF}, None, 1)
+        bs.bundle(tree, tmp_path / "out", SEL, wasm, fake_infos(), {t: ["x"] for t in MAKER_OF}, None, 1, only=PACK_NAMES)
     assert not (tmp_path / "out").exists()   # 출력 폴더를 만들기 전에 멈춘다
 
 
-def test_books_folder_refusals_missing_index_size_name_link_shape_and_missing_book_pack(tmp_path, monkeypatch):
+def test_books_folder_refusals_missing_index_size_name_link_and_shape(tmp_path, monkeypatch):
     (tmp_path / "t1" / bs.BOOKS_SRC).mkdir(parents=True)
     with pytest.raises(SystemExit, match="books.json 가 없다"):
         bs.book_files(tmp_path / "t1")
@@ -704,12 +706,6 @@ def test_books_folder_refusals_missing_index_size_name_link_shape_and_missing_bo
     (put_books(tmp_path / "t5") / bs.BOOKS_INDEX).write_text("{}", encoding="utf-8")
     with pytest.raises(SystemExit, match="모양이 아니다"):
         bs.book_files(tmp_path / "t5")
-    # BOOK 팩이 없는 구성에 교재가 있으면 멈춘다(교재가 없으면 상관없다)
-    no_book = [p for p in FAKE_PACKS["packs"] if p["name"] != "BOOK"]
-    with pytest.raises(SystemExit, match="BOOK 팩이 없다"):
-        bs.check_book_pack({"books.json": Path("x")}, no_book)
-    bs.check_book_pack(None, no_book)
-    bs.check_book_pack({"books.json": Path("x")}, FAKE_PACKS["packs"])
 
 
 def test_books_folder_follows_the_pad_rules_titles_depth_index_size_and_case_collisions(tmp_path, monkeypatch):
@@ -766,25 +762,18 @@ def test_books_folder_follows_the_pad_rules_titles_depth_index_size_and_case_col
 # ---- 진짜 셀렉터·wasm(환경변수가 있을 때만) ----
 
 @pytest.mark.skipif(not (os.environ.get("PAD_PACK_SELECTOR") and os.environ.get("PAD_PACK_WASM_DIR")), reason="PAD_PACK_SELECTOR·PAD_PACK_REV·PAD_PACK_WASM_DIR 가 있을 때만")
-def test_real_bundle_makes_the_packs_json_packs_whose_tools_equal_the_wasm_info(tmp_path):
+def test_real_bundle_of_the_shipped_pack_alone_matches_the_guide_table(tmp_path):
     out = tmp_path / "bundle"
-    r = subprocess.run([sys.executable, str(Path(bs.__file__)), "--selector", os.environ["PAD_PACK_SELECTOR"], "--rev", os.environ.get("PAD_PACK_REV", "HEAD"),
+    r = subprocess.run([sys.executable, str(Path(bs.__file__)), "--selector", os.environ["PAD_PACK_SELECTOR"], "--rev", os.environ.get("PAD_PACK_REV", "HEAD"), "--pack", "LMCALC",
                         "--out", str(out), "--wasm-dir", os.environ["PAD_PACK_WASM_DIR"]], capture_output=True, text=True, encoding="utf-8", env={**os.environ, "PYTHONIOENCODING": "utf-8"})
     assert r.returncode == 0, r.stderr[-2000:]
-    packs = {p.name: json.loads((p / "pack.json").read_text(encoding="utf-8")) for p in (out / "packs").iterdir()}
-    assert {"BOOK", "CYL", "PARTS"} <= set(packs)
-    assert (packs["PARTS"]["replaces"], packs["BOOK"]["replaces"], "replaces" in packs["CYL"]) == (["THK", "NSK", "MISUMI"], ["HANDBOOK"], False)
-    assert len(packs["CYL"]["tools"]) == 10 and packs["CYL"]["wasm"]["data_globs"] == []   # 실린더 설계 열 도구, 카탈로그 자료 없음
-    assert (len(packs["PARTS"]["tools"]), len(packs["BOOK"]["tools"])) == (30, 9)   # 옛 THK 19 + NSK 1 + MISUMI 10, 옛 BOOK 6 + HANDBOOK 2 + 새 physbook(R0716 ②-A2) 1 — 대신하려면 도구가 모두 있어야 한다
-    committed = json.loads((bs.PAD_ROOT / bs.TOOL_PACKS_REPO).read_text(encoding="utf-8"))
-    assert json.loads((out / bs.TOOL_PACKS_FILE).read_text(encoding="utf-8")) == committed, f"안내 표가 바뀌었다 — cp {out}/{bs.TOOL_PACKS_FILE} {bs.TOOL_PACKS_REPO}"
+    assert [p.name for p in (out / "packs").iterdir()] == ["LMCALC"]
+    meta = json.loads((out / "packs/LMCALC/pack.json").read_text(encoding="utf-8"))
+    assert json.loads((out / bs.TOOL_PACKS_FILE).read_text(encoding="utf-8")) == bs.load_guide()[0] == {t: "LMCALC" for t in meta["tools"]}
     spec = json.loads(bs.PACK_API_FILE.read_text(encoding="utf-8"))
-    for name, meta in packs.items():
-        assert meta["requires"]["pack_api"] == spec["pack_api"] and meta["abi_api_sha256"] == spec["abi_api_sha256"]
-        rows = {r["path"]: r for r in meta["files"]}
-        assert rows["app/pack.wasm"]["sha256"] == meta["wasm"]["sha256"]
-        refs = {ref for t in (out / "packs" / name / "data/tools").glob("*/tool.json") for ref in bs.scene_refs(json.loads(t.read_text(encoding="utf-8")))}
-        assert all(f"data/{ref}" in rows for ref in refs), name
+    assert meta["requires"]["pack_api"] == spec["pack_api"] and meta["abi_api_sha256"] == spec["abi_api_sha256"]
+    rows = {r["path"]: r for r in meta["files"]}
+    assert rows["app/pack.wasm"]["sha256"] == meta["wasm"]["sha256"]
 
 
 def test_file_rows_are_sorted_by_text_not_by_windows_path_order(tmp_path):
@@ -821,7 +810,7 @@ def test_edge_mysel_pack_stops_on_a_wrong_tool_an_old_abi_or_a_name_taken_by_pac
     for change, why in (({"tools": ["other"]}, "도구와 tool.json 이 다르다"), ({"abi": 2}, "MYSEL: wasm 의 abi\\(2\\)")):
         infos = {**fake_infos(), "MYSEL": {**fake_infos()["MYSEL"], **change}}
         with pytest.raises(SystemExit, match=why):
-            bs.bundle(tree, tmp_path / "o", SEL, wasm, infos, {t: ["x"] for t in MAKER_OF}, None, 1)
+            bs.bundle(tree, tmp_path / "o", SEL, wasm, infos, {t: ["x"] for t in MAKER_OF}, None, 1, only=PACK_NAMES)
     assert not (tmp_path / "o").exists()
     for change, why in (({"name": "mysel"}, "이름이 겹친다"), ({"crate": "pack-mysel"}, "같은 wasm")):
         write_packs(tree, with_row(**change))
@@ -838,11 +827,14 @@ def test_main_reads_the_info_of_every_pack_and_passes_it_on(tmp_path, monkeypatc
     monkeypatch.setattr(bs, "find_sums", lambda *a: None)
     monkeypatch.setattr(bs, "selector_input_keys", lambda tree: {})
     monkeypatch.setattr(bs, "read_pack_info", lambda wasm, cmd: seen.update(names=list(wasm)) or fake_infos())
-    monkeypatch.setattr(bs, "bundle", lambda *args: seen.update(args=args) or 0)
+    monkeypatch.setattr(bs, "bundle", lambda *args, **kw: seen.update(args=args, kw=kw) or 0)
     sel = tmp_path / "sel"
     sel.mkdir()
-    assert bs.main(["--selector", str(sel), "--rev", "v9", "--out", str(tmp_path / "o"), "--wasm-dir", str(wasm_dir)]) == 0
-    assert seen["names"] == PACK_NAMES and seen["args"][4] == fake_infos()
+    base = ["--selector", str(sel), "--rev", "v9", "--wasm-dir", str(wasm_dir)]
+    assert bs.main([*base, "--out", str(tmp_path / "o")]) == 0
+    assert seen["names"] == PACK_NAMES[:-1] and seen["args"][4] == fake_infos() and seen["kw"]["only"] is None and seen["kw"]["guide"] == bs.load_guide()
+    assert bs.main([*base, "--out", str(tmp_path / "o2"), "--pack", "MYSEL", "--pack", "CYL"]) == 0
+    assert seen["names"] == ["CYL", "MYSEL"] and seen["kw"]["only"] == ["MYSEL", "CYL"]
 
 
 def test_bundle_refuses_a_tool_budget_for_a_request_the_pack_does_not_call(tmp_path, monkeypatch):
@@ -853,4 +845,207 @@ def test_bundle_refuses_a_tool_budget_for_a_request_the_pack_does_not_call(tmp_p
     monkeypatch.setattr(bs, "check_pack_api", lambda computed: 4)
     wasm = bs.collect_wasm(make_wasm_dir(tmp_path / "wasm"), None, bs.read_packs(tree))
     with pytest.raises(SystemExit, match="t_nope"):
-        bs.bundle(tree, tmp_path / "out", SEL, wasm, fake_infos(), {t: ["x", "y"] for t in MAKER_OF}, None, 202611221000)
+        bs.bundle(tree, tmp_path / "out", SEL, wasm, fake_infos(), {t: ["x", "y"] for t in MAKER_OF}, None, 202611221000, only=PACK_NAMES)
+
+
+# ---- 팩 골라 묶기(--pack, R0768) ----
+
+def test_a_broken_tool_json_of_an_unchosen_pack_is_reported_with_its_path(tmp_path, packs):
+    tree = fake_tree(tmp_path)
+    (tree / "webapp/tools/t_thk/tool.json").write_text("{ 깨짐", encoding="utf-8")
+    with pytest.raises(SystemExit, match="webapp/tools/t_thk/tool.json.*JSON"):
+        bs.read_tool_specs(tree, packs)
+
+
+@pytest.mark.parametrize("args, crates", [(["--pack", "CYL", "--pack", "MYSEL"], ["pack-cyl", "pack-mysel"]), ([], None)], ids=["고른 팩만", "전부"])
+def test_main_build_builds_only_the_chosen_packs(tmp_path, monkeypatch, args, crates):
+    monkeypatch.setattr(bs, "checkout_info", lambda *a: SEL)
+    monkeypatch.setattr(bs, "untracked_files", lambda *a: [])
+    monkeypatch.setattr(bs, "export_commit", lambda selector, commit, tree: (tree.mkdir(parents=True), write_packs(tree)))
+    built = []
+    monkeypatch.setattr(bs, "build_wasm", lambda selector, work, only=None: built.append(only) or make_wasm_dir(tmp_path / "wasm"))
+    monkeypatch.setattr(bs, "read_pack_info", lambda wasm, cmd: {})
+    monkeypatch.setattr(bs, "bundle", lambda *a, **kw: 0)
+    assert bs.main(["--selector", str(tmp_path), "--rev", "v9", "--build", "--out", str(tmp_path / "o"), *args]) == 0
+    assert built == [crates]
+
+
+def test_a_broken_books_index_does_not_stop_a_bundle_without_the_book_pack(tmp_path, monkeypatch):
+    tree = fake_tree(tmp_path)
+    put_books(tree, sha256="0" * 64)
+    monkeypatch.setattr(bs, "check_pack_api", lambda computed: 4)
+    wasm_dir = tmp_path / "wasm"
+    wasm_dir.mkdir()
+    (wasm_dir / "pack_cyl.wasm").write_bytes(b"cyl")
+    wasm = bs.collect_wasm(wasm_dir, None, bs.select_packs(bs.read_packs(tree), ["CYL"]))
+    assert bs.bundle(tree, tmp_path / "o", SEL, wasm, {"CYL": fake_infos()["CYL"]}, {"t_cyl": ["x"]}, None, 1, only=["CYL"]) == 0
+    assert not (tmp_path / "o/packs/CYL/app/books").exists()
+
+def test_select_packs_takes_every_packs_json_row_by_default_and_mysel_only_when_named(packs):
+    names = lambda chosen: [p["name"] for p in chosen]
+    assert names(bs.select_packs(packs, None)) == PACK_NAMES[:-1]
+    assert names(bs.select_packs(packs, ["CYL", "PARTS", "CYL"])) == ["PARTS", "CYL"]   # 파일 순서, 겹쳐 적어도 한 번
+    assert names(bs.select_packs(packs, ["MYSEL"])) == ["MYSEL"]
+    with pytest.raises(SystemExit, match="--pack 에 없는 팩 이름: LMCALC, cyl"):
+        bs.select_packs(packs, ["cyl", "LMCALC"])
+
+
+LM_ROW = {"name": "LMCALC", "title": "LM 가이드 계산기", "crate": "pack-lmguide", "makers": ["LMCALC"]}
+LM_SPEC = {"id": "lm_calc", "web_id": "lm_calc", "maker": "LMCALC", "native_only": True, "inputs": []}
+LM_INFO = {"abi": 1, "pack": "lmguide", "tools": ["lm_calc"], "data_globs": ["mdesign/catalog/LMX/*.json"]}
+
+
+def lm_tree(tmp_path: Path, old: bool) -> Path:
+    """LM 계산기 팩이 든 셀렉터 사본. `old` = 옛 팩 줄·도구 폴더가 아직 있는 상태, 아니면 packs.json 에 LMCALC 한 줄만(교재 폴더는 남음)."""
+    if old:
+        tree = fake_tree(tmp_path)
+        write_packs(tree, {"packs": [*FAKE_PACKS["packs"], LM_ROW]})
+    else:
+        tree = tmp_path / "tree"
+        for rel, text in ((bs.ABI_RS, "ABI\n"), (bs.ABI_LIB, "pub const ABI_VERSION: u32 = 1;\n")):
+            (tree / rel).parent.mkdir(parents=True, exist_ok=True)
+            (tree / rel).write_text(text, encoding="utf-8")
+        write_packs(tree, {"packs": [LM_ROW]})
+        write_tool(tree, "nodeflow", {"id": "nodeflow"})
+        put_books(tree)
+    write_tool(tree, "lm_calc", LM_SPEC)
+    (tree / "mdesign/catalog/LMX").mkdir(parents=True, exist_ok=True)
+    (tree / "mdesign/catalog/LMX/LM.json").write_text("{}", encoding="utf-8")
+    return tree
+
+
+@pytest.mark.parametrize("old, args", [(True, ["--pack", "LMCALC"]), (False, ["--pack", "LMCALC"]), (False, [])], ids=["옛 줄 있음", "LMCALC 한 줄", "한 줄·--pack 없이"])
+def test_the_lm_pack_alone_bundles_and_packs_needing_nothing_of_the_others(tmp_path, monkeypatch, capsys, old, args):
+    import make_packs as mp
+    tree = lm_tree(tmp_path / "src", old)
+    monkeypatch.setattr(bs, "checkout_info", lambda *a: SEL)
+    monkeypatch.setattr(bs, "untracked_files", lambda *a: [])
+    monkeypatch.setattr(bs, "export_commit", lambda selector, commit, dest: shutil.copytree(tree, dest))
+    monkeypatch.setattr(bs, "check_pack_api", lambda computed: 4)
+    monkeypatch.setattr(bs, "selector_input_keys", lambda t: pytest.fail("LMCALC 는 파이썬 입력 계약이 필요 없다"))
+    monkeypatch.setattr(bs, "read_pack_info", lambda wasm, cmd: {n: LM_INFO for n in wasm})
+    wasm_dir = tmp_path / "wasm"
+    wasm_dir.mkdir()
+    (wasm_dir / "pack_lmguide.wasm").write_bytes(b"lm")   # 다른 팩의 wasm 은 없다
+    out = tmp_path / "bundle"
+    assert bs.main(["--selector", str(tmp_path), "--rev", "v9", "--wasm-dir", str(wasm_dir), "--out", str(out), *args]) == 0
+    assert [p.name for p in (out / "packs").iterdir()] == ["LMCALC"]
+    # 교재 폴더는 있는데 packs.json 에 BOOK 팩이 없으면 싣지 않는다고 알린다
+    assert ("BOOK 팩이 없어" in capsys.readouterr().err) is (not old)
+    assert json.loads((out / bs.TOOL_PACKS_FILE).read_text(encoding="utf-8")) == {"lm_calc": "LMCALC"}
+    made = mp.make_packs(out, tmp_path / "packs")
+    assert [(r["name"], Path(r["file"]).name) for r in made] == [("LMCALC", "LMCALC-v9.odpack")]
+    with tarfile.open(made[0]["file"]) as tar:
+        assert tar.getnames() == ["pack.json", "app/mdesign/catalog/LMX/LM.json", "app/pack.wasm", "data/tools/lm_calc/tool.json"]
+
+
+def test_selected_packs_keep_their_checks_and_skip_the_others(tmp_path, monkeypatch):
+    tree = fake_tree(tmp_path)
+    monkeypatch.setattr(bs, "check_pack_api", lambda computed: 4)
+    wasm_dir = tmp_path / "wasm"
+    wasm_dir.mkdir()
+    (wasm_dir / "pack_cyl.wasm").write_bytes(b"cyl")
+    packs = bs.read_packs(tree)
+    wasm = bs.collect_wasm(wasm_dir, None, bs.select_packs(packs, ["CYL"]))
+    infos = {"CYL": fake_infos()["CYL"]}
+    assert bs.bundle(tree, tmp_path / "o", SEL, wasm, infos, {"t_cyl": ["x"]}, None, 1, only=["CYL"]) == 0
+    assert [p.name for p in (tmp_path / "o/packs").iterdir()] == ["CYL"]
+    assert json.loads((tmp_path / "o" / bs.TOOL_PACKS_FILE).read_text(encoding="utf-8")) == {"t_cyl": "CYL"}
+    with pytest.raises(SystemExit, match="입력 계약"):   # 고른 팩의 검사는 그대로
+        bs.bundle(tree, tmp_path / "o2", SEL, wasm, infos, {}, None, 1, only=["CYL"])
+    with pytest.raises(SystemExit, match="어느 팩에도 없다"):   # 팩 구성(maker → 팩)은 고르지 않은 것도 본다
+        write_tool(tree, "t_new", {"id": "t_new", "maker": "NOWHERE"})
+        bs.bundle(tree, tmp_path / "o3", SEL, wasm, infos, {"t_cyl": ["x"]}, None, 1, only=["CYL"])
+
+
+@pytest.mark.parametrize("table, guide, retired, why", [
+    ({"lm_calc": "LMCALC"}, {"lm_calc": "LMCALC"}, {}, None),
+    ({"t": "THK", "lm_calc": "LMCALC"}, {"lm_calc": "LMCALC"}, {"t": "THK"}, None),   # 걷은 도구를 그때 팩으로 다시 묶음
+    ({"mysel": "MYSEL"}, {}, {}, None),
+    ({"ik": "IKOLM"}, {}, {}, None),   # 새 도구를 표에 안 적음 — 경고만(R0768)
+    ({"ik": "IKOLM"}, {}, {"ik": "IKO"}, "ik: 묶음 IKOLM"),   # 걷은 id 를 새 팩이 씀
+    ({"lm_calc": "LMCALC"}, {"lm_calc": "THK"}, {}, "lm_calc: 묶음 LMCALC · 안내 표 THK"),
+    ({"other": "LMCALC"}, {"lm_calc": "LMCALC", "other": "LMCALC"}, {}, "lm_calc: 묶음 없음 · 안내 표 LMCALC"),
+])
+def test_check_guide_stops_when_the_bundle_and_the_pad_table_disagree(table, guide, retired, why):
+    packs = set(table.values())
+    if why is None:
+        return bs.check_guide(table, packs, guide, retired)
+    with pytest.raises(SystemExit, match=why):
+        bs.check_guide(table, packs, guide, retired)
+
+
+def test_bundle_stops_before_writing_when_the_guide_table_disagrees(tmp_path, monkeypatch):
+    tree = fake_tree(tmp_path)
+    monkeypatch.setattr(bs, "check_pack_api", lambda computed: 4)
+    wasm = bs.collect_wasm(make_wasm_dir(tmp_path / "wasm"), None, bs.read_packs(tree))
+    with pytest.raises(SystemExit, match="안내 표"):
+        bs.bundle(tree, tmp_path / "o", SEL, wasm, fake_infos(), {t: ["x"] for t in MAKER_OF}, None, 1, only=PACK_NAMES, guide=({"t_cyl": "PARTS"}, {}))
+    assert not (tmp_path / "o").exists()
+
+
+def put_screens(tree: Path, folder: str, screens: list[dict], script: str = "ergoScreenInfo.id;") -> None:
+    home = tree / bs.SCREENS_SRC / folder
+    home.mkdir(parents=True)
+    (home / "a.js").write_text(script, encoding="utf-8")
+    (home / "screens.json").write_text(json.dumps({"scripts": ["a.js"], "screens": screens}), encoding="utf-8")
+
+
+def test_bundle_puts_each_screen_into_the_pack_of_its_tool_and_warns_for_a_tool_the_app_does_not_know(tmp_path, monkeypatch, capsys):
+    tree = fake_tree(tmp_path)
+    monkeypatch.setattr(bs, "check_pack_api", lambda computed: 4)
+    wasm = bs.collect_wasm(make_wasm_dir(tmp_path / "wasm"), None, bs.read_packs(tree))
+    put_screens(tree, "two", [{"id": "cyl", "title": "실린더", "tool": "t_cyl", "needs": ["state@1"]}, {"id": "thk", "title": "T", "tool": "t_thk", "wants": ["doc@1"]}])
+    assert bs.bundle(tree, tmp_path / "o", SEL, wasm, fake_infos(), {t: ["x"] for t in MAKER_OF}, None, 1, only=PACK_NAMES, guide=({}, {})) == 0
+    assert "안내 표" in capsys.readouterr().err
+    metas = {n: json.loads((tmp_path / "o/packs" / n / "pack.json").read_text(encoding="utf-8")) for n in ("CYL", "PARTS", "BOOK")}
+    assert metas["CYL"]["screens"] == [{"id": "cyl", "title": "실린더", "tool": "t_cyl", "entry": "app/screens/cyl.html", "needs": ["state@1"], "wants": []}]
+    assert [s["id"] for s in metas["PARTS"]["screens"]] == ["thk"] and "screens" not in metas["BOOK"]
+    html = (tmp_path / "o/packs/CYL/app/screens/cyl.html").read_bytes()
+    assert next(r for r in metas["CYL"]["files"] if r["path"] == "app/screens/cyl.html")["sha256"] == hashlib.sha256(html).hexdigest()
+    assert '"tool": "t_cyl"' in html.decode("utf-8") and not (tmp_path / "o/packs/BOOK/app/screens").exists()
+
+
+@pytest.mark.parametrize("screens, why", [
+    ([{"id": "a", "title": "A", "tool": "t_clyde"}], "어느 팩에도 없다"),
+    ([{"id": "a", "title": "A", "tool": "t_cyl"}, {"id": "b", "title": "B", "tool": "t_cyl"}], "화면이 둘"),
+    ([{"id": "a", "title": "A", "tool": "t_cyl", "need": ["state@1"]}], "모르는 키 need"),
+    ([{"id": "a", "title": "A", "tool": "t_cyl", "needs": ["state"]}], "needs"),
+])
+def test_bundle_stops_before_writing_on_a_mistyped_screen(tmp_path, monkeypatch, screens, why):
+    tree = fake_tree(tmp_path)
+    monkeypatch.setattr(bs, "check_pack_api", lambda computed: 4)
+    wasm = bs.collect_wasm(make_wasm_dir(tmp_path / "wasm"), None, bs.read_packs(tree))
+    put_screens(tree, "s", screens)
+    with pytest.raises(SystemExit, match=why):
+        bs.bundle(tree, tmp_path / "o", SEL, wasm, fake_infos(), {t: ["x"] for t in MAKER_OF}, None, 1, only=PACK_NAMES)
+    assert not (tmp_path / "o").exists()
+
+
+def test_a_port_the_app_does_not_have_is_warned(tmp_path, capsys):
+    assert bs.screen_html.app_ports() >= {"state@1", "calc@1/calc.run", "look@1/look.key", "doc@1"}
+    put_screens(tmp_path, "s", [{"id": "a", "title": "A", "tool": "t", "needs": ["state@1", "dco@1"], "wants": ["calc@1/calc.run"]}])
+    bs.screen_html.read_screens(tmp_path / bs.SCREENS_SRC / "s")
+    err = capsys.readouterr().err
+    assert "dco@1" in err and "calc.run" not in err
+
+
+def test_screen_css_keeps_the_hidden_rule_and_refuses_a_color_the_app_does_not_send(tmp_path):
+    assert "[hidden] {" in bs.screen_html.app_css()
+    with pytest.raises(SystemExit, match="앱이 보내지 않는 색 이름 nope"):
+        bs.screen_html.check_vars("a { color: var(--nope); background: var(--bg); }", "x")
+
+
+def test_repo_guide_names_only_the_shipped_pack_and_never_a_retired_tool():
+    guide, retired = bs.load_guide()
+    assert guide == {"iko_lm_calc": "IKOLM", "lm_calc": "LMCALC"} and not set(guide) & set(retired) and len(retired) >= 60
+
+
+def test_build_wasm_builds_only_the_named_crates_one_by_one(tmp_path, monkeypatch):
+    (tmp_path / "scripts").mkdir()
+    (tmp_path / bs.BUILD_SCRIPT).write_text("", encoding="utf-8")
+    calls = []
+    monkeypatch.setattr(bs.subprocess, "run", lambda cmd, **kw: calls.append(cmd[2:]) or subprocess.CompletedProcess(cmd, 0))
+    bs.build_wasm(tmp_path, tmp_path / "w", ["pack-lmguide", "pack-thk"])
+    bs.build_wasm(tmp_path, tmp_path / "w")
+    assert calls == [[str(tmp_path / "w"), "lmguide"], [str(tmp_path / "w"), "thk"], [str(tmp_path / "w")]]

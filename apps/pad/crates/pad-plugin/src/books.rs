@@ -4,6 +4,7 @@
 
 use crate::book_serve::{self, BookIndex};
 use crate::book_state;
+use crate::calc_serve::{self, ScreenEntry};
 use pad_sel::{Manifest, pack::PackStore};
 use serde_json::{Value, json};
 use std::collections::BTreeMap;
@@ -81,6 +82,10 @@ impl Books {
         for pack in self.store.scan(&Manifest::wasm_host()).into_iter().filter(|p| p.is_ok()) {
             let Some(meta) = pack.meta.as_ref() else { continue };
             let rows: BTreeMap<String, (u64, String)> = meta.files.iter().map(|r| (r.path.clone(), (r.bytes, r.sha256.clone()))).collect();
+            for s in &meta.screens {
+                let Some((bytes, sha256)) = rows.get(&s.entry).cloned() else { continue };
+                index.screens.push(ScreenEntry { pack: pack.name.clone(), version: meta.version.clone(), root: pack.dir.clone(), screen: s.clone(), bytes, sha256 });
+            }
             match book_serve::read_pack_books(&pack.name, &meta.version, &pack.dir, &rows) {
                 Ok(Some(p)) => index.packs.push(p),
                 Ok(None) => {}
@@ -88,6 +93,20 @@ impl Books {
             }
         }
         index
+    }
+
+    /// 계산기 화면 주소의 응답 — 404·409 는 교재와 같은 규칙으로 색인을 한 번 다시 만들어 본다.
+    pub fn respond_calc(&self, path: &str, query: &str) -> book_serve::Reply {
+        let first = calc_serve::respond(&self.index(false).screens, path, query);
+        if !matches!(first.status, 404 | 409) || !self.refresh_due() {
+            return first;
+        }
+        calc_serve::respond(&self.index(true).screens, path, query)
+    }
+
+    /// 메뉴를 만드는 계산기 화면 목록. 팩 폴더 겉모습이 그대로면 색인을 다시 만들지 않는다.
+    pub fn calc_screens(&self) -> Value {
+        calc_serve::list(&self.index_for_status().screens, &scheme_base(calc_serve::SCHEME))
     }
 
     /// `refresh` 면 새로 만들어 캐시를 바꾼다. 아니면 캐시(없으면 만든다).
@@ -205,7 +224,11 @@ fn anchor_check(cite: &Value, wanted: &[String]) -> Value {
 
 /// 윈도(WebView2)는 사용자 정의 체계를 `http://<체계>.localhost/…` 로 부르고 그 밖은 `<체계>://localhost/…` — 화면이 틀 주소를 만들 때 쓴다(노트 `ergohtml` 과 같은 규칙).
 pub fn frame_base() -> String {
-    if cfg!(windows) { format!("http://{}.localhost/", book_serve::SCHEME) } else { format!("{}://localhost/", book_serve::SCHEME) }
+    scheme_base(book_serve::SCHEME)
+}
+
+fn scheme_base(scheme: &str) -> String {
+    if cfg!(windows) { format!("http://{scheme}.localhost/") } else { format!("{scheme}://localhost/") }
 }
 
 /// 문서 자신의 출처를 CSP 출처 표현으로: 맞춤 체계(`ergobook://localhost`)는 체계만, 윈도의 `http://ergobook.localhost` 는 그대로(노트 `html_view::source_of` 와 같다)
@@ -219,10 +242,20 @@ fn source_of(uri: &tauri::http::Uri) -> String {
 
 /// `ergobook` 주소 처리기(노트 `html_view::handle` 과 같은 꼴) — 파일을 읽고 sha256 을 대조하니 화면 스레드를 막지 않게 blocking 풀에서 돈다.
 pub fn handle<R: Runtime>(ctx: UriSchemeContext<'_, R>, req: tauri::http::Request<Vec<u8>>, responder: UriSchemeResponder) {
+    let src = source_of(req.uri());
+    serve(ctx, req, responder, move |books, path, query| books.respond(path, query, &src));
+}
+
+/// `ergocalc` 주소 처리기(R0768)
+pub fn handle_calc<R: Runtime>(ctx: UriSchemeContext<'_, R>, req: tauri::http::Request<Vec<u8>>, responder: UriSchemeResponder) {
+    serve(ctx, req, responder, |books, path, query| books.respond_calc(path, query));
+}
+
+fn serve<R: Runtime>(ctx: UriSchemeContext<'_, R>, req: tauri::http::Request<Vec<u8>>, responder: UriSchemeResponder, answer: impl FnOnce(&Books, &str, &str) -> book_serve::Reply + Send + 'static) {
     let app = ctx.app_handle().clone();
-    let (path, query, src) = (req.uri().path().to_string(), req.uri().query().unwrap_or("").to_string(), source_of(req.uri()));
+    let (path, query) = (req.uri().path().to_string(), req.uri().query().unwrap_or("").to_string());
     tauri::async_runtime::spawn_blocking(move || { // 요청마다 새 스레드를 만들지 않고 blocking 풀을 쓴다
-        let r = app.state::<Books>().respond(&path, &query, &src);
+        let r = answer(&app.state::<Books>(), &path, &query);
         let mut b = tauri::http::Response::builder().status(r.status);
         for (k, v) in r.headers {
             b = b.header(k, v);
@@ -247,7 +280,7 @@ mod tests {
         let sha = sig_sha.unwrap_or_else(|| book_serve::sha256_hex(cite.as_bytes()));
         let ch = Chapter { id: "c1".into(), title: "표본".into(), file: "app/books/b/c1.html".into(), sha256: "ab".repeat(32), bytes: 1, bg: None, cite: Some("app/books/b/c1.cite.json".into()), cite_sig: Some((cite.len() as u64, sha)) };
         let pack = PackBooks { pack: "P".into(), version: "v1".into(), root, books: vec![Book { id: "b".into(), title: "책".into(), kind: "book".into(), chapters: vec![ch] }] };
-        (BookIndex { packs: vec![pack], problems: vec![] }, dir)
+        (BookIndex { packs: vec![pack], problems: vec![], screens: vec![] }, dir)
     }
 
     const CITE: &str = r#"{"v":1,"anchors":[{"id":"step1"},{"id":"step9"},{"id":"eq-a"}],"aliases":{"step4":"step9","gone":"nowhere"}}"#;

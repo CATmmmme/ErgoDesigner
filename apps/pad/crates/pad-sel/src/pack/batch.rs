@@ -25,6 +25,7 @@ pub struct TrustAsk {
     pub packs: Vec<String>,
     pub tools: usize,
     pub books: bool,
+    pub screens: bool,
 }
 
 /// 이미 더 새로운 판이 있는데 낮은 판으로 바꾸려 함.
@@ -286,14 +287,15 @@ impl PackStore {
                 match self.decide_in(packs, &c.meta, &c.signer, engine, &one, &view) {
                     Err(e) => drop_now.push((ci, Err(e.to_string()))),
                     Ok(Verdict::Hold(Hold::AlreadyInstalled { version, .. })) => drop_now.push((ci, Ok(format!("이미 있는 판입니다({version})")))),
-                    Ok(Verdict::Hold(Hold::NeedsTrust { fingerprint, title, tools, books, .. })) => {
+                    Ok(Verdict::Hold(Hold::NeedsTrust { fingerprint, title, tools, books, screens, .. })) => {
                         match asks.trust.iter_mut().find(|t| t.fingerprint == fingerprint) {
                             Some(t) => {
                                 t.packs.push(title);
                                 t.tools += tools.len();
                                 t.books |= books;
+                                t.screens |= screens;
                             }
-                            None => asks.trust.push(TrustAsk { fingerprint, packs: vec![title], tools: tools.len(), books }),
+                            None => asks.trust.push(TrustAsk { fingerprint, packs: vec![title], tools: tools.len(), books, screens }),
                         }
                         siblings.push(&c.meta);
                     }

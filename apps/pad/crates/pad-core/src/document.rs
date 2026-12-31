@@ -186,8 +186,8 @@ pub enum RegionBody {
     Sheet(regions::RawSpec),
     /// 교재 인용(파일 판 1.9, `regions/cite.rs`): 책·장·판 핀, 인용한 글·식·그림, 그때 값, 출처를 문서 안에 복사해 둔 정적 영역. 평가·계산에 들지 않는다.
     Cite(regions::RawSpec),
-    /// LM 가이드 계산 요약(파일 판 1.11, `regions/lmcalc.rs`, R0762): 입력·요약·계산서 자료를 문서 안에 복사해 둔 정적 영역. 평가·계산에 들지 않는다.
-    LmCalc(regions::RawSpec),
+    /// 계산기 팩이 만든 카드·계산서(파일 판 1.13, `regions/calcdoc.rs`, R0768): 완성된 조각을 문서 안에 둔 정적 영역. 평가·계산에 들지 않는다.
+    CalcDoc(regions::RawSpec),
     /// 모르는 영역 종류: 영역 객체 전체의 JSON 원문.
     Unknown(String),
 }

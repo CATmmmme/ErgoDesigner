@@ -54,7 +54,7 @@ pub use resolve::{
     Definition, DocDiagnostic, NameReferences, ResolvedDocument, ResolvedName, ResolvedRegion,
     KindJob, Scope, SectionPath, include_line_id, resolve_document, resolve_document_with,
 };
-pub use selector::{CachedSelector, FacetJob, SelectorEngine, SelectorJob, ToolInfo, current_pins};
+pub use selector::{CachedSelector, FacetJob, MissingTool, RETIRED_NOTE, SelectorEngine, SelectorJob, ToolInfo, current_pins, missing_tool, missing_tool_text, retired_tool};
 pub use steps::number_text;
 pub use pycall::{UserCall, UserCallFailure, UserFuncEngine};
 pub use symbolic::{NO_ENGINE, SymbolicEngine, SymbolicReply};

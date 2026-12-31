@@ -66,9 +66,9 @@ fn regression_v13_file_opens_and_resave_keeps_unknown_keys_and_only_the_minor_ch
 
 #[test]
 fn regression_newer_minor_with_new_kinds_is_kept_byte_for_byte() -> TestResult {
-    let text = pretty(&doc_json(12, p3_regions()))?;
+    let text = pretty(&doc_json(14, p3_regions()))?;
     let (doc, warnings) = from_str(&text)?;
-    assert!(warnings.contains(&Warning::NewerMinor { file: (1, 12) }));
+    assert!(warnings.contains(&Warning::NewerMinor { file: (1, 14) }));
     assert_eq!(to_string(&doc)?, text);
     Ok(())
 }
@@ -181,13 +181,13 @@ fn regression_journal_v4_head_is_still_read_and_other_versions_are_refused() -> 
     journal.append(std::slice::from_ref(&op))?;
     drop(journal);
     let text = fs::read_to_string(&path)?;
-    assert!(text.contains("\"journal\":13"), "새 저널은 13판");
+    assert!(text.contains("\"journal\":15"), "새 저널은 15판");
     let old = d.join("old.journal");
-    fs::write(&old, text.replacen("\"journal\":13", "\"journal\":4", 1))?;
+    fs::write(&old, text.replacen("\"journal\":15", "\"journal\":4", 1))?;
     let rec = Journal::recover(&old)?.ok_or("저널 없음")?;
     assert_eq!(rec.applied, 1, "옛 4판 머리도 읽는다");
     let future = d.join("future.journal");
-    fs::write(&future, text.replacen("\"journal\":13", "\"journal\":14", 1))?;
+    fs::write(&future, text.replacen("\"journal\":15", "\"journal\":16", 1))?;
     assert!(matches!(Journal::recover(&future), Err(Error::Invalid { .. })), "모르는 새 판은 거절(파일 그대로)");
     Ok(())
 }

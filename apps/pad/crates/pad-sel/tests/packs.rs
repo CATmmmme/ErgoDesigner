@@ -1403,7 +1403,7 @@ fn old_python_packs_get_a_notice_not_a_crash_on_the_wasm_host() -> TestResult {
     let w2 = work("wasm-old-install");
     let e = rejected(wasm_install(&wasm_store(&w2), "OLD3-s1.odpack"));
     assert_eq!(e, PackError::Incompatible { pack: 3, engine: 4 });
-    assert!(e.to_string().contains("옛 형식") && e.to_string().contains("새 형식 팩을 받아"), "{e}");
+    assert!(e.to_string().contains("옛 형식") && e.to_string().contains("새 형식 판은 지금 제공되지 않습니다") && !e.to_string().contains("가져오세요"), "{e}");
     // 거꾸로: 파이썬 엔진(3)에 새 형식 팩.
     let e = rejected(s.install(&fixture("WASMA-s1.odpack"), &python, Consent::default()));
     assert_eq!(e, PackError::Incompatible { pack: 4, engine: 3 });

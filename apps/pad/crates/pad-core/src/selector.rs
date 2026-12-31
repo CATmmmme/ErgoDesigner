@@ -14,6 +14,65 @@ use pad_units::{Meta, Period, Unit, UnitTable, from_unit, to_unit};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::{Arc, Mutex};
 
+/// 걷은 옛 도구(R0768): 도구 id → 그 도구가 들었던 옛 팩. 지금은 어느 팩에도 담아 내놓지 않으므로 그 팩을 가져오라고 권하지 않는다.
+/// 옛 팩을 깔아 둔 PC 에서는 팩이 도구를 알려 주므로 이 안내에 오지 않는다. scripts/bundle_selector.py 도 이 파일을 읽는다.
+const RETIRED_TOOLS: &str = include_str!("../data/retired_tools.json");
+/// 걷은 옛 도구를 쓰려 할 때의 말(도구 이름 뒤에 붙인다).
+pub const RETIRED_NOTE: &str = "걷은 옛 도구라 새로 계산할 수 없습니다";
+
+pub fn retired_tool(tool_id: &str) -> bool {
+    retired_pack(tool_id).is_some()
+}
+
+/// 걷은 옛 도구가 들었던 옛 팩 이름.
+fn retired_pack(tool_id: &str) -> Option<&'static str> {
+    static TABLE: std::sync::OnceLock<BTreeMap<String, String>> = std::sync::OnceLock::new();
+    TABLE.get_or_init(|| serde_json::from_str(RETIRED_TOOLS).unwrap_or_default()).get(tool_id).map(String::as_str)
+}
+
+/// 도구가 엔진에 없는 까닭.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum MissingTool {
+    /// 이 팩에 든 도구 — 가져오면 된다.
+    Pack(String),
+    /// 걷은 옛 도구이고 그 옛 팩이 깔려 있으나 쓸 수 없다. 새 판을 구할 수 없으니 권하지 않는다.
+    OldPack(String),
+    /// 걷지 않은 모르는 도구인데 팩 소개를 읽지 못한 설치 팩이 있다(폴더 이름) — 그 안의 도구일 수 있다.
+    Unreadable(String),
+    Retired,
+    Unknown,
+}
+
+pub fn missing_tool(engine: &dyn SelectorEngine, tool_id: &str) -> MissingTool {
+    match engine.pack_of(tool_id) {
+        Some(pack) if retired_tool(tool_id) => MissingTool::OldPack(pack),
+        Some(pack) => MissingTool::Pack(pack),
+        None => {
+            let unreadable = engine.unreadable_packs();
+            match retired_pack(tool_id) {
+                // 걷은 도구를 못 읽은 폴더 탓으로 돌리는 것은 그 도구의 옛 팩 폴더일 때뿐이다.
+                Some(old) if unreadable.iter().any(|folder| folder == old) => MissingTool::OldPack(old.to_owned()),
+                Some(_) => MissingTool::Retired,
+                None if unreadable.is_empty() => MissingTool::Unknown,
+                None => MissingTool::Unreadable(unreadable.join(", ")),
+            }
+        }
+    }
+}
+
+/// 없는 도구를 쓰려 할 때의 글. `in_document` = 문서 영역(계산 결과는 문서에 저장하지 않으므로 '결과가 남는다' 고 적지 않는다), 아니면 창·가져오기('계산 항목').
+pub fn missing_tool_text(engine: &dyn SelectorEngine, tool_id: &str, in_document: bool) -> String {
+    let noun = if in_document { "도구" } else { "계산 항목" };
+    match missing_tool(engine, tool_id) {
+        MissingTool::Pack(pack) => format!("{noun} '{tool_id}' 가 없습니다 — {pack} 팩을 가져오세요"),
+        MissingTool::OldPack(pack) => format!("{noun} '{tool_id}' 를 쓸 수 없습니다 — 깔린 {pack} 팩이 이 앱과 맞지 않거나 손상됐고, 그 팩은 지금 제공되지 않습니다"),
+        MissingTool::Unreadable(folders) => format!("{noun} '{tool_id}' 가 없습니다 — 읽지 못한 팩(폴더 {folders})이 있습니다. 그 팩을 다시 가져오세요"),
+        MissingTool::Retired if in_document => format!("{noun} '{tool_id}' 는 {RETIRED_NOTE} — 문서에 저장한 입력과 기록은 그대로입니다"),
+        MissingTool::Retired => format!("{noun} '{tool_id}' 는 {RETIRED_NOTE}"),
+        MissingTool::Unknown => format!("{noun} '{tool_id}' 가 없습니다 — 그 {noun}의 팩을 가져오세요"),
+    }
+}
+
 /// 엔진이 도구 하나에 대해 아는 것: 입력 핀 → 단위 글(도구 명세 `tool.json` `inputs[].unit`, 빈 글 = 무차원)과 카탈로그 지문.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ToolInfo {
@@ -35,6 +94,10 @@ pub trait SelectorEngine: Send + Sync {
     /// 이 도구가 든 팩 이름(엔진 manifest `pack_of`). 엔진에 없는 도구를 쓰는 문서가 어느 팩을 가져와야 하는지 알리는 데 쓴다. 모르면 None.
     fn pack_of(&self, _tool_id: &str) -> Option<String> {
         None
+    }
+    /// 설치됐지만 팩 소개(`pack.json`)를 읽지 못한 팩의 폴더 이름([`missing_tool`]).
+    fn unreadable_packs(&self) -> Vec<String> {
+        Vec::new()
     }
     /// init `tools` 에 있는 도구의 정보. 없으면 None → 영역은 `unsupported`.
     fn tool(&self, tool_id: &str) -> Option<ToolInfo>;
@@ -93,6 +156,9 @@ impl<E: SelectorEngine> SelectorEngine for CachedSelector<E> {
     }
     fn pack_of(&self, tool_id: &str) -> Option<String> {
         self.inner.pack_of(tool_id)
+    }
+    fn unreadable_packs(&self) -> Vec<String> {
+        self.inner.unreadable_packs()
     }
     fn tool(&self, tool_id: &str) -> Option<ToolInfo> {
         self.inner.tool(tool_id)
@@ -577,10 +643,7 @@ fn evaluate_inner(job: &SelectorJob, env: &dyn Environment, units: &UnitTable, s
         return unsupported("셀렉터 엔진이 묶여 있지 않습니다".into());
     };
     let Some(info) = engine.tool(tool_id) else {
-        return unsupported(match engine.pack_of(tool_id) {
-            Some(pack) => format!("도구 '{tool_id}' 가 없습니다 — {pack} 팩을 가져오세요"),
-            None => format!("도구 '{tool_id}' 가 없습니다 — 그 도구의 팩을 가져오세요"),
-        });
+        return unsupported(missing_tool_text(engine, tool_id, true));
     };
     let mut input: BTreeMap<String, serde_json::Value> = BTreeMap::new();
     for ((pin, text), expr) in job.spec.inputs.iter().zip(&job.exprs) {

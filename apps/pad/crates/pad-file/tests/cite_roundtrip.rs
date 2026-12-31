@@ -101,9 +101,9 @@ fn a_citation_saves_as_1_9_and_round_trips_byte_for_byte() -> TestResult {
 
 #[test]
 fn newer_minor_than_1_9_is_warned_and_the_citation_is_kept() -> TestResult {
-    let (doc, warnings) = from_str(&file(12, Some(cite_region())))?;
-    assert!(warnings.contains(&Warning::NewerMinor { file: (1, 12) }), "{warnings:?}");
-    assert_eq!(version_of(&to_string(&doc)?)?, (1, 12), "더 새 부 판은 낮추지 않는다");
+    let (doc, warnings) = from_str(&file(14, Some(cite_region())))?;
+    assert!(warnings.contains(&Warning::NewerMinor { file: (1, 14) }), "{warnings:?}");
+    assert_eq!(version_of(&to_string(&doc)?)?, (1, 14), "더 새 부 판은 낮추지 않는다");
     assert!(matches!(doc.sections[0].regions[1].body, RegionBody::Cite(_)));
     // 1.8 은 알림 없이 읽힌다(인용이 없는 1.8 문서).
     assert!(from_str(&file(8, None))?.1.is_empty());
@@ -187,7 +187,7 @@ fn journal_v11_replays_the_insert_and_the_kind_op() -> TestResult {
     let edit = kind_op_from_json(json!({"op": "kind", "kind": "cite", "region": id.ok_or("id")?, "spec": s}))?;
     apply_op(&mut doc, edit.clone())?;
     journal.append(&[insert_op, edit])?;
-    assert!(fs::read_to_string(&path)?.starts_with("{\"journal\":13,"));
+    assert!(fs::read_to_string(&path)?.starts_with("{\"journal\":15,"));
     let rec = Journal::recover(&path)?.ok_or("저널 없음")?;
     assert_eq!((rec.applied, &rec.warnings), (2, &Vec::<JournalWarning>::new()));
     assert_eq!(rec.doc, doc);

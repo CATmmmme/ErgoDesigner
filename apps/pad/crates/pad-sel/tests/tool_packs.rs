@@ -1,21 +1,23 @@
-//! 도구 → 팩 안내 표(M8-S9b): 팩을 안 가져온 도구도 어느 팩이 필요한지 알린다. 표는 묶음기(`scripts/bundle_selector.py`)가 만들어
-//! `crates/pad-sel/data/tool_packs.json` 에 둔 것을 exe 에 넣은 것이다 — 도구 id 와 팩 이름만 든다.
-//! 진짜 팩(THK·NSK·IKO·선정기·설계북·PNM·내 선정기)과 표가 맞는지는 `PAD_PACKS_TEST_DIR`(`.odpack` 들이 든 폴더)이 있을 때만 본다 — 서명이 든 옛 팩이 있으면 그 공개 키는 `PAD_PACKS_TEST_PUB`(없으면 시험 키), 서명 없는 팩은 키가 필요 없다.
+//! 도구 → 팩 안내 표(M8-S9b): 팩을 안 가져온 도구도 어느 팩이 필요한지 알린다. 표(`crates/pad-sel/data/tool_packs.json`, exe 에 넣는다)에는 지금 내놓는 팩만 있고,
+//! 걷은 옛 도구(pad-core `data/retired_tools.json`, R0768)는 팩을 권하지 않고 사실대로 알린다. 둘 다 도구 id 와 팩 이름만 든다.
+//! 진짜 팩과 표가 맞는지는 `PAD_PACKS_TEST_DIR`(`.odpack` 들이 든 폴더)이 있을 때만 본다 — 서명이 든 옛 팩이 있으면 그 공개 키는 `PAD_PACKS_TEST_PUB`(없으면 시험 키), 서명 없는 팩은 키가 필요 없다.
 mod common;
 use common::real_pack_key_line;
-use pad_core::SelectorEngine;
+use pad_core::{SelectorEngine, retired_tool};
 use pad_sel::Manifest;
 use pad_sel::bound::{PackCatalog, known_tool_packs, pack_names_with_known};
 use pad_sel::pack::{Consent, LoadedPack, PackMeta, PackState, PackStore};
 use std::{collections::BTreeMap, path::{Path, PathBuf}};
 
-/// 팩 구성(셀렉터 `webapp/tools/packs.json`): 제조사마다 팩 하나(THK·NSK·IKO·KSS·WONST), 선정기(SELECTOR = MISUMI·CYL·LINK), 설계북(BOOK), PNM. 내 선정기(MYSEL)는 묶음기가 더한다. 공개 표에 싣지 않는 팩(`private`)은 여기에도 없다.
-const PACKS: [&str; 9] = ["BOOK", "IKO", "KSS", "MYSEL", "NSK", "PNM", "SELECTOR", "THK", "WONST"];
+/// 걷은 옛 도구 → 그때 들었던 팩(묶음기가 읽는 파일 그대로).
+fn retired() -> BTreeMap<String, String> {
+    serde_json::from_str(include_str!("../../pad-core/data/retired_tools.json")).unwrap_or_default()
+}
 
 fn meta(name: &str, tools: &[&str]) -> PackMeta {
     PackMeta {
         name: name.into(), title: name.into(), version: "v".into(), serial: 1, pack_api: 4,
-        tools: tools.iter().map(|t| (*t).to_owned()).collect(), catalogs: BTreeMap::new(), files: Vec::new(), input_keys: serde_json::Value::Null, wasm: None, signer_key: None, replaces: Vec::new(),
+        tools: tools.iter().map(|t| (*t).to_owned()).collect(), catalogs: BTreeMap::new(), files: Vec::new(), input_keys: serde_json::Value::Null, wasm: None, signer_key: None, replaces: Vec::new(), screens: Vec::new(),
     }
 }
 
@@ -24,18 +26,22 @@ fn loaded(name: &str, tools: &[&str], state: PackState) -> LoadedPack {
 }
 
 #[test]
-fn edge_table_is_plain_tool_to_pack_names_only() {
-    let table = known_tool_packs();
-    assert!(table.len() >= 40, "표가 비었거나 읽히지 않음: {}", table.len());
-    for (tool, pack) in table {
-        assert!(!tool.is_empty() && !tool.contains(['/', '\\', ' ']), "도구 id 모양: {tool:?}");
-        assert!(PACKS.contains(&pack.as_str()), "{tool} → {pack}: packs.json 의 팩 이름이 아님");
-    }
-    for pack in PACKS {
-        assert!(table.values().any(|p| p == pack), "{pack} 에 든 도구가 표에 없음");
-    }
+fn golden_the_table_names_only_the_pack_that_is_shipped_now() {
+    assert_eq!(known_tool_packs(), &BTreeMap::from([("iko_lm_calc".to_owned(), "IKOLM".to_owned()), ("lm_calc".to_owned(), "LMCALC".to_owned())]));
     let raw = std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("data/tool_packs.json")).unwrap_or_default();
     assert!(raw.ends_with("}\n") && raw.len() < 8192, "카탈로그 값이 섞이지 않은 작은 표여야 한다");
+}
+
+#[test]
+fn edge_retired_tools_are_plain_old_pack_names_and_never_overlap_the_shipped_table() {
+    let old = retired();
+    assert!(old.len() >= 60, "걷은 도구 표가 비었거나 읽히지 않음: {}", old.len());
+    for (tool, pack) in &old {
+        assert!(!tool.is_empty() && !tool.contains(['/', '\\', ' ']), "도구 id 모양: {tool:?}");
+        assert!(["BOOK", "IKO", "KSS", "NSK", "PNM", "SELECTOR", "THK", "WONST"].contains(&pack.as_str()), "{tool} → {pack}");
+        assert!(!known_tool_packs().contains_key(tool) && retired_tool(tool), "{tool}");
+    }
+    assert!(!retired_tool("lm_calc") && !retired_tool("mysel") && !retired_tool("no_such_tool"));
 }
 
 /// 옛 부품(PARTS)·실린더 설계(CYL) 팩이 든 도구 마흔셋(재정리 직전 표). 도구 id 는 하나도 바뀌지 않아야 한다.
@@ -87,7 +93,7 @@ const OLD_PARTS_AND_CYL: [&str; 43] = [
 
 #[test]
 fn golden_new_packs_hold_exactly_the_old_parts_and_cyl_tools_plus_link_synth() {
-    let table = known_tool_packs();
+    let table = retired();
     let new_packs = ["THK", "NSK", "IKO", "SELECTOR"];
     for tool in OLD_PARTS_AND_CYL {
         let pack = table.get(tool).map(String::as_str);
@@ -104,35 +110,59 @@ fn golden_new_packs_hold_exactly_the_old_parts_and_cyl_tools_plus_link_synth() {
 }
 
 #[test]
-fn golden_without_packs_every_table_tool_names_its_pack_and_unknown_tools_stay_unknown() {
+fn golden_without_packs_a_shipped_tool_names_its_pack_a_retired_one_says_so_and_unknown_stays_unknown() {
     let catalog = PackCatalog::from_packs(&[]);
-    for (tool, pack) in known_tool_packs() {
-        assert_eq!(catalog.pack_of(tool).as_deref(), Some(pack.as_str()), "{tool}");
-        assert!(catalog.tool(tool).is_none(), "팩이 없으면 도구 정보는 없다: {tool}");
-        let err = catalog.calc(tool, "{}").err().unwrap_or_default();
-        assert!(err.contains(&format!("{pack} 팩을 가져오세요")), "{err}");
+    let err = |tool: &str| catalog.calc(tool, "{}").err().unwrap_or_default();
+    assert_eq!(catalog.pack_of("lm_calc").as_deref(), Some("LMCALC"));
+    assert!(err("lm_calc").contains("LMCALC 팩을 가져오세요"), "{}", err("lm_calc"));
+    for tool in retired().keys() {
+        assert!(catalog.pack_of(tool).is_none() && catalog.tool(tool).is_none(), "{tool}");
+        assert_eq!(err(tool), format!("도구 '{tool}' 는 걷은 옛 도구라 새로 계산할 수 없습니다 — 문서에 저장한 입력과 기록은 그대로입니다"));
     }
     assert_eq!(catalog.pack_of("no_such_tool"), None);
-    let err = catalog.calc("no_such_tool", "{}").err().unwrap_or_default();
-    assert!(err.contains("그 도구의 팩을 가져오세요"), "{err}");
+    assert!(err("no_such_tool").contains("그 도구의 팩을 가져오세요"), "{}", err("no_such_tool"));
 }
 
 #[test]
-fn regression_installed_pack_wins_over_the_table() {
-    // THK 팩을 읽은 상태: THK 표 줄은 버리고 그 팩이 든 도구만 THK 로 안내한다(표의 다른 팩 줄은 그대로).
-    let first_thk = known_tool_packs().iter().find(|(_, p)| *p == "THK").map(|(t, _)| t.clone()).unwrap_or_default();
-    let other = known_tool_packs().iter().find(|(_, p)| *p == "BOOK").map(|(t, _)| t.clone()).unwrap_or_default();
-    let packs = [loaded("THK", &["only_in_installed_thk"], PackState::Ok)];
-    let names = pack_names_with_known(&packs);
-    assert_eq!(names.get("only_in_installed_thk").map(String::as_str), Some("THK"));
-    assert_eq!(names.get(&first_thk), None, "읽은 THK 가 모르는 도구는 표가 아니라 팩이 맞다");
-    assert_eq!(names.get(&other).map(String::as_str), Some("BOOK"));
-    // 맞지 않는 팩(Incompatible)도 읽은 것이다 — 그 팩이 든 도구가 안내에 남는다.
-    let names = pack_names_with_known(&[loaded("THK", &[first_thk.as_str()], PackState::Incompatible)]);
-    assert_eq!(names.get(&first_thk).map(String::as_str), Some("THK"));
-    // pack.json 을 못 읽은 팩(meta 없음)은 표가 그대로 안내한다.
-    let broken = LoadedPack { dir: PathBuf::from("THK"), name: "THK".into(), meta: None, signer: None, state: PackState::Broken("없음".into()) };
-    assert_eq!(pack_names_with_known(&[broken]).get(&first_thk).map(String::as_str), Some("THK"));
+fn regression_an_installed_pack_still_names_its_old_tools_and_wins_over_the_table() {
+    // 옛 팩을 깔아 둔 PC: 그 팩이 든 도구는 지금처럼 팩 이름으로 안내한다(걷은 도구 표는 끼어들지 않는다). 맞지 않는 팩(Incompatible)도 읽은 것이다.
+    for state in [PackState::Ok, PackState::Incompatible] {
+        let catalog = PackCatalog::from_packs(&[loaded("THK", &["ballscrew"], state)]);
+        assert_eq!(catalog.pack_of("ballscrew").as_deref(), Some("THK"));
+    }
+    // 읽은 팩과 같은 이름의 표 줄은 버린다 — 그 팩이 모르는 도구는 팩이 맞다. pack.json 을 못 읽은 팩(meta 없음)은 표가 그대로 안내한다.
+    let names = pack_names_with_known(&[loaded("LMCALC", &["only_here"], PackState::Ok)]);
+    assert_eq!((names.get("only_here").map(String::as_str), names.get("lm_calc")), (Some("LMCALC"), None));
+    let broken = LoadedPack { dir: PathBuf::from("LMCALC"), name: "LMCALC".into(), meta: None, signer: None, state: PackState::Broken("없음".into()) };
+    assert_eq!(pack_names_with_known(&[broken]).get("lm_calc").map(String::as_str), Some("LMCALC"));
+}
+
+/// `pack.json` 을 못 읽은 설치 팩(폴더 이름만 안다).
+fn unread(folder: &str) -> LoadedPack {
+    LoadedPack { dir: PathBuf::from(folder), name: folder.into(), meta: None, signer: None, state: PackState::Broken("pack.json: 깨짐".into()) }
+}
+
+#[test]
+fn regression_an_unreadable_folder_is_blamed_for_a_retired_tool_only_when_it_is_that_tools_old_pack() {
+    let err = |folder: &str, tool: &str| PackCatalog::from_packs(&[unread(folder)]).calc(tool, "{}").err().unwrap_or_default();
+    let own = err("THK", "ballscrew");
+    assert!(own.contains("깔린 THK 팩") && own.contains("제공되지 않습니다") && !own.contains("가져오"), "{own}");
+    for folder in ["LMCALC", "backup", "NSK"] {
+        let e = err(folder, "ballscrew");
+        assert!(e.contains("걷은 옛 도구") && !e.contains("폴더") && !e.contains("가져오"), "{folder}: {e}");
+    }
+    let unknown = err("backup", "no_such_tool");
+    assert!(unknown.contains("읽지 못한 팩(폴더 backup)") && unknown.contains("다시 가져오세요"), "{unknown}");
+    assert!(err("LMCALC", "lm_calc").contains("LMCALC 팩을 가져오세요"), "안내 표의 팩은 그대로");
+}
+
+#[test]
+fn regression_an_old_pack_that_cannot_run_is_not_recommended() {
+    for state in [PackState::Incompatible, PackState::Broken("손상".into())] {
+        let catalog = PackCatalog::from_packs(&[loaded("THK", &["ballscrew"], state)]);
+        let e = catalog.calc("ballscrew", "{}").err().unwrap_or_default();
+        assert!(e.contains("THK 팩") && e.contains("제공되지 않습니다") && !e.contains("가져오"), "{e}");
+    }
 }
 
 #[test]
@@ -152,9 +182,12 @@ fn golden_every_listed_real_pack_matches_the_table_exactly() {
     let scanned = store.scan(&Manifest::wasm_host());
     assert!(scanned.iter().all(LoadedPack::is_ok));
     let _ = std::fs::remove_dir_all(&work);
+    // 이 폴더에 묶인 팩만 견준다. 표의 도구가 다른 팩에 들었거나, 표의 팩이 표에 없는 도구를 내면 어긋남이다.
     let mut actual: BTreeMap<String, String> = pad_sel::bound::pack_names(&scanned);
-    actual.retain(|_, pack| PACKS.contains(&pack.as_str())); // 표에 없는 팩은 견주지 않는다
-    assert_eq!(&actual, known_tool_packs(), "표(crates/pad-sel/data/tool_packs.json)가 이 팩들의 도구와 다르다 — 다시 묶었으면 `cp <out>/tool_packs.json crates/pad-sel/data/` 로 새로 한다");
+    actual.retain(|tool, pack| known_tool_packs().contains_key(tool) || known_tool_packs().values().any(|p| p == pack));
+    let mut expected = known_tool_packs().clone();
+    expected.retain(|_, pack| scanned.iter().any(|p| &p.name == pack));
+    assert_eq!(actual, expected, "표(crates/pad-sel/data/tool_packs.json)가 이 팩들의 도구와 다르다 — 다시 묶었으면 `묶음기가 알려 주는 대로 표를 고친다");
 }
 
 /// M8-R1: 진짜 팩이 읽을 때 대조(서명된 files 위에서만 읽기)·호출 스택 규칙·시간 제한을 넘어 정상으로 설치되고 첫 계산이 된다.

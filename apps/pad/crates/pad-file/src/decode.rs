@@ -1,5 +1,5 @@
 //! JSON `Value` → `Document`. 모르는 키·영역은 원문으로 보관하고 경고한다.
-use crate::{Error, FORMAT_VERSION, LMCALC_FORMAT_VERSION, Result, Warning, regions};
+use crate::{CALCDOC_FORMAT_VERSION, Error, FORMAT_VERSION, Result, Warning, regions};
 use pad_core::{Area, Canvas, DocMeta, Document, Orientation, Region, RegionBody, Section, SectionKind};
 use serde_json::{Map, Value};
 use std::cmp::Ordering;
@@ -74,8 +74,8 @@ pub(crate) fn decode(value: Value) -> Result<(Document, Vec<Warning>)> {
     fv.shift_remove("minor");
 
     let mut cx = Ctx { warnings: Vec::new() };
-    // 알림은 기본 저장 판(1.7) 아래면 '옛 판', 알려진 가장 높은 판(1.11) 위면 '더 새 판'. 그 사이(1.7~1.11)는 알림 없이 읽는다.
-    match (version.cmp(&FORMAT_VERSION), version.cmp(&LMCALC_FORMAT_VERSION)) {
+    // 알림은 기본 저장 판(1.7) 아래면 '옛 판', 알려진 가장 높은 판(1.13) 위면 '더 새 판'. 그 사이(1.7~1.13)는 알림 없이 읽는다.
+    match (version.cmp(&FORMAT_VERSION), version.cmp(&CALCDOC_FORMAT_VERSION)) {
         (Ordering::Less, _) => cx.warnings.push(Warning::OlderVersion { file: version }),
         (_, Ordering::Greater) => cx.warnings.push(Warning::NewerMinor { file: version }),
         _ => {}

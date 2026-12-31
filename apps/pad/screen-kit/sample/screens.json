@@ -1,0 +1,5 @@
+{
+ "scripts": ["sample.js"],
+ "styles": ["sample.css"],
+ "screens": [{"id": "sample", "title": "견본 계산기", "tool": "echo", "needs": ["state@1", "calc@1", "look@1"], "wants": ["doc@1"]}]
+}

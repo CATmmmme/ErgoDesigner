@@ -1,4 +1,5 @@
 """셀렉터 wasm 팩 묶기(M8-S6, R0647 · R0716 ①-C): 셀렉터 저장소의 지정 판에서 팩 wasm 과 그 자료를 모아 '팩 폴더'로 묶는다. 팩 구성(어느 maker 가 어느 팩인지)은 셀렉터 `webapp/tools/packs.json` 이 정하고, 내 선정기(MYSEL)는 여기서 더한다.
+`--pack <이름>`(여러 번)으로 팩을 골라 묶는다(R0768) — 고르지 않은 팩의 wasm·도구·입력 계약은 요구하지 않는다. 안 주면 packs.json 의 모든 줄이고, 내 선정기는 `--pack MYSEL` 로 고를 때만 넣는다.
 
     <셀렉터>/.venv/bin/python scripts/bundle_selector.py --selector <셀렉터 체크아웃> --rev <태그 또는 커밋> --out <새 폴더> --wasm-dir <wasm 폴더>
     <셀렉터>/.venv/bin/python scripts/bundle_selector.py --selector <셀렉터 체크아웃> --rev <태그 또는 커밋> --out <새 폴더> --build
@@ -11,11 +12,13 @@
 - 셀렉터 체크아웃의 HEAD 가 --rev 와 같고 추적 파일이 깨끗해야 한다. 자료·tool.json·그림은 작업 폴더가 아니라 `git archive <커밋>` 으로 푼 사본(<out>.src, 끝나면 지움)에서만 모은다.
 - 팩 소개: 팩 wasm 이 스스로 밝히는 `pack_info()`(도구·자료 글로브·카탈로그 파일 이름)를 패드 호스트로 읽는다(`--info-cmd`, 기본 `cargo run -q --release -p pad-sel --features wasmtime --example wasm_info --`,
   환경변수 PAD_WASM_INFO 로 바꿀 수 있다). 도구 이름·글로브를 손으로 옮겨 적지 않는다. 이 소개와 `webapp/tools/*/tool.json` 의 도구 목록이 팩마다 같아야 한다.
-- 팩 구성: `webapp/tools/packs.json` 한 곳이 원본이다(tool.json 의 `maker` → 팩 이름). 한 maker 가 두 팩에 있거나 어느 팩에도 없으면 실패한다. 팩마다 `replaces`(이 팩이 대신하는 옛 팩 이름, 패드가 한 번 묻고 옛 팩을 지운다)·`limits`(wasm 한도 덮어쓰기)·`tool_limits`(요청 이름별 연료 상한, 그 요청만 팩 한도 대신 쓴다)를 pack.json 에 옮긴다.
+- 팩 구성: `webapp/tools/packs.json` 한 곳이 원본이다(tool.json 의 `maker` → 팩 이름). 한 maker 가 두 팩에 있거나 어느 팩에도 없으면 실패한다(고르지 않은 팩의 것도 — 구성 자체는 늘 전부 본다). 팩마다 `replaces`(이 팩이 대신하는 옛 팩 이름, 패드가 한 번 묻고 옛 팩을 지운다)·`limits`(wasm 한도 덮어쓰기)·`tool_limits`(요청 이름별 연료 상한, 그 요청만 팩 한도 대신 쓴다)를 pack.json 에 옮긴다. 모르는 키(오타)는 여기서 막는다 — 앱은 모르는 키를 무시한다(R0768).
+- 계산기 화면(R0768): 셀렉터 사본의 `screens/<폴더>/screens.json` 이 적은 화면을 그 도구가 든 팩의 `app/screens/<id>.html` 한 파일로 묶고(`screen_html.py`) pack.json `screens` 에 적는다. 화면이 없는 팩에는 그 키가 없다.
 - 입력 계약(`input_keys`)은 셀렉터 도구 모듈의 WEB_KEYS 라 그 저장소 파이썬 모듈(`bridge`)에서 읽는다 — 그래서 셀렉터의 `.venv` 파이썬으로 돌린다(wasm 을 읽는 데는 파이썬이 안 든다).
 - 지문 `abi_api_sha256`(scripts/pack_api.json): 셀렉터 `rust/pack-core/src/abi.rs` 의 sha256 과 `ABI_VERSION` 값. 호스트·팩 사이 약속이 바뀌었는데 번호가 그대로면 묶기가 실패한다.
 - 결과 배치: <out>/packs/<이름>/{pack.json, app/pack.wasm, app/<자료>…, data/tools/<도구 이름>/{tool.json,figure.json}, data/scene/…}, <out>/bundle.json(어디서 무엇을 만들었는지)
-  + <out>/tool_packs.json(도구 id → 팩 이름 표 — 부품 → PARTS, 설계북 → BOOK. packs.json 에 `"private": true` 인 팩은 뺀다). 패드는 이 표를 `crates/pad-sel/data/tool_packs.json` 에 두고 exe 에 넣는다 — 묶을 때마다 `cp <out>/tool_packs.json <패드>/crates/pad-sel/data/tool_packs.json`.
+  + <out>/tool_packs.json(도구 id → 팩 이름 표 — 부품 → PARTS, 설계북 → BOOK. packs.json 에 `"private": true` 인 팩은 뺀다). 패드는 지금 내놓는 팩의 표를 `crates/pad-sel/data/tool_packs.json` 에 두고 exe 에 넣는다 — 묶음이 그 표와 어긋나면 출력 폴더를 만들기 전에 멈춘다(`check_guide`). 표에 아직 없는 새 도구는 경고만 한다 — 새 계산기 팩은 앱을 고치지 않고 낸다(R0768).
+  걷은 옛 도구(`crates/pad-core/data/retired_tools.json`)를 그때 팩 이름으로 다시 묶는 것과 내 선정기는 안내하지 않으므로 어긋남이 아니다.
   (scripts/make_packs.py 가 이 폴더로 서명 없는 .odpack 을 만든다)
 - 교재(교재 팩 설계서 S2, docs/교재-팩.md 1-2): 지정 커밋 사본에 `webapp/books/` 가 있으면 BOOK 팩의 `app/books/` 로 그대로 복사한다 — 팩 규약(`pack_api` 4·ABI)은 그대로이고 팩 안 경로 규칙(`app/…`)만으로 들어간다.
   `webapp/books/books.json` 이 색인이고(패드는 거기 적힌 html 만 내준다), 장마다 적힌 `sha256`(있으면 `bytes` 도)을 파일에서 다시 계산해 대조한다 — 어긋나면 묶기가 멈춘다. 폴더가 없으면 아무것도 바뀌지 않는다.
@@ -38,12 +41,17 @@ import tarfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import screen_html
+
 PAD_ROOT = Path(__file__).resolve().parents[1]
 PACK_FORMAT = 1
 #: 팩 규약 번호와 ABI 지문 `[사용자 2026-11-22 R0647]` — 공용 약속(abi.rs·ABI_VERSION)이 바뀌었는데 번호가 그대로면 묶기가 실패한다.
 PACK_API_FILE = Path(__file__).with_name("pack_api.json")
 #: 팩 구성 원본(셀렉터 사본 안 경로) — 팩 이름·제목·크레이트(= wasm 파일 이름)·maker 목록·대신할 옛 팩·한도 덮어쓰기 `[사용자 2026-12-01 R0716 ①]`.
 PACKS_FILE = "webapp/tools/packs.json"
+PACK_KEYS = {"name", "title", "crate", "makers", "replaces", "limits", "tool_limits", "private"}
+#: 계산기 화면 폴더(셀렉터 사본 안) — `<폴더>/screens.json` 마다 한 묶음
+SCREENS_SRC = "screens"
 #: pack.json `replaces` 에 적을 수 있는 이름 수 상한 — 호스트(pack.rs `MAX_REPLACES`)와 같은 값이어야 한다.
 MAX_REPLACES = 8
 #: packs.json 의 crate → wasm 파일: `pack-<이름>`(소문자·숫자·`-`) → `pack_<이름>.wasm`.
@@ -70,6 +78,8 @@ MAX_BOOK_INDEX_BYTES = 1024 * 1024
 BOOK_PART = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*\Z")
 HEX_COLOR = re.compile(r"#[0-9a-fA-F]{6}\Z")
 PACK_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_]*\Z")
+TOOL_PACKS_REPO = "crates/pad-sel/data/tool_packs.json"   # 패드 저장소에 두고 exe 에 넣는 안내 표(지금 내놓는 팩)
+RETIRED_TOOLS_REPO = "crates/pad-core/data/retired_tools.json"   # 걷은 옛 도구 → 그때 팩
 ABI_RS = "rust/pack-core/src/abi.rs"
 ABI_LIB = "rust/pack-core/src/lib.rs"
 BUILD_SCRIPT = "scripts/build_packs_wasm.sh"
@@ -187,6 +197,8 @@ def read_packs(tree: Path) -> list[dict]:
         where = f"{PACKS_FILE} 의 {i + 1}번째 팩"
         if not isinstance(row, dict):
             fail(f"{where}: 객체가 아니다")
+        if unknown := sorted(set(row) - PACK_KEYS):
+            fail(f"{where}: 모르는 키 {', '.join(unknown)}")
         name, title, crate, makers = row.get("name"), row.get("title"), row.get("crate"), row.get("makers")
         if not isinstance(name, str) or not PACK_NAME.match(name):
             fail(f"{where}: name 이 팩 이름으로 쓸 수 없다: {name!r}")
@@ -231,6 +243,15 @@ def read_packs(tree: Path) -> list[dict]:
     return packs
 
 
+def select_packs(packs: list[dict], names: list[str] | None) -> list[dict]:
+    """`--pack` 이 고른 팩(`read_packs` 순서). 안 주면 packs.json 의 모든 줄 — 내 선정기는 이름을 골라야 들어간다."""
+    if not names:
+        return [p for p in packs if p is not MYSEL_PACK]
+    if unknown := sorted(set(names) - {p["name"] for p in packs}):
+        fail(f"--pack 에 없는 팩 이름: {', '.join(unknown)} (있는 것: {', '.join(p['name'] for p in packs)})")
+    return [p for p in packs if p["name"] in names]
+
+
 # ---- wasm 받기·대조 ----
 
 def read_sums(path: Path) -> dict[str, str]:
@@ -268,14 +289,15 @@ def collect_wasm(wasm_dir: Path, sums: dict[str, str] | None, packs: list[dict])
     return {p["name"]: wasm_dir / p["wasm"] for p in packs}
 
 
-def build_wasm(selector: Path, out: Path) -> Path:
-    """셀렉터 체크아웃의 scripts/build_packs_wasm.sh 로 wasm 을 만든다. 돌려주는 값 = <out>/wasm. 빌드 산출 target 은 CARGO_TARGET_DIR(없으면 <out>/target)."""
+def build_wasm(selector: Path, out: Path, crates: list[str] | None = None) -> Path:
+    """셀렉터 체크아웃의 scripts/build_packs_wasm.sh 로 wasm 을 만든다(`crates` 가 있으면 그 팩만 하나씩, 없으면 전부). 돌려주는 값 = <out>/wasm. 빌드 산출 target 은 CARGO_TARGET_DIR(없으면 <out>/target)."""
     script = selector / BUILD_SCRIPT
     if not script.is_file():
         fail(f"셀렉터에 {BUILD_SCRIPT} 가 없다 — 이 판은 --build 를 못 쓴다(--wasm-dir 로 만든 폴더를 준다)")
-    r = subprocess.run(["bash", str(script), str(out)], text=True, encoding="utf-8", stdout=sys.stderr)
-    if r.returncode:
-        fail(f"wasm 빌드 실패(종료 {r.returncode})")
+    for only in [[c.removeprefix("pack-")] for c in crates] if crates else [[]]:
+        r = subprocess.run(["bash", str(script), str(out), *only], text=True, encoding="utf-8", stdout=sys.stderr)
+        if r.returncode:
+            fail(f"wasm 빌드 실패(종료 {r.returncode})")
     return out / "wasm"
 
 
@@ -333,7 +355,10 @@ def read_tool_specs(tree: Path, packs: list[dict]) -> dict[str, dict]:
     out = {}
     for src in sorted((tree / "webapp/tools").glob("*/tool.json")):
         stem = src.parent.name
-        spec = json.loads(src.read_text(encoding="utf-8"))
+        try:
+            spec = json.loads(src.read_text(encoding="utf-8"))
+        except ValueError as e:
+            fail(f"{src.relative_to(tree).as_posix()}: JSON 이 아니다: {e}")
         name = spec.get("web_id") or spec.get("id") or stem
         pack = tool_pack(spec.get("maker"), packs)
         if pack is None and name not in BUILTIN_TOOLS:
@@ -361,7 +386,6 @@ def check_tools_match(specs: dict[str, dict], infos: dict[str, dict]) -> dict[st
 
 
 TOOL_PACKS_FILE = "tool_packs.json"
-TOOL_PACKS_REPO = "crates/pad-sel/data/tool_packs.json"   # 패드 저장소에 두고 exe 에 넣는 사본 — 묶을 때마다 `cp <out>/tool_packs.json <패드>/` 로 새로 한다
 
 
 def tool_pack_table(tools: dict[str, list[str]]) -> dict[str, str]:
@@ -373,6 +397,45 @@ def tool_pack_table(tools: dict[str, list[str]]) -> dict[str, str]:
                 fail(f"도구 {tool} 가 두 팩({table[tool]}·{pack})에 있다")
             table[tool] = pack
     return dict(sorted(table.items()))
+
+
+def load_guide(root: Path = PAD_ROOT) -> tuple[dict[str, str], dict[str, str]]:
+    """(안내 표, 걷은 옛 도구 → 그때 팩) — 패드 저장소의 두 파일."""
+    return tuple(json.loads((root / rel).read_text(encoding="utf-8")) for rel in (TOOL_PACKS_REPO, RETIRED_TOOLS_REPO))
+
+
+def check_guide(table: dict[str, str], packs: set[str], guide: dict[str, str], retired: dict[str, str]) -> None:
+    """이번 묶음의 도구 → 팩 표가 패드의 안내 표와 어긋나면 모두 적어 멈춘다. `packs` = 이번에 묶는 공개 팩 이름.
+    표에도 걷은 도구에도 없는 새 도구는 경고만 한다(팩을 안 가져온 문서에 안내가 안 나올 뿐이다). 걷은 옛 도구는 그때 팩 이름으로 다시 묶을 때만 넘어간다."""
+    if new := sorted(t for t, p in table.items() if p != MYSEL_PACK["name"] and t not in guide and t not in retired):
+        print(f"경고: 패드의 안내 표({TOOL_PACKS_REPO})에 없는 도구 {', '.join(new)} — 이 팩이 없는 PC 에서 어느 팩인지 안내하지 못한다", file=sys.stderr)
+        table = {t: p for t, p in table.items() if t not in new}
+    wrong = {f"{t}: 묶음 {p} · 안내 표 {guide.get(t, '없음')}" for t, p in table.items()
+             if p != MYSEL_PACK["name"] and guide.get(t) != p and not (t not in guide and retired.get(t) == p)}
+    wrong |= {f"{t}: 묶음 {table.get(t, '없음')} · 안내 표 {p}" for t, p in guide.items() if p in packs and table.get(t) != p}
+    if wrong:
+        fail(f"패드의 안내 표({TOOL_PACKS_REPO})가 묶음과 어긋난다 — 표를 묶음에 맞게 고친 뒤 다시 묶는다(걷은 도구를 새로 내놓는 것이면 {RETIRED_TOOLS_REPO} 에서도 뺀다): " + "; ".join(sorted(wrong)))
+
+
+def collect_screens(tree: Path, tools: dict[str, list[str]], known: set[str]) -> dict[str, tuple[list[dict], dict[str, bytes]]]:
+    """팩마다 (pack.json `screens`, {팩 안 경로: html}). `known` = packs.json 의 모든 팩의 도구 — 거기에 없는 도구의 화면은 오타로 보고 멈춘다."""
+    out: dict[str, tuple[list[dict], dict[str, bytes]]] = {name: ([], {}) for name in tools}
+    owner: dict[str, str] = {}
+    for path in sorted((tree / SCREENS_SRC).glob("*/screens.json")):
+        folder = path.parent
+        for s in screen_html.read_screens(folder)["screens"]:
+            if s["tool"] not in known:
+                fail(f"{SCREENS_SRC}/{folder.name}: 화면 {s['id']} 의 도구 {s['tool']} 는 어느 팩에도 없다")
+            if s["tool"] in owner:
+                fail(f"{SCREENS_SRC}/{folder.name}: 도구 {s['tool']} 의 화면이 둘이다({owner[s['tool']]})")
+            owner[s["tool"]] = folder.name
+        for name, (rows, files) in out.items():
+            more, html = screen_html.pack_screens(folder, set(tools[name]))
+            if clash := sorted(set(html) & set(files)):
+                fail(f"{name}: 화면 파일 이름이 겹친다: {', '.join(clash)}")
+            rows += more
+            files |= html
+    return out
 
 
 # ---- 자료 모으기 ----
@@ -445,12 +508,6 @@ def book_files(tree: Path) -> dict[str, Path] | None:
             if cite is not None and (not isinstance(cite, str) or not cite.endswith(".cite.json") or cite not in found):
                 fail(f"{BOOKS_INDEX}: {where} 의 cite 가 .cite.json 파일이 아니거나 {BOOKS_SRC}/ 에 없다: {cite}")
     return found
-
-
-def check_book_pack(books: dict[str, Path] | None, packs: list[dict]) -> None:
-    """교재가 있으면 그것을 실을 BOOK 팩이 packs.json 에 있어야 한다."""
-    if books is not None and BOOK not in {p["name"] for p in packs}:
-        fail(f"{BOOKS_SRC} 가 있는데 {PACKS_FILE} 에 {BOOK} 팩이 없다 — 교재는 {BOOK} 팩에 싣는다")
 
 
 def expand_glob(tree: Path, glob: str) -> list[str]:
@@ -586,6 +643,11 @@ def selector_input_keys(tree: Path) -> dict[str, list[str]]:
     return {e.web_id: sorted(getattr(e.module, "WEB_KEYS", None) or e.defaults()) for e in sorted(bridge.REGISTRY.values(), key=lambda e: e.web_id)}
 
 
+def needs_python_contract(specs: dict[str, dict], packs: set[str]) -> bool:
+    """고른 팩에 입력 계약을 파이썬 모듈에서 읽어야 하는 도구(`native_only` 아님)가 있는가 — 없으면 셀렉터 파이썬 모듈을 부르지 않는다."""
+    return any(s["pack"] in packs and s["spec"].get("native_only") is not True for s in specs.values())
+
+
 # ---- 묶기 ----
 
 def main(argv=None) -> int:
@@ -599,6 +661,7 @@ def main(argv=None) -> int:
     ap.add_argument("--sums", type=Path, help="기대 sha256 목록(sha256sum 꼴). 없으면 <wasm 폴더>/../SHA256SUMS·<wasm 폴더>/SHA256SUMS 가 있을 때만 쓴다")
     ap.add_argument("--info-cmd", default="", help="팩 소개를 읽는 명령(뒤에 wasm 경로가 붙는다). 기본: 환경변수 PAD_WASM_INFO 또는 cargo run … --features wasmtime --example wasm_info --")
     ap.add_argument("--serial", type=int, help="pack.json serial(기본: 지금 시각 YYYYMMDDHHMM)")
+    ap.add_argument("--pack", action="append", metavar="이름", help="묶을 팩(여러 번 가능). 안 주면 packs.json 의 모든 팩. 내 선정기는 --pack MYSEL")
     args = ap.parse_args(argv)
     selector, out = args.selector.resolve(strict=True), args.out.resolve()
     if out.exists():
@@ -614,40 +677,54 @@ def main(argv=None) -> int:
             raise SystemExit(f"작업 폴더가 이미 있다: {folder}")
     export_commit(selector, sel["commit"], tree)
     try:
+        packs = read_packs(tree)
+        chosen = select_packs(packs, args.pack)
         if args.build:
-            wasm_dir = build_wasm(selector, work)
+            wasm_dir = build_wasm(selector, work, [p["crate"] for p in chosen] if args.pack else None)
         else:
             wasm_dir = args.wasm_dir.resolve(strict=True)
         sums_file = find_sums(wasm_dir, args.sums)
         sums = read_sums(sums_file) if sums_file else None
         if sums is None:
             print("경고: sha256 목록이 없어 wasm 을 대조하지 못했다(--sums)", file=sys.stderr)
-        wasm = collect_wasm(wasm_dir, sums, read_packs(tree))
+        wasm = collect_wasm(wasm_dir, sums, chosen)
         info_cmd = shlex.split(args.info_cmd) if args.info_cmd else default_info_cmd()
-        return bundle(tree, out, sel, wasm, read_pack_info(wasm, info_cmd), selector_input_keys(tree),
-                      sums_file, args.serial or int(datetime.now(KST).strftime("%Y%m%d%H%M")))
+        input_keys = selector_input_keys(tree) if needs_python_contract(read_tool_specs(tree, packs), set(wasm)) else {}
+        return bundle(tree, out, sel, wasm, read_pack_info(wasm, info_cmd), input_keys,
+                      sums_file, args.serial or int(datetime.now(KST).strftime("%Y%m%d%H%M")), only=args.pack, guide=load_guide())
     finally:
         shutil.rmtree(tree, ignore_errors=True)   # 이 스크립트가 만든 작업 사본
         shutil.rmtree(work, ignore_errors=True)
 
 
 def bundle(tree: Path, out: Path, sel: dict, wasm: dict[str, Path], infos: dict[str, dict], input_keys: dict[str, list[str]],
-           sums_file: Path | None, serial: int) -> int:
-    """tree(= 지정 커밋을 푼 사본)의 자료와 wasm 으로 out/packs/<이름>/ 을 `read_packs` 의 팩마다 만든다."""
+           sums_file: Path | None, serial: int, only: list[str] | None = None, guide: tuple[dict, dict] | None = None) -> int:
+    """tree(= 지정 커밋을 푼 사본)의 자료와 wasm 으로 out/packs/<이름>/ 을 `select_packs` 의 팩마다 만든다. `guide`(= `load_guide`)가 있으면 안내 표와 견준다."""
     abi, api_sha = tree_abi(tree)
     pack_api = check_pack_api(api_sha)
     for name, info in infos.items():
         if info.get("abi") != abi:
             fail(f"{name}: wasm 의 abi({info.get('abi')}) 가 셀렉터 ABI_VERSION({abi}) 와 다르다 — wasm 이 이 판에서 만든 것이 아니다")
-    packs = read_packs(tree)
-    if set(infos) != {p["name"] for p in packs}:
-        fail(f"팩 소개의 팩({sorted(infos)})이 {PACKS_FILE} 의 팩({sorted(p['name'] for p in packs)})과 다르다")
-    specs = read_tool_specs(tree, packs)
+    all_packs = read_packs(tree)
+    packs = select_packs(all_packs, only)
+    names = {p["name"] for p in packs}
+    if set(infos) != names:
+        fail(f"팩 소개의 팩({sorted(infos)})이 {PACKS_FILE} 의 팩({sorted(names)})과 다르다")
+    specs = {stem: s for stem, s in read_tool_specs(tree, all_packs).items() if s["pack"] is None or s["pack"] in names}
     tools = check_tools_match(specs, infos)
+    public = {p["name"] for p in packs if not p["private"]}
+    table = tool_pack_table({name: tools[name] for name in public})
+    if guide is not None:
+        check_guide(table, public, *guide)
+    screens = collect_screens(tree, tools, {s["name"] for s in read_tool_specs(tree, all_packs).values() if s["pack"]})
+    shown = {r["tool"] for rows, _ in screens.values() for r in rows}
+    if bare := sorted(s["name"] for s in specs.values() if s["pack"] and "inputs" in s["spec"] and not s["spec"]["inputs"] and s["name"] not in shown):
+        print(f"경고: 입력 칸도 화면도 없는 도구 {', '.join(bare)} — 앱에서 열 수 없다(R0768)", file=sys.stderr)
     stem_pack = {stem: s["pack"] for stem, s in specs.items() if s["pack"]}
     fig_src = figure_sources(tree, stem_pack)
-    books = book_files(tree)   # 교재 색인을 먼저 검증한다(어긋나면 출력 폴더를 만들기 전에 멈춘다)
-    check_book_pack(books, packs)
+    books = book_files(tree) if BOOK in names else None   # 교재 색인을 먼저 검증한다(어긋나면 출력 폴더를 만들기 전에 멈춘다)
+    if (tree / BOOKS_SRC).is_dir() and BOOK not in {p["name"] for p in all_packs}:
+        print(f"경고: {PACKS_FILE} 에 {BOOK} 팩이 없어 {BOOKS_SRC} 의 교재는 싣지 않는다", file=sys.stderr)
     version = sel["tag"] or sel["commit"][:12]
     packs_dir = out / "packs"
     summary = {}
@@ -663,6 +740,9 @@ def bundle(tree: Path, out: Path, sel: dict, wasm: dict[str, Path], infos: dict[
             shutil.copyfile(tree / rel, dst)
         (folder / "app").mkdir(parents=True, exist_ok=True)
         shutil.copyfile(wasm[name], folder / "app/pack.wasm")
+        for rel, html in screens[name][1].items():
+            (folder / rel).parent.mkdir(parents=True, exist_ok=True)
+            (folder / rel).write_bytes(html)
         if books is not None and name == BOOK:
             for rel, src in books.items():
                 (folder / BOOKS_DST / rel).parent.mkdir(parents=True, exist_ok=True)
@@ -698,10 +778,10 @@ def bundle(tree: Path, out: Path, sel: dict, wasm: dict[str, Path], infos: dict[
                      "data_globs": infos[name].get("data_globs", []), "limits": {**WASM_LIMITS, **pack["limits"]},
                      **({"tool_limits": pack["tool_limits"]} if pack.get("tool_limits") else {}),
                      **({"call_stack_kib": pack["call_stack_kib"]} if "call_stack_kib" in pack else {})},
-            "files": rows})
+            **({"screens": screens[name][0]} if screens[name][0] else {}), "files": rows})
         summary[name] = {"tools": len(tools[name]), "files": len(rows), "bytes": sum(r["bytes"] for r in rows), "wasm_bytes": wasm[name].stat().st_size, "wasm_sha256": wasm_sha,
                          **({"books": {"files": len(books), "bytes": sum(p.stat().st_size for p in books.values())}} if books is not None and name == BOOK else {})}
-    write_json(out / TOOL_PACKS_FILE, tool_pack_table({p["name"]: tools[p["name"]] for p in packs if not p["private"]}))
+    write_json(out / TOOL_PACKS_FILE, table)
     write_json(out / "bundle.json", {"selector": sel, "pack_api": pack_api, "abi": abi, "abi_api_sha256": api_sha, "serial": serial, "version": version,
                                      "sums_checked": sums_file is not None, "packs": summary})
     print(json.dumps({"out": str(out), "selector": sel, "version": version, "pack_api": pack_api, "abi_api_sha256": api_sha, "packs": summary}, ensure_ascii=False))

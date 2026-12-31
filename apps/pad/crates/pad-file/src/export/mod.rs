@@ -3,11 +3,11 @@
 //! 판(보드) 문서는 호출자가 `board::reading_order` 사본을 넘긴다 — 거른 카드의 '본 줄'·쓴 줄 별·부품 카드 표는 `boardview` 가 싣는다(보드 설계서 6절).
 //! 파일을 쓰지 않는다(`to_odpadz` 의 읽기만 예외). 파일로 쓰기는 호출자가 `xlsx::save` 꼴로 한다.
 mod boardview;
+mod calcdoc;
 mod cite;
 mod docx;
 mod html;
 mod items;
-mod lmcalc;
 mod mathtree;
 mod md;
 mod selector;

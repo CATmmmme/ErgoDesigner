@@ -78,6 +78,8 @@ pub struct BookIndex {
     pub packs: Vec<PackBooks>,
     /// 색인을 못 읽은 팩의 사유(안내용 — 그 팩의 교재만 빠진다)
     pub problems: Vec<String>,
+    /// 정상 팩에 든 계산기 화면(`calc_serve`, R0768) — 팩 폴더 대조를 한 번만 하려고 교재와 같은 색인에 둔다
+    pub screens: Vec<crate::calc_serve::ScreenEntry>,
 }
 
 fn valid_id(s: &str) -> bool {
@@ -392,7 +394,7 @@ mod tests {
     }
 
     fn index_of(root: &Path, rows: &BTreeMap<String, (u64, String)>) -> BookIndex {
-        BookIndex { packs: vec![read_pack_books("BOOK", "v1", root, rows).unwrap().unwrap()], problems: vec![] }
+        BookIndex { packs: vec![read_pack_books("BOOK", "v1", root, rows).unwrap().unwrap()], problems: vec![], screens: vec![] }
     }
 
     fn header<'a>(r: &'a Reply, k: &str) -> Option<&'a str> {

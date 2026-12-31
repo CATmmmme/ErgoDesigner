@@ -1,5 +1,5 @@
 //! `Document` → 고정 키 순서 JSON 텍스트. 키 순서는 삽입 순서(serde_json `preserve_order`)다.
-use crate::{BOARD_FORMAT_VERSION, CITE_FORMAT_VERSION, Error, FORMAT_VERSION, LMCALC_FORMAT_VERSION, Result, WORKBENCH_FORMAT_VERSION, regions};
+use crate::{BOARD_FORMAT_VERSION, CALCDOC_FORMAT_VERSION, CITE_FORMAT_VERSION, Error, FORMAT_VERSION, Result, WORKBENCH_FORMAT_VERSION, regions};
 use pad_core::{Canvas, Document, Orientation, Region, RegionBody, Section, SectionKind};
 use serde_json::{Map, Value, json};
 
@@ -54,16 +54,16 @@ fn uses_cite(sections: &[pad_core::Section]) -> bool {
     sections.iter().any(|s| s.regions.iter().any(|r| matches!(r.body, pad_core::RegionBody::Cite(_))) || uses_cite(&s.children))
 }
 
-/// LM 계산 요약 영역(파일 판 1.11)이 있는가.
-fn uses_lmcalc(sections: &[pad_core::Section]) -> bool {
-    sections.iter().any(|s| s.regions.iter().any(|r| matches!(r.body, pad_core::RegionBody::LmCalc(_))) || uses_lmcalc(&s.children))
+/// 계산기 카드·계산서 영역(파일 판 1.13)이 있는가.
+fn uses_calcdoc(sections: &[pad_core::Section]) -> bool {
+    sections.iter().any(|s| s.regions.iter().any(|r| matches!(r.body, pad_core::RegionBody::CalcDoc(_))) || uses_calcdoc(&s.children))
 }
 
 pub(crate) fn encode(doc: &Document) -> Result<String> {
     // 부 판이 더 큰 파일은 그 판을 유지한다(모르는 키를 보존해 쓰므로). 그 밖에는 현재 판으로 올린다.
-    // LM 계산 요약(1.11)·인용 영역(1.9)·작업대 상태(1.8)가 든 문서만 그 판으로 쓴다 — 없는 문서는 1.7 때와 저장 바이트가 같다.
-    let base = if uses_lmcalc(&doc.sections) {
-        LMCALC_FORMAT_VERSION
+    // 계산기 카드·계산서(1.13)·인용 영역(1.9)·작업대 상태(1.8)가 든 문서만 그 판으로 쓴다 — 없는 문서는 1.7 때와 저장 바이트가 같다.
+    let base = if uses_calcdoc(&doc.sections) {
+        CALCDOC_FORMAT_VERSION
     } else if !doc.board.is_empty() {
         BOARD_FORMAT_VERSION
     } else if uses_cite(&doc.sections) {

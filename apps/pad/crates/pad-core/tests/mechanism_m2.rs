@@ -9,13 +9,14 @@ use std::sync::Mutex;
 
 struct Fake {
     present: bool,
+    pack: Option<&'static str>,
     reply: Result<String, String>,
     sent: Mutex<Vec<String>>,
 }
 
 impl Fake {
     fn new(reply: Json) -> Self {
-        Self { present: true, reply: Ok(reply.to_string()), sent: Mutex::new(Vec::new()) }
+        Self { present: true, pack: None, reply: Ok(reply.to_string()), sent: Mutex::new(Vec::new()) }
     }
     fn calls(&self) -> usize {
         self.sent.lock().map(|s| s.len()).unwrap_or(0)
@@ -29,6 +30,9 @@ impl Fake {
 impl SelectorEngine for Fake {
     fn version(&self) -> String {
         "test".into()
+    }
+    fn pack_of(&self, _id: &str) -> Option<String> {
+        self.pack.map(str::to_owned)
     }
     fn tool(&self, id: &str) -> Option<ToolInfo> {
         (self.present && id == mechanism::TOOL).then(ToolInfo::default)
@@ -186,7 +190,14 @@ fn edge_no_engine_or_tool_is_unsupported_not_a_number() {
     missing.present = false;
     let v = run(&spec("four_bar", json!({})), &Env(Some(missing)));
     assert_eq!(v.validity(), Validity::Unsupported);
-    assert!(report(&v)["message"].as_str().unwrap_or_default().contains("mechanism_calc"));
+    // 팩이 도구를 모르면 걷은 옛 도구로 알리고 팩을 권하지 않는다(R0768).
+    let why = report(&v)["message"].as_str().unwrap_or_default().to_owned();
+    assert!(why.contains("mechanism_calc") && why.contains("걷은 옛 도구") && !why.contains("가져오세요"), "{why}");
+    // 옛 BOOK 팩이 깔려 있는데 못 쓰는 때도 그 팩을 권하지 않는다.
+    let mut old = Fake::new(four_bar_reply());
+    (old.present, old.pack) = (false, Some("BOOK"));
+    let why = report(&run(&spec("four_bar", json!({})), &Env(Some(old))))["message"].as_str().unwrap_or_default().to_owned();
+    assert!(why.contains("BOOK 팩") && why.contains("제공되지 않습니다") && !why.contains("가져오"), "{why}");
     assert_eq!(run(&RawSpec::default(), &Env(None)).validity(), Validity::Unsupported);
 }
 

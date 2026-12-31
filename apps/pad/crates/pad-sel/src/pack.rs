@@ -2,7 +2,8 @@
 //! 서명은 필요 없다(개인이 만들어 개인이 쓴다): 서명 없는 팩도 그대로 들어가고, 서명이 있으면 확인해 깨졌을 때만 거절한다.
 //! 규칙의 근거: docs/reviews/2026-11-09_pack_design.md 2~4절(note-0364·0365·0366). 팩 폴더는 사용자가 쓸 수 있는 곳이라 쓸 때마다 (서명이 있으면 서명과) files 를 다시 대조한다(`scan`).
 use crate::engine::{FileRow, Manifest, sha256_hex, verify_rows};
-use crate::wasm_decl::{PACK_WASM_PATH, WASM_PACK_API, WasmSection};
+use crate::screen_decl::{self, Screen};
+use crate::wasm_decl::{HOST_PACK_APIS, PACK_WASM_PATH, WASM_PACK_API, WasmSection};
 use flate2::read::GzDecoder;
 use minisign_verify::{PublicKey, Signature};
 use serde_json::{Value, json};
@@ -50,6 +51,11 @@ pub enum PackError {
     Content(String),
     NotFound(String),
     NotConfigured,
+    /// 팩의 계산기 화면이 꼭 필요하다고 적은 것(`needs`)이 이 앱에 없음(R0768).
+    NewerApp {
+        screen: String,
+        lacking: Vec<String>,
+    },
     /// 팩 대체(`replaces`)를 거절함: 도구를 빠뜨리거나, 이미 대신 들어온 옛 팩을 다시 넣으려 함(R0716 ①-B).
     Replace(String),
 }
@@ -65,11 +71,20 @@ impl std::fmt::Display for PackError {
             Self::NoPackSupport => write!(f, "이 판은 팩을 쓰지 않습니다"),
             Self::Incompatible { pack, engine } if *pack < WASM_PACK_API && *engine >= WASM_PACK_API => write!(
                 f,
-                "이 ErgoPad 판과 맞지 않는 팩입니다(팩 {pack}, 엔진 {engine}) — 옛 형식(파이썬) 팩이라 이 판에서는 쓰지 못합니다. 새 형식 팩을 받아 가져오세요"
+                "이 ErgoPad 판과 맞지 않는 팩입니다(팩 {pack}, 엔진 {engine}) — 옛 형식(파이썬) 팩이라 이 판에서는 쓰지 못합니다. 이 팩의 새 형식 판은 지금 제공되지 않습니다"
             ),
             Self::Incompatible { pack, engine } if *pack >= WASM_PACK_API && *engine < WASM_PACK_API => write!(
                 f,
                 "이 ErgoPad 판과 맞지 않는 팩입니다(팩 {pack}, 엔진 {engine}) — 새 형식(wasm) 팩은 이 판에서 쓰지 못합니다"
+            ),
+            Self::Incompatible { pack, engine } if *pack > *engine && *engine >= WASM_PACK_API => write!(
+                f,
+                "이 앱보다 새 형식의 팩입니다(팩 {pack}, 앱 {engine}) — ErgoDesigner 를 새 판으로 바꾸세요"
+            ),
+            Self::NewerApp { screen, lacking } => write!(
+                f,
+                "'{screen}' 화면에 꼭 필요한 기능이 이 앱에 없습니다({}) — ErgoDesigner 를 새 판으로 바꾸세요",
+                lacking.join(", ")
             ),
             Self::Incompatible { pack, engine } => write!(
                 f,
@@ -154,6 +169,18 @@ pub struct PackMeta {
     pub signer_key: Option<String>,
     /// 이 팩이 대신하는 옛 팩 이름(R0716 ①-B, 없으면 빈 목록). 옛 패드는 이 키를 읽지 않는다.
     pub replaces: Vec<String>,
+    /// 팩에 든 계산기 화면(`screens`, R0768). 없으면 빈 목록.
+    pub screens: Vec<Screen>,
+}
+
+impl PackMeta {
+    /// 화면이 꼭 필요하다고 적은 것 가운데 이 앱에 없는 것이 있으면 그 까닭.
+    pub fn check_screens(&self) -> Result<(), PackError> {
+        match self.screens.iter().find(|s| !s.lacking().is_empty()) {
+            Some(s) => Err(PackError::NewerApp { screen: s.title.clone(), lacking: s.lacking().into_iter().map(str::to_string).collect() }),
+            None => Ok(()),
+        }
+    }
 }
 
 /// `replaces` 에 적을 수 있는 이름 수 상한.
@@ -342,6 +369,7 @@ pub(crate) fn parse_meta(v: &Value) -> Result<PackMeta, PackError> {
         )));
     }
     let wasm = parse_wasm(v, pack_api, &tools, &files)?;
+    let screens = screen_decl::parse(&v["screens"], &tools, |p| files.iter().find(|r| r.path == p).map(|r| r.bytes)).map_err(|e| bad(&e))?;
     Ok(PackMeta {
         name,
         title,
@@ -355,6 +383,7 @@ pub(crate) fn parse_meta(v: &Value) -> Result<PackMeta, PackError> {
         wasm,
         signer_key,
         replaces,
+        screens,
     })
 }
 
@@ -373,6 +402,10 @@ fn parse_wasm(
         } else {
             Ok(None)
         };
+    }
+    // 이 앱이 모르는 새 번호면 `wasm` 절의 뜻도 바뀌었을 수 있다 — 해석하지 않고 번호 대조(`Incompatible`)에 맡긴다.
+    if !HOST_PACK_APIS.contains(&pack_api) {
+        return Ok(None);
     }
     if !has_section {
         return Err(bad(&format!("pack_api {pack_api} 팩에 wasm 절이 없음")));
@@ -715,6 +748,8 @@ pub enum Hold {
         fingerprint: String,
         /// 팩이 교재(`app/books/…`, 스크립트가 든 html)를 싣는다 — 확인 문구에 한 줄 더한다(교재 팩 설계서 1-4).
         books: bool,
+        /// 팩에 계산기 화면(`screens`)이 들어 있다 — 확인 문구에 한 줄 더한다(R0768).
+        screens: bool,
     },
     /// 이미 있는 판보다 낮은 판.
     NeedsOlder {
@@ -1122,12 +1157,13 @@ impl PackStore {
         let signer = self.signer_of(&json_bytes, &sig_bytes, &v, &self.trusted_keys())?;
         let meta = parse_meta(&v)?;
         let engine_api = engine.pack_api.ok_or(PackError::NoPackSupport)?;
-        if meta.pack_api != engine_api {
+        if !engine.accepts(meta.pack_api) {
             return Err(PackError::Incompatible {
                 pack: meta.pack_api,
                 engine: engine_api,
             });
         }
+        meta.check_screens()?;
         Ok((json_bytes, sig_bytes, meta, signer))
     }
 
@@ -1244,6 +1280,7 @@ impl PackStore {
                     tools: meta.tools.clone(),
                     fingerprint: fingerprint.clone(),
                     books: meta.files.iter().any(|f| f.path.starts_with("app/books/")),
+                    screens: !meta.screens.is_empty(),
                 }));
             }
             trust = Some(key.clone());
@@ -1409,7 +1446,7 @@ impl PackStore {
                 p.name, meta.name
             ));
         }
-        if engine.pack_api != Some(meta.pack_api) {
+        if !engine.accepts(meta.pack_api) || meta.check_screens().is_err() {
             p.state = PackState::Incompatible;
             return Ok(());
         }

@@ -3,11 +3,13 @@
 //! 사용: `book_http --packs <.odpack 폴더> --install BOOKT-s1.odpack[,…] --key <test.pub> --work <빈 폴더> [--extra <가짜 팩 뿌리> --extra-name SCREEN]`
 //!   · 진짜 시험 키 팩은 `<work>/packs` 에 `PackStore::install` 로 설치한다(서명·files 대조를 그대로 탄다).
 //!   · `--extra` 는 서명 없이 `app/books/` 구조만 가진 폴더 — 화면 시험 전용 교재(격리 점검·멈춤·메시지 범람)를 같은 처리기로 내주려는 것이고, 색인 읽기(`read_pack_books`)는 똑같이 files 행(폴더를 해시해 만든 행)과 대조한다.
+//! 계산기 화면(R0768)은 `http://ergocalc.localhost:<포트>/<팩>/<화면>.html?d=1` → `calc_serve::respond`, 목록은 `calc_screens`.
 //! 길: `GET <체계 아닌 http>/<팩>/<책>/<장>.html?…` → `book_serve::respond`(응답 머리는 그대로) · `POST /invoke {cmd,args}` → book_index·book_state_get·book_state_set·book_status 의 몸.
 //! 시작하면 표준 출력에 `listening <포트>` 한 줄. 진짜 자료 폴더(`app.odyssey.pad`)는 열지 않는다 — 모든 상태는 `--work` 아래다.
 
 use ergo_pad_plugin::book_serve::{self, BookIndex, Reply, sha256_hex};
 use ergo_pad_plugin::books::Books;
+use ergo_pad_plugin::calc_serve;
 use pad_sel::Manifest;
 use pad_sel::pack::{Consent, PackStore};
 use serde_json::{Value, json};
@@ -79,6 +81,7 @@ impl Server {
                 v["base"] = json!(self.base());
                 Ok(v)
             }
+            "calc_screens" => Ok(calc_serve::list(&self.index().screens, &format!("http://{}.localhost:{}/", calc_serve::SCHEME, self.port))),
             "book_state_get" => Ok(self.books.state_get()),
             "book_state_set" => {
                 let key = a["key"].as_str().ok_or("key 없음")?;
@@ -128,6 +131,8 @@ impl Server {
                 Err(e) => json!({"err": e}),
             };
             Reply { status: 200, headers: vec![("Content-Type", "application/json".into()), ("Cache-Control", "no-store".into())], body: out.to_string().into_bytes() }
+        } else if host.starts_with(&format!("{}.", calc_serve::SCHEME)) {
+            calc_serve::respond(&self.index().screens, path, query)
         } else {
             // 윈도 WebView2 의 사용자 정의 체계 꼴(`http://ergobook.localhost`)과 같은 출처 표현 — 시험에서는 포트가 붙는다.
             let src = format!("http://{host}");

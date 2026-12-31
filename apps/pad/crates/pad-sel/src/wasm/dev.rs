@@ -121,6 +121,10 @@ pub fn read_dev_config(dir: &Path) -> Result<Vec<PackSpec>, String> {
                 None if data_globs.is_empty() => PathBuf::new(),
                 None => return Err(format!("{name}: data_globs 가 있는데 data_root 가 없음")),
             };
+            // 이 설정은 사람이 손으로 쓴다 — 팩(wasm_decl)과 달리 오타를 막아 줄 묶음기가 없어 모르는 키를 거절한다.
+            if let Some(k) = p["limits"].as_object().and_then(|o| o.keys().find(|k| !["max_fuel", "max_memory_mib", "max_call_depth", "max_stack_kib"].contains(&k.as_str()))) {
+                return Err(format!("{name}: limits 에 모르는 키 '{k}'"));
+            }
             let limits = WasmLimits::parse(&p["limits"]).map_err(|e| format!("{name}: {e}"))?;
             let call_stack = match &p["call_stack_mib"] {
                 Value::Null => None,

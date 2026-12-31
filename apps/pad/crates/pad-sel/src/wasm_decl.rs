@@ -15,6 +15,8 @@ use serde_json::Value;
 
 /// wasm 팩 형식의 `pack_api` — 이 번호 이상의 팩은 `wasm` 절과 `app/pack.wasm` 이 있어야 하고, 아래 번호(파이썬 팩, 3)는 이 호스트가 돌리지 않는다.
 pub const WASM_PACK_API: u64 = 4;
+/// 이 호스트가 받는 wasm 팩 형식 번호 전부(R0768). 화면 창구 번호와는 다른 것이다. 번호를 올려도 옛 번호를 계속 받으면 여기에 함께 둔다.
+pub const HOST_PACK_APIS: &[u64] = &[WASM_PACK_API];
 /// 팩 안 wasm 파일 경로(`files` 행).
 pub const PACK_WASM_PATH: &str = "app/pack.wasm";
 /// 이 호스트가 받는 팩 ABI 판(셀렉터 `pack-core` `ABI_VERSION`). `wasm::host` 가 같은 값을 쓴다.
@@ -59,15 +61,12 @@ fn capped(v: &Value, key: &str, cap: u64) -> Result<Option<u64>, String> {
 }
 
 impl WasmLimits {
-    /// `limits` 객체 읽기(없거나 null 이면 모두 기본). 모르는 키는 오타를 숨기지 않게 거절한다.
+    /// `limits` 객체 읽기(없거나 null 이면 모두 기본). 모르는 키는 무시한다 — 나중 앱을 위해 더한 칸 때문에 옛 앱이 팩을 거절하지 않게(R0768). 오타는 묶음기(`scripts/bundle_selector.py`)가 막는다.
     pub fn parse(v: &Value) -> Result<Self, String> {
-        let obj = match v {
+        match v {
             Value::Null => return Ok(Self::default()),
-            Value::Object(o) => o,
+            Value::Object(_) => {}
             _ => return Err("limits 가 객체가 아님".into()),
-        };
-        if let Some(k) = obj.keys().find(|k| !["max_fuel", "max_memory_mib", "max_call_depth", "max_stack_kib"].contains(&k.as_str())) {
-            return Err(format!("limits 에 모르는 키 '{k}'"));
         }
         Ok(Self {
             max_fuel: capped(v, "max_fuel", MAX_FUEL)?,
@@ -116,7 +115,7 @@ pub struct WasmSection {
     pub call_stack_kib: Option<u64>,
 }
 
-/// `tool_limits` 읽기: `{요청 이름: {"max_fuel": N}}`. 요청 이름은 `calls` 안에 있어야 하고 `max_fuel` 만 받는다(1~[`MAX_TOOL_FUEL`]).
+/// `tool_limits` 읽기: `{요청 이름: {"max_fuel": N}}`. 요청 이름은 `calls` 안에 있어야 하고 `max_fuel`(1~[`MAX_TOOL_FUEL`]) 말고는 읽지 않는다(모르는 키는 무시, R0768).
 pub fn tool_limits(v: &Value, calls: &[String]) -> Result<std::collections::BTreeMap<String, u64>, String> {
     let obj = match v {
         Value::Null => return Ok(Default::default()),
@@ -128,9 +127,11 @@ pub fn tool_limits(v: &Value, calls: &[String]) -> Result<std::collections::BTre
         if !calls.contains(name) {
             return Err(format!("tool_limits '{name}' 은 wasm.calls 에 없는 요청"));
         }
-        let row_obj = row.as_object().ok_or_else(|| format!("tool_limits.{name} 가 객체가 아님"))?;
-        if let Some(k) = row_obj.keys().find(|k| k.as_str() != "max_fuel") {
-            return Err(format!("tool_limits.{name} 에 모르는 키 '{k}'"));
+        if !row.is_object() {
+            return Err(format!("tool_limits.{name} 가 객체가 아님"));
+        }
+        if row["max_fuel"].is_null() {
+            continue;
         }
         match row["max_fuel"].as_u64() {
             Some(x) if (1..=MAX_TOOL_FUEL).contains(&x) => out.insert(name.clone(), x),
@@ -192,9 +193,8 @@ pub fn call_stack_kib(v: &Value) -> Result<Option<u64>, String> {
 impl WasmSection {
     /// `tools` 는 pack.json 의 도구 id — `calls` 의 이름이 모두 그 도구의 것이어야 한다(다른 팩·엔진 도구를 가로채지 못하게).
     pub fn parse(v: &Value, tools: &[String]) -> Result<Self, String> {
-        let obj = v.as_object().ok_or("wasm 절이 객체가 아님")?;
-        if let Some(k) = obj.keys().find(|k| !["abi", "sha256", "calls", "catalog_dir", "catalogs", "data_globs", "limits", "tool_limits", "call_stack_kib"].contains(&k.as_str())) {
-            return Err(format!("wasm 에 모르는 키 '{k}'"));
+        if !v.is_object() {
+            return Err("wasm 절이 객체가 아님".into());
         }
         if v["abi"].as_u64() != Some(u64::from(PACK_ABI)) {
             return Err(format!("wasm.abi 가 {PACK_ABI} 이 아님(이 앱은 팩 ABI {PACK_ABI} 만 받음)"));
@@ -242,13 +242,16 @@ mod tests {
     }
 
     #[test]
-    fn limits_are_capped_and_typos_are_refused() {
+    fn limits_are_capped_and_unknown_keys_are_ignored() {
         let ok = WasmLimits::parse(&json!({"max_fuel": 60_000_000_000u64, "max_call_depth": 8000, "max_stack_kib": 1024}));
         assert_eq!(ok, Ok(WasmLimits { max_fuel: Some(60_000_000_000), max_memory_mib: None, max_call_depth: Some(8000), max_stack_kib: Some(1024) }));
         assert_eq!(WasmLimits::parse(&Value::Null), Ok(WasmLimits::default()));
-        for bad in [json!({"max_fuel": 0}), json!({"max_fuel": MAX_FUEL + 1}), json!({"max_stack_kib": 4096}), json!({"max_memory_mib": 257}), json!({"max_fuel": "1"}), json!({"max_fuels": 1}), json!([1])] {
+        for bad in [json!({"max_fuel": 0}), json!({"max_fuel": MAX_FUEL + 1}), json!({"max_stack_kib": 4096}), json!({"max_memory_mib": 257}), json!({"max_fuel": "1"}), json!([1])] {
             assert!(WasmLimits::parse(&bad).is_err(), "{bad}");
         }
+        assert_eq!(WasmLimits::parse(&json!({"later": 1})), Ok(WasmLimits::default()));
+        let later = json!({"abi": 1, "sha256": "a".repeat(64), "calls": ["t"], "later": {"x": 1}, "tool_limits": {"t": {"later": 5}}});
+        assert!(WasmSection::parse(&later, &["t".to_owned()]).is_ok_and(|s| s.tool_fuel.is_empty()));
     }
 
     #[test]
@@ -268,7 +271,6 @@ mod tests {
             json!({"tool_limits": {"other": {"max_fuel": 5}}}),
             json!({"tool_limits": {"t": {"max_fuel": 0}}}),
             json!({"tool_limits": {"t": {"max_fuel": MAX_TOOL_FUEL + 1}}}),
-            json!({"tool_limits": {"t": {"max_memory_mib": 5}}}),
             json!({"tool_limits": {"t": {"max_fuel": "9"}}}),
             json!({"tool_limits": {"t": 5}}),
             json!({"tool_limits": [1]}),
@@ -308,9 +310,6 @@ mod tests {
         assert!(WasmSection::parse(&bad, &tools).is_err_and(|e| e.contains("도구가 아님")));
         bad = ok.clone();
         bad["abi"] = json!(2);
-        assert!(WasmSection::parse(&bad, &tools).is_err());
-        bad = ok.clone();
-        bad["extra"] = json!(1);
         assert!(WasmSection::parse(&bad, &tools).is_err());
         bad = ok.clone();
         bad["sha256"] = json!("ABC");

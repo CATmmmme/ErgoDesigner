@@ -27,6 +27,8 @@ struct Bundle {
     tools: BTreeMap<String, ToolInfo>,
     /// 도구 id → 든 팩 이름: 엔진 manifest `pack_of`(엔진에 없는 도구의 팩 안내)에 설치된 정상 팩의 도구를 더한 것.
     pack_of: BTreeMap<String, String>,
+    /// 팩 소개를 읽지 못한 설치 팩의 폴더 이름([`unreadable_names`]).
+    unreadable: Vec<String>,
     /// 팩에 든 도구의 판(`SelectorEngine::tool_version`). 엔진 도구는 없고 `version` 을 쓴다.
     tool_versions: BTreeMap<String, String>,
     /// 화면용 도구 목록(`SelectorEngine::tool_list`): 입력 명세(`tool.json` `inputs`)가 있는 도구만, manifest 순서.
@@ -295,7 +297,7 @@ fn load_sources(sources: Vec<Source>, version: String, pack_of: BTreeMap<String,
             }
         }
     }
-    Ok(Bundle { version, tools, pack_of, tool_versions, list, workbench, damaged })
+    Ok(Bundle { version, tools, pack_of, unreadable: Vec::new(), tool_versions, list, workbench, damaged })
 }
 
 #[cfg(feature = "py-oracle")]
@@ -314,11 +316,14 @@ fn load(dir: &Path, packs: Option<&PackStore>) -> Result<Bundle, String> {
         pack_name: String::new(),
     }];
     // 정상 팩만(서명·files 를 다시 대조한 결과). 깨진 팩의 도구는 '없음'이라 영역이 지원 안 함으로 남는다.
-    let scanned: Vec<LoadedPack> = packs.map(|s| s.scan(&manifest)).into_iter().flatten().filter(LoadedPack::is_ok).collect();
+    let mut scanned: Vec<LoadedPack> = packs.map(|s| s.scan(&manifest)).into_iter().flatten().collect();
+    let unreadable = unreadable_names(&scanned);
+    scanned.retain(LoadedPack::is_ok);
     sources.extend(scanned.iter().filter_map(Source::of_pack));
     let mut pack_of = engine_pack_of(&manifest_json);
     pack_of.extend(pack_names(&scanned));
-    load_sources(sources, manifest.tag.unwrap_or(manifest.commit), pack_of)
+    let bundle = load_sources(sources, manifest.tag.unwrap_or(manifest.commit), pack_of)?;
+    Ok(Bundle { unreadable, ..bundle })
 }
 
 /// 도구 id → 든 팩 이름(`pack.json` 을 읽은 팩 전부 — 상태가 정상이 아니어도 "어느 팩이 필요한지"는 안다).
@@ -327,8 +332,13 @@ pub fn pack_names(packs: &[LoadedPack]) -> BTreeMap<String, String> {
     packs.iter().filter(|p| !matches!(p.state, PackState::Replaced(_))).filter_map(|p| p.meta.as_ref()).flat_map(|m| m.tools.iter().map(|t| (t.clone(), m.name.clone()))).collect()
 }
 
+/// `pack.json` 을 읽지 못해 어떤 도구가 들었는지 모르는 팩의 폴더 이름.
+fn unreadable_names(packs: &[LoadedPack]) -> Vec<String> {
+    packs.iter().filter(|p| p.meta.is_none()).map(|p| p.name.clone()).collect()
+}
+
 /// 묶음기(`scripts/bundle_selector.py`)가 만든 도구 id → 팩 이름 표(M8-S9b). 팩을 안 가져온 도구가 어느 팩에 든 도구인지 알리는 안내용이다 —
-/// 도구 id 와 팩 이름만 든다(카탈로그 값 없음). 다시 만들기: 묶을 때마다 `cp <out>/tool_packs.json crates/pad-sel/data/tool_packs.json`.
+/// 도구 id 와 팩 이름만 든다(카탈로그 값 없음). 지금 내놓는 팩만 적는다(걷은 옛 도구는 pad-core `data/retired_tools.json`) — 묶음기가 이 표와 묶음이 어긋나면 멈춘다(R0768).
 const KNOWN_TOOL_PACKS: &str = include_str!("../data/tool_packs.json");
 
 /// 안에 든 안내 표. 읽을 수 없는 표는 빈 표(안내가 없어질 뿐 계산은 그대로 — 모양은 시험이 지킨다).
@@ -359,18 +369,15 @@ impl PackCatalog {
         let sources = packs.iter().filter(|p| p.is_ok()).filter_map(Source::of_pack).collect();
         // 필수 쪽이 없어(`required` 아님) 실패하지 않는다.
         let bundle = load_sources(sources, crate::engine::WASM_HOST_VERSION.to_owned(), pack_names_with_known(packs))
-            .unwrap_or_else(|_| Bundle { version: crate::engine::WASM_HOST_VERSION.to_owned(), tools: BTreeMap::new(), pack_of: BTreeMap::new(), tool_versions: BTreeMap::new(), list: Vec::new(), workbench: BTreeSet::new(), damaged: BTreeMap::new() });
-        Self { bundle }
+            .unwrap_or_else(|_| Bundle { version: crate::engine::WASM_HOST_VERSION.to_owned(), tools: BTreeMap::new(), pack_of: BTreeMap::new(), tool_versions: BTreeMap::new(), list: Vec::new(), workbench: BTreeSet::new(), damaged: BTreeMap::new(), unreadable: Vec::new() });
+        Self { bundle: Bundle { unreadable: unreadable_names(packs), ..bundle } }
     }
 
     fn missing(&self, tool_id: &str) -> String {
         if let Some(why) = self.bundle.damaged.get(tool_id) {
             return format!("도구 '{tool_id}' 를 쓸 수 없습니다 — 팩 파일이 서명된 목록과 다릅니다({why}). 팩을 다시 가져오세요");
         }
-        match self.bundle.pack_of.get(tool_id) {
-            Some(pack) => format!("도구 '{tool_id}' 가 없습니다 — {pack} 팩을 가져오세요"),
-            None => format!("도구 '{tool_id}' 가 없습니다 — 그 도구의 팩을 가져오세요"),
-        }
+        pad_core::missing_tool_text(self, tool_id, true)
     }
 }
 
@@ -385,6 +392,10 @@ impl SelectorEngine for PackCatalog {
 
     fn pack_of(&self, tool_id: &str) -> Option<String> {
         self.bundle.pack_of.get(tool_id).cloned()
+    }
+
+    fn unreadable_packs(&self) -> Vec<String> {
+        self.bundle.unreadable.clone()
     }
 
     fn tool(&self, tool_id: &str) -> Option<ToolInfo> {
@@ -421,6 +432,10 @@ impl SelectorEngine for BoundSelector {
 
     fn pack_of(&self, tool_id: &str) -> Option<String> {
         self.bundle()?.pack_of.get(tool_id).cloned()
+    }
+
+    fn unreadable_packs(&self) -> Vec<String> {
+        self.bundle().map(|b| b.unreadable.clone()).unwrap_or_default()
     }
 
     fn tool(&self, tool_id: &str) -> Option<ToolInfo> {

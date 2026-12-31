@@ -327,6 +327,10 @@ impl<E: SelectorEngine> SelectorEngine for WasmRouted<E> {
         self.inner.pack_of(tool_id)
     }
 
+    fn unreadable_packs(&self) -> Vec<String> {
+        self.inner.unreadable_packs()
+    }
+
     /// 핀 단위·입력 키는 안쪽 엔진 것, 카탈로그 지문은 WASM 이 계산하는 도구면 팩이 실제로 올린 카탈로그의 지문.
     fn tool(&self, tool_id: &str) -> Option<ToolInfo> {
         let mut info = self.inner.tool(tool_id)?;

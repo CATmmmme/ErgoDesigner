@@ -188,7 +188,7 @@ fn run(spec: &Spec, env: &dyn Environment, units: &UnitTable) -> Result<Value, V
     }
     let Some(engine) = env.selector() else { return Ok(unsupported("셀렉터 엔진이 묶여 있지 않습니다")) };
     if engine.tool(TOOL).is_none() {
-        return Ok(unsupported(&format!("도구 '{TOOL}' 가 없습니다 — 공용(BOOK) 팩을 가져오세요")));
+        return Ok(unsupported(&crate::missing_tool_text(engine, TOOL, true)));
     }
     let reply = engine.calc(TOOL, &Json::Object(body).to_string()).map_err(|why| error("mechanism_failed", why))?;
     let Ok(reply) = serde_json::from_str::<Json>(&reply) else { return Err(error("mechanism_failed", "엔진 응답이 JSON 이 아닙니다")) };

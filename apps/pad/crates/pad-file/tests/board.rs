@@ -73,10 +73,10 @@ fn documents_without_a_board_keep_their_old_version_and_bytes() -> TestResult {
 
 #[test]
 fn a_newer_minor_still_opens_with_the_board_preserved() -> TestResult {
-    let (doc, warnings) = open(&board_doc(12))?;
+    let (doc, warnings) = open(&board_doc(14))?;
     assert!(warnings.iter().any(|w| matches!(w, Warning::NewerMinor { .. })), "{warnings:?}");
     assert!(doc.board.contains("c1"));
-    assert!(to_string(&doc)?.contains(r#""minor": 12"#), "더 큰 부 판은 그 판을 유지한다");
+    assert!(to_string(&doc)?.contains(r#""minor": 14"#), "더 큰 부 판은 그 판을 유지한다");
     Ok(())
 }
 
@@ -247,7 +247,7 @@ fn journal_replays_board_ops_in_version_12_and_refuses_malformed_lines() -> Test
     journal.append(&ops)?;
     drop(journal);
     let text = fs::read_to_string(&path)?;
-    assert!(text.starts_with("{\"journal\":13,"), "{}", &text[..30]);
+    assert!(text.starts_with("{\"journal\":15,"), "{}", &text[..30]);
     assert!(text.contains(r#""op":"board_patch""#) && text.contains(r#""op":"batch""#));
     let rec = Journal::recover(&path)?.ok_or("저널")?;
     assert_eq!((rec.applied, rec.warnings.is_empty()), (3, true), "{:?}", rec.warnings);

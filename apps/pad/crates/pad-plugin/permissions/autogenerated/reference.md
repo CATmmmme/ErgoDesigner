@@ -35,10 +35,11 @@
 - `allow-mysel-attach-pdf`
 - `allow-mysel-export`
 - `allow-mysel-save`
-- `allow-lmcalc-list`
-- `allow-lmcalc-read`
-- `allow-lmcalc-write`
-- `allow-lmcalc-delete`
+- `allow-calc-screens`
+- `allow-calcfile-list`
+- `allow-calcfile-read`
+- `allow-calcfile-write`
+- `allow-calcfile-delete`
 - `allow-doc-open`
 - `allow-project-open`
 - `allow-project-save`
@@ -365,6 +366,32 @@ Denies the calc_now command without any pre-configured scope.
 <tr>
 <td>
 
+`ergo-pad-plugin:allow-calc-screens`
+
+</td>
+<td>
+
+Enables the calc_screens command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`ergo-pad-plugin:deny-calc-screens`
+
+</td>
+<td>
+
+Denies the calc_screens command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
 `ergo-pad-plugin:allow-calc-set-auto`
 
 </td>
@@ -410,6 +437,110 @@ Enables the calc_state command without any pre-configured scope.
 <td>
 
 Denies the calc_state command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`ergo-pad-plugin:allow-calcfile-delete`
+
+</td>
+<td>
+
+Enables the calcfile_delete command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`ergo-pad-plugin:deny-calcfile-delete`
+
+</td>
+<td>
+
+Denies the calcfile_delete command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`ergo-pad-plugin:allow-calcfile-list`
+
+</td>
+<td>
+
+Enables the calcfile_list command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`ergo-pad-plugin:deny-calcfile-list`
+
+</td>
+<td>
+
+Denies the calcfile_list command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`ergo-pad-plugin:allow-calcfile-read`
+
+</td>
+<td>
+
+Enables the calcfile_read command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`ergo-pad-plugin:deny-calcfile-read`
+
+</td>
+<td>
+
+Denies the calcfile_read command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`ergo-pad-plugin:allow-calcfile-write`
+
+</td>
+<td>
+
+Enables the calcfile_write command without any pre-configured scope.
+
+</td>
+</tr>
+
+<tr>
+<td>
+
+`ergo-pad-plugin:deny-calcfile-write`
+
+</td>
+<td>
+
+Denies the calcfile_write command without any pre-configured scope.
 
 </td>
 </tr>
@@ -1346,110 +1477,6 @@ Enables the library_dir_open command without any pre-configured scope.
 <td>
 
 Denies the library_dir_open command without any pre-configured scope.
-
-</td>
-</tr>
-
-<tr>
-<td>
-
-`ergo-pad-plugin:allow-lmcalc-delete`
-
-</td>
-<td>
-
-Enables the lmcalc_delete command without any pre-configured scope.
-
-</td>
-</tr>
-
-<tr>
-<td>
-
-`ergo-pad-plugin:deny-lmcalc-delete`
-
-</td>
-<td>
-
-Denies the lmcalc_delete command without any pre-configured scope.
-
-</td>
-</tr>
-
-<tr>
-<td>
-
-`ergo-pad-plugin:allow-lmcalc-list`
-
-</td>
-<td>
-
-Enables the lmcalc_list command without any pre-configured scope.
-
-</td>
-</tr>
-
-<tr>
-<td>
-
-`ergo-pad-plugin:deny-lmcalc-list`
-
-</td>
-<td>
-
-Denies the lmcalc_list command without any pre-configured scope.
-
-</td>
-</tr>
-
-<tr>
-<td>
-
-`ergo-pad-plugin:allow-lmcalc-read`
-
-</td>
-<td>
-
-Enables the lmcalc_read command without any pre-configured scope.
-
-</td>
-</tr>
-
-<tr>
-<td>
-
-`ergo-pad-plugin:deny-lmcalc-read`
-
-</td>
-<td>
-
-Denies the lmcalc_read command without any pre-configured scope.
-
-</td>
-</tr>
-
-<tr>
-<td>
-
-`ergo-pad-plugin:allow-lmcalc-write`
-
-</td>
-<td>
-
-Enables the lmcalc_write command without any pre-configured scope.
-
-</td>
-</tr>
-
-<tr>
-<td>
-
-`ergo-pad-plugin:deny-lmcalc-write`
-
-</td>
-<td>
-
-Denies the lmcalc_write command without any pre-configured scope.
 
 </td>
 </tr>
