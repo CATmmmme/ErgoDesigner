@@ -375,8 +375,8 @@ try {
   check("검색: 맞는 게 없으면 안내 글", (await texts(".sc-empty"))[0]?.includes("에 맞는 버튼이 없습니다"), JSON.stringify(await texts(".sc-empty")));
   await ev("document.querySelector('.sc-search').select()"); await send("Input.insertText", { text: ".xlsx" }); await sleep(350);
   check("검색: 경로(대상)로도 찾음 — '.xlsx'", (await ev("document.querySelectorAll('.sc-tile[data-id]').length")) === 1);
-  await btn("지우기");
-  check("검색: [지우기] — 전부 다시 보임", (await ev("document.querySelectorAll('.sc-tile[data-id]').length")) === 8 && (await ev("document.querySelector('.sc-search').value")) === "");
+  await ev("document.querySelector('.sc-search').select()"); await key("Delete", { code: "Delete", vk: 46 }); await sleep(350);
+  check("검색: 검색칸을 비우면 전부 다시 보임([지우기] 단추는 없음, 사용자 2026-12-30)", (await ev("document.querySelectorAll('.sc-tile[data-id]').length")) === 8 && (await ev("document.querySelector('.sc-search').value")) === "" && !(await texts(".sc-bar .btn")).includes("지우기"));
   await setSel("보기", "list");
   const lw = await ev("(() => { const r = document.querySelector('.sc-tile[data-id]').getBoundingClientRect(); return [Math.round(r.width), Math.round(r.height)]; })()");
   check("보기 목록: 칸 170×24(원본 view_tile list 보통)", JSON.stringify(lw) === "[170,24]", JSON.stringify(lw));
@@ -513,13 +513,13 @@ try {
   await setSel("라벨 거르기", "");
   await audit("메뉴 띄움"); await layout("메뉴 띄움");
   await shot("sc-07-pop");
-  await click(".t-shortcuts .sc-title");
+  await click(".t-shortcuts .sc-count");
   check("바깥을 누르면 사라짐", !(await popOn()));
   await key("h", { code: "KeyH", vk: 72, ctrl: true });
   check("Ctrl+H: 띄움", await popOn());
   await esc();
   check("Esc: 사라짐", !(await popOn()));
-  await click(".t-shortcuts .pop-btn"); await aria("메뉴 고정"); await click(".t-shortcuts .sc-title");
+  await click(".t-shortcuts .pop-btn"); await aria("메뉴 고정"); await click(".t-shortcuts .sc-count");
   check("[고정]: 바깥을 눌러도 남고 화면 설정(menu_pinned)에 저장", (await popOn()) && (await ev("window.__mock.settings.shortcuts.menu_pinned")) === true);
   await click(".t-shortcuts .pop-x");
   check("[×]: 사라지고 저장도 풀림", !(await popOn()) && (await ev("window.__mock.settings.shortcuts.menu_pinned")) === false);
@@ -527,7 +527,7 @@ try {
   check("Ctrl+F: 검색 칸에 포커스", (await ev("document.activeElement?.getAttribute('aria-label')")) === "이름·경로 검색");
   await send("Input.insertText", { text: "매뉴얼" }); await sleep(350);
   check("Ctrl+F 로 검색: 거르기 동작", (await ev("document.querySelectorAll('.sc-tile[data-id]').length")) === 1);
-  await btn("지우기");
+  await ev("document.querySelector('.sc-search').select()"); await key("Delete", { code: "Delete", vk: 46 }); await sleep(350);
 
   // ───────── 14. 파일 끌어놓기(앱이 보내는 tauri://drag-drop 이벤트 흉내)
   await open();

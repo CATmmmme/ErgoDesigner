@@ -7,8 +7,8 @@ import { invoke, listen, pickFolder, shellOpen, copyText, labelsGet } from "../a
 import { openMenu, closeMenu } from "../menu.js";
 import { info, confirmBox } from "../dialog.js";
 import * as K from "./drawing_path/kit.js";
+import { oneLine } from "../one_line.js";
 
-const TITLE = "도면 검색";
 const HINT = "대상 폴더는 읽기만 합니다. 새로 만들거나 지우지 않습니다.";                                    // 원본 HINT
 const QUERY_HINT = "제품명, 업체, 경로로 찾습니다. 공백·쉼표로 여러 단어, 초성(ㅂㄹㅋ), %=아무 글자, 업체:이름, 경로:단어 (Ctrl+F)";
 const DWG_QUERY_HINT = "DWG 파일 이름, 업체, 경로로 찾습니다. 공백·쉼표로 여러 단어, 초성(ㅂㄹㅋ), %=아무 글자, 업체:이름, 경로:단어 (Ctrl+F)";
@@ -72,22 +72,19 @@ export async function build(parent, ctx) {
   const say = (text, level = "") => { lastSay = text; ctx.say(text, level); };
 
   // ---------- 화면 ----------
-  main.append(h("div", { class: "dp-head" }, h("h2", { class: "dp-title", text: TITLE }), K.muted(HINT)));
-
   const inpQuery = h("input", { class: "input di-query", type: "text", spellcheck: "false", autocomplete: "off", placeholder: QUERY_HINT, "aria-label": "검색어", title: QUERY_HINT });
   const btnRecent = K.btn("▾", () => openRecent(), "sq", { "aria-label": "최근 검색어", title: "최근 검색어", "data-act": "recent" });
   const inpPath = h("input", { class: "input di-path", type: "text", spellcheck: "false", autocomplete: "off", placeholder: PATH_HINT, "aria-label": "경로 포함어" });
   const btnClear = K.btn("지우기", () => clearQuery(), "", { "data-act": "clear" });
-  main.append(h("div", { class: "di-top" }, inpQuery, btnRecent, inpPath, btnClear));
-
   const chkDwg = K.check(DWG_LABEL, { "data-key": "dwg", title: DWG_TIP });
   const btnCols = K.btn(COL_RESET_BUTTON, () => resetColumns(), "sm", { title: COL_RESET_TIP, "data-act": "cols" });
-  const countEl = h("span", { class: "di-count", role: "status", text: "색인 읽는 중…" });
-  const chkPanel = K.check("상세 패널", { "data-key": "panel", title: "끄면 줄을 골라도 오른쪽 상세 패널(미리보기·열기 단추)이 열리지 않습니다." });
-  main.append(h("div", { class: "di-opts" }, chkDwg.el, btnCols, countEl, chkPanel.el));
-
-  const chipsEl = h("div", { class: "di-chips", "aria-label": "대상 폴더 거르기" });
-  main.append(chipsEl);
+  const countEl = h("span", { class: "di-count muted", role: "status", text: "색인 읽는 중…" });
+  const chkPanel = K.check("상세 패널", { "data-key": "panel", "data-quiet": "1", title: "끄면 줄을 골라도 오른쪽 상세 패널(미리보기·열기 단추)이 열리지 않습니다." });
+  const topEl = h("div", { class: "di-top" }, inpQuery, btnRecent, inpPath, btnClear, chkDwg.el, btnCols, chkPanel.el);
+  const chipsEl = h("div", { class: "di-chips", "aria-label": "대상 폴더 거르기" }, countEl);   // 건수 글 + 폴더 칩 한 줄
+  main.append(topEl, chipsEl);
+  oneLine(ctx, topEl, { fold: [btnCols, chkPanel.el, chkDwg.el, inpPath], root, title: "검색 더 보기" });
+  const chipLine = oneLine(ctx, chipsEl, { fold: [], root, title: "다른 대상 폴더" });
 
   // 결과 표 + 상세 창
   const table = K.makeTable({
@@ -122,9 +119,12 @@ export async function build(parent, ctx) {
   const indexText = h("div", { class: "di-index muted", text: "색인 읽는 중…" });
   const progText = h("div", { class: "di-progress", hidden: true });
   const bar = K.progressBar();
+  const btnRoots = K.btn("대상 폴더…", () => openRoots(), "", { "data-act": "roots", title: HINT }), btnRules = K.btn("규칙 편집…", () => openRules(), "", { "data-act": "rules" });
+  const actsEl = h("div", { class: "di-bar" }, btnRun, btnStop, btnRoots, btnRules, btnExport, btnXlsx);
   root.append(h("div", { class: "dp-foot di-foot" },
-    h("div", { class: "dp-actions di-bar" }, btnRun, btnStop, K.btn("대상 폴더…", () => openRoots(), "", { "data-act": "roots" }), K.btn("규칙 편집…", () => openRules(), "", { "data-act": "rules" }), btnExport, btnXlsx),
+    actsEl,
     indexText, progText, bar.el));
+  oneLine(ctx, actsEl, { fold: [btnRules, btnXlsx, btnRoots, btnExport, btnStop], root, title: "색인 더 보기" });
   bar.label.textContent = "";
 
   // ---------- 색 ----------
@@ -152,13 +152,16 @@ export async function build(parent, ctx) {
     const sig = JSON.stringify([chips, [...disabled]]);
     if (sig === chipSig) return;
     chipSig = sig;
-    chipsEl.replaceChildren(...chips.map((c) => {
+    for (const b of chipsEl.querySelectorAll(".di-chip")) b.remove();
+    const made = chips.map((c) => {
       const on = !disabled.has(c.root);
       const dot = h("i", { class: "di-dot" }); dot.style.setProperty("--c", colorOf(c.root, keys));
       const b = h("button", { type: "button", class: "di-chip" + (on ? " on" : ""), "aria-pressed": String(on), title: display(c.root) + (c.skipped ? `\n건너뜀: ${c.skipped}` : ""), "data-root": c.root }, dot, h("span", { text: c.label }));
       b.addEventListener("click", () => setRootFilter(c.root, disabled.has(c.root)));
       return b;
-    }));
+    });
+    countEl.after(...made);
+    chipLine.setFold(made.reverse());
   }
 
   async function refreshStatus() {

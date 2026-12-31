@@ -38,7 +38,7 @@ async function open() {
   await clickText(".td-pages .btn", "메모"); await sleep(800);
 }
 const setQuery = async (v) => { await ev(`(() => { const s = document.querySelector(".td-memo .td-search"); s.focus(); s.value = ${JSON.stringify(v)}; s.dispatchEvent(new Event("input", { bubbles: true })); return true; })()`); await sleep(900); };
-const nextClick = async () => { await ev(`[...document.querySelectorAll(".td-memo .td-nb-find .btn")].find((b) => b.textContent.trim() === "다음").click()`); await sleep(500); };
+const nextClick = async () => { await ev(`[...document.querySelectorAll(".td-memo .td-notebar .btn")].find((b) => b.textContent.trim() === "다음").click()`); await sleep(500); };
 try {
   await open();
   check("메모 카드 셋", (await ev(`document.querySelectorAll(".td-memo .td-note").length`)) === 3);
@@ -71,7 +71,7 @@ try {
   await ev(`window.__sense.mode = "ok"; true`);
   // 글자로는 어느 카드에도 안 맞고 뜻으로만 맞는 질문: '다음' 이 켜져 있고 뜻 표시가 붙는다
   await setQuery("흔들림");
-  check("뜻 일치만 있어도 다음 단추가 켜짐", await ev(`![...document.querySelectorAll(".td-memo .td-nb-find .btn")].find((b) => b.textContent.trim() === "다음").disabled`));
+  check("뜻 일치만 있어도 다음 단추가 켜짐", await ev(`![...document.querySelectorAll(".td-memo .td-notebar .btn")].find((b) => b.textContent.trim() === "다음").disabled`));
   check("뜻 일치만 있는 질문: 베어링 카드만 '뜻'", (await kindOfText("베어링 수명")) === "뜻" && (await kindOfText("구름 접촉부")) === "");
   await nextClick();
   check("뜻 일치만 있어도 다음이 그 카드를 가운데로 짚음", (await cur()).startsWith("베어링"), await cur());

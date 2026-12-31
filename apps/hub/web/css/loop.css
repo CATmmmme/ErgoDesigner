@@ -61,7 +61,7 @@ body.col-resizing { cursor: col-resize; }
 .pane[data-narrow] .tool-host { overflow-x: auto; }   /* 아래쪽 기본 .tool-host(overflow hidden)보다 앞서려고 .pane 표지를 붙인다 */
 .pane[data-narrow] .t-drawing-path .dp-scroll { overflow-x: auto; }   /* 도면 복사의 안쪽 굴림 칸 — 기본은 가로 숨김 */
 .pane[data-narrow] .tool-host > :is(.t-bom-compare, .t-bom-check, .t-dwg-edit) { overflow-x: auto; }   /* BOM 비교·검사·도면 수정 뿌리(bom_compare.css, 기본 가로 숨김) */
-.pane[data-narrow] .tool-host input:not([type=checkbox], [type=radio], [type=range], [type=color], .td-nb-find input) { min-width: 64px; }   /* 할 일 메모판의 찾기 칸은 뺀다 — 넘침을 숨기는 좁은 판 안이라 64px 로 키우면 [다음] 단추가 밀려 잘린다(결함 2회차) */
+.pane[data-narrow] .tool-host input:not([type=checkbox], [type=radio], [type=range], [type=color]) { min-width: 64px; }
 .pane[data-tight] .tabbar { padding: 0 8px; gap: 2px; }
 .pane[data-tight] .tabbar .lbl { display: none; }
 .pane[data-tight] .tabs { min-width: 34px; }

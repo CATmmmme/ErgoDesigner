@@ -31,7 +31,7 @@ try {
   await drop("C:/x/settings-backup.zip");
   await sleep(800);
   const calls2 = await ev("window.__calls");
-  const dlg = await ev("document.querySelector('[role=dialog]:not(.pop)')?.innerText || ''");
+  const dlg = await ev("document.querySelector('[role=dialog]:not(.pop, .row-pop)')?.innerText || ''");
   check("탭 안 설정 zip 끌어놓기: 설정 가져오기(conf_import_open)가 불리고 그 결과 창이 열림", calls2.includes("conf_import_open") && dlg.includes("ZIPDROP-MARK"), `${calls2.join()} / ${dlg}`);
 } catch (e) {
   check("시험 중 예외 없음", false, e.stack || e);

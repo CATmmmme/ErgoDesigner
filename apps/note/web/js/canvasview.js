@@ -4,6 +4,7 @@ import { isImeKeyEvent } from "./ime.js";
 import { parseCanvas, serializeCanvas, newId, anchor, nearestSide, autoSides, removeNodes, nodesInGroup, bounds } from "./jsoncanvas.js";
 import { h, icon, askText, toast, contextMenu } from "./ui.js";
 import { canvasMenuItems } from "./ctxmenu.js";
+import { foldLine } from "./ui/foldline.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const MIN_W = 120, MIN_H = 60;
@@ -83,7 +84,7 @@ export class CanvasView {
     const colors = h("div", { class: "cv-colors", role: "group", "aria-label": "색" },
       ...[0, 1, 2, 3, 4, 5, 6].map((c) => h("button", { type: "button", class: "sw" + c, title: c ? `색 ${c}` : "색 없음", "aria-label": c ? `색 ${c}` : "색 없음",
         on: { click: () => this.setColor(c ? String(c) : null) } })));
-    return h("div", { class: "cv-toolbar" },
+    const kids = [
       add("글 카드", "plus", () => this.addNode("text")),
       add("노트 카드", "note", async () => { const p = await this.opts.pickFile(); if (p) this.addNode("file", { file: p }); }),
       add("링크 카드", "link", async () => {
@@ -95,7 +96,9 @@ export class CanvasView {
       colors,
       h("button", { type: "button", class: "btn small", title: "지우기(Delete)", on: { click: () => this.deleteSelection() } }, icon("trash"), "지우기"),
       h("button", { type: "button", class: "btn small", title: "되돌리기(Ctrl+Z)", on: { click: () => this.undo() } }, icon("undo"), "되돌리기"),
-      h("button", { type: "button", class: "btn small", on: { click: () => this.fit() } }, "전체 보기"));
+      h("button", { type: "button", class: "btn small", on: { click: () => this.fit() } }, "전체 보기")];
+    const [, note, link, group, , del, undo, fit] = kids;
+    return foldLine(h("div", { class: "cv-toolbar" }, ...kids), [fit, undo, del, colors, group, link, note], "캔버스 도구 더 보기");
   }
 
   centerWorld() {

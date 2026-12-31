@@ -25,7 +25,7 @@ try {
 
   // ───────── 처음 모양
   check("뜨는 메뉴: DWG·붙여넣기·엑셀·규칙 폴더 — 처음부터 떠 있음", (await texts(`${ROOT} .bk-menu .btn`)).join("|") === "DWG 고르기|BOM 붙여넣기|엑셀 고르기|규칙 폴더 열기", (await texts(`${ROOT} .bk-menu .btn`)).join("|"));
-  check("검사 줄: [검사]·[엑셀 내보내기]·거르기 칸", (await texts(`${ROOT} > .bk-bar .btn`)).join("|") === "검사|엑셀 내보내기|파일 ▾" && (await visible(`${ROOT} .bk-sel`)));
+  check("검사 줄: [검사]·[엑셀 내보내기]·거르기 칸", (await texts(`${ROOT} > .bk-top .btn`)).join("|") === "검사|엑셀 내보내기|파일 ▾" && (await visible(`${ROOT} .bk-sel`)));
   check("거르기 항목: 전체·걸림만·판정 일곱", (await ev(`[...document.querySelectorAll('${ROOT} .bk-sel option')].map((o) => o.value).join()`)) === "전체,걸림만,맞음,수량 다름,도면에 없음,ERP 에 없음,수량 읽기 실패,경고,비교 안 함");
   check("표 열 머리: 판정·품번·품명·규격·ERP 수량·도면 수량·비고", (await texts(`${ROOT} .bk-h`)).join() === "판정,품번,품명,규격,ERP 수량,도면 수량,비고");
   check("입력 줄(처음): 도면 · 출처 · ERP 0품목", (await input()) === " ·  · ERP 0품목", await input());

@@ -10,15 +10,16 @@ const GAP = 6, EDGE = 8, ROOM = 360;   // ROOM = 칸이 이보다 좁으면(화�
  * makePop(ctx, { root, title, text, tip, body, head, pinned, open, cls })
  *   root = 도구 뿌리 · title = 창 제목 · text = 단추 글자(뒤에 ▾ 를 붙인다) · tip = 단추 설명 · body = 창 안 요소들 · head = 제목 줄에 더 둘 요소들([?] 등)
  *   pinned = 저장해 둔 `menu_pinned` · open = 처음부터 띄울지(입력이 비었을 때 등)
+ *   plain = 한 줄에서 접힌 것만 담는 [⋯](one_line.js) — 고정·Ctrl+H 가 없고 틀에 등록하지 않는다
  * → { btn(한 줄에 둘 단추), el, open(), close(), toggle(), pin()(저장해 둔 고정을 늦게 되살린다), done()(할 일이 끝났다 — 고정이면 남긴다), setText(글자), place()(단추가 옮겨졌다 — 따라간다), isOpen, pinned }
  */
-export function makePop(ctx, { root, title, text, tip = "", body = [], head = [], pinned = false, open = false, cls = "" }) {
+export function makePop(ctx, { root, title, text, tip = "", body = [], head = [], pinned = false, open = false, plain = false, cls = "" }) {
   let pin = !!pinned, saved = !!pinned;
-  const btn = h("button", { type: "button", class: "btn pop-btn", title: `${tip ? tip + " " : ""}(Ctrl+H)`, "aria-haspopup": "dialog", "aria-expanded": "false", onclick: () => toggle() });
+  const btn = h("button", { type: "button", class: plain ? "btn sq row-more" : "btn pop-btn", title: plain ? title : `${tip ? tip + " " : ""}(Ctrl+H)`, "aria-haspopup": "dialog", "aria-expanded": "false", onclick: () => toggle() });
   const pinBtn = h("button", { type: "button", class: "btn ghost sm sq", "aria-label": "메뉴 고정", onclick: () => { pin = !pin; sync(); } }, icon(ICON.pin));
   const closeBtn = h("button", { type: "button", class: "btn ghost sm sq pop-x", title: "닫기(Esc)", "aria-label": "메뉴 닫기", onclick: () => close() }, icon(ICON.close));
-  const el = h("div", { class: `pop ${cls}`.trim(), role: "dialog", "aria-label": title, "data-motion": "menu", hidden: true },
-    h("header", {}, h("span", { text: title }), h("span", { class: "grow" }), ...head, pinBtn, closeBtn),
+  const el = h("div", { class: `${plain ? "row-pop" : "pop"} ${cls}`.trim(), role: "dialog", "aria-label": title, "data-motion": "menu", hidden: true },
+    h("header", {}, h("span", { text: title }), h("span", { class: "grow" }), ...head, plain ? null : pinBtn, closeBtn),
     h("div", { class: "pop-body" }, ...body));
   root.append(el);
 
@@ -31,10 +32,10 @@ export function makePop(ctx, { root, title, text, tip = "", body = [], head = []
     const r = root.getBoundingClientRect(), a = btn.getBoundingClientRect();
     const k = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--k")) || 1;
     el.style.maxWidth = Math.max(0, Math.min(Math.max(r.width, ROOM * k), innerWidth - 2 * EDGE)) + "px";
-    const w = el.offsetWidth, top = a.bottom + GAP;
+    const w = el.offsetWidth, below = innerHeight - a.bottom, up = a.top > below && below < Math.min(el.scrollHeight, 160) + GAP + EDGE;   // 아래 줄에 있는 단추는 위로 띄운다
+    el.style.maxHeight = Math.max(80, (up ? a.top : below) - GAP - EDGE) + "px";
     el.style.left = Math.max(EDGE, Math.min(Math.max(r.left, a.right - w), innerWidth - w - EDGE)) + "px";
-    el.style.top = top + "px";
-    el.style.maxHeight = Math.max(80, innerHeight - top - EDGE) + "px";
+    el.style.top = (up ? a.top - GAP - el.offsetHeight : a.bottom + GAP) + "px";
   }
 
   function sync() {
@@ -43,6 +44,7 @@ export function makePop(ctx, { root, title, text, tip = "", body = [], head = []
     pinBtn.title = pin ? "고정됨 — 바깥을 눌러도 남습니다. 누르면 풀기" : "고정 — 바깥을 눌러도 이 창이 남습니다";
     btn.classList.toggle("on", isOpen());
     btn.setAttribute("aria-expanded", String(isOpen()));
+    if (plain) return;
     const want = pin && isOpen();
     if (want === saved) return;
     saved = want;
@@ -57,7 +59,7 @@ export function makePop(ctx, { root, title, text, tip = "", body = [], head = []
     if (back) btn.focus({ preventScroll: true });
   }
   const toggle = () => (isOpen() ? close() : show());
-  const setText = (t) => { btn.textContent = `${t} ▾`; place(); };
+  const setText = (t) => { btn.textContent = plain ? t : `${t} ▾`; place(); };
 
   const mine = (t) => el.contains(t) || btn.contains(t) || !!t.closest?.(".menu, .menu-out, .scrim, .scrim-out, .otoast-root");
   const onDown = (e) => { if (!pin && shown() && e.target instanceof Element && !mine(e.target)) close(); };
@@ -73,7 +75,7 @@ export function makePop(ctx, { root, title, text, tip = "", body = [], head = []
   const ro = new ResizeObserver(place);   // 분할·탭 앞으로·한 줄이 두 줄로 바뀜·창 안 내용이 늘어남
   for (const x of [root, btn, el]) ro.observe(x);
   ctx.onDispose(() => { document.removeEventListener("pointerdown", onDown, true); document.removeEventListener("keydown", onKey, true); removeEventListener("resize", place); ro.disconnect(); });
-  ctx.setFold({ hidden: () => !isOpen(), set: (v) => (v ? close() : show()) });
+  if (!plain) ctx.setFold({ hidden: () => !isOpen(), set: (v) => (v ? close() : show()) });
 
   setText(text);
   if (pin || open) el.hidden = false;

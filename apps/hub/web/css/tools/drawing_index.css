@@ -3,15 +3,11 @@
 .t-drawing-path .di-main > * { flex: none; }
 .t-drawing-path .di-main > .di-body { flex: 1 1 auto; }
 
-.t-drawing-path .di-top { display: flex; gap: 8px; align-items: center; min-width: 0; }
-.t-drawing-path .di-query { flex: 1 1 auto; min-width: 0; }
-.t-drawing-path .di-path { flex: 0 1 240px; width: 240px; min-width: 80px; }
-.t-drawing-path .di-opts { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; min-width: 0; }
-.t-drawing-path .di-count { flex: 1 1 160px; min-width: 0; color: var(--text-muted); font-size: var(--fs-small); }
+.t-drawing-path .di-query { --fit: 14; flex: 1 1 200px; min-width: 80px; }
+.t-drawing-path .di-path { --fit: 10; flex: 0 1 240px; width: 240px; min-width: 110px; }
+.t-drawing-path .di-count { flex: 0 1 auto; min-width: 110px; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-small); }
 
 /* 대상 폴더 칩 */
-.t-drawing-path .di-chips { display: flex; flex-wrap: wrap; gap: 6px; min-width: 0; }
-.t-drawing-path .di-chips:empty { display: none; }
 .t-drawing-path .di-chip { display: inline-flex; align-items: center; gap: 6px; height: var(--h-sm); padding: 0 12px; border: 1px solid var(--edge); border-radius: var(--r-pill); background: transparent; color: var(--text-faint); font-size: var(--fs-small); max-width: 100%; }
 .t-drawing-path .di-chip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .t-drawing-path .di-chip:hover { background: var(--hover); }

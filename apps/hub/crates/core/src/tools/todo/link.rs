@@ -31,6 +31,23 @@ pub fn shape_ok(uri: &str) -> bool {
     ["note/", "pad/", "hub/", "inbox/", "library/"].iter().any(|app| rest.get(..app.len()).is_some_and(|a| a.eq_ignore_ascii_case(app)) && rest.len() > app.len())
 }
 
+/// 노트 탭이 노트를 옮기거나 이름을 바꿨을 때 그 노트를 가리키는 메모판 카드를 따라가게 한다. `moves` 는 `(옛 경로, 새 경로, 새 링크 줄)`, `vault` 는 지금 볼트 이름 — 다른 볼트를 가리키는 카드는 두고, 고친 카드 수를 돌려준다.
+pub fn notes_moved(store: &Store, vault: &str, moves: &[(String, String, String)]) -> Res<usize> {
+    let (store, now) = (super::notes::Store::new(&store.data_dir), chrono::Local::now().naive_local());
+    let mut n = 0;
+    for mut item in store.load_all().0 {
+        let Some(mut note) = item.get("note").and_then(Value::as_object).cloned() else { continue };
+        let other = note.get("vault").and_then(Value::as_str).is_some_and(|v| !v.is_empty() && v != vault);
+        let Some((_, to, body)) = moves.iter().find(|(from, _, _)| !other && note.get("path").and_then(Value::as_str) == Some(from)) else { continue };
+        note.insert("path".into(), jstr(to.clone()));
+        item.insert("note".into(), Value::Object(note));
+        item.insert("body".into(), jstr(body.clone()));
+        store.save_fields(&item, &["note", "body"], now)?;
+        n += 1;
+    }
+    Ok(n)
+}
+
 fn clip(s: &str, max: usize) -> String {
     s.split_whitespace().collect::<Vec<_>>().join(" ").chars().take(max).collect()
 }

@@ -68,7 +68,7 @@ const T30: Duration = Duration::from_secs(30);
 const T3: Duration = Duration::from_secs(3);
 
 /// 탭이 부를 수 있는지 보는 명령들. 허용 여부는 ACL 거절 글("not allowed")이 있나로만 가른다 — 허용된 명령이 인자 오류로 실패하는 것은 허용이다.
-const PROBES: [&str; 54] = [
+const PROBES: [&str; 58] = [
     "shell_tabs",
     "shell_switch_tab",
     "shell_status",
@@ -82,6 +82,10 @@ const PROBES: [&str; 54] = [
     "ergo_search_back",
     "ergo_sense_doc",
     "ergo_sense_notes",
+    "ergo_note_list",
+    "ergo_note_cards",
+    "ergo_note_moved",
+    "ergo_note_near",
     "update_state",
     "pad_folder_state",
     "pad_folder_pick",
@@ -1298,10 +1302,10 @@ pub fn run(app: AppHandle, opts: Opts, t_main: Instant) {
         let allowed: &[&str] = match label.as_str() {
             BAR => &["shell_tabs", "shell_switch_tab", "shell_status"], // shell_status: 막대의 상태 점(R0746 가10) — 탭은 거절
             // 앱 사이 링크(`ergo_open`·`ergo_link_of`, R0726)는 노트·패드·허브 탭만 — 막대·설정 탭은 거절. 2단계 `ergo_task_new` 는 노트·패드 탭만, `ergo_peek` 는 노트 탭만(허브 탭은 둘 다 거절). 인자(uri·path)를 안 주고 불러 몸체는 돌지 않는다(인자 오류로 끝나는 것이 '허용')
-            "tab-note" => &["plugin:note|app_notices", "plugin:note|vault_list", "plugin:fs|exists", "ergo_open", "ergo_link_of", "ergo_sense_doc", "ergo_sense_notes", "ergo_task_new", "ergo_peek", "ergo_open_pad_file", "vault_report", "vault_current", "ergo_settings_import", "ergo_settings_set"], // 한 볼트(R0739): 노트가 연 볼트를 알리는 둘은 노트 탭만 · 설정을 볼트에 두는 둘(R0743)은 노트·패드 탭만
+            "tab-note" => &["plugin:note|app_notices", "plugin:note|vault_list", "plugin:fs|exists", "ergo_open", "ergo_link_of", "ergo_sense_doc", "ergo_sense_notes", "ergo_note_moved", "ergo_note_near", "ergo_task_new", "ergo_peek", "ergo_open_pad_file", "vault_report", "vault_current", "ergo_settings_import", "ergo_settings_set"], // 한 볼트(R0739): 노트가 연 볼트를 알리는 둘은 노트 탭만 · 설정을 볼트에 두는 둘(R0743)은 노트·패드 탭만
             "tab-pad" => &["plugin:pad|perf_enabled", "plugin:event|emit", "ergo_open", "ergo_link_of", "ergo_sense_doc", "ergo_task_new", "ergo_pad_recent", "ergo_settings_import", "ergo_settings_set"],
             // 허브 탭은 공용 명령(hub:default)과 떠 있는 창 명령 열하나(R0748)만 — 이벤트 내보내기(`plugin:event|emit`)는 없다. 업데이트(update_*)는 어느 웹뷰도 못 받는다(실행 파일 주인 전용 묶음 hub:owner 는 이 껍데기에 없다)
-            "tab-hub" => &["plugin:hub|app_info", "plugin:hub|float_actions_take", "plugin:hub|float_tab_front", "plugin:hub|float_can_open", "plugin:hub|float_tab_list", "plugin:hub|float_toolbox_open", "plugin:hub|float_tab_open", "plugin:hub|float_tab_forget", "plugin:hub|float_flush_all", "plugin:hub|float_task_edit", "plugin:hub|float_clock_set_on", "plugin:hub|float_meeting_open", "ergo_open", "ergo_link_of", "ergo_sense_doc"],
+            "tab-hub" => &["plugin:hub|app_info", "plugin:hub|float_actions_take", "plugin:hub|float_tab_front", "plugin:hub|float_can_open", "plugin:hub|float_tab_list", "plugin:hub|float_toolbox_open", "plugin:hub|float_tab_open", "plugin:hub|float_tab_forget", "plugin:hub|float_flush_all", "plugin:hub|float_task_edit", "plugin:hub|float_clock_set_on", "plugin:hub|float_meeting_open", "ergo_open", "ergo_link_of", "ergo_sense_doc", "ergo_note_list", "ergo_note_cards"],
             // 자기 업데이트 명령(껍데기 update_*)은 설정 탭만(R0714 3차)
             // 패드 폴더 설정(`pad_folder_*`)도 설정 탭만(src/pad_folder.rs) — 시험은 아래 `set_probing` 으로 [고르기]·[지우기] 가 대화 상자도 변경도 없이 돌아오게 해 둔다
             "tab-settings" => &["update_state", "pad_folder_state", "pad_folder_pick", "pad_folder_clear", "vault_state", "vault_pick", "vault_clear", "vault_use_note", "drawbom_import_state", "prefs_state", "prefs_set", "app_settings_state", "app_settings_open", "app_setting_set", "palette_run"], // 앱별 설정 한 틀 셋(R0746 나2 2단계: 인자 없이 부르면 몸체 앞에서 거절) · 설정 탭 [화면·창] 두 줄(R0746 가5)·디자이너 동기화(R0739 4b)·한 볼트 설정(R0739)도 설정 탭만(나머지 sync_* 셋은 인자 없이 불러 몸체가 돌기 때문에 표에 넣지 않는다 — 권한 파일은 시험 `sync_commands_are_registered_everywhere` 가 본다) — [고르기]·[지우기] 는 set_probing 으로 아무것도 안 바꾼다

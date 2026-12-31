@@ -470,7 +470,9 @@ function rewriteCanvas(text, fromPath, oldPaths, renames, newPaths, newFromPath)
 }
 
 /** 링크 없이 이름만 나온 곳(언급) 찾기 — [{start, end, line}] */
-export function findMentions(text, names) {
+export function findMentions(text, names) { return mentionFinder(text)(names); }
+/** 한 글에서 여러 노트의 이름을 찾을 때 — 가리기·소문자로 바꾸기를 한 번만 한다. names → [{start, end, line}] */
+export function mentionFinder(text) {
   const masked = maskCode(text);
   let m2 = masked.split("");
   for (const l of extractLinks(text, masked)) for (let i = l.start; i < l.end; i++) m2[i] = " ";
@@ -479,23 +481,25 @@ export function findMentions(text, names) {
   // 길이가 바뀌는 소문자(İ → i̇)는 그대로 둬 원문 위치와 어긋나지 않게
   const lower = (s) => Array.from(s, (c) => { const l = c.toLowerCase(); return l.length === c.length ? l : c; }).join("");
   const low = lower(plain);
-  const out = [];
-  for (const name of names) {
-    const n = lower(String(name));
-    if (n.length < 2) continue;
-    let i = 0;
-    while ((i = low.indexOf(n, i)) >= 0) {
-      const before = i === 0 ? "" : low[i - 1];
-      if (!before || !/[\p{L}\p{N}_]/u.test(before)) out.push({ start: i, end: i + n.length, line: 0 });
-      i += n.length;
+  return (names) => {
+    const out = [];
+    for (const name of names) {
+      const n = lower(String(name));
+      if (n.length < 2) continue;
+      let i = 0;
+      while ((i = low.indexOf(n, i)) >= 0) {
+        const before = i === 0 ? "" : low[i - 1];
+        if (!before || !/[\p{L}\p{N}_]/u.test(before)) out.push({ start: i, end: i + n.length, line: 0 });
+        i += n.length;
+      }
     }
-  }
-  out.sort((a, b) => a.start - b.start);
-  // 줄 번호는 정렬한 자리를 따라 누적(언급마다 처음부터 세면 제곱 시간)
-  let line = 0, nl = text.indexOf("\n");
-  for (const h of out) {
-    for (; nl >= 0 && nl < h.start; nl = text.indexOf("\n", nl + 1)) line++;
-    h.line = line;
-  }
-  return out;
+    out.sort((a, b) => a.start - b.start);
+    // 줄 번호는 정렬한 자리를 따라 누적(언급마다 처음부터 세면 제곱 시간)
+    let line = 0, nl = text.indexOf("\n");
+    for (const h of out) {
+      for (; nl >= 0 && nl < h.start; nl = text.indexOf("\n", nl + 1)) line++;
+      h.line = line;
+    }
+    return out;
+  };
 }

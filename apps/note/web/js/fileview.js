@@ -5,6 +5,7 @@
 // 순수 함수(파일 종류·csv·PDF 메모·그림 좌표)는 DOM 없이 node 시험(tests/js/fileview.test.mjs).
 import { isImeKeyEvent } from "./ime.js";
 import { h, icon, toast, dialog, fmtBytes, fmtTime } from "./ui.js";
+import { foldLine } from "./ui/foldline.js";
 import { extname, basename, dirname } from "./links.js";
 import { parseHighlights, writeHighlight, eraseHighlight, samePdf } from "./pdfhighlights.js";
 import { pdfRenderer, pageNumber } from "./pdfviewer.js";
@@ -334,11 +335,11 @@ export function pdfView(env) {
       change: (value, key) => change((before) => value ? writeHighlight(before, env.memos.link, value, count) : eraseHighlight(before, env.path, key)) });
     frameBox.replaceChildren(reader.el);
   };
+  const zoomOut = btn("zoom-out", "PDF 축소", () => reader?.zoom(1 / 1.2)), zoomIn = btn("zoom-in", "PDF 확대", () => reader?.zoom(1.2));
+  const ext = env.openExternal ? btn("open-ext", "기본 앱으로 열기", () => env.openExternal(false)) : null;
   const el = h("div", { class: "fv-wrap fv-pdf-wrap" },
-    bar(btn("prev", "앞 쪽", () => go(page - 1)), pageIn, pageCount, btn("chev", "다음 쪽", () => go(page + 1)),
-      btn("zoom-out", "PDF 축소", () => reader?.zoom(1 / 1.2)), btn("zoom-in", "PDF 확대", () => reader?.zoom(1.2)),
-      hint, h("span", { class: "grow" }), toggle,
-      env.openExternal ? btn("open-ext", "기본 앱으로 열기", () => env.openExternal(false)) : null, memoBtn),
+    foldLine(bar(btn("prev", "앞 쪽", () => go(page - 1)), pageIn, pageCount, btn("chev", "다음 쪽", () => go(page + 1)),
+      zoomOut, zoomIn, hint, h("span", { class: "grow" }), toggle, ext, memoBtn), [hint, toggle, ext, zoomOut, zoomIn]),
     h("div", { class: "fv-pdf-main" }, frameBox, side));
   mount();
   return { el, go, destroy() { dead = true; reader?.destroy(); if (url) URL.revokeObjectURL(url); } };
@@ -445,15 +446,17 @@ export function imageView(env) {
   });
   const nb = env.neighbors;
   const editTip = fmt ? "" : " (gif·svg 는 편집 안 함)";
+  const smaller = btn("zoom-out", "축소 (-)", () => zoom(0.8)), larger = btn("zoom-in", "확대 (+)", () => zoom(1.25));
+  const one = h("button", { type: "button", class: "btn small", title: "실제 크기 (1)", on: { click: actual } }, "1:1"), fitBtn = btn("fit", "화면에 맞춤 (0)", fit);
+  const rotL = btn("rot-l", "왼쪽으로 돌리기" + editTip, () => rotate(-1)), rotR = btn("rot-r", "오른쪽으로 돌리기" + editTip, () => rotate(1)), flipBtn = btn("flip", "좌우 뒤집기" + editTip, flip), undoBtn = btn("undo", "되돌리기 (Ctrl+Z)", doUndo);
   const el = h("div", { class: "fv-wrap fv-image-wrap" },
-    bar(btn("prev", "앞 그림 (←)", () => nb.prev && env.open(nb.prev), nb.prev ? {} : { disabled: "" }),
+    foldLine(bar(btn("prev", "앞 그림 (←)", () => nb.prev && env.open(nb.prev), nb.prev ? {} : { disabled: "" }),
       h("span", { class: "fv-count muted small", text: nb.count > 1 ? `${nb.index + 1}/${nb.count}` : "" }),
       btn("chev", "다음 그림 (→)", () => nb.next && env.open(nb.next), nb.next ? {} : { disabled: "" }),
       h("span", { class: "fv-sep" }),
-      btn("zoom-out", "축소 (-)", () => zoom(0.8)), pct, btn("zoom-in", "확대 (+)", () => zoom(1.25)), btn("fit", "화면에 맞춤 (0)", fit), h("button", { type: "button", class: "btn small", title: "실제 크기 (1)", on: { click: actual } }, "1:1"),
+      smaller, pct, larger, fitBtn, one,
       h("span", { class: "fv-sep" }),
-      btn("rot-l", "왼쪽으로 돌리기" + editTip, () => rotate(-1)), btn("rot-r", "오른쪽으로 돌리기" + editTip, () => rotate(1)), btn("flip", "좌우 뒤집기" + editTip, flip), cropBtn, cropOk,
-      btn("undo", "되돌리기 (Ctrl+Z)", doUndo), h("span", { class: "grow" }), chip, saveBtn),
+      rotL, rotR, flipBtn, cropBtn, cropOk, undoBtn, h("span", { class: "grow" }), chip, saveBtn), [flipBtn, rotL, one, rotR, fitBtn, undoBtn, cropBtn, pct, smaller, larger]),
     stage);
   return { el, destroy() { ro.disconnect(); URL.revokeObjectURL(url); if (isDirty()) toast(`'${basename(env.path)}' 편집을 저장하지 않고 닫았어요(원본은 그대로).`, "warn"); }, get dirty() { return isDirty(); } };
 }
@@ -499,13 +502,14 @@ export function sheetView({ path, text, onChange, toRaw }) {
     else if (e.key === "Enter" && !isImeKeyEvent(e)) { e.preventDefault(); const nx = table.querySelector(`td[data-r="${sel.r + 1}"][data-c="${sel.c}"]`); if (nx) nx.focus(); }
   });
   const mutate = (fn) => { if (bad) return; clearTimeout(tmr); hist.push(cur); fn(); emit(); draw(); };
+  const delRow = h("button", { type: "button", class: "btn small", title: "고른 칸의 줄 지우기", on: { click: () => mutate(() => { if (rows.length > 1) rows.splice(sel.r, 1); }) } }, icon("x"), "줄");
+  const delCol = h("button", { type: "button", class: "btn small", title: "고른 칸의 열 지우기", on: { click: () => mutate(() => { if (width() > 1) rows.forEach((r) => r.splice(sel.c, 1)); }) } }, icon("x"), "칸");
+  const addCol = h("button", { type: "button", class: "btn small", on: { click: () => mutate(() => rows.forEach((r) => r.splice(sel.c + 1, 0, ""))) } }, icon("plus"), "칸");
+  const undoBtn = btn("undo", "되돌리기 (Ctrl+Z)", () => step(() => hist.undo()));
   const el = h("div", { class: "fv-wrap fv-sheet-wrap" },
-    bar(h("button", { type: "button", class: "btn small", on: { click: () => mutate(() => rows.splice(sel.r + 1, 0, Array(width()).fill(""))) } }, icon("plus"), "줄"),
-      h("button", { type: "button", class: "btn small", on: { click: () => mutate(() => rows.forEach((r) => r.splice(sel.c + 1, 0, ""))) } }, icon("plus"), "칸"),
-      h("button", { type: "button", class: "btn small", title: "고른 칸의 줄 지우기", on: { click: () => mutate(() => { if (rows.length > 1) rows.splice(sel.r, 1); }) } }, icon("x"), "줄"),
-      h("button", { type: "button", class: "btn small", title: "고른 칸의 열 지우기", on: { click: () => mutate(() => { if (width() > 1) rows.forEach((r) => r.splice(sel.c, 1)); }) } }, icon("x"), "칸"),
-      btn("undo", "되돌리기 (Ctrl+Z)", () => step(() => hist.undo())), info, h("span", { class: "grow" }),
-      h("button", { type: "button", class: "btn small", title: "원문(글)으로 고치기", on: { click: toRaw } }, icon("edit"), "원문")),
+    foldLine(bar(h("button", { type: "button", class: "btn small", on: { click: () => mutate(() => rows.splice(sel.r + 1, 0, Array(width()).fill(""))) } }, icon("plus"), "줄"),
+      addCol, delRow, delCol, undoBtn, info, h("span", { class: "grow" }),
+      h("button", { type: "button", class: "btn small", title: "원문(글)으로 고치기", on: { click: toRaw } }, icon("edit"), "원문")), [info, undoBtn, delCol, delRow, addCol]),
     h("div", { class: "doc-scroll fv-sheet-scroll" }, table));
   reset(text);
   // 바깥 바뀜은 이력 새로(Ctrl+Z 가 옛 글로 되돌려 저장하지 않게)

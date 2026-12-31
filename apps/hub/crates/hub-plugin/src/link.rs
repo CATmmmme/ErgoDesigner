@@ -24,6 +24,11 @@ pub fn peek(kind: &str, id: &str) -> Result<Value, String> {
     core_link::peek(&ready()?, kind, id)
 }
 
+/// 노트가 옮겨지거나 이름이 바뀌었을 때 메모판의 노트 카드를 따라가게 한다(껍데기 `ergo_note_moved`). `moves` 는 `(옛 경로, 새 경로, 새 링크 줄)`. 고친 카드 수.
+pub fn notes_moved(vault: &str, moves: &[(String, String, String)]) -> Result<usize, String> {
+    core_link::notes_moved(&ready()?, vault, moves).map_err(|e| e.to_string())
+}
+
 /// 한 곳에서 찾기(R0726 3단계, ErgoDesigner `ergo_search`)의 허브 몫 — 할 일·메모·회의·일정(지운 것 제외)의 제목·본문에서 `query` 의 낱말이 모두 든 것. `limit` 은 호출한 쪽이 정한 상한(core 가 200 으로 다시 자른다).
 /// 파일을 읽으므로(수백 개 수준) 창 스레드에서 부르지 않는다. 결과 한 줄 `{kind, id, title, snippet, when, done?}` — 링크 글자는 껍데기가 만든다.
 pub fn search(query: &str, limit: usize) -> Result<Vec<Value>, String> {

@@ -61,7 +61,7 @@
   & .page-cover.cover-color { background: var(--cover-c); }
 
   /* 떠 있는 창: 불투명 판색 + 테두리 + 그늘 — 뒤 내용이 비치지 않는다. 창과 조상에 transform 을 늘 두지 않는다(들어옴·나감 움직임 동안만, R0721) */
-  & :is(.dialog, .menu, .otoast, .otoast-panel, .nb-pop, .props-suggest, .graph-panel, .odb-pop, .odb-peek.odb-peek-center, .nb-formatbar, .cv-toolbar,
+  & :is(.dialog, .menu, .otoast, .otoast-panel, .nb-pop, .props-suggest, .graph-panel, .odb-pop, .fold-pop, .odb-peek.odb-peek-center, .nb-formatbar, .cv-toolbar,
     .dge, .dge-picker, .dge-nodebar, .dge-edgebar, .editor-wrap .cm-editor .cm-tooltip) {
     background: var(--plate-bg), var(--bg);
     box-shadow: 0 0 0 1px var(--float-edge), var(--float-sh);

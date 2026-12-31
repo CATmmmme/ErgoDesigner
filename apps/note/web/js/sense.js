@@ -23,6 +23,12 @@ export async function senseNotes(q, { limit = SENSE_ROWS, w = globalThis } = {})
   return hits;
 }
 
+/** 노트마다 뜻이 가까운 노트 {경로: [[경로, 코사인], …]} — 못 쓰면 null(자동 연결·자동 분류가 낱말만으로 제안한다) */
+export async function nearNotes(paths, { limit = 50, w = globalThis } = {}) {
+  const r = await call(w, "ergo_note_near", { paths, limit });
+  return r && r.status === "ok" && r.near && typeof r.near === "object" ? r.near : null;
+}
+
 /** 이 노트 안: 뜻이 가까운 문단 [{line, snippet, cos}](line 은 0 부터 센 줄) — 못 쓰면 null */
 export async function senseDoc(q, text, { limit = 20, w = globalThis } = {}) {
   const s = String(q ?? "").trim().slice(0, MAX_QUERY);

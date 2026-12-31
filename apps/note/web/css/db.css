@@ -97,15 +97,21 @@
 .odb-title-input { font-size: var(--fs-h2); min-width: var(--input-min-w); }
 .odb-page-path { color: var(--text-3); font-size: var(--fs-small); }
 
-.odb-tabs { display: flex; align-items: flex-end; flex-wrap: wrap; gap: var(--s2); border-bottom: var(--line-w) solid var(--line-strong); margin-bottom: var(--s4); }
-.odb-tab { font: inherit; color: var(--text-2); background: none; border: none; border-bottom: var(--s1) solid transparent; padding: var(--s3) var(--s4); min-height: var(--btn-h); cursor: pointer; border-radius: var(--r) var(--r) 0 0; }
+.odb-line { position: relative; display: flex; align-items: center; gap: var(--s4); border-bottom: var(--line-w) solid var(--line-strong); margin-bottom: var(--s4); }
+.odb-tabs { display: flex; align-self: flex-end; flex: 0 1 auto; min-width: 44px; gap: var(--s2); overflow-x: auto; scrollbar-width: none; }
+.odb-line > .odb-tool-host { flex: 1 1 0; min-width: 160px; }
+.odb-line .odb-tools { position: static; margin-bottom: 0; }
+.odb-line .odb-tools > :first-child { margin-left: auto; } /* 오른쪽 맞춤 — justify-content 로 하면 왼쪽으로 넘쳐 접을 때를 모른다 */
+.odb-line .odb-tools-pop { left: auto; right: 0; }
+.odb-line .odb-new { margin-left: 0; }
+.odb-tab { flex: none; white-space: nowrap; font: inherit; color: var(--text-2); background: none; border: none; border-bottom: var(--s1) solid transparent; padding: var(--s3) var(--s4); min-height: var(--btn-h); cursor: pointer; border-radius: var(--r) var(--r) 0 0; }
 .odb-tab:hover { background: var(--hover); color: var(--text); }
 .odb-tab[aria-selected="true"] { color: var(--text); font-weight: var(--w-name); border-bottom-color: var(--acc-ink); }
 .odb-tab-add { color: var(--text-3); }
 
-.odb-tools { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: var(--s3); margin-bottom: var(--s4); }
+.odb-tools { position: relative; display: flex; align-items: center; gap: var(--s3); margin-bottom: var(--s4); }
 .odb-tools select { font: inherit; min-height: var(--btn-h); color: var(--text); background: var(--bg-input); border: var(--line-w) solid var(--line-strong); border-radius: var(--r); padding: 0 var(--s3); }
-.odb-find { flex: 1 1 var(--input-min-w); max-width: var(--menu-w); }
+.odb-find { flex: 0 1 var(--menu-w); min-width: 72px; }
 .odb-new { display: inline-flex; margin-left: auto; }
 .odb-primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
 .odb-primary:hover { background: var(--accent); color: var(--on-accent); filter: brightness(1.08); }

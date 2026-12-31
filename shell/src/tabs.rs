@@ -977,7 +977,7 @@ mod tests {
     /// 패드 탭 화면 응답의 CSP: 교재 판(ergobook 틀)이 열리게 `frame-src` 에 두 꼴(리눅스 `ergobook:`·윈도 `http://ergobook.localhost`)이 있고 `ergoshell` 응답이 이 글을 쓴다.
     #[test]
     fn pad_tab_csp_lets_the_book_frame_open() {
-        assert!(ergo_pad_plugin::CSP.contains("frame-src 'self' ergobook: http://ergobook.localhost;"));
+        assert!(ergo_pad_plugin::CSP.contains("frame-src 'self' ergobook: http://ergobook.localhost ergocalc: http://ergocalc.localhost;"));
         assert!(include_str!("tabs.rs").contains("Some(ergo_pad_plugin::CSP.to_owned())"));
     }
 

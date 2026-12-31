@@ -6,6 +6,7 @@ import { h, isImeKeyEvent } from "../dom.js";
 import { invoke, listen, pickFile, pickFolder, shellOpen, copyText } from "../api.js";
 import { info, confirmBox } from "../dialog.js";
 import * as K from "./drawing_path/kit.js";
+import { oneLine } from "../one_line.js";
 
 const TITLE = "도면 복사";
 const CLASSIFY_SECTION = "classify";
@@ -62,12 +63,11 @@ export async function build(parent, ctx) {
   const say = (text, level = "") => ctx.say(text, level);
 
   // ---------- 화면 구성 ----------
-  root.append(h("div", { class: "dp-head" }, h("h2", { class: "dp-title", text: TITLE }), K.muted("도면번호로 파일을 찾아 경로를 기록하고 복사합니다")));
   const scroll = h("div", { class: "dp-scroll" });
   root.append(scroll);
 
   // 1. 엑셀
-  scroll.append(K.section("엑셀 파일"));
+  scroll.append(K.section("엑셀 파일", "도면번호로 파일을 찾아 경로를 기록하고 복사합니다"));
   const excelRow = pathRow("open", "엑셀 파일 선택", () => syncClassify());
   excelRow.input.dataset.key = "excel";
   scroll.append(excelRow.el);
@@ -140,7 +140,10 @@ export async function build(parent, ctx) {
   const btnStop = K.btn("중지", () => stop(), "", { "data-act": "stop", disabled: true });
   const btnOpen = K.btn("결과 폴더", () => openOut(), "", { "data-act": "open-out", disabled: true });
   const bar = K.progressBar();
-  root.append(h("div", { class: "dp-foot" }, h("div", { class: "dp-actions" }, btnRun, btnStop, btnOpen, K.btn("설정 저장", () => saveSettings(false), "", { "data-act": "save" }), K.btn("분류 배포", () => openClassify(), "", { "data-act": "classify" })), bar.el));
+  const btnSave = K.btn("설정 저장", () => saveSettings(false), "", { "data-act": "save" }), btnClassify = K.btn("분류 배포", () => openClassify(), "", { "data-act": "classify" });
+  const actsEl = h("div", { class: "dp-acts" }, btnRun, btnStop, btnOpen, btnSave, btnClassify);
+  root.append(h("div", { class: "dp-foot" }, actsEl, bar.el));
+  oneLine(ctx, actsEl, { fold: [btnSave, btnClassify, btnOpen, btnStop], root, title: "도면 복사 더 보기" });
 
   // ---------- 설정 <-> 화면 ----------
   function values() {

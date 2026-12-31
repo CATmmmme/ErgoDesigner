@@ -7,6 +7,7 @@ import { invoke, saveFile } from "../api.js";
 import { info } from "../dialog.js";
 import { toolRoot, dirname, btn, helpButton, combo, makePulse, makeTable, History, bindUndo, makeSplit } from "./bom_kit/kit.js";
 import { makePop } from "../pop_menu.js";
+import { oneLine } from "../one_line.js";
 
 const TITLE = "BOM 비교";
 const INFO_EMPTY = "BOM 표를 복사한 뒤 붙여넣으세요";
@@ -61,21 +62,19 @@ export async function build(parent, ctx) {
   nameEl.b = h("span", { class: "muted", text: "B: 0품목" });
   // 붙여넣기 칸은 늘 빈 채로 시작하므로 처음부터 띄운다. 비교가 끝나면 지워 표에 자리를 준다(고정이면 남음)
   const pop = makePop(ctx, { root, title: "BOM 파일", text: "파일", tip: "붙여넣기·A↔B 바꾸기·내보내기", pinned: !!sec.menu_pinned, open: true, cls: "bk-pop", head: [helpButton(HELP_TITLE, HELP)],
-    body: [h("div", { class: "bk-menu" }, fileRow("a"), fileRow("b"), h("div", { class: "bk-bar" }, swapBtn, exportBtn))] });
-  const topBar = h("div", { class: "bk-bar bk-top" }, nameEl.a, nameEl.b, compareBtn, pulse.el, h("span", { class: "grow" }), pop.btn);
+    body: [h("div", { class: "bk-menu" }, fileRow("a"), fileRow("b"), h("span", { class: "faint", text: "리비전 뗀 P/N 으로 매칭합니다" }), h("div", { class: "bk-bar" }, swapBtn, exportBtn))] });
 
   const filterBox = combo(meta.filters, filterValue, (v) => setFilter(v), "상태 필터");
   const docBtn = btn("머리·비고 보기", () => showDocInfo());
-  const sumEl = h("span", { class: "bk-sum", text: SUMMARY_EMPTY });
+  const sumEl = h("div", { class: "bk-sum", text: SUMMARY_EMPTY });
   const warnEl = h("div", { class: "bk-warn", hidden: true });
-  const filterBar = h("div", { class: "bk-bar" }, h("span", { class: "bk-lbl", text: "상태 필터" }), filterBox.el, docBtn, sumEl);
+  const topBar = h("div", { class: "bk-top" }, nameEl.a, nameEl.b, compareBtn, filterBox.el, docBtn, pulse.el, h("span", { class: "grow" }), pop.btn);
 
   const table = makeTable(ctx, { name: "result", columns: meta.columns.map((label) => ({ label, w: COL_W[label] ?? null })), migrate: migrateWidths, label: "비교 결과", onSelect: (_i, rec) => showDetail(rec) });
   const detail = h("div", { class: "bc-detail", "aria-label": "상세 비교" });
   const split = h("div", {});
-  root.prepend(
-    h("div", { class: "bk-title" }, h("b", { text: TITLE }), h("span", { class: "faint", text: "리비전 뗀 P/N 으로 매칭" })),
-    topBar, filterBar, warnEl, split);
+  root.prepend(topBar, sumEl, warnEl, split);
+  oneLine(ctx, topBar, { fold: [docBtn, filterBox.el], pop });
   makeSplit(ctx, { host: split, a: table.el, b: detail, key: "table_detail", stackW: 1020, defaults: { h: 0.68, v: 0.56 }, mins: { h: [240, 200], v: [120, 120] },
     onLayout: (s) => { stacked = s; if (detailMode === "empty") showDetail(null); } });
 

@@ -21,8 +21,8 @@ try {
   await T.openTool("BOM 비교");
 
   // ───────── 처음 모양
-  check("뿌리: 제목·부제", (await ev(`document.querySelector('${ROOT} .bk-title').textContent`)).includes("BOM 비교") && (await ev(`document.querySelector('${ROOT} .bk-title').textContent`)).includes("리비전 뗀 P/N 으로 매칭"));
-  check("단추: A/B 붙여넣기·바꾸기·비교·엑셀·도움말·고정·닫기", (await texts(`${ROOT} .btn`)).join("|").replace(/\s/g, "") === "비교|파일▾|머리·비고보기|?|||A붙여넣기|B붙여넣기|A↔B바꾸기|엑셀로내보내기".replace(/\s/g, ""), (await texts(`${ROOT} .btn`)).join("|"));
+  check("첫 줄이 곧 도구 줄(탭 이름을 제목으로 되풀이하지 않음), 매칭 기준은 [파일 ▾] 안에", (await ev(`document.querySelector('${ROOT}').firstElementChild.matches('.bk-top')`)) && (await ev(`document.querySelector('${ROOT} .bk-menu').textContent`)).includes("리비전 뗀 P/N 으로 매칭"));
+  check("단추: A/B 붙여넣기·바꾸기·비교·엑셀·도움말·고정·닫기", (await texts(`${ROOT} .btn`)).join("|").replace(/\s/g, "") === "비교|머리·비고보기|파일▾|?|||A붙여넣기|B붙여넣기|A↔B바꾸기|엑셀로내보내기".replace(/\s/g, ""), (await texts(`${ROOT} .btn`)).join("|"));
   check("안내 글: BOM 표를 복사한 뒤 붙여넣으세요 · 아직 비교하지 않았습니다", (await texts(`${ROOT} .bc-info`)).join() === "BOM 표를 복사한 뒤 붙여넣으세요,BOM 표를 복사한 뒤 붙여넣으세요" && (await texts(`${ROOT} .bk-sum`))[0] === "아직 비교하지 않았습니다.");
   check("[자세히] 는 경고가 있을 때만 — 처음엔 숨김", !(await visible(`${ROOT} .bc-file .btn.sm`)));
   check("표 열 머리: 상태·A순서·B순서·P/N·Rev·Part Name·규격·소요량·바뀐 항목(규격은 Part Name 바로 뒤, 1.46.0)", (await texts(`${ROOT} .bk-h`)).join() === "상태,A순서,B순서,P/N,Rev,Part Name,규격,소요량,바뀐 항목");
@@ -141,7 +141,7 @@ try {
   check("경계 두 번 누르기 → 기본 비율", (await ev("window.__ui.splits['bom_compare.table_detail']")) === 0.68, await ev("window.__ui.splits['bom_compare.table_detail']"));
 
   // ───────── 접기 기억·Ctrl+H
-  await click(`${ROOT} .bk-title`); await sleep(150);
+  await click(`${ROOT} .bk-top > .grow`); await sleep(150);
   check("바깥을 누르면 사라짐", !(await visible(`${ROOT} .bk-menu`)));
   await T.hot("h", { ctrl: true }); await sleep(200);
   check("Ctrl+H → 띄움", await visible(`${ROOT} .bk-menu`));

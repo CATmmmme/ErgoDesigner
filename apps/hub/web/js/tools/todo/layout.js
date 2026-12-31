@@ -14,8 +14,8 @@ const HIDEABLE = "notes";   // 칸 머리 메뉴로 숨기고 보일 수 있는 
 
 const GRAB = "끌어서 다른 칸 가장자리에 붙이기 · 두 번 누르면 접기·펴기 · 오른쪽 클릭 메뉴";
 
-/** panes: {key: 노드}. bars: {key: 도구 줄} — 그 칸은 제목 줄 없이 이 줄이 제목 줄 노릇(끌기·접기·우클릭 메뉴)을 한다. `state` = {tree, collapsed, hidden}. onSave(state)로 저장(설정 `calendar_layout`) */
-export function createLayout(app, panes, state, onSave, bars = {}) {
+/** panes: {key: 노드}. bars: {key: 도구 줄} — 그 칸은 제목 줄 없이 이 줄이 제목 줄 노릇(끌기·접기·우클릭 메뉴)을 한다. tools: {key: 도구 줄} — 제목 옆 같은 줄에 놓는다(줄을 하나 더 만들지 않게). `state` = {tree, collapsed, hidden}. onSave(state)로 저장(설정 `calendar_layout`) */
+export function createLayout(app, panes, state, onSave, bars = {}, tools = {}) {
   const root = h("div", { class: "td-lay" });
   const els = {}, heads = {}, foldBtns = {};
   const overlay = h("div", { class: "td-dock", hidden: true });
@@ -27,10 +27,10 @@ export function createLayout(app, panes, state, onSave, bars = {}) {
     const fold = mkFold(), bar = bars[key];
     heads[key] = head; foldBtns[key] = fold;
     const content = h("div", { class: "td-pane-body" }, node);
-    els[key] = h("section", { class: `td-pane${bar ? " bare" : ""}`, "data-pane": key, "aria-label": TITLES[key] }, h("header", { class: "td-pane-head" }, head, fold), content);
+    els[key] = h("section", { class: `td-pane${bar ? " bare" : ""}`, "data-pane": key, "aria-label": TITLES[key] }, h("header", { class: "td-pane-head" }, head, tools[key], fold), content);
     if (bar) { bar.append(mkFold()); for (const e of bar.querySelectorAll(".td-grow")) e.title = GRAB; }
-    for (const grip of bar ? [head, bar] : [head]) {
-      const free = (e) => grip === head || !e.target.closest("button, label, input");   // 도구 줄에서는 단추가 아닌 곳만
+    for (const grip of [head.parentElement, bar].filter(Boolean)) {
+      const free = (e) => !e.target.closest("button:not(.td-pane-title), label, input");   // 제목 글과 빈 곳만 — 단추·칸은 제 일을 한다
       grip.addEventListener("pointerdown", (e) => { if (free(e)) startDrag(e, key); });
       grip.addEventListener("dblclick", (e) => { if (free(e)) toggle(key); });
       grip.addEventListener("contextmenu", (e) => { if (!free(e)) return; e.preventDefault(); openMenu({ x: e.clientX, y: e.clientY }, [
@@ -72,7 +72,8 @@ export function createLayout(app, panes, state, onSave, bars = {}) {
     const r = await app.call("layout_rects", { tree: state.tree, collapsed: state.collapsed, hidden: state.hidden || [], w, h: hgt, header, gap: GAP });
     if (!r || my !== seq) return;
     rects = r.rects;
-    for (const [k, [x, y, rw, rh]] of Object.entries(rects)) Object.assign(els[k].style, { left: x + "px", top: y + "px", width: Math.max(1, rw) + "px", height: Math.max(1, rh) + "px" });
+    const em = parseFloat(getComputedStyle(root).fontSize);
+    for (const [k, [x, y, rw, rh]] of Object.entries(rects)) { Object.assign(els[k].style, { left: x + "px", top: y + "px", width: Math.max(1, rw) + "px", height: Math.max(1, rh) + "px" }); els[k].classList.toggle("tiny", rw < em * 12); els[k].classList.toggle("micro", rw < em * (k === "calendar" ? 9.5 : 7.5)); }
     for (const s of splitEls) s.remove();
     splitEls = [];
     for (const b of r.bars) {

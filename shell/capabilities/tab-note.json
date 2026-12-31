@@ -10,6 +10,8 @@
     "allow-ergo-link-of",
     "allow-ergo-sense-doc",
     "allow-ergo-sense-notes",
+    "allow-ergo-note-moved",
+    "allow-ergo-note-near",
     "allow-ergo-task-new",
     "allow-ergo-open-pad-file",
     "allow-ergo-peek",

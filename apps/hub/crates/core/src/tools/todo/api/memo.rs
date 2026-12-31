@@ -24,6 +24,8 @@ pub fn call(env: &mut Env, name: &str, a: &Value) -> Option<R> {
         "memo_change" => memo_change(env, a),
         "memo_new" => memo_new(env, a),
         "memo_body" => memo_body(env, a),
+        "memo_note_fix" => memo_note_fix(env, a),
+        "memo_blocks" => Ok(memo_blocks(a)),
         "memo_toggle_check" => memo_toggle_check(env, a),
         "memo_collapse" => memo_collapse(env, a),
         "memo_link" => memo_link(env, a),
@@ -134,7 +136,7 @@ fn note_json(n: &Obj) -> Value {
     json!({
         "id": s_of(n, "id"), "x": x, "y": y, "w": w, "h": h, "h_full": N::geometry(n, false).map(|g| g[3]).unwrap_or(N::SIZE.1),
         "z": n.get("z").map(|z| z.as_str().map(str::to_string).unwrap_or_else(|| z.to_string())), "label": n.get("label"), "collapsed": collapsed, "deleted": is_true(n, "deleted"),
-        "body": body, "links": n.get("links").cloned().unwrap_or(json!([])), "project": n.get("project"),
+        "body": body, "links": n.get("links").cloned().unwrap_or(json!([])), "project": n.get("project"), "note": n.get("note"),
         "blocks": blocks_json(body, collapsed), "updated": n.get("updated"),
     })
 }
@@ -438,7 +440,7 @@ fn memo_commit(env: &mut Env, a: &Value) -> R {
     done(env, "", json!({"ok": true, "changes": out}))
 }
 
-/// 새 메모 — 인자 `x`·`y`(세계 좌표, 격자에 맞춤)·또는 `view`+`size`(보이는 가운데)·`body`·`project`(지금 프로젝트)
+/// 새 메모 — 인자 `x`·`y`(세계 좌표, 격자에 맞춤)·또는 `view`+`size`(보이는 가운데)·`body`·`project`(지금 프로젝트)·`note`(노트 카드면 `{path, vault, print}`)
 /// → `{id, changes:[만듦], warn?}`. 원본 `Notes.new_note`
 fn memo_new(env: &mut Env, a: &Value) -> R {
     let projects = env.notes.load_projects().unwrap_or_default();
@@ -454,8 +456,14 @@ fn memo_new(env: &mut Env, a: &Value) -> R {
     } else {
         C::new_center(&view_of(a), pair(a, "size"))
     };
-    for (k, v) in N::geo_obj(N::geometry(&json!({"x": x, "y": y}).as_object().cloned().unwrap_or_default(), true).unwrap_or([0.0, 0.0, N::SIZE.0, N::SIZE.1])) {
+    let note = a.get("note").and_then(N::note_ref);
+    let (w, h) = if note.is_some() { N::NOTE_SIZE } else { N::SIZE };
+    for (k, v) in N::geo_obj(N::geometry(&json!({"x": x, "y": y, "w": w, "h": h}).as_object().cloned().unwrap_or_default(), true).unwrap_or([0.0, 0.0, w, h])) {
         item.insert(k, v);
+    }
+    let msg = if note.is_some() { "노트를 불러왔습니다" } else { "새 메모" };
+    if let Some(n) = note {
+        item.insert("note".into(), n);
     }
     item.insert("z".into(), json!(z_ns(env)));
     let new = match env.notes.items.create(&Value::Object(item)) {
@@ -468,7 +476,35 @@ fn memo_new(env: &mut Env, a: &Value) -> R {
     if long {
         r["warn"] = js(format!("붙여 넣은 글이 길어 앞 {BODY_MAX}자만 넣었습니다"));
     }
-    done(env, "새 메모", r)
+    done(env, msg, r)
+}
+
+/// 노트 카드가 가리키는 자리 고치기 — 인자 `id`·`note`·`body`(새 링크 줄)·`from`(화면이 알던 경로, 다르면 고치지 않음). 노트가 옮겨졌거나 글 지문이 달라졌을 때 화면이 부른다. 사용자가 한 일이 아니라 되돌리기·맨 앞으로에 넣지 않는다.
+fn memo_note_fix(env: &mut Env, a: &Value) -> R {
+    let id = gs(a, "id");
+    let (Some(mut item), Some(note)) = (env.notes.load(&id), a.get("note").and_then(N::note_ref)) else { return done(env, "", json!({"ok": false, "error": "노트 카드를 찾지 못했습니다"})) };
+    if item.get("note").is_none() {
+        return done(env, "", json!({"ok": false, "error": "노트 카드가 아닙니다"}));
+    }
+    // `from` = 화면이 알던 경로. 그새 노트 탭이 옮겨 파일의 경로가 바뀌었으면(`link::notes_moved`) 옛 경로로 덮지 않는다
+    if gos(a, "from").is_some_and(|from| item["note"]["path"].as_str() != Some(from.as_str())) {
+        return done(env, "", json!({"ok": false, "error": "노트가 그새 옮겨졌습니다"}));
+    }
+    item.insert("note".into(), note);
+    let mut fields = vec!["note"];
+    if let Some(b) = gos(a, "body").filter(|b| !b.is_empty()) {
+        item.insert("body".into(), js(b));
+        fields.push("body");
+    }
+    match env.notes.save_fields(&item, &fields, env.now) {
+        Ok(after) => done(env, "", json!({"ok": true, "item": note_json(&after)})),
+        Err(e) => Ok(fail(e, "노트 카드를 고치지 못했습니다")),
+    }
+}
+
+/// 글 여러 개를 카드 줄로 푼다 — 인자 `texts`: `{id: 글}` → `{id: blocks}`(노트 카드 미리보기. 메모와 같은 마크다운 풀이를 쓴다)
+fn memo_blocks(a: &Value) -> Value {
+    Value::Object(gobj(a, "texts").unwrap_or_default().iter().map(|(k, v)| (k.clone(), blocks_json(v.as_str().unwrap_or(""), false))).collect())
 }
 
 /// 글 저장 — 인자 `id`·`body`(되돌리기 "전"은 파일의 지금 글 — 원본은 앞 저장 때의 판 `Notes.base`)
@@ -603,7 +639,7 @@ fn memo_duplicate(env: &mut Env, a: &Value) -> R {
         changes.extend(r["changes"].as_array().cloned().unwrap_or_default());
         // 크기·라벨·접힘·schema 는 만든 뒤 얹는다(원본은 처음 값으로 넣음 — 저장 결과는 같다)
         let mut values = Obj::new();
-        for k in ["schema", "w", "h", "label", "collapsed"] {
+        for k in ["schema", "w", "h", "label", "collapsed", "note"] {
             if let Some(v) = n.get(k) {
                 values.insert(k.into(), v.clone());
             }

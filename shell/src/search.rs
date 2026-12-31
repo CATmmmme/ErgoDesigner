@@ -279,7 +279,7 @@ impl Sense {
     }
 }
 
-fn model_dirs() -> Vec<std::path::PathBuf> {
+pub(crate) fn model_dirs() -> Vec<std::path::PathBuf> {
     embed::model_candidates(std::env::current_exe().ok().as_deref(), &crate::update::state_dir())
 }
 

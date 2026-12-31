@@ -153,15 +153,19 @@ try {
   check("달력: 라벨 있는 할 일 막대에 라벨 색(--lab)", (await cssVar(".td-bar[data-kind=task]", "점검표 작성", "--lab")) === "#ef4444", String(await cssVar(".td-bar[data-kind=task]", "점검표 작성", "--lab")));
   check("달력: 그날 목록 줄에 라벨 색(--lab)", (await cssVar(".td-dayrow", "점검표 작성", "--lab")) === "#ef4444", String(await cssVar(".td-dayrow", "점검표 작성", "--lab")));
   check("달력: 일정 막대에 종류 색(--pc)", /^#[0-9a-f]{6}$/i.test((await cssVar(".td-bar.plan", "연차", "--pc")) || ""), String(await cssVar(".td-bar.plan", "연차", "--pc")));
-  // 달력 안 메모판에도 프로젝트 단추(메모 화면과 같은 notes_project)
+  // 달력 안 메모판에도 프로젝트 단추(메모 화면과 같은 notes_project) — 칸이 좁아 [⋯] 안에 접혀 있다
+  await click(".td-calendar .td-notebar .row-more"); await settle(200);
   check("달력 메모판: 프로젝트 단추가 있음", (await T(".td-notes .btn")).some((t) => t.startsWith("프로젝트: 전체")), (await T(".td-notes .btn")).join("|"));
   await clickText(".td-notes .btn", "프로젝트"); await settle(200);
   await clickText(".menu .mi", "새 프로젝트"); await settle(300);
   await setVal(".t-todo-dlg input[aria-label='프로젝트 이름']", "달력용"); await clickText(".t-todo-dlg .btn", "확인"); await settle(700);
   check("달력 메모판: 새 프로젝트 → 단추 '프로젝트: 달력용', 설정 공유", (await T(".td-notes .btn")).some((t) => t.includes("프로젝트: 달력용")) && typeof (await ev("window.__settings.todo?.notes_project")) === "string" && (await ev("window.__settings.todo.notes_project")) !== "", (await T(".td-notes .btn")).join("|"));
+  check("달력 메모판: 고른 프로젝트가 접혀 있으면 [⋯] 에 점", await ev("document.querySelector('.td-calendar .td-notebar .row-more').classList.contains('has-on')"));
   await shotAt("t03-calendar-proj");
   await clickText(".td-notes .btn", "프로젝트"); await clickText(".menu .mi", "전체"); await settle(600);
+  check("달력 메모판: 전체면 [⋯] 에 점 없음", !(await ev("document.querySelector('.td-calendar .td-notebar .row-more').classList.contains('has-on')")));
   check("달력 메모판: 전체로 되돌림", (await T(".td-notes .btn")).some((t) => t.startsWith("프로젝트: 전체")), (await T(".td-notes .btn")).join("|"));
+  await click(".td-calendar .td-notes .row-pop .pop-x"); await settle(200);
   await audit("달력 월 보기 1360×860");
   await shotAt("t03-calendar");
 
@@ -590,7 +594,7 @@ try {
     await ev(`window.__ergoLink({ kind: ${JSON.stringify(kind)}, id: 'no-such-id-0000' })`); await settle(700);
     const note = await ev(NOTICE);
     check(`링크(탭 안): 없는 ${what} 링크 → '찾을 수 없습니다' 알림`, String(note).includes("찾을 수 없습니다") && String(note).includes(what), String(note));
-    if (await visible("[role=dialog]:not(.pop), .dialog")) { await key("Escape"); await settle(300); }
+    if (await visible("[role=dialog]:not(.pop, .row-pop), .dialog")) { await key("Escape"); await settle(300); }
   }
   await ev(`window.__ergoLink({ kind: 'memo', id: 'any' })`); await settle(600);   // 회의 링크가 회의 페이지로 옮겨 놓았으니 메모판으로 돌아온다
   // 메모 안 링크: 조각으로 그려지고 누르면 ergo_open

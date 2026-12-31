@@ -3,11 +3,13 @@
 // 원본은 DearPyGui drawlist 에 그렸지만 여기는 DOM 카드(세계 좌표 + transform 배율)다 — 화살표 짚기는 SVG 위의 두꺼운 투명 선이 대신한다(docs/tools/todo.md).
 import { h, isImeKeyEvent } from "../../dom.js";
 import { openMenu } from "../../menu.js";
+import { oneLine } from "../../one_line.js";
 import { rpc } from "./rpc.js";
 import { entryOf } from "./history.js";
 import { debounced, rafOnce, dragger, askFields, ask, labelMenu, labelColor } from "./util.js";
 import { embedded } from "../../host.js";
 import { ergoApp, openErgoUri } from "../../ergolink.js";
+import { createNoteCards, pickNote, uriOf } from "./note_card.js";
 
 export const HINT = "두 번 클릭 새 메모·편집 · Shift+카드 클릭 선택 더하기/빼기 · Shift+빈 곳 끌기 선택 · Ctrl+C/V 복사·붙여넣기 · 우클릭 연결하기 · 테두리·모서리 크기 · 빈 곳 끌기 이동 · 휠 확대·축소 · Ctrl+휠 위아래 이동 · Shift+휠 좌우 이동";
 const SAVE_DELAY = 800;   // 원본 todo_notes.SAVE_DELAY
@@ -20,13 +22,13 @@ let clipboard = { items: [], text: "" };   // 원본 `_clipboard` — 복사한 
 /** 메모 페이지 */
 export function createMemo(app) {
   const view = createCanvasView(app, { key: "notes_canvas" });
-  const el = h("div", { class: "td-page td-memo" }, h("div", { class: "faint td-hint", text: HINT }), view.el);
+  const el = h("div", { class: "td-page td-memo" }, h("div", { class: "faint td-hint td-one", text: HINT, title: HINT }), view.el);
   return { el, render: () => view.render(), focusMemo: (id) => view.focusMemo(id), flush: (x) => view.flush(x), save: (x) => view.save(x), leave: () => view.finish(), external: (r) => view.external(r), dispose: () => view.dispose() };
 }
 
 /**
  * 메모판 한 장 — `key` 는 보기(배율·위치) 를 기억하는 설정 칸(`notes_canvas` / `calendar_notes_canvas`). 프로젝트는 두 곳이 같은 `notes_project` 를 쓴다.
- * 돌려주는 것: `{el, render, flush(exit), save(exit), finish, resize, external, dispose}`
+ * 돌려주는 것: `{el, bar(도구 줄 — compact 이면 부르는 쪽이 놓는다), render, flush(exit), save(exit), finish, resize, external, dispose}`
  */
 export function createCanvasView(app, { key, compact = false }) {
   const S = {
@@ -45,6 +47,7 @@ export function createCanvasView(app, { key, compact = false }) {
 
   // ───── 머리 줄 ─────
   const newBtn = h("button", { type: "button", class: "btn pri sm", text: "+ 새 메모", onclick: () => newNote() });
+  const noteBtn = h("button", { type: "button", class: "btn sm", text: "노트 불러오기", hidden: !embedded, "aria-haspopup": "dialog", title: "노트를 골라 카드로 놓습니다. 노트를 고치면 카드도 바뀌고, 카드를 지워도 노트는 남습니다", onclick: (e) => loadNote(e.currentTarget) });
   const homeBtn = h("button", { type: "button", class: "btn sm", text: "제자리", title: "모든 메모가 보이게 맞춥니다", onclick: () => home() });
   const search = h("input", { class: "input td-search", type: "text", placeholder: "내용으로 찾기", "aria-label": "메모 내용으로 찾기" });
   const nextBtn = h("button", { type: "button", class: "btn sm", text: "다음", onclick: () => nextMatch() });
@@ -52,7 +55,7 @@ export function createCanvasView(app, { key, compact = false }) {
   const delLab = h("label", { class: "chk td-delchk" }, delChk, h("span", { text: "지운 메모 보기" }));
   const projBtn = h("button", { type: "button", class: "btn sm", text: "프로젝트: 전체 ▾", "aria-haspopup": "menu", onclick: (e) => projectPopup(e.currentTarget) });   // 메모 화면·할 일 관리 창 모두(같은 notes_project)
   const emptyBtn = h("button", { type: "button", class: "btn sm", text: "비우기", hidden: true, title: "지운 메모를 영구 삭제합니다", onclick: () => requestPurge() });
-  const bar = h("div", { class: "td-toolbar td-notebar" }, newBtn, homeBtn, h("div", { class: "td-nb-find" }, search, nextBtn), delLab, projBtn, emptyBtn);
+  const bar = h("div", { class: "td-notebar" }, newBtn, noteBtn, homeBtn, search, nextBtn, delLab, projBtn, emptyBtn);   // 달력의 칸에서는 제목 줄 안에 놓인다(layout.js)
   const confirm = h("div", { class: "td-confirm", hidden: true, role: "alert" });
   const warn = h("div", { class: "td-warn", hidden: true });
 
@@ -65,7 +68,45 @@ export function createCanvasView(app, { key, compact = false }) {
   const marquee = h("div", { class: "td-marquee", hidden: true });
   const emptyMsg = h("div", { class: "td-nv-empty faint", hidden: true });
   const area = h("div", { class: "td-nv" + (compact ? " compact" : ""), tabindex: "0", role: "application", "aria-label": "메모판" }, world, emptyMsg, mapEl, mapBtn, marquee);
-  const el = h("div", { class: "td-notes" }, bar, confirm, warn, area);
+  const el = h("div", { class: "td-notes" }, compact ? null : bar, confirm, warn, area);
+  const line = oneLine(app.ctx, bar, { fold: [delLab, homeBtn, emptyBtn, projBtn, nextBtn, noteBtn, newBtn, search], root: el, title: "메모 더 보기", sm: true });
+
+  // ───── 노트 카드 ─────
+  const notes = createNoteCards({ items: () => (S.disposed || S.deleted ? [] : S.items), area, changed: () => { noteMatches(); if (!S.drag) paint(); else S.stale = true; } });
+  /** 노트 카드는 보이는 이름·앞부분으로 찾는다(메모 파일에는 링크 줄뿐) */
+  function noteMatches() {
+    const words = S.query.toLowerCase().split(/\s+/).filter(Boolean);
+    if (!words.length) return;
+    const hit = (n) => { const t = notes.text(n).toLowerCase(); return words.every((w) => t.includes(w)); };
+    S.matches = [...S.matches.filter((id) => !item(id)?.note), ...S.items.filter((n) => n.note && hit(n)).map((n) => n.id)];
+  }
+  function openNote(n) {
+    if (notes.lost(n)) app.say("그 노트를 찾지 못했습니다. 우클릭 메뉴의 [다른 노트로 잇기]로 고칠 수 있습니다", "warn");
+    else openErgoUri(uriOf(n));
+  }
+  async function loadNote(btn) {
+    if (!(await endEdit())) return;
+    const b = btn.getBoundingClientRect(), a = area.getBoundingClientRect();
+    const n = await pickNote(b.width ? { x: b.left, y: b.bottom + 4 } : { x: a.left + 8, y: a.top + 8 });
+    if (n) await addNote(n);
+  }
+  /** 고른 노트를 보이는 가운데에 카드로 — 같은 자리에 카드가 있으면 조금씩 비켜 놓는다 */
+  async function addNote(n) {
+    measure();
+    let [x, y] = worldAt([S.size[0] / 2, S.size[1] / 2]).map((v, i) => Math.round((v - [120, 80][i]) / GRID) * GRID);
+    while (S.items.some((o) => Math.abs(o.x - x) < GRID && Math.abs(o.y - y) < GRID)) { x += GRID * 2; y += GRID * 2; }
+    const r = await app.call("memo_new", { ...withProject(), x, y, body: n.body, note: { path: n.path, vault: n.vault, print: "" } });
+    if (!done(r)) return;
+    if (S.deleted || S.query) { S.deleted = false; S.query = ""; search.value = ""; }
+    await render();
+    S.sel = new Set([r.id]); paintMarks();
+  }
+  async function relinkNote(n, at) {
+    const to = await pickNote(at, { query: n.note.path.split("/").pop().replace(/\.md$/i, ""), title: "다른 노트로 잇기" });
+    if (!to) return;
+    notes.forget(n.id);
+    await change({ [n.id]: { note: { path: to.path, vault: to.vault, print: "" }, body: to.body } }, "다른 노트로 이음");
+  }
 
   // ───── 보기(배율·위치) ─────
   const saveView = debounced(async () => {
@@ -105,7 +146,7 @@ export function createCanvasView(app, { key, compact = false }) {
     if (!q || !embedded || typeof window.__ergo?.invoke !== "function") { S.senseAll = null; S.senseQ = ""; return; }
     let hits = null;
     try {
-      const units = S.items.filter((n) => !n.deleted && n.body && n.body.trim()).map((n) => ({ anchor: n.id, text: n.body }));
+      const units = S.items.filter((n) => !n.deleted && n.body && n.body.trim()).map((n) => ({ anchor: n.id, text: n.note ? notes.text(n) : n.body }));
       const r = await window.__ergo.invoke("ergo_sense_doc", { q, units, limit: 20 });
       hits = r && r.status === "ok" && Array.isArray(r.hits) ? r.hits : null;
     } catch { hits = null; }
@@ -127,6 +168,7 @@ export function createCanvasView(app, { key, compact = false }) {
     if (S.drag) { S.stale = true; return; }
     S.prepared = S.prepared || r.prepared;
     Object.assign(S, { items: r.items, links: r.links, matches: r.matches, projects: r.projects, active: r.active, label: r.label, empty: r.empty });
+    noteMatches();
     S.warns = r.warns || [];
     if (!S.query.trim()) { S.senseAll = null; S.senseQ = ""; }
     if (S.match && !allMatches().includes(S.match)) S.match = null;
@@ -142,6 +184,7 @@ export function createCanvasView(app, { key, compact = false }) {
       if (v?.view) { S.view = v.view; S.savedView = JSON.stringify(S.view); }
     }
     paint();
+    if (!S.deleted) notes.refresh();
     if (S.query.trim() && S.senseQ !== S.query.trim() && !S.composing) askSense(); // 질문이 바뀐 때만 묻는다(편집·다시 그리기마다 모델을 돌리지 않는다)
   }
 
@@ -181,7 +224,8 @@ export function createCanvasView(app, { key, compact = false }) {
     const lab = labelColor(n.label);
     if (lab) { c.classList.add("labeled"); c.style.setProperty("--lab", lab); }
     c.append(h("button", { type: "button", class: "td-nb-fold", text: n.collapsed && !editing ? "▸" : "▾", title: "접기/펼치기", "aria-label": "접기/펼치기", tabindex: "-1" }));
-    c.append(editing && S.ta ? S.ta : h("div", { class: "td-nb-body" }, ...bodyBlocks(n)));
+    if (n.note) { c.classList.add("note"); c.append(...notes.parts(n, bodyBlocks, n.collapsed).filter(Boolean)); }
+    else c.append(editing && S.ta ? S.ta : h("div", { class: "td-nb-body" }, ...bodyBlocks(n)));
     return c;
   }
 
@@ -196,7 +240,8 @@ export function createCanvasView(app, { key, compact = false }) {
     delChk.checked = S.deleted;
     emptyBtn.hidden = !(S.deleted && S.items.length);
     nextBtn.disabled = !allMatches().length;
-    projBtn.textContent = `프로젝트: ${S.label} ▾`;
+    projBtn.textContent = `프로젝트: ${S.label} ▾`; projBtn.toggleAttribute("data-on", !!S.active);
+    line.arrange();   // 접혀 있는 동안 바뀐 글자 폭·[비우기]
     warn.hidden = !S.warns.length; warn.textContent = S.warns.join("\n");
     paintConfirm();
     applyView();
@@ -309,6 +354,7 @@ export function createCanvasView(app, { key, compact = false }) {
   }
   async function beginEdit(id) {
     if (S.deleted) return false;
+    if (item(id)?.note) { openNote(item(id)); return false; }   // 노트 카드는 여기서 고치지 않고 노트를 연다
     if (S.editing === id) return true;
     if (!(await endEdit())) return false;
     const n = item(id);
@@ -404,7 +450,7 @@ export function createCanvasView(app, { key, compact = false }) {
     if (S.deleted) {
       items.push({ text: "되살리기", onClick: () => act("restore", id) }, { text: "영구 삭제", onClick: () => act("purge", id) });
     } else {
-      items.push({ text: "편집", onClick: () => act("edit", id) }, { text: "연결하기", onClick: () => act("link", id) }, { text: "복제", onClick: () => act("duplicate", id) },
+      items.push({ text: cur?.note ? "노트 열기" : "편집", onClick: () => act("edit", id) }, ...(cur?.note && embedded ? [{ text: "다른 노트로 잇기…", onClick: () => relinkNote(cur, at) }] : []), { text: "연결하기", onClick: () => act("link", id) }, { text: "복제", onClick: () => act("duplicate", id) },
         { text: "맨 앞으로", onClick: () => act("front", id) }, "-",
         { text: "색상 라벨…", onClick: () => labelMenu(at, cur?.label, (k) => setLabels(ids, k), "메모 색상 라벨") }, "-",
         { text: "접기/펼치기", onClick: () => act("collapse", id) }, { text: "지우기", onClick: () => act("delete", id) });
@@ -551,7 +597,7 @@ export function createCanvasView(app, { key, compact = false }) {
       const lk = e.target.closest("a.ergo-link");
       if (lk) { e.preventDefault(); openErgoUri(lk.dataset.ergo); return; }   // 앱 사이 링크(R0726) — 글자 칸과 같이 누른 곳에서 바로(눌렀다 뗄 때 카드가 다시 그려져 click 이 사라지지 않게)
       if (e.target.closest(".td-nb-fold")) { e.preventDefault(); act("collapse", id); return; }
-      const chk = e.target.closest(".td-nb.check");
+      const chk = !item(id)?.note && e.target.closest(".td-nb.check");   // 노트 카드의 체크 줄은 보여 주기만
       if (chk && !e.shiftKey) {
         e.preventDefault();
         const n = item(id);
@@ -592,7 +638,8 @@ export function createCanvasView(app, { key, compact = false }) {
       S.linkSel = null;
       if (shift) mode = "select"; else await choose(null);
     }
-    if (released) return;                                  // 누르고 바로 뗌 = 그냥 클릭(고르기는 위에서 끝남)
+    const clicked = () => { const n = item(id); if (n?.note && !edge) openNote(n); };   // 끌지 않고 눌렀다 뗌 — 노트 카드면 노트를 연다
+    if (released) { clicked(); return; }                   // 누르고 바로 뗌 = 그냥 클릭(고르기는 위에서 끝남)
     removeEventListener("pointerup", mark, true);
     const x0 = down.clientX, y0 = down.clientY, v0 = { ...S.view }, start = worldAt(local(down));
     const items = S.items.map(slim);
@@ -628,7 +675,7 @@ export function createCanvasView(app, { key, compact = false }) {
         }
         await render();
       },
-      onClick: () => { S.drag = null; },
+      onClick: () => { S.drag = null; clicked(); },
     });
   }
 
@@ -636,7 +683,7 @@ export function createCanvasView(app, { key, compact = false }) {
     if (S.linkClick) { S.linkClick = false; return; }
     if (e.target.closest(".td-map, .td-map-btn, textarea, .td-nb-fold")) return;
     const c = cardAt(e);
-    if (c) { if (!S.deleted) beginEdit(c.dataset.id); return; }
+    if (c) { if (!S.deleted && !item(c.dataset.id)?.note) beginEdit(c.dataset.id); return; }
     if (e.target.closest(".td-link-hit") || S.deleted) return;
     const w = worldAt(local(e));
     newNote(w);
@@ -690,6 +737,7 @@ export function createCanvasView(app, { key, compact = false }) {
   measure();
 
   return {
+    bar,
     el, render,
     /** ErgoDesigner 찾기 탭에서 온 메모(R0745): 이 판의 찾기칸·검색어는 건드리지 않고 그 메모 카드만 짚어(`match`) 가운데로 굴린다. 휴지통 보기가 가렸으면 보기를 풀고 한 줄로 알린다. 이 프로젝트에 그 메모가 없으면 false */
     async focusMemo(id) {
@@ -726,6 +774,6 @@ export function createCanvasView(app, { key, compact = false }) {
     finish: async () => (await endEdit()) && (await saveView.flush(), true),
     resize() { measure(); applyView(); },
     external() { return Promise.resolve(); },
-    dispose() { S.disposed = true; ro.disconnect(); clearTimeout(searchTimer); saveBody.cancel(); saveView.cancel(); },
+    dispose() { S.disposed = true; notes.dispose(); ro.disconnect(); clearTimeout(searchTimer); saveBody.cancel(); saveView.cancel(); },
   };
 }

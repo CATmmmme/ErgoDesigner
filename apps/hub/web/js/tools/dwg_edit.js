@@ -7,6 +7,7 @@ import { leaveModal } from "../motion.js";
 import { invoke, listen, shellOpen } from "../api.js";
 import { toolRoot, btn, helpButton, combo, makePulse, makeTable, dropZones, pathRow, basename } from "./bom_kit/kit.js";
 import { makePop } from "../pop_menu.js";
+import { oneLine } from "../one_line.js";
 
 const TITLE = "도면 수정";
 // 표 열(원본 TABLE_COLS) — 폭이 없으면 늘어나는 열
@@ -44,7 +45,8 @@ export async function build(parent, ctx) {
   // 한 줄에는 무엇을 어디로 하는지(작업 · 도면 폴더 → 결과 폴더)와 실행 단추만 — 고르기는 뜨는 창에. 폴더를 아직 안 골랐으면 처음부터 띄운다
   const nameEl = h("div", { class: "de-names", "aria-label": "작업과 폴더" });
   const pop = makePop(ctx, { root, title: "작업과 폴더", text: "폴더", tip: "작업·도면 폴더·결과 폴더·규칙", pinned: !!sec.menu_pinned, open: !srcRow.get() || !outRow.get(), cls: "bk-pop de-pop", head: [helpButton(meta.help_title, meta.help)], body: [menu] });
-  const bar = h("div", { class: "bk-bar bk-top" }, nameEl, previewBtn, runBtn, stopBtn, pulse.el, h("span", { class: "grow" }), pop.btn);
+  const filterBox = combo(["전체"], "전체", () => refresh(), "거르기");
+  const bar = h("div", { class: "bk-top" }, nameEl, previewBtn, runBtn, stopBtn, filterBox.el, pulse.el, h("span", { class: "grow" }), pop.btn);
   function names() {
     const s = srcRow.get(), o = outRow.get();
     nameEl.textContent = `${kindBox.value} · ${s ? basename(s) : "도면 폴더 없음"} → ${o ? basename(o) : "결과 폴더 없음"}`;
@@ -52,14 +54,13 @@ export async function build(parent, ctx) {
   }
   names();
 
-  const filterBox = combo(["전체"], "전체", () => refresh(), "거르기");
   const sumEl = h("div", { class: "bk-sum" });
-  const filterBar = h("div", { class: "bk-bar" }, h("span", { class: "bk-lbl", text: "거르기" }), filterBox.el, sumEl);
   const table = makeTable(ctx, { name: "result", columns: COLS, label: "도면 수정 결과" });
   const openDirBtn = btn("결과 폴더 열기", () => openFolder());
   const openXlsBtn = btn("결과 엑셀 열기", () => openExcel());
   const openBar = h("div", { class: "bk-bar" }, openDirBtn, openXlsBtn);
-  root.prepend(bar, h("div", { class: "bk-sep" }), filterBar, table.el, openBar);
+  root.prepend(bar, sumEl, table.el, openBar);
+  oneLine(ctx, bar, { fold: [filterBox.el, previewBtn], pop });
 
   // 폴더 줄에 폴더를 끌어놓기 — 폴더 하나만 받는다(원본 PathRow.accept_drop). 도는 동안은 줄이 잠겨 있어 받지 않는다
   const folderZone = (row) => ({ el: row.el, accept: async (paths) => {

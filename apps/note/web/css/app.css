@@ -496,7 +496,14 @@ html[data-ergo-embedded] .preview a.ergo-link[data-ergo-app="hub"]::before { con
 .cv-handle.right { right: calc(var(--s4) * -1); top: calc(50% - var(--s4)); }
 .cv-node[data-color="1"] { border-color: var(--c1); } .cv-node[data-color="2"] { border-color: var(--c2); } .cv-node[data-color="3"] { border-color: var(--c3); }
 .cv-node[data-color="4"] { border-color: var(--c4); } .cv-node[data-color="5"] { border-color: var(--c5); } .cv-node[data-color="6"] { border-color: var(--c6); }
-.cv-toolbar { position: absolute; left: var(--s5); top: var(--s5); display: flex; gap: var(--s2); flex-wrap: wrap; z-index: 2; background: var(--bg-raised); padding: var(--s3); border-radius: var(--r-md); box-shadow: var(--shadow); }
+/* 한 줄 도구 막대(js/ui/foldline.js) — 줄을 바꾸지 않고, 넘치는 것은 [⋯] 안으로 */
+.fold-line { flex-wrap: nowrap; }
+.fold-line:not(.cv-toolbar, .odb-tools) { position: relative; }
+.fold-line > :not(input, .grow, .muted) { flex-shrink: 0; white-space: nowrap; }
+.fold-line > .muted { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fold-line [hidden], .fold-pop[hidden] { display: none; }
+.fold-pop { position: absolute; z-index: 20; top: 100%; right: 0; margin-top: var(--s2); width: max-content; max-width: min(280px, calc(100vw - var(--s8))); display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: var(--s4); background: var(--bg-raised); border: var(--line-w) solid var(--line-strong); border-radius: var(--r-md); box-shadow: var(--shadow); }
+.cv-toolbar { position: absolute; left: var(--s5); top: var(--s5); max-width: calc(100% - var(--s5) * 2); box-sizing: border-box; display: flex; gap: var(--s2); z-index: 2; background: var(--bg-raised); padding: var(--s3); border-radius: var(--r-md); box-shadow: var(--shadow); }
 .cv-colors { display: flex; gap: var(--s2); }
 .cv-colors button { width: var(--icon-btn); height: var(--icon-btn); border-radius: var(--r-pill); border: var(--focus-w) solid var(--bg-raised); cursor: pointer; }
 .sw0 { background: var(--line-strong); } .sw1 { background: var(--c1); } .sw2 { background: var(--c2); } .sw3 { background: var(--c3); } .sw4 { background: var(--c4); } .sw5 { background: var(--c5); } .sw6 { background: var(--c6); }
@@ -518,6 +525,19 @@ html[data-ergo-embedded] .preview a.ergo-link[data-ergo-app="hub"]::before { con
 .dialog.settings .dialog-body { padding: 0; overflow: hidden; display: flex; min-height: 0; flex: 1; }
 .dialog-foot .btn:disabled { opacity: 0.5; cursor: default; }
 /* 라이선스·제3자 고지 보기(설정 '정보', R0635) — exe 안 글을 그대로 */
+/* 자동 연결·자동 분류 창(ui/suggestview.js) */
+.dialog.suggest-dialog { width: min(calc(var(--dialog-w) * 1.4), calc(100vw - var(--s8))); }
+.sg-row { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s4) 0; border-top: 1px solid var(--line); min-width: 0; }
+.suggest-list > .sg-row:first-child { border-top: 0; }
+.sg-row.sg-link { flex-direction: row; align-items: flex-start; gap: var(--s4); cursor: pointer; }
+.sg-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--s1); }
+.sg-name { font-weight: var(--w-name); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sg-line { color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sg-part { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); min-width: 0; }
+.sg-part label { display: inline-flex; align-items: center; gap: var(--s2); cursor: pointer; }
+.sg-kind { color: var(--text-2); font-size: var(--fs-small); }
+.sg-from { max-width: 12em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sg-part select { flex: 0 1 auto; width: auto; min-width: 0; max-width: 100%; }
 .dialog.notices { width: min(calc(var(--dialog-w) * 1.6), calc(100vw - var(--s8))); height: 76vh; }
 .dialog.notices .msg { margin: 0 0 var(--s4); font-family: var(--font-mono); font-weight: 400; font-size: var(--fs-ui); line-height: 1.5; user-select: text; }
 .set-layout { display: grid; grid-template-columns: calc(var(--s12) * 4) minmax(0, 1fr); width: 100%; min-height: 0; }

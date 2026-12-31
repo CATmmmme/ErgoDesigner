@@ -7,21 +7,24 @@
 .t-shortcuts .sc-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; min-width: 0; }
 .t-shortcuts .sc-grp { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .t-shortcuts .sc-fld { display: inline-flex; align-items: center; gap: 6px; }
-.t-shortcuts .sc-title { margin: 0; font-size: calc(17px * var(--k)); font-weight: 600; white-space: nowrap; }
 .t-shortcuts .sc-count { white-space: nowrap; }
-.t-shortcuts .sc-search { width: 210px; min-width: 120px; flex: 0 1 210px; }
+.t-shortcuts .sc-search { width: 210px; min-width: 90px; flex: 0 1 210px; }
+.t-shortcuts .sc-bar > .pop-btn { margin-left: auto; }
 .t-shortcuts .sc-sel { appearance: auto; padding: 0 10px; cursor: pointer; max-width: 180px; }
 .t-shortcuts .sc-sel option { background: var(--card); color: var(--text); }
 .t-shortcuts .sc-scale-t { min-width: 3.2em; text-align: center; font-variant-numeric: tabular-nums; }
 .t-shortcuts .sc-editbar { padding: 6px 0 2px; border-top: 1px solid var(--hair); }
 .t-shortcuts .sc-bar > .grow { flex: 1 1 0; }
+.t-shortcuts .sc-editbar .sc-sel { min-width: 90px; flex: 0 1 auto; }
 
 /* 본문 */
 .t-shortcuts .sc-body { flex: 1 1 auto; min-height: 0; overflow: auto; padding-bottom: 8px; }
-.t-shortcuts .sc-cat { padding-top: 6px; margin-bottom: 10px; }
-.t-shortcuts .sc-cat-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-height: var(--h-sm); }
-.t-shortcuts .sc-cat-name { font-weight: 700; cursor: grab; user-select: none; -webkit-user-select: none; }
-.t-shortcuts .sc-cat-tools { display: inline-flex; flex-wrap: wrap; gap: 6px; margin-left: 8px; }
+.t-shortcuts .sc-cat { padding-top: 6px; margin-bottom: 10px; container-type: inline-size; }
+.t-shortcuts .sc-cat-head { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: var(--h-sm); white-space: nowrap; }
+.t-shortcuts .sc-cat-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 700; cursor: grab; user-select: none; -webkit-user-select: none; }
+.t-shortcuts .sc-cat-tools { flex: none; display: inline-flex; gap: 6px; margin-left: 8px; }
+.t-shortcuts .sc-cat-more { display: none; }
+@container (max-width: 32em) { .t-shortcuts .sc-cat-tools > .btn:not(.sc-cat-more) { display: none; } .t-shortcuts .sc-cat-tools > .sc-cat-more { display: inline-flex; } }
 .t-shortcuts .sc-sep { border: 0; border-top: 1px solid var(--hair); margin: 4px 0 8px; }
 .t-shortcuts .sc-grid { display: grid; justify-content: start; }
 .t-shortcuts .sc-empty { padding: 6px 2px 12px; }

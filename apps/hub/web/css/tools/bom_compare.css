@@ -7,14 +7,13 @@
 :is(.t-bom-compare, .t-bom-check, .t-dwg-edit) :is(.bk-table, .bk-split) { flex: 1 1 0; }
 
 /* 줄·제목·글 */
-:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
-:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-title b { font-size: calc(17px * var(--k)); font-weight: 600; }
 :is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
 :is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-menu { display: flex; flex-direction: column; gap: 8px; }
 :is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-top > .grow { flex: 1 1 0; }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-top > :is(.muted, .bk-sum, .de-names) { flex: 0 1 auto; min-width: 48px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-sum:empty { display: none; }
 :is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-pop { width: min(640px, 100%); }
 :is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-sum { min-width: 0; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
-:is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-bar > .bk-sum { flex: 1 1 200px; }
 :is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-warn { color: var(--warn-ink); overflow-wrap: anywhere; max-height: 5.6em; overflow-y: auto; user-select: text; -webkit-user-select: text; }
 :is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-lbl { color: var(--text-muted); white-space: nowrap; }
 :is(.t-bom-compare, .t-bom-check, .t-dwg-edit) .bk-sel { max-width: 100%; color-scheme: var(--scheme, dark); padding: 0 10px 0 12px; }

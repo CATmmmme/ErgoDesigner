@@ -63,7 +63,7 @@ test("3: movePath — 옮기는 사이 입력한 본문 보존·저장 안 됨 �
     index: { files: new Map([["a.md", {}], ["source.md", {}]]), folders: [], notes: new Map(), notesLinkingTo: () => ["source.md"] },
     docs: new Map([["source.md", d]]), ws: { tabs: [], wide: {}, open: {} }, view: null };
   const toasts = [];
-  const c = { S, flushBeforeLeave: async () => true, MOVE_JOB: "job", normPath: (p) => p, cloneOrder: (x) => x, isNote: (p) => p.endsWith(".md"),
+  const c = { S, tellMoved() {}, flushBeforeLeave: async () => true, MOVE_JOB: "job", normPath: (p) => p, cloneOrder: (x) => x, isNote: (p) => p.endsWith(".md"),
     subFolderOf: (p) => p.slice(0, -3), finishMove: () => new Promise((r) => { release = r; }), refreshFiles: async () => {}, renderTabs() {}, saveWorkspace() {},
     toast: (m) => toasts.push(m), basename: (p) => p, dirname: () => "", pushUndo: (u) => u, TS: { undo: [] }, remapPaths: (x) => x, showTab() {}, HTML_SCRIPTS: { move() {}, forget() {}, release() {} } };
   const move = new Function("c", "with(c){" + fn("movePath") + ";return movePath}")(c);

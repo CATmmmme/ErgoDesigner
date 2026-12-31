@@ -6,6 +6,7 @@ import { taskMenu, taskLabel } from "./task_menu.js";
 import { createLayout } from "./layout.js";
 import { planMenu, planLabel, openScheduleDialog, openPlanItem } from "./plan.js";
 import { createCanvasView } from "./memo.js";
+import { oneLine } from "../../one_line.js";
 
 const VIEWS = [["month", "월"], ["week", "주"]];   // 일 보기는 뺌 [사용자 2026-11-23] — 그날 목록 칸이 늘 있다
 const UNDATED_HINT = "달력 날짜에 끌어 놓으면 그날 마감 · 누르면 열기";   // 원본 todo_undated.HINT
@@ -26,39 +27,42 @@ export function createCalendar(app) {
   const title = h("h3", { class: "td-cal-title" });
   const viewBtns = Object.fromEntries(VIEWS.map(([v, t]) => [v, h("button", { type: "button", class: "btn sm", text: t, "aria-label": `${t} 보기`, onclick: () => setView(v) })]));
   const hideChk = h("input", { type: "checkbox", "aria-label": "완료 숨기기", onchange: (e) => { hideDone = e.target.checked; app.save({ hide_done: hideDone }); render(); } });
+  const todayBtn = h("button", { type: "button", class: "btn sm", text: "오늘", onclick: () => goToday() });
+  const seg = h("span", { class: "td-seg" }, ...Object.values(viewBtns)), hideLab = h("label", { class: "chk" }, hideChk, h("span", { text: "완료 숨기기" }));
   const bar = h("div", { class: "td-cal-bar" },
     h("button", { type: "button", class: "btn sm sq", text: "◀", "aria-label": "이전", onclick: () => step(-1) }),
-    h("button", { type: "button", class: "btn sm", text: "오늘", onclick: () => goToday() }),
+    todayBtn,
     h("button", { type: "button", class: "btn sm sq", text: "▶", "aria-label": "다음", onclick: () => step(1) }),
-    h("span", { class: "td-seg" }, ...Object.values(viewBtns)),
-    title, h("span", { class: "td-grow" }),
-    h("label", { class: "chk" }, hideChk, h("span", { text: "완료 숨기기" })));
+    seg, title, h("span", { class: "td-grow" }), hideLab);
+  oneLine(app.ctx, bar, { fold: [hideLab, seg, todayBtn], root: el, title: "달력 더 보기", sm: true });
   const head = h("div", { class: "td-cal-head" });
   const weeksEl = h("div", { class: "td-weeks" });
   const calBox = h("div", { class: "td-cal-box" }, bar, head, weeksEl);
 
   // ── 날짜 없음 칸 ──
-  const undCount = h("div", { class: "td-und-count" });
+  const undCount = h("span", { class: "td-und-count" });   // 제목 줄에
   const undList = h("div", { class: "td-und-list" });
-  const undBox = h("div", { class: "td-und" }, undCount, h("div", { class: "faint td-hint", text: UNDATED_HINT }), undList);
+  const undBox = h("div", { class: "td-und" }, h("div", { class: "faint td-hint", text: UNDATED_HINT }), undList);
 
   // ── 그날 목록 칸 ──
   const dayLab = h("div", { class: "td-day-lab" });
   const dayHideChk = h("input", { type: "checkbox", "aria-label": "그날 목록 완료 숨기기", onchange: (e) => { dayHideDone = e.target.checked; app.save({ day_hide_done: dayHideDone }); drawDay(); } });
-  const dayTop = h("div", { class: "td-day-top" }, dayLab, h("label", { class: "chk", title: "이 목록에만 듣습니다 — 달력의 [완료 숨기기]와 따로" }, dayHideChk, h("span", { text: "완료 숨기기" })));
+  const dayHideLab = h("label", { class: "chk", title: "이 목록에만 듣습니다 — 달력의 [완료 숨기기]와 따로" }, dayHideChk, h("span", { text: "완료 숨기기" }));
+  const dayTop = h("div", { class: "td-day-top" }, dayLab, dayHideLab);   // 제목 줄에
+  const dayLine = oneLine(app.ctx, dayTop, { fold: [dayHideLab], root: el, title: "그날 목록 더 보기", sm: true });
   const daySub = h("div", { class: "faint" });
   const dayPlan = h("div", { class: "td-day-plan" });
   const dayRows = h("div", { class: "td-day-rows", "data-drop": "dayend" });
-  const dayBox = h("div", { class: "td-daybox" }, dayTop, daySub, dayPlan, h("div", { class: "faint td-hint", text: DAY_HINT }), dayRows,
-    h("div", { class: "td-day-foot" },
-      h("button", { type: "button", class: "btn pri grow", text: "이 날짜로 새 할 일", onclick: () => app.newTask({ due: cal.sel }) }),
-      h("button", { type: "button", class: "btn", text: "새 일정", title: "이 날짜로 새 일정(참고용 — 팀원 휴가 등). 달력에서 빈 날짜를 끌면 그 기간으로.\nCtrl 을 누른 채 끌면 그 기간으로 새 할 일.", onclick: () => openScheduleDialog(app, { defaults: { start: cal.sel, end: cal.sel } }) })));
+  const dayPlanBtn = h("button", { type: "button", class: "btn", text: "새 일정", title: "이 날짜로 새 일정(참고용 — 팀원 휴가 등). 달력에서 빈 날짜를 끌면 그 기간으로.\nCtrl 을 누른 채 끌면 그 기간으로 새 할 일.", onclick: () => openScheduleDialog(app, { defaults: { start: cal.sel, end: cal.sel } }) });
+  const dayFoot = h("div", { class: "td-day-foot" }, h("button", { type: "button", class: "btn pri grow", text: "이 날짜로 새 할 일", title: "이 날짜로 새 할 일", onclick: () => app.newTask({ due: cal.sel }) }), dayPlanBtn);
+  oneLine(app.ctx, dayFoot, { fold: [dayPlanBtn], root: el, title: "더 보기" });
+  const dayBox = h("div", { class: "td-daybox" }, daySub, dayPlan, h("div", { class: "faint td-hint", text: DAY_HINT }), dayRows, dayFoot);
 
   // ── 메모판 칸(같은 메모, 다른 보기 기억 키) ──
   const notes = createCanvasView(app, { key: "calendar_notes_canvas", compact: true });
 
   const state = { tree: null, collapsed: [], hidden: [] };
-  const layout = createLayout(app, { calendar: calBox, undated: undBox, notes: notes.el, day: dayBox }, state, async (s) => { await app.save({ calendar_layout: { tree: s.tree, collapsed: s.collapsed, hidden: s.hidden } }, { replace: true }); }, { calendar: bar });
+  const layout = createLayout(app, { calendar: calBox, undated: undBox, notes: notes.el, day: dayBox }, state, async (s) => { await app.save({ calendar_layout: { tree: s.tree, collapsed: s.collapsed, hidden: s.hidden } }, { replace: true }); }, { calendar: bar }, { undated: undCount, notes: notes.bar, day: dayTop });
   el.append(layout.el);
   layout.el.addEventListener("td-arranged", () => { if (!app.loading) drawGrid(); notes.resize?.(); });
   (async () => {
@@ -207,7 +211,8 @@ export function createCalendar(app) {
     dayLab.textContent = d.label; daySub.textContent = d.sub;
     dayPlan.replaceChildren(...d.plan.map((p) => h("button", { type: "button", class: "td-plan-row", style: { color: p.color }, title: p.text, onclick: () => openPlanItem(app, p.kind, p.id) },
       h("span", { class: "td-plan-mark", style: p.label ? { color: labelColor(p.label) } : null, text: "▨" }), h("span", { text: p.text }))));
-    dayBox.classList.toggle("late", !!d.late);
+    dayLab.title = d.label;
+    dayBox.classList.toggle("late", !!d.late); dayHideLab.hidden = !!d.late; dayLine.arrange();   // 지난 것만 볼 때는 완료 숨기기가 없다
     dayRows.replaceChildren(...d.rows.map((r) => dayRow(r, d.late)));
   }
 
@@ -245,7 +250,7 @@ export function createCalendar(app) {
   async function drawUndated() {
     const u = await app.call("undated", { hide_done: hideDone, filter: app.filter.arg() });
     if (!u) return;
-    undCount.textContent = `날짜 없음 ${u.count}건`;
+    undCount.textContent = `${u.count}건`;
     undList.replaceChildren(...(u.rows.length ? u.rows.map(undRow) : [h("div", { class: "faint", text: "없음" })]));
   }
   function undRow(r) {

@@ -70,7 +70,7 @@ try {
   await clickText(".menu .mi", "메뉴 닫기"); await sleep(300);
   check("[메뉴 닫기] → 사라짐", !(await visible(".t-shortcuts .pop")));
   await click(".t-shortcuts .pop-btn"); await click(".t-shortcuts .pop [aria-label='메뉴 고정']"); await sleep(150);
-  await click(".t-shortcuts .sc-title"); await sleep(150);
+  await click(".t-shortcuts .sc-count"); await sleep(150);
   check("고정을 풀면 바깥을 눌러 사라짐", !(await visible(".t-shortcuts .pop")));
 
   // ───────── 5. Ctrl+H (실제 키 입력)

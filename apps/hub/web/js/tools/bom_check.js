@@ -7,6 +7,7 @@ import { invoke, pickFile, saveFile, shellOpen } from "../api.js";
 import { info } from "../dialog.js";
 import { toolRoot, dirname, btn, helpButton, combo, makePulse, makeTable, History, bindUndo, dropZones } from "./bom_kit/kit.js";
 import { makePop } from "../pop_menu.js";
+import { oneLine } from "../one_line.js";
 
 const TITLE = "BOM 검사";
 // 표 열(원본 TABLE_COLS) — 폭이 없으면 늘어나는 열
@@ -37,10 +38,12 @@ export async function build(parent, ctx) {
       btn("DWG 고르기", () => chooseDrawing()), btn("BOM 붙여넣기", () => paste()), btn("엑셀 고르기", () => chooseExcel()), btn("규칙 폴더 열기", () => openRules())))] });
 
   const filterBox = combo(meta.filters, st.filter, (v) => setFilter(v), "거르기");
-  const bar = h("div", { class: "bk-bar bk-top" }, inputEl, btn("검사", () => check(), "pri"), btn("엑셀 내보내기", () => doExport()), pulse.el, filterBox.el, h("span", { class: "grow" }), pop.btn);
+  const exportBtn = btn("엑셀 내보내기", () => doExport());
+  const bar = h("div", { class: "bk-top" }, inputEl, btn("검사", () => check(), "pri"), exportBtn, pulse.el, filterBox.el, h("span", { class: "grow" }), pop.btn);
   const sumEl = h("div", { class: "bk-sum" });
   const table = makeTable(ctx, { name: "result", columns: COLS, label: "검사 결과" });
   root.prepend(bar, sumEl, table.el);
+  oneLine(ctx, bar, { fold: [exportBtn, filterBox.el], pop });
   dropZones(ctx, root, () => [], (paths) => onDrop(paths));
 
   // ---- 설정(내보내기 폴더·거르기)

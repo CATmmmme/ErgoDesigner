@@ -9,6 +9,7 @@ import { labelHex, loadLabels } from "../labels.js";
 import { CHANGED as ACCENT_CHANGED } from "../accent.js";
 import { openTagManager } from "../tags.js";
 import { makePop } from "../pop_menu.js";
+import { oneLine } from "../one_line.js";
 import {
   HINT, LABEL_ALL, MANAGE_TEXT, POLL_MS, SC_SCALE_STEP, SEARCH_HINT, TITLE, ICON_MAX, clampScale, rangeKeys, statusKey, statusNotice,
 } from "./shortcuts/model.js";
@@ -175,12 +176,7 @@ export async function build(parent, ctx) {
         h("span", { class: "sc-cat-name", title: "우클릭: 이 카테고리 보기", text: cat.name }),
         h("span", { class: "faint", text: `(${cat.items.length})` }),
         cat.name in sc.catViews ? h("span", { class: "faint", text: `· ${sc.viewLabel(sc.catViews[cat.name])} 보기` }) : null,
-        sc.edit ? h("span", { class: "sc-cat-tools" },
-          h("button", { type: "button", class: "btn sm", text: "이름", onclick: () => renameCategory(ci) }),
-          h("button", { type: "button", class: "btn sm", text: "위로", disabled: ci === 0, onclick: () => moveCategory(ci, -1) }),
-          h("button", { type: "button", class: "btn sm", text: "아래로", disabled: ci >= sc.data.categories.length - 1, onclick: () => moveCategory(ci, 1) }),
-          h("button", { type: "button", class: "btn sm", text: "삭제", onclick: () => deleteCategory(ci) }),
-          h("button", { type: "button", class: "btn sm", text: "+ 버튼", onclick: () => addDialog(ci) })) : null);
+        sc.edit ? catTools(ci) : null);
       const tiles = rows.map((ii) => {
         const it = cat.items[ii];
         return view === "buttons" ? buildButtonTile(sc, ci, ii, it, d) : buildSmallTile(sc, ci, ii, it, view, d);
@@ -343,10 +339,9 @@ export async function build(parent, ctx) {
     await commit({ op: "move_category_to", ci, cj }, "카테고리 순서를 바꿨습니다(Ctrl+Z 되돌리기)");
   };
   async function setOption(k, v) { await commit({ op: "set_option", key: k, value: v }); }
-  async function setQuery(q, fromBox = false) {
+  async function setQuery(q) {
     if (q !== sc.query) sc.clearSelection();
     sc.query = q;
-    if (!fromBox) { el.search.value = q; }
     await render();
   }
   async function setView(v) { sc.view = v; await render(); await saveState(); }
@@ -396,13 +391,21 @@ export async function build(parent, ctx) {
     el.search.value = sc.query;
   }
 
+  /** 편집 모드에서 카테고리 이름 옆 단추들 — 좁으면 [⋯] 하나로(같은 다섯 가지, CSS 의 칸 폭 질의가 고른다) */
+  function catTools(ci) {
+    const acts = [["이름", () => renameCategory(ci)], ["위로", () => moveCategory(ci, -1), ci === 0], ["아래로", () => moveCategory(ci, 1), ci >= sc.data.categories.length - 1], ["삭제", () => deleteCategory(ci)], ["+ 버튼", () => addDialog(ci)]];
+    return h("span", { class: "sc-cat-tools" },
+      ...acts.map(([text, onclick, disabled = false]) => h("button", { type: "button", class: "btn sm", text, disabled, onclick })),
+      h("button", { type: "button", class: "btn sm sq sc-cat-more", text: "⋯", title: "카테고리 편집", "aria-label": "카테고리 편집", "aria-haspopup": "menu", onclick: (e) => openMenu(e.currentTarget, acts.map(([text, onClick, disabled = false]) => ({ text, onClick, disabled }))) }));
+  }
+
   // ---- 틀 ----------------------------------------------------------------------------------------------------
   const helpBtn = () => h("button", { type: "button", class: "btn sm sq", text: "?", title: HINT, "aria-label": "바로가기 사용법", onclick: () => info("바로가기 사용법", HINT) });
   const sel = (label, cls, ...opts) => h("select", { class: "input sc-sel " + cls, "aria-label": label }, ...opts);
   const lbl = (t, ...kids) => h("label", { class: "sc-fld" }, h("span", { class: "muted", text: t }), ...kids);
 
   el.count = h("span", { class: "faint sc-count" });
-  el.search = h("input", { class: "input sc-search", type: "text", placeholder: SEARCH_HINT, "aria-label": SEARCH_HINT, oninput: () => setQuery(el.search.value, true) });
+  el.search = h("input", { class: "input sc-search", type: "text", placeholder: SEARCH_HINT, "aria-label": SEARCH_HINT, oninput: () => setQuery(el.search.value) });
   el.size = sel("크기", "size", ...["작게", "보통", "크게"].map((v) => h("option", { value: v, text: v })));
   el.cols = sel("열", "cols", ...["자동", "1", "2", "3", "4", "5", "6", "7", "8"].map((v) => h("option", { value: v, text: v })));
   el.view = sel("보기", "view", ...[["buttons", "버튼"], ["icons", "아이콘만"], ["icon_names", "아이콘+이름"], ["list", "목록"]].map(([v, t]) => h("option", { value: v, text: t })));
@@ -415,14 +418,13 @@ export async function build(parent, ctx) {
 
   el.selText = h("span", { class: "faint" });
   el.labelSet = sel("라벨 지정", "ls");
-  el.editBar = h("div", { class: "sc-row sc-editbar", hidden: true },
-    h("button", { type: "button", class: "btn pri", text: "+ 버튼 추가", onclick: () => addDialog(null) }),
-    h("button", { type: "button", class: "btn", text: "+ 카테고리", onclick: addCategory }),
-    el.selText, el.labelSet,
-    h("button", { type: "button", class: "btn", text: "선택 해제", onclick: async () => { sc.clearSelection(); await render(); } }),
+  const addCat = h("button", { type: "button", class: "btn", text: "+ 카테고리", onclick: addCategory });
+  const unselect = h("button", { type: "button", class: "btn", text: "선택 해제", onclick: async () => { sc.clearSelection(); await render(); } });
+  el.editBar = h("div", { class: "sc-editbar", hidden: true },
+    h("button", { type: "button", class: "btn pri", text: "+ 버튼 추가", onclick: () => addDialog(null) }), addCat, el.selText, el.labelSet, unselect,
     h("button", { type: "button", class: "btn on", text: "편집 끝내기", onclick: () => toggleEdit(false) }));
 
-  // 늘 보이는 한 줄(이름·검색·[보기 ▾]) — 나머지는 본문 위에 뜨는 창에
+  // 늘 보이는 한 줄(버튼 수·검색·[보기 ▾]) — 나머지는 본문 위에 뜨는 창에
   pop = makePop(ctx, { root, title: "바로가기 보기", text: "보기", tip: "크기·열·보기·라벨·버튼 글자·편집", cls: "sc-pop", head: [helpBtn()], body: [
     h("div", { class: "sc-row" }, lbl("크기", el.size), lbl("열", el.cols)),
     h("div", { class: "sc-row" }, lbl("보기", el.view), lbl("라벨", el.labelFilter)),
@@ -432,13 +434,12 @@ export async function build(parent, ctx) {
         h("button", { type: "button", class: "btn sm sq", text: "+", "aria-label": "버튼 글자 키우기", onclick: () => setScale(sc.scale + SC_SCALE_STEP) })),
       h("span", { class: "grow" }), el.editBtn)] });
   el.menu = h("div", { class: "sc-menu" },
-    h("div", { class: "sc-row sc-bar" },
-      h("div", { class: "sc-grp" }, h("h2", { class: "sc-title", text: TITLE }), el.count),
-      h("div", { class: "sc-grp" }, el.search, h("button", { type: "button", class: "btn", text: "지우기", onclick: () => setQuery("") })),
-      h("span", { class: "grow" }), pop.btn),
+    el.bar = h("div", { class: "sc-bar" }, el.count, el.search, pop.btn),
     el.editBar);
   el.body = h("div", { class: "sc-body" });
   root.prepend(el.menu, el.body);
+  oneLine(ctx, el.bar, { fold: [el.count], pop });
+  oneLine(ctx, el.editBar, { fold: [el.selText, unselect, el.labelSet, addCat], root, title: "편집 더 보기" });
 
   // 본문 이벤트(타일은 다시 그릴 때마다 바뀌므로 본문에 한 번만 건다)
   sc.tips = makeTips(sc);

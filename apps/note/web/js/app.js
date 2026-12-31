@@ -30,7 +30,9 @@ import { pushRecent, remapPaths, toggleFavorite } from "./favorites.js";
 import { serializeSafe, exportDocument, exportFileName, EXPORT_CSS, EXPORT_PAPERS, readExportPaper, saveExportPaper } from "./exportnote.js";
 // 3차 A(노션식 페이지): 페이지 나무·홈·찾기·틀·페이지 스타일 — web/js/pages/
 import { setPagesHost } from "./pages/host.js";
-import { senseNotes, mergeNoteHits } from "./sense.js"; // 뜻 찾기 줄(R0747)
+import { senseNotes, mergeNoteHits, nearNotes } from "./sense.js"; // 뜻 찾기 줄(R0747)
+import { wordIndex, nearest, sortOne, commonTags, namedIn, applyLinks, addTags, dropTags, movedTo } from "./suggest.js"; // 자동 연결·자동 분류 제안(사용자 2026-12-30)
+import { sortDialog, linkDialog } from "./ui/suggestview.js";
 import { isUntitledName, titleToFileName, subFolderOf, crumbParts, pageClassName, pageStyle, styleValue, PAGE_FONTS, todayName, buildPageTree } from "./pages/core.js";
 import { renderPageTree, renderHome, openFinder, templatePicker, updateTemplatePicker, subpageList, showAllRows, showNearRows, TREE_VIEWS } from "./pages/views.js";
 import { DEFAULT_TEMPLATE_FOLDER } from "./pages/templates.js";
@@ -820,6 +822,7 @@ function renderFiles() {
   sideEl.replaceChildren(toolRow(
     iconBtn("new-note", "새 노트 (Ctrl+N)", () => newNote()),
     iconBtn("folder-plus", "새 폴더", () => newFolder()),
+    iconBtn("tags", "자동 분류 (폴더·태그 제안)", () => autoSort()),
     iconBtn("sort", "정렬", (e) => {
       const r = e.currentTarget.getBoundingClientRect();
       contextMenu(r.left, r.bottom + 4, SORTS.map(([k, label]) => ({ label, checked: (S.ws.sort || "name") === k, run: () => { if (k === MANUAL) { startManual(); return; } S.ws.sort = k; saveWorkspace(); renderFiles(); } })));
@@ -1087,6 +1090,7 @@ function treeEditItems(list) {
   return [
     { label: "복제", icon: "copy", run: () => duplicatePaths(list) },
     { label: "옮기기…", icon: "folder", run: () => moveDialog(list) },
+    ...(list.some((p) => isNote(p) || isFolderPath(p)) ? [{ label: "자동 분류…", icon: "tags", run: () => autoSort(list) }] : []),
     { label: "잘라내기", icon: "copy", hint: "Ctrl+X", run: () => { TS.clip = { mode: "cut", paths: list }; applyTreeSel(); } },
     { label: "복사", icon: "copy", hint: "Ctrl+C", run: () => { TS.clip = { mode: "copy", paths: list }; applyTreeSel(); } },
     ...treePasteItems(one ? (isFolderPath(one) ? one : dirname(one)) : pasteFolder()),
@@ -1217,6 +1221,7 @@ async function treeUndo() {
   const op = TS.undo[TS.undo.length - 1];
   if (!op) { toast("되돌릴 일이 없어요.", "info"); return; }
   TS.undo = TS.undo.slice(0, -1);
+  let said = "";
   try {
     if (op.kind === "move" || op.kind === "rename") {
       let n = 0;
@@ -1243,9 +1248,17 @@ async function treeUndo() {
       for (const p of [...op.created].reverse()) if (await S.vault.exists(p)) await S.vault.trash(p);
       await refreshFiles();
       toast("복사를 되돌렸어요(만든 것은 휴지통으로).", "ok");
+    } else if (op.kind === "sort") { // 자동 분류: 옮긴 것을 제자리로, 붙인 태그를 떼기(그사이 고친 노트는 그 태그만)
+      let n = 0, left = 0;
+      for (const m of undoPairs(op)) if (await movePath(m.from, m.to, { quiet: true, record: false })) n++; else left++;
+      for (const t of op.tagged) { try { if (!(await rewriteNote(t.path, (now) => (now === t.after ? t.before : dropTags(now, t.tags))))) left++; } catch { left++; } }
+      said = `자동 분류를 되돌렸어요(옮긴 노트 ${n}개, 태그 붙인 노트 ${op.tagged.length}개).${left ? ` ${left}개는 되돌리지 못했어요.` : ""}`;
+      await showRewritten();
+      toast(said, left ? "warn" : "ok");
     } else if (op.kind === "order") toast("순서를 되돌렸어요.", "ok");
     // 직접 순서도 그 일 전으로(옮기기·이름 바꾸기·휴지통·복사·순서 바꾸기 모두)
     if (op.order) { S.order = cloneOrder(op.order); await saveOrder(); renderFiles(); applyTreeSel(true); }
+    return said;
   } catch (e) { toast("되돌리지 못했어요: " + e.message, "err"); }
 }
 
@@ -1597,6 +1610,7 @@ async function movePath(from, to, { quiet = false, record = true } = {}) {
     if (kept) toast(`이름을 바꾸는 사이 고친 노트 ${kept}개는 그대로 두었어요. 저장하면 링크 고침을 덮을 수 있으니 확인해 주세요.`, "warn");
     await refreshFiles();
     await S.vault.remove(MOVE_JOB);
+    tellMoved(renames);
     renderTabs();
     if (S.view && S.view.path) { S.view.renamed = true; showTab(S.ws.active, true); }
     if (!quiet) toast(fixed ? `이름을 바꾸고 링크 ${fixed}곳을 고쳤어요.` : "이름을 바꿨어요.", "ok");
@@ -1604,6 +1618,13 @@ async function movePath(from, to, { quiet = false, record = true } = {}) {
     saveWorkspace();
     return { fixed };
   } catch (e) { toast("이름을 바꾸지 못했어요: " + e.message, "err"); return null; }
+}
+
+/** 옮긴 노트를 껍데기에 알린다 — 허브 메모판의 노트 카드가 새 자리를 따라간다(사용자 2026-12-30). 단독판이면 아무 일도 없고, 못 알려도 옮기기는 그대로다(카드가 글 지문으로 스스로 찾는다) */
+function tellMoved(renames) {
+  const moves = [...renames].filter(([a]) => isNote(a));
+  if (!moves.length || !embedded(window)) return;
+  try { Promise.resolve(window.__ergo.invoke("ergo_note_moved", { moves })).catch(() => {}); } catch { /* 옛 껍데기 */ }
 }
 
 const MOVE_JOB = ".odyssey/local/move-job.json"; // 끊긴 옮기기를 다음에 마저 하는 기록(이 기기만)
@@ -1682,6 +1703,7 @@ async function resumeMove() {
     const fixed = await finishMove(job, oldPaths, null);
     await refreshFiles();
     await S.vault.remove(MOVE_JOB);
+    tellMoved(job.renames);
     toast(`지난번에 끊긴 이름 바꾸기를 마저 했어요: ${basename(job.from)} → ${basename(job.to)}` + (fixed ? ` (링크 ${fixed}곳)` : ""), "ok");
   } catch (e) { toast("끊긴 이름 바꾸기를 마저 하지 못했어요: " + e.message, "err"); }
 }
@@ -2273,6 +2295,7 @@ function navBar(t, { title, md = false, home = null }) {
   if (md && t.mode === "raw") acts.append(h("button", { type: "button", class: "ghost-btn mode-chip", title: "원문 보기 끄기 (Ctrl+E)", on: { click: () => setMode("source") } }, icon("edit"), "원문 보기"));
   if (md && t.mode === "preview") acts.append(h("button", { type: "button", class: "ghost-btn mode-chip", title: "항상 읽기 풀기", on: { click: () => setMode("source") } }, icon("lock"), "항상 읽기"));
   else if (md) acts.append(h("button", { type: "button", class: "ghost-btn edit-chip", "data-state": "read", title: "편집으로 바꾸기 (본문 더블클릭)", on: { click: toggleEditing } }, icon("edit"), h("span", { text: "읽기" })));
+  if (md) acts.append(iconBtn("link", "자동 연결 (이을 노트 찾기)", () => autoLink(t.path)));
   if (!isSpecial(t.path)) acts.append(iconBtn("bookmark", isBookmarked(t.path) ? "즐겨찾기에서 빼기" : "즐겨찾기에 넣기", async (e) => { const b = e.currentTarget; await toggleBookmark(t.path); b.setAttribute("aria-pressed", String(isBookmarked(t.path))); b.title = isBookmarked(t.path) ? "즐겨찾기에서 빼기" : "즐겨찾기에 넣기"; b.setAttribute("aria-label", b.title); }, { "aria-pressed": String(isBookmarked(t.path)), class: "ib fav-btn" }));
   if (!isSpecial(t.path)) acts.append(iconBtn("more-v", "더 보기", (e) => fileMenu(t, e.currentTarget)));
   if (home) {
@@ -3063,6 +3086,93 @@ function renderTagPane(body) {
     }));
 }
 
+// ---------- 자동 연결·자동 분류(사용자 2026-12-30) — 제안은 suggest.js, 창은 ui/suggestview.js, 여기는 볼트에서 모으기·적용·되돌리기 ----------
+const RELATED_MAX = 5;
+/** 견줄 노트들 — 틀·점 폴더는 뺀다 */
+const suggestNotes = () => { const tpl = (S.settings.templateFolder || DEFAULT_TEMPLATE_FOLDER) + "/"; return [...S.index.notes].filter(([p]) => isNote(p) && !HIDDEN_TOP.has(p.split("/")[0]) && !p.startsWith(tpl)); };
+const tagsOfNote = (p) => (S.index.notes.get(p)?.parsed.tags || []).map((t) => t.tag);
+/** 노트 하나의 글을 고쳐 저장한다. 그대로거나 고칠 수 없는 노트면 null, 아니면 되돌릴 때 견줄 {path, before, after} */
+async function rewriteNote(path, make) {
+  const had = S.docs.has(path), d = await loadDoc(path), before = d.text;
+  const next = d.bad ? before : make(before);
+  if (next === before) return null;
+  if (S.view && S.view.path === path && S.view.editor) S.view.editor.setText(next); else onDocChange(path, next);
+  await saveDoc(path);
+  const after = d.text;
+  if (d.dirty) throw new Error("저장하지 못했어요: " + basename(path));
+  if (!had && !S.ws.tabs.some((t) => t.path === path)) S.docs.delete(path);
+  return { path, before, after };
+}
+async function showRewritten() { await refreshFiles(); renderSide(); renderRight(); if (S.view && isNote(S.view.path || "")) await showTab(S.ws.active, true); }
+
+async function autoLink(path) {
+  if (!path || !isNote(path) || !(await flushBeforeLeave())) return;
+  const vault = S.vault;
+  await linkDialog(noteName(path), {
+    find: async () => {
+      const text = (await loadDoc(path)).text, all = suggestNotes();
+      const out = new Set([path, ...S.index.outgoing(path).map((o) => o.resolved).filter(Boolean)]);
+      const named = namedIn(text, all.map(([p, n]) => ({ path: p, names: [noteName(p), ...n.parsed.aliases] })), out);
+      const skip = new Set([...out, ...named.map((m) => m.path), ...S.index.backlinks(path).map((b) => b.source)]);
+      const sense = await nearNotes([path]);
+      const related = nearest(wordIndex(all.map(([p, n]) => [p, n.text])), path, sense?.[path]).map((n) => n.path).filter((p) => !skip.has(p)).slice(0, RELATED_MAX);
+      return { named, related, lineOf: (at) => S.index.lineAt(text, at).text, note: "고른 것만 링크로 바꿔요.", empty: "이을 만한 노트를 찾지 못했어요." };
+    },
+    apply: async (named, related) => {
+      if (vault !== S.vault) return null;
+      try {
+        let done = [];
+        const e = await rewriteNote(path, (t) => { const r = applyLinks(t, named, related, (p) => S.index.resolver.linkText(p)); done = r.done; return r.text; });
+        if (!e) { toast("노트가 바뀌어 넣지 못했어요. 창을 닫고 다시 눌러 주세요.", "warn"); return null; }
+        await showRewritten();
+        const missed = named.length + related.length - done.length;
+        return { text: `${done.length}개를 이었어요.${missed ? ` 그사이 글이 바뀐 ${missed}개는 건너뛰었어요.` : ""}`, undo: async () => {
+          try {
+            const back = vault === S.vault && await rewriteNote(path, (t) => (t === e.after ? e.before : t));
+            if (back) await showRewritten();
+            return back ? "되돌렸어요." : "그사이 노트가 바뀌어 되돌리지 않았어요.";
+          } catch (err) { return "되돌리지 못했어요: " + err.message; }
+        } };
+      } catch (err) { toast("잇지 못했어요: " + err.message, "err"); return null; }
+    },
+  });
+}
+
+/** list 가 없으면 분류 안 된 노트 — 맨 위에 있는 노트(폴더·태그)와 태그 없는 노트(태그만). 있으면 그 노트·폴더 안의 노트 모두 */
+async function autoSort(list = null) {
+  if (!S.vault || !(await flushBeforeLeave())) return;
+  const vault = S.vault, under = (p) => list.some((x) => p === x || p.startsWith(x + "/"));
+  await sortDialog({
+    find: async () => {
+      const all = suggestNotes(), index = wordIndex(all.map(([p, n]) => [p, n.text])), tags = commonTags(tagsOfNote, all.map(([p]) => p));
+      const want = all.map(([p]) => p).filter((p) => (list ? under(p) : !userHidden(p) && (!dirname(p) || !tagsOfNote(p).length)));
+      const sense = want.length ? await nearNotes(want) : null, subs = new Set(S.index.folders || []);
+      const canMove = (p) => (folder) => (list || !dirname(p)) && !subs.has(subFolderOf(p)) && !S.index.files.has(movedTo(p, folder)); // 하위 페이지를 거느린 노트는 옮기지 않는다
+      const items = want.map((p) => sortOne(index, p, sense?.[p], { tagsOf: tagsOfNote, tags, canMove: canMove(p) })).filter(Boolean);
+      items.sort((a, b) => !!b.folders.length - !!a.folders.length || a.path.localeCompare(b.path));
+      const what = list ? "고른 노트" : "분류 안 된 노트", none = want.length - items.length;
+      return { items, note: `${what} ${want.length}개${none ? ` · 제안할 것이 없는 노트 ${none}개` : ""}. 폴더와 태그는 따로 골라요.`, empty: want.length ? `${what} ${want.length}개에 제안할 폴더·태그를 찾지 못했어요.` : "분류 안 된 노트가 없어요." };
+    },
+    apply: async (picks) => {
+      if (vault !== S.vault) return null;
+      const op = { kind: "sort", pairs: [], order: cloneOrder(S.order), tagged: [] };
+      let fixed = 0, nTags = 0, missed = 0;
+      for (const p of picks) {
+        if (p.tags.length) {
+          try { const e = await rewriteNote(p.path, (t) => addTags(t, p.tags)); if (e) { op.tagged.push({ ...e, tags: p.tags }); nTags += p.tags.length; } else missed++; } catch { missed++; }
+        }
+        if (p.folder === null) continue;
+        const to = movedTo(p.path, p.folder), r = await movePath(p.path, to, { quiet: true, record: false });
+        if (r) { op.pairs.push({ from: p.path, to }); fixed += r.fixed; await placeInFolder(p.folder, [basename(to)]); } else missed++;
+      }
+      if (op.pairs.length || op.tagged.length) TS.undo = pushUndo(TS.undo, op);
+      await showRewritten();
+      const said = [op.pairs.length && `노트 ${op.pairs.length}개를 옮겼어요${fixed ? `(링크 ${fixed}곳 고침)` : ""}.`, nTags && `태그 ${nTags}개를 붙였어요.`, missed && `${missed}개는 하지 못했어요.`].filter(Boolean).join(" ");
+      return { text: said, undo: async () => (TS.undo[TS.undo.length - 1] === op ? (await treeUndo()) || "되돌리지 못했어요." : "그 뒤에 다른 일을 해서 여기서는 되돌리지 못해요. 페이지 목록에서 Ctrl+Z 를 누르세요.") };
+    },
+  });
+}
+
 async function linkMention(src, target, hit) {
   try {
     const d = await loadDoc(src);
@@ -3253,6 +3363,8 @@ function commands() {
     { label: "빠른 이동", key: "Ctrl+O", icon: "search", run: quickSwitcher },
     { label: "볼트에서 찾기", key: "Ctrl+Shift+F", icon: "search", run: () => showSide("search") },
     { label: "태그 보기", icon: "tags", run: () => showRight("tags") },
+    { label: "자동 분류", icon: "tags", run: () => autoSort() },
+    { label: "자동 연결", icon: "link", run: () => cur() && autoLink(cur()) },
     { label: "책갈피 보기", icon: "bookmark", run: () => showSide("bookmarks") },
     { label: "숨긴 페이지 보기", icon: "eye", run: () => showSide("hidden") },
     { label: "지금 노트 목록에서 숨기기·풀기", icon: "eye", run: () => cur() && hidePages([cur()], !S.settings.hiddenPages.includes(cur())) },

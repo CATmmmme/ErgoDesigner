@@ -16,7 +16,11 @@ pub const KIND: &str = "note";
 pub const DATA_REL: &str = "todo_notes";
 pub const TITLE_MAX: usize = 200;
 pub const BODY_MAX: usize = 20000;
-pub const FIELDS: [&str; 13] = ["title", "body", "label", "deleted", "x", "y", "w", "h", "z", "schema", "collapsed", "links", "project"];
+pub const FIELDS: [&str; 14] = ["title", "body", "label", "deleted", "x", "y", "w", "h", "z", "schema", "collapsed", "links", "project", "note"];
+/// 노트 카드(사용자 2026-12-30 "노트를 메모에 카드로 불러오거나")의 칸 `note`: `{path(볼트 기준), vault(이름), print(글 지문)}`. 노트 본문은 담지 않는다 — 본문(`body`)에는 `[제목](ergo://note/…)` 링크 한 줄만 두어
+/// 이 칸을 모르는 옛 판에서도 눌러 갈 수 있는 보통 메모로 보인다(옛 판은 모르는 칸을 그대로 보존한다).
+pub const NOTE_KEYS: [&str; 3] = ["path", "vault", "print"];
+pub const NOTE_SIZE: (f64, f64) = (240.0, 160.0);
 pub const PROJECTS_FILE: &str = "notes_projects.json";
 /// 격자 한 칸 [사용자 2026-11-06] (옛 8)
 pub const GRID: f64 = 16.0;
@@ -137,6 +141,9 @@ pub fn normalize(data: &Value, stem: Option<&str>) -> Option<Obj> {
     if !out.get("label").and_then(Value::as_str).is_some_and(|l| !l.is_empty()) {
         out.remove("label");
     }
+    if out.get("note").is_some_and(|n| !n.get("path").and_then(Value::as_str).is_some_and(|p| !p.is_empty())) {
+        out.remove("note");
+    }
     for key in ["x", "y", "w", "h"] {
         if out.contains_key(key) {
             let mut one = Obj::new();
@@ -193,6 +200,12 @@ pub fn project_name_error(name: &str, projects: &[Obj], iid: Option<&str>) -> Op
 
 fn num_or0(n: &Obj, k: &str) -> f64 {
     n.get(k).and_then(Value::as_f64).unwrap_or(0.0)
+}
+
+/// 노트 카드 칸을 받은 값에서 아는 글자 칸만 추려 만든다(경로가 없으면 None)
+pub fn note_ref(v: &Value) -> Option<Value> {
+    v.get("path").and_then(Value::as_str).filter(|p| !p.is_empty())?;
+    Some(Value::Object(NOTE_KEYS.iter().filter_map(|k| Some(((*k).to_string(), jstr(v.get(*k)?.as_str()?.to_string())))).collect()))
 }
 
 /// 본문에서 낱말 모두가 들어 있는 메모(`deleted` 가 같은 것) — 위→아래·왼→오른 순

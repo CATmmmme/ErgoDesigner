@@ -44,6 +44,8 @@ mod embed_src;
 mod file_assoc;
 mod hub_extras;
 mod links;
+mod note_near;
+mod notecard;
 mod open;
 mod open_key;
 mod pad_docs;
@@ -287,6 +289,10 @@ fn main() {
             search::ergo_search_back,
             search::ergo_sense_doc,
             search::ergo_sense_notes,
+            notecard::ergo_note_list,
+            notecard::ergo_note_cards,
+            notecard::ergo_note_moved,
+            note_near::ergo_note_near,
             pad_folder::pad_folder_state,
             pad_folder::pad_folder_pick,
             pad_folder::pad_folder_clear,

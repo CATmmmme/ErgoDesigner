@@ -16,7 +16,7 @@ export const toolAudit = (rootSel = ".t-drawing-path") => `(() => {
   const name = (e) => ((e.getAttribute('aria-label') || e.textContent || e.className) + '').trim().slice(0, 18);
   const rr = R.getBoundingClientRect();
   for (const s of R.querySelectorAll('.dp-scroll')) if (s.scrollWidth > s.clientWidth + 1) out.push('가로 넘침 ' + s.scrollWidth + ' > ' + s.clientWidth);
-  const ROWS = '.dp-flow, .dp-actions, .dp-pathrow, .dp-prog, .dp-listed, .dp-clsrow, .dp-inline, .dp-head, .dp-fold-head, .dp-foot, .di-bar, .di-opts, .di-chips, .di-top, .di-foot';
+  const ROWS = '.dp-flow, .dp-actions, .dp-pathrow, .dp-prog, .dp-listed, .dp-clsrow, .dp-inline, .dp-fold-head, .dp-foot, .dp-acts, .di-bar, .di-chips, .di-top, .di-foot';
   for (const row of R.querySelectorAll(ROWS)) {
     if (!vis(row)) continue;
     const kids = [...row.children].filter(vis);
@@ -90,7 +90,7 @@ export async function setup(chrome, outDir, { tool }) {
   return T;
 }
 
-const TOOL = { key: "drawing_path", ready: ".t-drawing-path .dp-title", root: ".t-drawing-path" };
+const TOOL = { key: "drawing_path", ready: ".t-drawing-path .dp-acts", root: ".t-drawing-path" };
 const SIZES = [[1360, 860, 1, "1360×860"], [900, 600, 1, "900×600"], [1360, 860, 1.3, "1360×860 글자 130%"], [900, 600, 1.6, "900×600 글자 160%"]];
 
 async function main() {
@@ -138,13 +138,13 @@ async function main() {
     check("엑셀 [찾아보기] 가 경로를 채움", (await val("[data-key=excel]")) === "D:\\모의\\BOM.xlsx");
 
     // 되돌리기 — 입력값 바꾸고 칸 밖을 눌러 포커스를 뺀 뒤 Ctrl+Z
-    await T.type("[data-key=exts]", ".pdf"); await click(".dp-head"); await sleep(450);
+    await T.type("[data-key=exts]", ".pdf"); await click(".dp-sec"); await sleep(450);
     check("확장자를 바꿈", (await val("[data-key=exts]")) === ".pdf");
     await pressCtrl("z", "KeyZ", 90); await sleep(200);
     check("Ctrl+Z 로 확장자가 되돌아감", (await val("[data-key=exts]")) === ".pdf, .dwg", await val("[data-key=exts]"));
     await pressCtrl("y", "KeyY", 89); await sleep(200);
     check("Ctrl+Y 로 다시 함", (await val("[data-key=exts]")) === ".pdf");
-    await T.type("[data-key=exts]", ".pdf, .dwg"); await click(".dp-head"); await sleep(300);
+    await T.type("[data-key=exts]", ".pdf, .dwg"); await click(".dp-sec"); await sleep(300);
 
     // 실행 — 필수 칸
     await ev("(() => { const e = document.querySelector('[data-key=excel]'); e.value = ''; e.dispatchEvent(new Event('input')); })()");

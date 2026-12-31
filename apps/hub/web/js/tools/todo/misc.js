@@ -2,6 +2,7 @@
 import { h, isImeKeyEvent } from "../../dom.js";
 import { copyText } from "../../api.js";
 import { modal, labelColor, dot } from "./util.js";
+import { oneLine } from "../../one_line.js";
 
 const TRASH_EMPTY = "휴지통이 비어 있습니다. 칸반이나 달력에서 삭제한 할 일이 여기에 모입니다.";
 
@@ -11,8 +12,8 @@ export function createTrash(app) {
   const table = h("div", { class: "td-table", role: "table" });
   let sel = new Set(), anchor = null, rows = [];
   const restore = () => { if (!sel.size) { app.say("되살릴 할 일을 고르세요"); return; } return app.run("restore_tasks", { tids: [...sel] }); };
-  el.append(table, h("div", { class: "td-toolbar" }, h("button", { type: "button", class: "btn pri", text: "되살리기", onclick: restore }),
-    h("span", { class: "faint", text: "삭제는 파일을 지우지 않고 표시만 합니다 — 되살릴 수 있고 영구 삭제는 없습니다." })));
+  const note = "삭제는 파일을 지우지 않고 표시만 합니다 — 되살릴 수 있고 영구 삭제는 없습니다.";
+  el.append(table, h("div", { class: "td-toolbar one-line" }, h("button", { type: "button", class: "btn pri", text: "되살리기", onclick: restore }), h("span", { class: "faint td-tail", text: note, title: note })));
   async function render() {
     const r = await app.call("trash", {});
     if (!r) return;
@@ -40,7 +41,7 @@ export function createTrash(app) {
 // ═════════════ 보드 설정 ═════════════
 export function createBoard(app) {
   const el = h("div", { class: "td-page td-board" });
-  const name = h("input", { class: "input", type: "text", placeholder: "칸 이름", "aria-label": "칸 이름", maxlength: "40" });
+  const name = h("input", { class: "input td-find", type: "text", placeholder: "칸 이름", "aria-label": "칸 이름", maxlength: "40" });
   const msg = h("div", { class: "td-msg", role: "status" });
   const table = h("div", { class: "td-table", role: "table" });
   const week = h("select", { class: "input td-sel", "aria-label": "주 시작 요일", onchange: () => apply({ op: "week", week: week.value }) });
@@ -56,11 +57,12 @@ export function createBoard(app) {
   }
   const need = (fn) => () => { if (!sel) { say("칸을 고르세요", "warn"); return; } fn(sel); };
   const btn = (t, fn) => h("button", { type: "button", class: "btn", text: t, onclick: fn });
+  const rename = btn("이름 바꾸기", need((c) => apply({ op: "rename", cid: c, name: name.value }))), up = btn("위로", need((c) => apply({ op: "move", cid: c, delta: -1 }))), down = btn("아래로", need((c) => apply({ op: "move", cid: c, delta: 1 })));
+  const done = btn("완료칸 지정", need((c) => apply({ op: "done", cid: c }))), del = btn("삭제", need((c) => apply({ op: "delete", cid: c })));
+  const bar = h("div", { class: "td-toolbar" }, name, btn("추가", () => apply({ op: "add", name: name.value })), rename, up, down, done, del);
+  oneLine(app.ctx, bar, { fold: [del, done, down, up, rename], root: el, title: "칸 더 보기" });
   el.append(h("h4", { class: "td-h", text: "칸 (왼쪽부터 순서대로)" }),
-    h("div", { class: "td-toolbar" }, name, btn("추가", () => apply({ op: "add", name: name.value })), btn("이름 바꾸기", need((c) => apply({ op: "rename", cid: c, name: name.value }))),
-      btn("위로", need((c) => apply({ op: "move", cid: c, delta: -1 }))), btn("아래로", need((c) => apply({ op: "move", cid: c, delta: 1 }))),
-      btn("완료칸 지정", need((c) => apply({ op: "done", cid: c }))), btn("삭제", need((c) => apply({ op: "delete", cid: c })))),
-    msg, table, h("div", { class: "td-toolbar" }, h("span", { text: "주 시작 요일" }), week), path);
+    bar, msg, table, h("div", { class: "td-toolbar one-line" }, h("span", { text: "주 시작 요일" }), week), path);
   async function render() {
     const v = await app.call("board_view", {});
     if (!v) return;

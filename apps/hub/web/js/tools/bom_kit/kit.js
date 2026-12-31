@@ -30,7 +30,7 @@ export function helpButton(title, getText) {
 
 /** 고르기 칸(기본 select) — { el, value, set(v), setItems(items, v) } */
 export function combo(items, value, onchange, label) {
-  const el = h("select", { class: "input bk-sel", "aria-label": label });
+  const el = h("select", { class: "input bk-sel", "aria-label": label, title: label });
   const fill = (list, v) => {
     el.replaceChildren(...list.map((t) => h("option", { value: t, text: t })));
     el.value = list.includes(v) ? v : list[0];

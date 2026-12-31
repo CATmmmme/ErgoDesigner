@@ -137,7 +137,9 @@ export function mountFolderPage(el0, folder, host) {
   const viewHost = el(doc, 'div', undefined, 'odb-page-view');
   const peekHost = el(doc, 'aside', undefined, 'odb-peek'); peekHost.hidden = true; peekHost.setAttribute('aria-label', '행 열기');
   body.append(viewHost, peekHost);
-  root.append(head, tabs, toolHost, status, body);
+  const line = el(doc, 'div', undefined, 'odb-line'); // 보기 탭과 도구를 한 줄에(사용자 2026-12-30)
+  line.append(tabs, toolHost);
+  root.append(head, line, status, body);
 
   const cpath = configPath(folder);
   const rowsMap = () => folderRows(host.getNotes(), folder);

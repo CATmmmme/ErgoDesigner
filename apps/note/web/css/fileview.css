@@ -1,6 +1,6 @@
 /* 노트 아닌 파일 보기(사용자 2026-10-25) — web/js/fileview.js. 새로 뜨는 창은 없음(저장 확인은 .dialog 그대로) */
 .fv-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.fv-bar { flex: none; display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s4); border-bottom: var(--line-w) solid var(--line); flex-wrap: wrap; }
+.fv-bar { flex: none; display: flex; align-items: center; gap: var(--s2); padding: var(--s2) var(--s4); border-bottom: var(--line-w) solid var(--line); }
 .fv-bar .grow { flex: 1; }
 .fv-bar [hidden] { display: none; } /* .btn 의 display 가 hidden 을 이김 — 자르기 적용은 자르기 중에만 */
 .fv-sep { width: var(--line-w); align-self: stretch; margin: var(--s1) var(--s2); background: var(--line); }

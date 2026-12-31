@@ -92,8 +92,19 @@
 .t-todo .td-calendar { overflow: hidden; }
 .t-todo .td-lay { flex: 1; min-height: 0; position: relative; }
 .t-todo .td-pane { position: absolute; display: flex; flex-direction: column; min-width: 0; min-height: 0; border-radius: var(--r-card); background: var(--inner); border: 1px solid var(--edge); overflow: hidden; }
-.t-todo .td-pane-head { flex: none; display: flex; align-items: center; gap: 4px; padding: 3px 4px 3px 12px; min-height: var(--h-sm); }
-.t-todo .td-pane-title { flex: 1; min-width: 0; text-align: left; border: 0; background: transparent; color: var(--text-muted); font-weight: 600; cursor: grab; padding: 0; height: var(--h-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; touch-action: none; }
+.t-todo .td-pane-head { flex: none; display: flex; align-items: center; gap: 8px; padding: 3px 4px 3px 12px; min-height: var(--h-sm); cursor: grab; }   /* 제목·그 칸의 도구 줄·[−] 이 한 줄(사용자 2026-12-30) — 제목 글과 빈 곳이 끌 자리 */
+.t-todo .td-pane-title { flex: 0 1 auto; min-width: 0; text-align: left; border: 0; background: transparent; color: var(--text-muted); font-weight: 600; cursor: grab; padding: 0; height: var(--h-sm); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; touch-action: none; }
+.t-todo .td-pane-head > :is(.td-notebar, .td-day-top, .td-und-count) { flex: 1 1 0; min-width: 0; }
+.t-todo .td-pane.closed .td-pane-head > :is(.td-notebar, .td-day-top, .td-und-count) { display: none; }
+.t-todo .td-pane.closed .td-pane-title { flex: 1 1 auto; }
+.t-todo .td-pane-head > .td-fold { margin-left: auto; }
+.t-todo .td-pane:not(.tiny, .closed) .td-day-top { min-width: 7.5em; }   /* 자리가 모자라면 칸 이름보다 날짜를 남긴다 */
+/* 아주 좁은 칸(폭 12em·7.5em 아래 — 달력은 9.5em, layout.js) — 제목은 끌 자리만 남고, 더 좁으면 [−] 도 뺀다(접기는 제목 두 번 누르기·오른쪽 클릭) */
+.t-todo .td-pane.tiny > .td-pane-head { padding: 3px 4px; gap: 4px; }
+.t-todo .td-pane.tiny:not(.closed) .td-pane-title { flex: 0 0 20px; }
+.t-todo .td-pane.tiny .td-cal-bar { gap: 2px; }
+.t-todo .td-pane.micro:not(.closed) .td-fold { display: none; }
+.t-todo .td-hint.td-one { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }   /* 전체 글은 올려 보면 나온다 */
 .t-todo .td-pane-body { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
 .t-todo .td-pane.closed .td-pane-body { display: none; }
 .t-todo .td-pane.bare:not(.closed) > .td-pane-head { display: none; }   /* 달력 — 켜진 보기 단추가 이름을 말해 준다(사용자 2026-12-30). 접으면 다시 펼 자리로 머리만 남는다 */
@@ -106,8 +117,8 @@
 .t-todo .td-split:hover { background: color-mix(in srgb, var(--primary) 45%, transparent); }
 
 .t-todo .td-cal-box { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 4px 8px 8px; gap: 6px; }
-.t-todo .td-cal-bar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.t-todo .td-cal-title { margin: 0 0 0 6px; font-size: var(--fs-ui); font-weight: 600; white-space: nowrap; }
+.t-todo .td-cal-bar { flex: none; gap: 6px; }
+.t-todo .td-cal-title { --fit: 6; margin: 0; flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: var(--fs-ui); font-weight: 600; }
 .t-todo .td-seg { display: inline-flex; gap: 2px; }
 .t-todo .td-seg .btn.on { box-shadow: inset 0 0 0 1px var(--sel-edge, var(--edge)); }
 .t-todo .td-cal-head { flex: none; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); text-align: center; font-size: var(--fs-small); }
@@ -136,17 +147,17 @@
 .t-todo .td-bar-tx { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .t-todo .td-daybox, .t-todo .td-und { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 4px 10px 10px; gap: 6px; }
-.t-todo .td-day-lab, .t-todo .td-und-count { font-weight: 600; flex: none; }
-.t-todo .td-day-top { flex: none; display: flex; align-items: center; gap: 8px; min-width: 0; }
-.t-todo .td-day-top .td-day-lab { flex: 1 1 auto; min-width: 0; }
-.t-todo .td-day-top .chk { display: flex; align-items: center; min-width: 0; line-height: 1; font-size: var(--fs-small); color: var(--text-muted); }
-.t-todo .td-daybox.late > .td-hint, .t-todo .td-daybox.late .td-day-top .chk { visibility: hidden; }   /* 지난 것만 볼 때는 순서 끌기·완료 숨기기가 없다 — 자리는 그대로 두어 줄이 안 밀린다 */
+.t-todo .td-und-count { color: var(--text-muted); font-size: var(--fs-small); white-space: nowrap; overflow: hidden; }
+.t-todo .td-day-lab { --fit: 6; flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.t-todo .td-day-top .chk { display: flex; align-items: center; line-height: 1; font-size: var(--fs-small); color: var(--text-muted); }
+.t-todo .td-daybox.late > .td-hint { visibility: hidden; }   /* 지난 것만 볼 때는 순서 끌기가 없다 — 자리는 그대로 두어 목록이 안 밀린다 */
 .t-todo .td-day-plan { flex: none; display: flex; flex-direction: column; gap: 2px; max-height: 6em; overflow-y: auto; }
 .t-todo .td-plan-row { display: flex; align-items: center; gap: 6px; border: 0; background: transparent; text-align: left; padding: 0 4px; border-radius: 8px; min-width: 0; }
 .t-todo .td-plan-row:hover { background: var(--hover); }
 .t-todo .td-plan-row > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .t-todo .td-day-rows { flex: 1; min-height: 3em; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; }
-.t-todo .td-day-foot { flex: none; display: flex; flex-wrap: wrap; gap: 6px; }
+.t-todo .td-day-foot { flex: none; gap: 6px; }
+.t-todo .td-day-foot.one-line > .btn.grow { --fit: 9; display: block; flex: 1 1 auto; min-width: 0; padding: 0 8px; overflow: hidden; text-overflow: ellipsis; }
 .t-todo .td-day-foot .grow { flex: 1 1 8em; justify-content: center; }
 .t-todo .td-dayrow, .t-todo .td-undrow { position: relative; flex: none; display: flex; align-items: center; gap: 8px; border-radius: var(--r-tile); background: var(--btn); padding: 4px 10px 4px 14px; min-width: 0; cursor: grab; touch-action: none; }
 .t-todo .td-dayrow::before, .t-todo .td-undrow::before { content: ""; position: absolute; left: 4px; top: 5px; bottom: 5px; width: 3px; border-radius: 2px; background: var(--lab, transparent); }
@@ -165,12 +176,9 @@
 .t-todo .td-memo > .td-notes { min-height: 14em; }
 .t-todo .td-notes { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
 .t-todo .td-calendar .td-notes { padding: 0 8px 8px; }
-.t-todo .td-notebar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.t-todo .td-notebar { flex: none; }
 /* 좁은 칸·넓은 글꼴: 단추·라벨은 칸 폭까지만 — 넘는 글은 줄을 바꾼다(프로젝트 이름은 길이가 정해져 있지 않다) */
-.t-todo .td-notebar > .btn, .t-todo .td-notebar > .td-delchk { min-width: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere; }
-.t-todo .td-notebar > .btn { height: auto; min-height: var(--h-sm); }
-.t-todo .td-nb-find { display: flex; align-items: center; gap: 6px; flex: 1 1 10em; min-width: min(8em, 100%); }
-.t-todo .td-search { flex: 1; min-width: 0; height: var(--h-sm); font-size: var(--fs-small); }
+.t-todo .td-search { --fit: 9; flex: 1 1 10em; min-width: 60px; height: var(--h-sm); font-size: var(--fs-small); }
 .t-todo .td-delchk { display: inline-flex; align-items: center; gap: 6px; font-size: var(--fs-small); color: var(--text-muted); white-space: nowrap; }
 .t-todo .td-confirm { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 12px; border-radius: var(--r-tile); background: var(--error-bg); color: var(--error-ink); }
 .t-todo .td-warn { flex: none; color: var(--warn-ink); white-space: pre-wrap; font-size: var(--fs-small); }
@@ -202,6 +210,17 @@
 .t-todo .td-nb-fold { position: absolute; right: 4px; top: 3px; width: 20px; height: 18px; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--text-faint); line-height: 1; font-size: 12px; }
 .t-todo .td-nb-fold:hover { background: var(--hover); color: var(--text); }
 .t-todo .td-nb-body { height: 100%; overflow: hidden; padding-right: 14px; }
+/* 노트 카드(js/tools/todo/note_card.js) — 노트를 가리키는 카드. 보통 메모와 달리 누르면 노트가 열린다 */
+.t-todo .td-note.note { display: flex; flex-direction: column; gap: 4px; border-color: var(--primary); cursor: pointer; }
+.t-todo .td-nc-title { flex: none; padding-right: 18px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.t-todo .td-note.note > .td-nb-body { flex: 1 1 0; height: auto; min-height: 0; padding-right: 0; }
+.t-todo .td-note.note .td-nb.check { cursor: inherit; }
+.t-todo .td-nc-foot { flex: none; font-size: 12px; color: var(--text-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.td-notepick { width: 300px; }
+.td-notepick .input { width: 100%; box-sizing: border-box; margin: 2px 0 6px; }
+.td-np-list { max-height: 320px; overflow-y: auto; }
+.td-np-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.td-np-list small { flex: 0 1 auto; min-width: 40px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .t-todo .td-nb { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; min-height: 1.45em; }
 .t-todo .td-nb.h1 { font-size: 1.35em; font-weight: 700; }
 .t-todo .td-nb.h2 { font-size: 1.2em; font-weight: 700; }
@@ -228,7 +247,10 @@
 .t-todo .td-map-btn:hover { background: var(--hover); color: var(--text); }
 
 /* ───── 표·일정·회의·휴지통·보드 ───── */
-.t-todo .td-toolbar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.t-todo .td-toolbar { flex: none; }
+.t-todo .td-toolbar > .td-find { flex: 0 1 260px; min-width: 90px; }
+.t-todo .td-toolbar > .td-tail { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.t-todo .td-pair { display: inline-flex; align-items: center; gap: 6px; }
 .t-todo .td-table { flex: 1; min-height: 6em; overflow: auto; display: flex; flex-direction: column; gap: 2px; border-radius: var(--r-card); background: var(--inner); border: 1px solid var(--edge); padding: 6px; }
 .t-todo .td-tr { position: relative; flex: none; display: grid; align-items: center; gap: 10px; min-height: var(--h-sm); padding: 3px 10px 3px 14px; border-radius: 12px; }
 .t-todo .td-tr > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

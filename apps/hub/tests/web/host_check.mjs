@@ -95,7 +95,7 @@ try {
   await sleep(300);
   await A.clickText(".menu .mi", "글자 크기");
   await sleep(400);
-  const fontPress = await ev("({ menu: [...document.querySelectorAll('.menu .mh')].map((e) => e.textContent), dialog: !!document.querySelector('[role=dialog]:not(.pop)'), title: [...document.querySelectorAll('#app button')].map((b) => b.title).filter(Boolean) })");
+  const fontPress = await ev("({ menu: [...document.querySelectorAll('.menu .mh')].map((e) => e.textContent), dialog: !!document.querySelector('[role=dialog]:not(.pop, .row-pop)'), title: [...document.querySelectorAll('#app button')].map((b) => b.title).filter(Boolean) })");
   check("탭 안 '글자 크기 ▾' 는 글자 크기 메뉴를 열고 업데이트 내역 창을 열지 않음(가1 뒤 결함)", fontPress.menu.includes("글자 크기") && !fontPress.dialog && !fontPress.title.some((t) => /업데이트 내역/.test(t)), JSON.stringify(fontPress));
   await ev("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))");
   // 설정 한 틀로 알림(R0746 나2 2단계): 화면이 다 그려지면 준비됨 + 줄이 있고, 값 하나를 보내도 코어 명령이 그대로 부름. 모의 코어에 창·시계 상태가 없으면 준비 전으로 남음(값을 지어내지 않음)

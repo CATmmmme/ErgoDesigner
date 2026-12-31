@@ -92,7 +92,7 @@ try {
 
   // 키보드
   await typeQuery("제품0");
-  await click(".di-top .btn:last-child"); await sleep(300);  // 지우기
+  await click("[data-act=clear]"); await sleep(300);  // 지우기
   check("[지우기] → 검색어·결과 비움", (await ev("document.querySelector('.di-query').value")) === "" && (await rowsText()).length === 0);
   await typeQuery("제품00");
   await ev("document.querySelector('.di-query').blur()");
@@ -222,7 +222,7 @@ try {
   check("파일만 끌어놓으면 폴더를 끌어놓으라는 안내", (await say()).startsWith("도면 검색에는 폴더를 끌어놓으세요"), await say());
 
   // 되돌리기 — 검색어를 바꾸고 입력칸 밖을 누른 뒤 Ctrl+Z / Ctrl+Y
-  await typeQuery("제품0"); await click(".dp-head"); await sleep(500);
+  await typeQuery("제품0"); await click(".di-count"); await sleep(500);
   await T.key("z", "KeyZ", 90, 2); await sleep(500);
   const afterUndo = await ev("document.querySelector('.di-query').value");
   check("Ctrl+Z → 검색어가 바로 전 값으로", afterUndo !== "제품0", afterUndo);
@@ -358,8 +358,8 @@ try {
   check("단추에 초점이 있어도 칸 밖 붙여넣기로 침", (await paste("제품001\n제품002")) === true && (await qv()) === "[여러 품번 2개]", await qv());
   await blurAll();
   // 되돌리기 — 여러 품번 묶음도 되돌아옴
-  await click(".dp-head"); await sleep(500);   // 묶음 상태를 되돌리기 칸에 쌓는다
-  await T.type(".di-query", "제품009"); await sleep(450); await click(".dp-head"); await sleep(500);
+  await click(".di-count"); await sleep(500);   // 묶음 상태를 되돌리기 칸에 쌓는다
+  await T.type(".di-query", "제품009"); await sleep(450); await click(".di-count"); await sleep(500);
   await T.key("z", "KeyZ", 90, 2); await sleep(600);
   check("Ctrl+Z: 여러 품번 묶음으로 되돌아옴(그 묶음으로 다시 찾음)", (await qv()) === "[여러 품번 2개]" && (await rowsText()).join() === "제품001,제품002", (await qv()) + " / " + (await rowsText()).join());
   await T.key("y", "KeyY", 89, 2); await sleep(600);
@@ -398,7 +398,7 @@ try {
   await click(".di-table .dp-tr", 0, "right"); await sleep(250);
   await typeKey("z");
   check("메뉴가 열려 있는 동안은 가로채지 않음", (await qv()) === "제품0" && (await ev("!!document.querySelector('.menu')")), await qv());
-  await click(".dp-head"); await sleep(250); await blurAll();   // 메뉴 밖을 눌러 닫는다
+  await click(".di-count"); await sleep(250); await blurAll();   // 메뉴 밖을 눌러 닫는다
   await T.key("a", "KeyA", 65, 2);
   check("Ctrl 조합은 글자가 아님", (await qv()) === "제품0");
   await ev("document.querySelector('[data-act=cols]').focus()"); await typeKey(" ");
@@ -427,8 +427,8 @@ try {
   check("정렬 머리 상태가 어긋나지 않음", (await sortOf()) === "none,none,none,none,none", await sortOf());
 
   // 되돌리기·최근 검색어로 검색어가 바뀐 뒤에는 이어 씀(원본 set_query 가 '연 뒤' 표시를 지운다)
-  await T.type(".di-query", "제품00"); await sleep(450); await click(".dp-head"); await sleep(500);
-  await T.type(".di-query", "제품001"); await sleep(450); await click(".dp-head"); await sleep(500);
+  await T.type(".di-query", "제품00"); await sleep(450); await click(".di-count"); await sleep(500);
+  await T.type(".di-query", "제품001"); await sleep(450); await click(".di-count"); await sleep(500);
   await click(".di-table .dp-tr", 0); await T.key("Enter", "Enter", 13); await sleep(300);
   await blurAll(); await T.key("z", "KeyZ", 90, 2); await sleep(600);
   check("Ctrl+Z 로 검색어가 되돌아옴('제품00')", (await qv()) === "제품00", await qv());

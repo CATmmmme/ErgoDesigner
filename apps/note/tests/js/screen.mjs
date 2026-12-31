@@ -61,7 +61,7 @@ try {
   const ribbonW = await ev(`document.querySelector(".ribbon").getBoundingClientRect().width`);
   check("아이콘 띠 폭 약 40px", ribbonW >= 36 && ribbonW <= 48, String(ribbonW));
   check("왼쪽 칸 탭 셋(탐색기·찾기·책갈피)", (await count(".side-tabs .ib[data-view]")) === 3);
-  check("탐색기 도구 줄 여섯(새 노트·새 폴더·정렬·보기·찾아 보이기·접기)", (await count(".side-body > .tool-row .ib")) === 6);
+  check("탐색기 도구 줄 일곱(새 노트·새 폴더·자동 분류·정렬·보기·찾아 보이기·접기)", (await count(".side-body > .tool-row .ib")) === 7);
   check("탐색기에 환영 노트", await ev(`[...document.querySelectorAll(".tree-item .name")].some((n) => n.textContent === "환영해요")`));
   const rowH = await ev(`document.querySelector(".tree-item").getBoundingClientRect().height`);
   check("칸 항목 높이 약 32px", rowH >= 30 && rowH <= 34, String(rowH));

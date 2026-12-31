@@ -8,6 +8,7 @@ import { modal, labelMenu, labelColor, debounced, ask, dot } from "./util.js";
 import { createPicker } from "./picker.js";
 import { createTagRow } from "./filter.js";
 import { markList } from "../../findmark.js";
+import { oneLine } from "../../one_line.js";
 
 const SAVE_DELAY = 800;   // 원본 todo_plan.SAVE_DELAY = 0.8초
 const SCHED_HINT = "일정은 참고용입니다(팀원 휴가·출장·교육 등) — 칸반·완료 체크·알람·보고서에는 들어가지 않습니다.\n표에서 더블클릭 = 편집 · 휠 클릭 = 색상 라벨 · 달력에서 빈 날짜를 끌면 그 기간으로 새 일정.";
@@ -120,7 +121,7 @@ export function createSchedule(app) {
   const el = h("div", { class: "td-page td-sched" });
   const f = { text: "", person: ALL, kind: ALL, from: "", to: "", sort: "start", reverse: false };
   let deleted = false, rows = [], sel = new Set(), anchor = null, filterOpen = !!app.set.schedule_filter_open;
-  const text = h("input", { class: "input", type: "text", placeholder: "제목·메모·사람", "aria-label": "찾기", oninput: (e) => { f.text = e.target.value; render(); } });
+  const text = h("input", { class: "input td-find", type: "text", placeholder: "제목·메모·사람으로 찾기", "aria-label": "찾기", oninput: (e) => { f.text = e.target.value; render(); } });
   const filterBtn = h("button", { type: "button", class: "btn", onclick: () => { filterOpen = !filterOpen; app.save({ schedule_filter_open: filterOpen }); render(); } });
   const count = h("span", { class: "faint" });
   const delBtn = h("button", { type: "button", class: "btn", text: "지우기", onclick: () => act("delete") });
@@ -131,13 +132,16 @@ export function createSchedule(app) {
   const to = h("input", { class: "input td-date", type: "text", placeholder: "까지", "aria-label": "기간 끝", oninput: (e) => { f.to = e.target.value; render(); } });
   const sort = h("select", { class: "input td-sel", "aria-label": "정렬", onchange: (e) => { f.sort = e.target.value; render(); } });
   const rev = h("input", { type: "checkbox", "aria-label": "거꾸로", onchange: (e) => { f.reverse = e.target.checked; render(); } });
-  const filterRow = h("div", { class: "td-toolbar" }, h("span", { text: "사람" }), person, h("span", { text: "종류" }), kind, h("span", { text: "기간" }), from, h("span", { text: "~" }), to, h("span", { text: "정렬" }), sort, h("label", { class: "chk" }, rev, h("span", { text: "거꾸로" })));
+  const filterRow = h("div", { class: "td-toolbar" });
+  const pair = (...kids) => h("span", { class: "td-pair" }, ...kids);
+  const byPerson = pair(h("span", { text: "사람" }), person), byKind = pair(h("span", { text: "종류" }), kind), byDate = pair(h("span", { text: "기간" }), from, h("span", { text: "~" }), to), bySort = pair(h("span", { text: "정렬" }), sort), revLab = h("label", { class: "chk" }, rev, h("span", { text: "거꾸로" }));
+  filterRow.append(byPerson, byKind, byDate, bySort, revLab);
+  const editBtn = h("button", { type: "button", class: "btn", text: "편집", onclick: () => act("edit") }), kindsBtn = h("button", { type: "button", class: "btn", text: "종류 관리…", onclick: () => openKindsDialog(app) }), delLab = h("label", { class: "chk" }, delChk, h("span", { text: "지운 일정 보기" }));
+  const bar = h("div", { class: "td-toolbar" }, h("button", { type: "button", class: "btn pri", text: "+ 새 일정", onclick: () => openScheduleDialog(app) }), text, filterBtn, count, h("span", { class: "td-grow" }), editBtn, delBtn, kindsBtn, delLab);
   const table = h("div", { class: "td-table", role: "table" });
-  el.append(
-    h("div", { class: "td-toolbar" }, h("button", { type: "button", class: "btn pri", text: "+ 새 일정", onclick: () => openScheduleDialog(app) }), h("button", { type: "button", class: "btn", text: "편집", onclick: () => act("edit") }), delBtn,
-      h("button", { type: "button", class: "btn", text: "종류 관리…", onclick: () => openKindsDialog(app) }), h("label", { class: "chk" }, delChk, h("span", { text: "지운 일정 보기" }))),
-    h("div", { class: "td-toolbar" }, h("span", { text: "찾기" }), text, filterBtn, count),
-    filterRow, table);
+  el.append(bar, filterRow, table);
+  oneLine(app.ctx, bar, { fold: [kindsBtn, delLab, count, delBtn, editBtn], root: el, title: "일정 더 보기" });
+  oneLine(app.ctx, filterRow, { fold: [revLab, bySort, byDate, byKind], root: el, title: "필터 더 보기" });
 
   async function act(what) {
     const ids = [...sel];

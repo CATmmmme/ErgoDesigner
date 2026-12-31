@@ -37,9 +37,9 @@ const toolAuditJs = (root) => `(() => {
     if (a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5) out.push('겹침: ' + name(A) + ' / ' + name(B));
   }
   // 3) 단추·라벨의 글이 잘리지 않음
-  for (const e of R.querySelectorAll('.btn, .bk-lbl, .bk-pl, .bk-title b')) if (vis(e) && e.scrollWidth > e.clientWidth + 1) out.push('글이 잘림: ' + name(e));
+  for (const e of R.querySelectorAll('.btn, .bk-lbl, .bk-pl')) if (vis(e) && e.scrollWidth > e.clientWidth + 1) out.push('글이 잘림: ' + name(e));
   // 4) 줄(막대·파일 줄·경로 줄)의 자식이 줄 밖으로 안 나감
-  for (const row of R.querySelectorAll('.bk-bar, .pop > header, .bc-file, .bk-pathrow, .bk-title')) {
+  for (const row of R.querySelectorAll('.bk-bar, .bk-top, .pop > header, .bc-file, .bk-pathrow')) {
     if (!vis(row)) continue; const r = row.getBoundingClientRect();
     for (const k of row.children) { if (!vis(k)) continue; const c = k.getBoundingClientRect(); if (c.right > r.right + 0.5 || c.left < r.left - 0.5) out.push('줄 밖으로 나감: ' + name(k)); }
   }

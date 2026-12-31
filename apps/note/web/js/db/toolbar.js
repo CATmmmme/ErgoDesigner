@@ -1,5 +1,6 @@
 // DB 도구 줄(3차 C, 결정 16·19): 거르기·정렬·묶기·찾기·'새로'(▾ 틀 고르기). YAML 을 손으로 쓰지 않아도 된다.
 // 폴더 DB 전체 페이지와 인라인 ```odb 가 같이 쓴다. 글은 모두 textContent.
+import { foldLine } from "../ui/foldline.js";
 import { isImeKeyEvent } from "../ime.js";
 import { FILTER_OPS, VIEW_TYPES } from './dbspec.js';
 import { TYPE_LABEL } from './props.js';
@@ -84,6 +85,7 @@ export function renderToolbar(doc, opts) {
     group.append(nBtn, more);
     bar.append(group);
   }
+  foldLine(bar, [gBtn, sBtn, fBtn, find], 'DB 도구 더 보기');
   function refreshCounts() {
     fBtn.textContent = spec.filter.length ? `거르기 ${spec.filter.length}` : '거르기';
     sBtn.textContent = spec.sort.length ? `정렬 ${spec.sort.length}` : '정렬';

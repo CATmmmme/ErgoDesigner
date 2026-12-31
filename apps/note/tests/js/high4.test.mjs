@@ -133,7 +133,7 @@ test("H4b: 이름 바꾸기 링크 고침이 CP949 노트(열지 않음) 바이�
   Object.assign(S, { order: {}, orderMtime: 0, settings: { bookmarks: [], hiddenPages: [] }, ws: { ...S.ws, open: {}, wide: {}, recent: [] } });
   const TS = { undo: [] };
   const src = fn("movePath") + 'const MOVE_JOB = ".odyssey/local/move-job.json";' + fn("finishMove");
-  const e = load(src, "movePath", S, {
+  const e = load(src, "movePath", S, { tellMoved() {},
     TS, normPath: (p) => p, cloneOrder: (o) => o, remapOrder: (o) => o, orderText: () => "", saveOrder: async () => {}, saveSettings: async () => {}, saveWorkspace() {}, pushUndo: (u) => u,
     remapHidden: (h) => h, remapPaths: (a) => a, subFolderOf: (p) => p.replace(/\.md$/, ""), rewriteLinks, refreshFiles: async () => {}, isManual: () => false, ORDER_PATH: ".odyssey/order.json"
   });

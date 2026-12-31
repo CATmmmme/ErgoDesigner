@@ -167,6 +167,32 @@ fn flow() {
     let body = c("memo_body", json!({"id": i1, "body": "바뀐 글"}));
     assert_eq!(body["ok"], true, "{body}");
     assert_eq!(body["changes"].as_array().unwrap().len(), 1);
+    // 노트 카드: 경로만 담고 본문은 링크 한 줄, 크기는 넓게, 붙여넣어도 카드로, 자리 고침은 되돌리기·맨 앞으로에 안 들어간다
+    let link = "[시험 준비](ergo://note/a.md?vault=V)";
+    let nc = c("memo_new", json!({"x": 0, "y": 600, "body": link, "note": {"path": "a.md", "vault": "V", "print": "1", "text": "본문은 안 담는다"}}));
+    let (nid, made) = (nc["id"].as_str().unwrap().to_string(), &nc["item"]);
+    assert_eq!((&made["note"], &made["w"], &made["body"]), (&json!({"path": "a.md", "vault": "V", "print": "1"}), &json!(240.0), &json!(link)), "{nc}");
+    let z = item(&nid)["z"].clone();
+    let fx = c("memo_note_fix", json!({"id": nid, "note": {"path": "b/a.md", "vault": "V", "print": "2"}, "body": "[시험 준비](ergo://note/b/a.md?vault=V)"}));
+    assert_eq!((fx["ok"].clone(), fx["changes"].is_null()), (json!(true), true), "{fx}");
+    assert_eq!((item(&nid)["note"]["path"].clone(), item(&nid)["z"].clone()), (json!("b/a.md"), z));
+    assert_eq!(c("memo_note_fix", json!({"id": i1, "note": {"path": "x.md"}}))["ok"], false); // 보통 메모는 노트 카드가 되지 않는다
+    let dup = c("memo_duplicate", json!({"items": [item(&nid)], "x": 0, "y": 900}));
+    let did = dup["ids"][0].as_str().unwrap().to_string();
+    assert_eq!(item(&did)["note"]["path"], "b/a.md");
+    assert_eq!(c("memo_blocks", json!({"texts": {"k": "# 제목\n- 하나"}}))["k"][0]["kind"], "h1");
+    // 노트 탭이 옮기면 같은 볼트의 카드만 모두 따라간다
+    let store = drawbom_core::tools::todo::store::Store::open();
+    let mv = [("b/a.md".to_string(), "c/새 이름.md".to_string(), "[새 이름](ergo://note/c/x.md?vault=V)".to_string())];
+    assert_eq!(drawbom_core::tools::todo::link::notes_moved(&store, "다른 볼트", &mv).unwrap(), 0);
+    assert_eq!(drawbom_core::tools::todo::link::notes_moved(&store, "V", &mv).unwrap(), 2);
+    assert_eq!((item(&nid)["note"]["path"].clone(), item(&did)["body"].clone()), (json!("c/새 이름.md"), json!("[새 이름](ergo://note/c/x.md?vault=V)")));
+    // 화면이 옛 경로를 알던 채로 늦게 적는 지문은 옮긴 경로를 덮지 않는다
+    let late = c("memo_note_fix", json!({"id": nid, "from": "b/a.md", "note": {"path": "b/a.md", "vault": "V", "print": "3"}, "body": link}));
+    assert_eq!((late["ok"].clone(), item(&nid)["note"]["path"].clone(), item(&nid)["note"]["print"].clone()), (json!(false), json!("c/새 이름.md"), json!("2")), "{late}");
+    let ok = c("memo_note_fix", json!({"id": nid, "from": "c/새 이름.md", "note": {"path": "c/새 이름.md", "vault": "V", "print": "3"}}));
+    assert_eq!((ok["ok"].clone(), item(&nid)["note"]["print"].clone()), (json!(true), json!("3")), "{ok}");
+    c("memo_change", json!({"changes": {nid.clone(): {"deleted": true}, did.clone(): {"deleted": true}}}));
     // 프로젝트
     let p = c("memo_project_change", json!({"name": "현장"}));
     assert_eq!(p["ok"], true, "{p}");
