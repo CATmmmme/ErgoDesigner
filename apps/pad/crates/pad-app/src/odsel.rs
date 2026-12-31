@@ -2,6 +2,7 @@
 //! 형식은 OdysseySelector `webapp/ui/work-store.js` 의 `.odsel.json`(schema `odyssey-selector.work/1`, 옛 `mdesign.work/1`)이다.
 //! 파일은 읽기만 한다. 새 문서 하나를 만들어 그 도구의 셀렉터 영역(입력 핀 식 + `selection.model`)으로 바꿔 넣고 열기 대기열에 쌓는다.
 //! 바꾸지 못한 칸·가져오지 않은 항목은 문서를 열 때 보이는 경고(`warnings`)에 적는다 — 조용히 버리지 않는다.
+use pad_core::SelectorEngine;
 use crate::{Docs, Resolved, doc_name_ok, lex_key};
 use pad_parse::{Expr, Source, print};
 use serde_json::{Value as Json, json};
@@ -59,8 +60,8 @@ fn shape(o: &serde_json::Map<String, Json>, key: &str, ok: impl Fn(&Json) -> boo
     }
 }
 
-/// 파일 글자 → 가져온 결과. `tools` 는 `selector_tools` 응답(도구 id·입력 명세). 문서는 건드리지 않는다.
-pub fn parse(text: &str, tools: &[Json]) -> Result<Imported, String> {
+/// 파일 글자 → 가져온 결과. `tools` 는 `selector_tools` 응답(도구 id·입력 명세), `engine` 은 없는 도구의 까닭을 묻는 데 쓴다. 문서는 건드리지 않는다.
+pub fn parse(text: &str, tools: &[Json], engine: Option<&dyn SelectorEngine>) -> Result<Imported, String> {
     if text.len() > MAX_BYTES {
         return Err(format!("작업 파일이 너무 큽니다({} MB 넘음)", MAX_BYTES >> 20));
     }
@@ -70,7 +71,9 @@ pub fn parse(text: &str, tools: &[Json]) -> Result<Imported, String> {
         return Err(format!("모르는 파일 종류입니다(schema {})", o.get("schema").map_or_else(|| "없음".to_owned(), Json::to_string)));
     }
     let tool_id = o.get("tool").and_then(Json::as_str).filter(|s| !s.is_empty()).ok_or("선정기(tool)가 없습니다")?;
-    let tool = tools.iter().find(|t| t["id"] == tool_id).ok_or_else(|| format!("계산 항목 '{tool_id}' 가 없습니다 — 그 계산 항목의 팩을 가져오세요"))?;
+    let tool = tools.iter().find(|t| t["id"] == tool_id).ok_or_else(|| {
+        engine.map_or_else(|| format!("계산 항목 '{tool_id}' 가 없습니다 — 그 계산 항목의 팩을 가져오세요"), |e| pad_core::missing_tool_text(e, tool_id, false))
+    })?;
     let name = o.get("name").and_then(Json::as_str).ok_or("이름(name)이 글자가 아닙니다")?.trim();
     let model = match o.get("model") {
         None | Some(Json::Null) => None,
@@ -146,7 +149,7 @@ impl Docs {
             return Err(format!("{}: 열기 대화상자에서 고른 경로가 아니라 거절했습니다", path.text));
         }
         let tools = self.selector_tools();
-        let imported = parse(&read_capped(&path.real)?, tools.as_array().map_or(&[], Vec::as_slice))?;
+        let imported = parse(&read_capped(&path.real)?, tools.as_array().map_or(&[], Vec::as_slice), self.selector.as_deref())?;
         let id = self.new_doc()?["id"].as_str().ok_or("새 계산서 id 가 없습니다")?.to_owned();
         if let Err(e) = self.fill(&id, &imported) {
             let _ = self.close(&id);
@@ -203,7 +206,7 @@ mod tests {
 
     #[test]
     fn golden_values_become_pin_expressions_in_tool_order() -> Result<(), String> {
-        let got = parse(&file(json!({"input_full": {"mode": "min", "torque": 2.5, "mass": 100, "count": 2, "speed": 1500}, "model": "M-1"})), &tools())?;
+        let got = parse(&file(json!({"input_full": {"mode": "min", "torque": 2.5, "mass": 100, "count": 2, "speed": 1500}, "model": "M-1"})), &tools(), None)?;
         let texts: Vec<_> = got.inputs.iter().map(|(p, t)| format!("{p}={t}")).collect();
         assert_eq!(texts, ["mass=100 kg", "speed=1500 rpm", "torque=2.5 N*m", "count=2", "mode=\"min\""]);
         assert_eq!(got.selection, json!({"model": "M-1"}));
@@ -212,13 +215,15 @@ mod tests {
 
     #[test]
     fn edge_bad_files_are_errors_not_silent() {
-        let bad = |t: &str| parse(t, &tools()).err().unwrap_or_default();
+        let empty = pad_sel::bound::PackCatalog::from_packs(&[]);
+        let bad = |t: &str| parse(t, &tools(), Some(&empty)).err().unwrap_or_default();
         assert!(bad("{oops").contains("JSON"));
         assert!(bad("").contains("JSON"));
         assert!(bad("[1]").contains("모양"));
         assert!(bad(&file(json!({"schema": "odyssey-selector.work/9"}))).contains("모르는 파일 종류"));
         assert!(bad(&json!({"format": "mdesign.selection"}).to_string()).contains("모르는 파일 종류"));
-        assert!(bad(&file(json!({"tool": "other"}))).contains("other"));
+        assert!(bad(&file(json!({"tool": "other"}))).contains("그 계산 항목의 팩을 가져오세요"));
+        assert_eq!(bad(&file(json!({"tool": "ballscrew"}))), "계산 항목 'ballscrew' 는 걷은 옛 도구라 새로 계산할 수 없습니다", "걷은 옛 도구는 팩을 권하지 않는다");
         assert!(bad(&file(json!({"input": [1]}))).contains("input"));
         assert!(bad(&file(json!({"revisions": {"a": 1}}))).contains("revisions"));
         assert!(bad(&file(json!({"model": 3}))).contains("model"));
@@ -229,7 +234,7 @@ mod tests {
     #[test]
     fn edge_unconvertible_unknown_and_empty_values_are_reported() -> Result<(), String> {
         let text = file(json!({"input": {"mass": null, "count": [1], "mode": "a\"b\\", "posture": "x"}, "extra_key": 1, "result_summary": {"v": 1}}));
-        let got = parse(&text, &tools())?;
+        let got = parse(&text, &tools(), None)?;
         assert_eq!(got.inputs, [("mode".to_owned(), "\"a\\\"b\\\\\"".to_owned())], "따옴표·역슬래시는 패드 글자 규칙대로 escape");
         let all = got.notes.join("\n");
         for needle in ["posture", "mass", "count(수·글·참거짓이 아님)", "extra_key", "바뀐 칸만", "결과 요약"] {
@@ -241,7 +246,7 @@ mod tests {
     #[test]
     fn regression_legacy_schema_bom_and_missing_optional_keys() -> Result<(), String> {
         let text = format!("\u{feff}{}", file(json!({"schema": "mdesign.work/1"})));
-        let got = parse(&text, &tools())?;
+        let got = parse(&text, &tools(), None)?;
         assert!(got.inputs.is_empty() && got.selection.is_null());
         Ok(())
     }

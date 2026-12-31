@@ -381,7 +381,7 @@
     function paintEmpty() {
       const box = ce(document, "div", "wb-card eb-empty");
       box.append(ce(document, "h3", "wb-card-t", "교재는 설계북(BOOK) 팩에 들어 있어요"));
-      box.append(ce(document, "p", "wb-card-s", run.message || "팩을 가져오면 이 판에서 물리역학·공업수학 같은 교재를 읽을 수 있어요."));
+      box.append(ce(document, "p", "wb-card-s", run.message || "지금은 교재(BOOK) 팩이 제공되지 않아 교재를 읽을 수 없어요."));
       const row = ce(document, "div", "eb-empty-row");
       row.append(button(document, "wb-btn primary", "팩 가져오기", () => ctx.importPack && ctx.importPack()), button(document, "wb-btn", "팩 목록", () => ctx.openPacks && ctx.openPacks()), button(document, "wb-btn", "다시 확인", () => load()));
       box.append(row);

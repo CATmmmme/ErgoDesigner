@@ -9,7 +9,7 @@
   const KIND_LABEL = Object.freeze({ handbook: "편람", parts: "부품", selector: "선정기", calc: "계산", table: "표", sheet: "시트", memo: "메모", image: "그림", cite: "인용", region: "영역" });
   // 새 카드 기본 크기(배율 1 의 px) [AI 제안] — 시안 카드 크기에 맞춤, 사용자가 정하지 않음(3단계: 표 380×240·시트 480×300 은 열 서넛·줄 대여섯이 보이는 크기)
   // 선정기·부품은 접힌 채로도 도식(≥72px)이 보이는 높이 — 도식이 있는 도구(선정기 8·부품 22개, 실제 팩)를 폭 340·420 에서 재어 가장 큰 필요 높이 420·430 에 10px 여유를 더했다 [사용자 2026-12-19]. 기존 카드의 저장 높이는 그대로다.
-  const DEFAULT_SIZE = Object.freeze({ handbook: [360, 300], parts: [420, 440], selector: [340, 430], lmcalc: [420, 440], memo: [260, 160], calc: [300, 180], table: [380, 240], sheet: [480, 300] });
+  const DEFAULT_SIZE = Object.freeze({ handbook: [360, 300], parts: [420, 440], selector: [340, 430], calcdoc: [420, 440], memo: [260, 160], calc: [300, 180], table: [380, 240], sheet: [480, 300] });
   // 크기 바꾸기 하한 [AI 제안] — 머리 줄과 한두 줄이 보이는 크기
   const MIN_W = 200, MIN_H = 120;
   // 배율 범위 [AI 제안]
@@ -161,7 +161,7 @@
     const card = target ? model?.owner.get(target) : null;
     if (card) return { ...op, card };
     const { op: _op, after: _a, below: _b, section: _s, card: _c, ...region } = op;
-    const [width, height] = sizeOf(op.kind === "lmcalc" ? "lmcalc" : kind); // LM 요약은 카드 종류는 region, 크기만 제 것(화면은 내용 높이)
+    const [width, height] = sizeOf(op.kind === "calcdoc" ? "calcdoc" : kind); // 계산기 카드는 카드 종류는 region, 크기만 제 것(화면은 내용 높이)
     return { op: "add_card", kind, x: int(spot.x), y: int(spot.y), width, height, regions: [region] };
   }
 

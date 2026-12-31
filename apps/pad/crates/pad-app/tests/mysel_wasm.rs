@@ -45,6 +45,10 @@ fn real_packs(root: &Path) -> Result<Option<PackSet>, Box<dyn StdError>> {
         return Ok(None);
     };
     let found: Vec<PathBuf> = fs::read_dir(&dir)?.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "odpack") && p.file_name().is_some_and(|f| f.to_string_lossy().starts_with("MYSEL-"))).collect();
+    if found.is_empty() {
+        eprintln!("건너뜀: PAD_PACKS_TEST_DIR 에 MYSEL-*.odpack 가 없다(MYSEL 은 묶음에서 골라야 들어간다) — 내 선정기 진짜 팩 시험");
+        return Ok(None);
+    }
     let [odpack] = found.as_slice() else { return Err(format!("MYSEL-*.odpack 가 하나여야 한다: {found:?}").into()) };
     let pubkey = fs::read_to_string(std::env::var_os("PAD_PACKS_TEST_PUB").map_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../pad-sel/tests/fixtures/packs/test.pub"), PathBuf::from))?;
     let set = PackSet::new(PackStore::with_keys(&root.join("packs"), &[pubkey.lines().nth(1).unwrap_or_default().trim()]));
@@ -76,7 +80,7 @@ fn edge_without_the_pack_everything_that_needs_it_says_so_and_the_stored_files_s
         my.save(None, &definition("test.s5new"), None).err(),
     ];
     for e in errors {
-        assert!(e.as_deref().is_some_and(|m| m.contains("'팩 가져오기'") && m.contains("MYSEL 팩")), "{e:?}");
+        assert!(e.as_deref().is_some_and(|m| m.contains("(MYSEL)이 제공되지 않아") && !m.contains("설치하세요")), "{e:?}");
     }
     assert_eq!(fs::read_dir(&store)?.flatten().map(|e| e.file_name()).collect::<Vec<_>>(), ["test.s5none.mdsel"]);
     assert_eq!(fs::read_to_string(store.join("test.s5none.mdsel"))?, text);
@@ -107,7 +111,7 @@ fn golden_the_request_goes_to_the_wasm_of_the_pack_that_has_the_tool() -> TestRe
     }
     let meta = PackMeta {
         name: "MYSEL".into(), title: "내 선정기 계산".into(), version: "v".into(), serial: 1, pack_api: 4, tools: vec!["mysel".into()],
-        catalogs: BTreeMap::new(), files: Vec::new(), input_keys: Value::Null, wasm: None, signer_key: None, replaces: Vec::new(),
+        catalogs: BTreeMap::new(), files: Vec::new(), input_keys: Value::Null, wasm: None, signer_key: None, replaces: Vec::new(), screens: Vec::new(),
     };
     let pack = LoadedPack { dir: root.clone(), name: "MYSEL".into(), meta: Some(meta), signer: None, state: PackState::Ok };
     let spec = PackSpec::new("MYSEL", root.join("pack.wasm"), root.clone(), catalogs, ["mysel".to_owned()].into());

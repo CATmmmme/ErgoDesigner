@@ -258,7 +258,7 @@ fn p5_public_edition_document_with_a_missing_tool_opens_with_a_korean_notice() -
     let s = docs.open(&path)?;
     assert_eq!(s["results"]["R"]["selector"]["validity"], "unsupported");
     let text = s["results"]["R"]["text"].as_str().unwrap_or_default();
-    assert!(text.contains("ballscrew") && text.contains("가 없습니다") && text.contains("팩을 가져오세요"), "{text}");
+    assert!(text.contains("ballscrew") && text.contains("걷은 옛 도구") && !text.contains("가져오세요"), "{text}");
     assert_eq!(s["results"]["force"]["code"], "missing_field", "하류는 조용한 0 이 아니라 오류 값");
     Ok(())
 }

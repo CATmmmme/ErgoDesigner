@@ -1,0 +1,29 @@
+/* 공용 계산 창(R0768): 머리 줄 · 알림 · 격리 틀 · 저장한 계산 목록 · 비교 줄. 계산 칸의 모양은 팩 화면의 것이다. 색·모서리는 토큰, 단추·칸·표는 작업대(.wb-*) 것. */
+.calc-title-in { width: 240px; min-height: 32px; font-weight: 600; }
+.calc-save[data-status="error"], .calc-save[data-status="conflict"] { color: var(--error-ink); }
+.calc-conflict, .calc-cmpbar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-block-end: 1px solid var(--border-strong); }
+.calc-conflict { color: var(--error-ink); }
+.calc-msg { margin: 0; padding: 6px 12px; border-block-end: 1px solid var(--line); }
+.calc-host { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.calc-frame { flex: 1; min-height: 0; width: 100%; border: 0; background: var(--bg); }
+.calc-frame:focus-visible { outline: 0; } /* 초점은 틀 안의 칸이 보인다 */
+.calc-loading { padding: 12px; margin: 0; }
+.calc-alt { flex: 1; min-height: 0; overflow: auto; padding: 12px; }
+.calc-conflict[hidden], .calc-cmpbar[hidden], .calc-msg[hidden], .calc-host[hidden], .calc-alt[hidden] { display: none; }
+.wb-panel.embedded :is(.calc-host, .calc-alt) { padding-block-end: 32px; }
+.calc-lost, .calc-choose { margin: auto; max-width: 560px; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 8px; padding: 12px; text-align: center; }
+.calc-lost p, .calc-choose p { width: 100%; margin: 0; }
+.calc-lost-t { font-size: 18px; font-weight: 600; }
+.calc-view-head { display: flex; align-items: center; gap: 12px; margin-block-end: 8px; }
+.calc-h { margin: 0; font-size: 13px; font-weight: 600; }
+.calc-rec { display: inline-block; margin-inline-start: 6px; padding: 1px 7px; border-radius: 6px; background: var(--checked); color: var(--text-muted); font-size: 12px; }
+.calc-file-table td { font-size: 13px; }
+.calc-file-table .calc-file-name, .calc-file-table .calc-file-bad { white-space: normal; }
+.calc-file-table .calc-file-bad { color: var(--error-ink); }
+.calc-file-table td[data-tone="ok"] { color: var(--ok-ink); }
+.calc-file-table td[data-tone="warn"] { color: var(--warn-ink); }
+.calc-file-table td[data-tone="error"] { color: var(--error-ink); }
+.calc-file-table tr.on { background: var(--hover); }
+.calc-file-table .calc-file-acts { text-align: end; }
+.calc-file-acts .wb-btn { margin-inline-start: 6px; }
+.calc-file-acts .wb-btn.danger { border-color: var(--error-ink); color: var(--error-ink); }

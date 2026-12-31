@@ -665,40 +665,40 @@ const readText = (t) => {
   assert.ok(m, `패드 식으로 읽히지 않는 저장 글: ${t}`);
   return Number(m[1]);
 };
-const packsRoot = path.join(process.env.PAD_SELECTOR_ROOT || path.join(process.env.HOME || "", "orca", "OdysseySelector"), "webapp", "tools");
+// 선택지가 있는 입력의 작은 정의(R0768) — 선정기 저장소에 어떤 도구가 남아 있는지에 기대지 않는다. 문자열(빈칸·한글)·수(단위 있음·없음)·참거짓·null. 값은 모두 지어낸 것.
+const CHOICE_INPUTS = [
+  { key: "grade", kind: "choice", label: "등급", value: "any", options: [{ value: "any", label: "상관없음" }, { value: "C0", label: "C0 예압" }, { value: "시험 등급 2" }] },
+  { key: "angle", kind: "number", label: "각도", unit: "°", value: 90, options: [{ value: 0 }, { value: 90 }, { value: -45.5 }] },
+  { key: "count", kind: "int", label: "개수", value: 2, options: [{ value: 2 }, { value: 4 }] },
+  { key: "tapped", kind: "choice", label: "탭 가공", value: false, options: [{ value: false, label: "아니오" }, { value: true, label: "예" }] },
+  { key: "factor", kind: "choice", label: "계수", value: null, options: [{ value: null, label: "자동" }, { value: 1.5 }] },
+];
 
-test("콤보박스: 팩 도구 전부 — 선택지 입력마다 저장 글이 오류 없는 식이고 그 선택지 값으로 되읽힌다(문자열·수·참거짓·null)", { skip: !fs.existsSync(packsRoot) && "선정기 저장소 없음" }, async () => {
+test("콤보박스: 선택지 입력마다 저장 글이 오류 없는 식이고 그 선택지 값으로 되읽힌다(문자열·수·참거짓·null)", async () => {
   const seen = { string: 0, number: 0, boolean: 0, null: 0 };
-  for (const id of fs.readdirSync(packsRoot)) {
-    const file = path.join(packsRoot, id, "tool.json");
-    if (!fs.existsSync(file)) continue;
-    const spec = JSON.parse(fs.readFileSync(file, "utf8"));
-    const inputs = (spec.inputs || []).filter((i) => Array.isArray(i.options) && i.options.length).map((i) => ({ key: i.key, kind: i.kind, label: i.label, unit: i.unit, value: i.value, options: i.options.map((o) => ({ value: o.value, label: o.label })) }));
-    if (!inputs.length) continue;
-    const tool = { id: "ballscrew", title: id, maker: "x", status: "검증 완료", inputs };
-    const app = boot({ rpc: { selector_tools: () => [tool] } });
-    await settle();
-    app.show(summary("d1", null, [selRegion([])], { results: { r1: result() } }));
-    for (const spec_in of inputs) {
-      const sel = app.row("r1").pins.find((p) => p.pin === spec_in.key).input;
-      const opts = sel.children.map((o) => o.value);
-      assert.equal(new Set(opts).size, opts.length, `${id}.${spec_in.key}: 항목 글이 겹침`);
-      const read = opts.map(readText);
-      for (const o of spec_in.options) {
-        const reachable = o.value !== null || spec_in.value === null; // null 은 빈 글(= 기본값)뿐이라 기본값이 null 일 때만 고를 수 있다
-        if (!reachable) continue;
-        seen[o.value === null ? "null" : typeof o.value]++;
-        assert.ok(read.some((v) => v === o.value), `${id}.${spec_in.key}: 선택지 ${JSON.stringify(o.value)} 를 저장한 글이 없다 (${opts.join(" | ")})`);
-      }
-      // 고르면 그 글 그대로 보낸다
-      const last = sel.children.at(-1);
-      if (last.value !== "") {
-        sel.value = last.value;
-        app.typed(sel);
-        app.fire();
-        await settle();
-        assert.equal(inputsOf(app).at(-1).find((p) => p.pin === spec_in.key).text, last.value);
-      }
+  const tool = { id: "ballscrew", title: "시험 도구", maker: "x", status: "검증 완료", inputs: CHOICE_INPUTS };
+  const app = boot({ rpc: { selector_tools: () => [tool] } });
+  await settle();
+  app.show(summary("d1", null, [selRegion([])], { results: { r1: result() } }));
+  for (const spec_in of CHOICE_INPUTS) {
+    const sel = app.row("r1").pins.find((p) => p.pin === spec_in.key).input;
+    const opts = sel.children.map((o) => o.value);
+    assert.equal(new Set(opts).size, opts.length, `${spec_in.key}: 항목 글이 겹침`);
+    const read = opts.map(readText);
+    for (const o of spec_in.options) {
+      const reachable = o.value !== null || spec_in.value === null; // null 은 빈 글(= 기본값)뿐이라 기본값이 null 일 때만 고를 수 있다
+      if (!reachable) continue;
+      seen[o.value === null ? "null" : typeof o.value]++;
+      assert.ok(read.some((v) => v === o.value), `${spec_in.key}: 선택지 ${JSON.stringify(o.value)} 를 저장한 글이 없다 (${opts.join(" | ")})`);
+    }
+    // 고르면 그 글 그대로 보낸다
+    const last = sel.children.at(-1);
+    if (last.value !== "") {
+      sel.value = last.value;
+      app.typed(sel);
+      app.fire();
+      await settle();
+      assert.equal(inputsOf(app).at(-1).find((p) => p.pin === spec_in.key).text, last.value);
     }
   }
   for (const k of Object.keys(seen)) assert.ok(seen[k] > 0, `${k} 선택지를 시험하지 못했다`);

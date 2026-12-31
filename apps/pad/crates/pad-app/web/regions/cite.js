@@ -112,7 +112,7 @@
     // 호스트가 상태를 못 줬다(거부·빈 답) — `failed` 면 조용히 지나가지 않고 칩으로 알린다. 호스트가 없는 환경(문서만 읽기)은 칩 없음.
     if (failed) return { chip: "상태를 확인하지 못했어요", cls: "v-stale", openOk: false, anchor: first, gone: false, hint: "교재 상태를 읽지 못했어요 — 문서의 인용 글은 그대로예요" };
     if (!st || typeof st.state !== "string") return { chip: "", cls: "", openOk: false, anchor: first, gone: false };
-    if (st.state === "missing") return { chip: "팩 없음", cls: "v-unsupported", openOk: false, anchor: first, gone: false, hint: "BOOK 팩을 가져오세요" };
+    if (st.state === "missing") return { chip: "팩 없음", cls: "v-unsupported", openOk: false, anchor: first, gone: false, hint: "지금은 교재(BOOK) 팩이 제공되지 않아 열 수 없습니다" };
     const a = st.anchors || {};
     const alias = a.alias && typeof a.alias === "object" ? a.alias : {};
     const gone = Array.isArray(a.missing) && first && a.missing.includes(first) && !alias[first];

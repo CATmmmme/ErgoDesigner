@@ -143,24 +143,26 @@ body { font: 14px "Segoe UI", sans-serif; margin: 0; color: #000; background: #f
 .pregion.cite .cite-unchecked { margin-inline-start: 6px; padding: 0 4px; border: 1px solid #999; font-size: .85em; }
 .pregion.cite .cite-eq-text { font-family: monospace; }
 
-/* LM 가이드 계산서(regions/lmcalc.js print, R0762): 덩어리(.pregion 하나 + .pcont 여럿)마다 쪽을 나눈다. 높이 재기에 잡히도록 덩어리 사이 간격은 margin 이 아니라 padding 이다. */
-.pregion.lmcalc, .pcont.lmcalc { display: flow-root; padding: .7mm 0; font-size: 10pt; line-height: 1.4; color: #1a1c1f; break-inside: avoid; }
-.lmcalc h1 { margin: 0; font-size: 18pt; line-height: 1.3; }
-.lmcalc h2 { margin: 0; padding: 2.2mm 0 1mm; border-bottom: 1px solid #1a1c1f; font-size: 11.5pt; break-after: avoid; }
-.lmcalc p { margin: 0; padding: .6mm 0; overflow-wrap: anywhere; }
-.lmsheet-note, .lmsheet-page { color: #5c636b; font-size: 9pt; }
-.lmsheet-code { padding: 2mm 0 0; font: 600 15pt/1.4 Consolas, "DejaVu Sans Mono", monospace; overflow-wrap: anywhere; }
-.lmsheet-todo { font-weight: 600; }
-.pregion.lmcalc table, .pcont.lmcalc table { width: 100%; margin: 0; border-collapse: collapse; font-size: inherit; font-variant-numeric: tabular-nums; }
-.pregion.lmcalc th, .pregion.lmcalc td, .pcont.lmcalc th, .pcont.lmcalc td { padding: .8mm 2.5mm .8mm 0; border-bottom: 1px solid #dde0e4; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
-.lmcalc tr { break-inside: avoid; }
-.lmcalc th { color: #5c636b; font-size: 9pt; font-weight: 400; }
-.lmcalc .lmsheet-kv td:first-child { width: 18%; color: #5c636b; }
-.lmcalc .lmsheet-cond td.lmsheet-k { width: 17%; color: #5c636b; }
-.lmcalc .lmsheet-loads th:not(:first-child), .lmcalc .lmsheet-loads td:not(:first-child) { text-align: right; }
-.lmsheet-ok, .lmsheet-peak { font-weight: 700; }
-.lmsheet-premises { margin: 0; padding-left: 5mm; }
-.lmsheet-step { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .2mm 5mm; padding: .8mm 0; border-bottom: 1px solid #dde0e4; }
-.lmsheet-result { font-weight: 700; text-align: right; }
-.lmsheet-expr { grid-column: 1 / -1; overflow-wrap: anywhere; }
-.lmsheet-expr sup { font-size: 75%; line-height: 0; }
+/* 계산기 팩의 계산서(regions/calcdoc.js print, R0768): 덩어리(.pregion 하나 + .pcont 여럿)마다 쪽을 나눈다. 높이 재기에 잡히도록 덩어리 사이 간격은 margin 이 아니라 padding 이다. */
+.pregion.calcdoc, .pcont.calcdoc { display: flow-root; padding: .7mm 0; font-size: 10pt; line-height: 1.4; color: #1a1c1f; break-inside: avoid; }
+.calcdoc h1 { margin: 0; font-size: 18pt; line-height: 1.3; }
+.calcdoc h2 { margin: 0; padding: 2.2mm 0 1mm; border-bottom: 1px solid #1a1c1f; font-size: 11.5pt; break-after: avoid; }
+.calcdoc p { margin: 0; padding: .6mm 0; overflow-wrap: anywhere; }
+.calcdoc .cd-label { color: #5c636b; font-size: 9pt; }
+.calcdoc :is(.cd-warn, .cd-error, .cd-ok, .cd-strong) { font-weight: 700; }
+.calcdoc .cd-draft { font-style: italic; }
+.calcdoc .cd-key { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1mm 3mm; padding: 1.5mm 0 .5mm; }
+.calcdoc .cd-value { font: 600 15pt/1.4 Consolas, "DejaVu Sans Mono", monospace; overflow-wrap: anywhere; }
+.pregion.calcdoc table, .pcont.calcdoc table { width: 100%; margin: 0; border-collapse: collapse; font-size: inherit; font-variant-numeric: tabular-nums; }
+.pregion.calcdoc :is(th, td), .pcont.calcdoc :is(th, td) { padding: .8mm 2.5mm .8mm 0; border-bottom: 1px solid #dde0e4; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+.pregion.calcdoc .cd-right, .pcont.calcdoc .cd-right { text-align: right; }
+.calcdoc tr { break-inside: avoid; }
+.calcdoc th { color: #5c636b; font-size: 9pt; font-weight: 400; }
+.calcdoc .cd-pairs td.cd-k { width: 17%; color: #5c636b; }
+.calcdoc .cd-list { margin: 0; padding-left: 5mm; }
+.calcdoc .cd-step { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .2mm 5mm; padding: .8mm 0; border-bottom: 1px solid #dde0e4; }
+.calcdoc .cd-result { font-weight: 700; text-align: right; }
+.calcdoc .cd-expr { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.calcdoc sup, .calcdoc sub { font-size: 75%; line-height: 0; }
+.calcdoc .cd-fig { margin: 0; padding: 1mm 0; }
+.calcdoc .cd-fig svg { display: block; max-width: 100%; max-height: 120mm; height: auto; }

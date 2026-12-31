@@ -793,7 +793,7 @@ const CASES = [
     await esc();
     ok(await evaluate('document.activeElement.id === (document.getElementById("find-open").hidden ? "ribbon-more" : "find-open")'), '찾기 띠 또는 더 보기로 초점 복귀');
     await clickOn('#pack-list');
-    await until('선택할 질문 글', '!document.querySelector("#ask").hidden');
+    await until('선택할 질문 글', '!document.querySelector("#ask").hidden && !document.querySelector("#ask").getAnimations({ subtree: true }).some((a) => a.playState === "running")'); // 커지며 뜨는 중에 끌면 선택이 비는 때가 있다
     const bounds = await evaluate('(() => { const b=document.querySelector("#ask-text").getBoundingClientRect(); return {x:b.x,y:b.y,w:b.width,h:b.height}; })()');
     await cdp('Input.dispatchMouseEvent', {type:'mousePressed',x:bounds.x+2,y:bounds.y+bounds.h/2,button:'left',clickCount:1});
     await cdp('Input.dispatchMouseEvent', {type:'mouseMoved',x:bounds.x+Math.min(bounds.w-2,150),y:bounds.y+bounds.h/2,button:'left',buttons:1});

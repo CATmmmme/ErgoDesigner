@@ -75,7 +75,8 @@ test("golden: 상태 판정 — 같은 판·바뀜·팩 없음·앵커 사라짐
   assert.equal(changed.chip, "교재가 바뀌었어요 — 인용 당시 글");
   const miss = cite.judge(SPEC, { state: "missing" });
   assert.deepEqual([miss.chip, miss.openOk], ["팩 없음", false]);
-  assert.match(miss.hint, /BOOK 팩/);
+  assert.match(miss.hint, /BOOK\) 팩이 제공되지 않아/);
+  assert.doesNotMatch(miss.hint, /가져오/);
   const gone = cite.judge(SPEC, { state: "same", anchors: { present: [], missing: ["step4"], alias: {} } });
   assert.deepEqual([gone.chip, gone.gone, gone.openOk], ["그 단계가 없어졌어요", true, true]);
   const alias = cite.judge(SPEC, { state: "changed", anchors: { present: [], missing: ["step4"], alias: { step4: "step4b" } } });

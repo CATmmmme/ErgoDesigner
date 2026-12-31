@@ -1,7 +1,7 @@
 //! 선정기 팩 앱 시험(창 없음, 팩 설계 6절 통합 줄): 시험 키로 서명한 wasm 팩 `MINI`(pad-sel 시험 자료, 만드는 법 `scripts/make_test_packs.py mini`)를
 //! 대화상자 뺀 `PackHost::import_pack_file` 로 가져와 팩 도구 계산이 complete 가 되고, 팩이 없을 때는 문서가 멈추지 않고 열리고,
 //! 지우면 다시 unsupported 가 됨을 본다. 팩의 계산은 wasm 이 한다(M8-S9 — 가짜 파이썬 보조·tauri-cli 는 시험에 쓰지 않는다).
-use pad_app::{BOOKS_LINE, CODE_RUNS_LINE, PackHost, PackImport, SELF_USE_LINE, Shared};
+use pad_app::{BOOKS_LINE, CODE_RUNS_LINE, Docs, PackHost, PackImport, SELF_USE_LINE, Shared};
 use pad_sel::pack::{Consent, PackStore};
 use serde_json::Value;
 use std::{
@@ -227,27 +227,44 @@ const TABLE_FILE: &str = r#"{"id":"d2","meta":{"title":"팩 없는 도구","form
 "#;
 
 #[test]
-fn regression_without_packs_the_open_warning_and_the_summary_name_the_pack_of_a_table_tool() -> TestResult {
+fn regression_without_packs_the_open_warning_says_a_retired_tool_is_retired_and_offers_no_pack() -> TestResult {
     let f = fixture("table")?;
     let (doc, _) = pad_file::from_str(TABLE_FILE)?;
     pad_file::write(&f.sheet, &doc)?;
     let opened = open(&f)?;
     let warnings: Vec<&str> = opened["warnings"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
-    assert!(warnings.iter().any(|w| w.contains("영역 2개는 THK 팩이") && w.contains("팩 가져오기")), "표에 든 도구는 팩 이름으로 안내: {warnings:?}");
+    assert!(warnings.iter().any(|w| w.contains("영역 2개는 걷은 옛 도구라") && !w.contains("팩 가져오기") && !w.contains("THK")), "걷은 도구는 팩을 권하지 않는다: {warnings:?}");
     assert!(warnings.iter().any(|w| w.contains("영역 1개는 계산 항목 'no_such_tool' 의 팩이")), "표가 모르는 계산 항목은 그 이름: {warnings:?}");
     assert_eq!(opened["results"]["A"]["selector"]["validity"], "unsupported", "{opened}");
     let text = opened["results"]["A"]["text"].as_str().unwrap_or_default();
-    assert!(text.contains("THK 팩을 가져오세요"), "{text}");
-    // 화면 안내 요약: 안 가져온 팩의 도구도 팩 이름이 나오고, 도구 목록(고를 수 있는 것)에는 없다.
+    assert!(text.contains("걷은 옛 도구라 새로 계산할 수 없습니다") && text.contains("저장한 입력") && !text.contains("가져오세요"), "{text}");
+    // 화면 안내 요약: 지금 내놓는 팩의 도구만 안 가져왔어도 팩 이름이 나온다. 도구 목록(고를 수 있는 것)에는 없다.
     let summary = f.host.summary();
-    assert_eq!(summary["pack_of"]["ballscrew"], "THK", "{summary}");
+    assert_eq!(summary["pack_of"]["lm_calc"], "LMCALC", "{summary}");
+    assert!(summary["pack_of"].get("ballscrew").is_none(), "{summary}");
     assert!(summary["pack_of"].get("no_such_tool").is_none() && summary["installed"].as_array().is_some_and(Vec::is_empty), "{summary}");
     let tools = f.docs.lock().map_err(|e| e.to_string())?.selector_tools();
     assert!(tools.as_array().is_some_and(Vec::is_empty), "팩이 없으면 고를 수 있는 도구는 없다: {tools}");
-    // 다른 팩(MINI)을 넣어도 THK 안내는 그대로(표 줄은 그 팩을 읽을 때만 버려진다).
+    // pack.json 이 깨진 팩 폴더: 걷은 도구는 그 도구의 옛 팩 폴더일 때만 그 탓이고, 모르는 도구만 다시 가져오라고 한다.
+    for (folder, retired, preview_says) in [("THK", "영역 2개는 깔린 THK 팩을 쓸 수 없어", "깔린 THK 팩"), ("backup", "영역 2개는 걷은 옛 도구라", "걷은 옛 도구")] {
+        let broken = f._work.0.join("packs").join(folder);
+        fs::create_dir_all(&broken)?;
+        fs::write(broken.join("pack.json"), "{ 깨짐")?;
+        let mut docs = Docs::default();
+        docs.set_selector(PackHost::new(PackStore::with_keys(&f._work.0.join("packs"), &[])).engine())?;
+        let opened = docs.open(&f.sheet)?;
+        let warnings: Vec<&str> = opened["warnings"].as_array().into_iter().flatten().filter_map(Value::as_str).collect();
+        assert!(warnings.iter().any(|w| w.contains(retired) && !w.contains("가져오")), "{folder}: {warnings:?}");
+        let unknown = format!("영역 1개는 읽지 못한 팩(폴더 {folder})");
+        assert!(warnings.iter().any(|w| w.contains(&unknown) && w.contains("다시 가져오")), "{folder}: {warnings:?}");
+        let preview = docs.preview_job("ballscrew", &serde_json::json!({})).err().unwrap_or_default();
+        assert!(preview.starts_with("계산 항목 'ballscrew'") && preview.contains(preview_says) && !preview.contains("가져오"), "{preview}");
+        fs::remove_dir_all(&broken)?;
+    }
+    // 다른 팩(MINI)을 넣어도 표의 안내는 그대로(표 줄은 그 팩을 읽을 때만 버려진다).
     let PackImport::Ask { consent, .. } = f.host.import_pack_file(&f.docs, &f.odpack, Consent::default())? else { return Err("믿음 확인에서 멈춰야 함".into()) };
     f.host.import_pack_file(&f.docs, &f.odpack, consent)?;
-    assert_eq!(f.host.summary()["pack_of"]["ballscrew"], "THK");
+    assert_eq!(f.host.summary()["pack_of"]["lm_calc"], "LMCALC");
     assert_eq!(f.host.summary()["pack_of"]["mini"], "MINI");
     Ok(())
 }

@@ -19,7 +19,14 @@ mod tmp_dir;
 macro_rules! need_packs {
     ($name:expr) => {
         match std::env::var_os("PAD_PACKS_TEST_DIR") {
-            Some(d) => Rig::new(Path::new(&d), $name)?,
+            Some(d) => {
+                let d = Path::new(&d);
+                if odpacks(d, "THK")?.is_empty() || odpacks(d, "BOOK")?.is_empty() {
+                    eprintln!("건너뜀: PAD_PACKS_TEST_DIR 에 THK-*.odpack·BOOK-*.odpack 가 없다(지금은 내놓지 않는 옛 팩) — 작업대 실제 엔진 시험");
+                    return Ok(());
+                }
+                Rig::new(d, $name)?
+            }
             None => {
                 eprintln!("건너뜀: PAD_PACKS_TEST_DIR(시험 키로 서명한 THK·BOOK .odpack 폴더) 없음 — 작업대 실제 엔진 시험");
                 return Ok(());
@@ -28,7 +35,7 @@ macro_rules! need_packs {
     };
 }
 
-fn odpack(dir: &Path, name: &str) -> Result<PathBuf, String> {
+fn odpacks(dir: &Path, name: &str) -> Result<Vec<PathBuf>, String> {
     let mut hits: Vec<PathBuf> = fs::read_dir(dir)
         .map_err(|e| format!("{}: {e}", dir.display()))?
         .flatten()
@@ -36,6 +43,11 @@ fn odpack(dir: &Path, name: &str) -> Result<PathBuf, String> {
         .filter(|p| p.extension().is_some_and(|x| x == "odpack") && p.file_name().is_some_and(|f| f.to_string_lossy().starts_with(&format!("{name}-"))))
         .collect();
     hits.sort();
+    Ok(hits)
+}
+
+fn odpack(dir: &Path, name: &str) -> Result<PathBuf, String> {
+    let hits = odpacks(dir, name)?;
     match hits.as_slice() {
         [one] => Ok(one.clone()),
         _ => Err(format!("{} 에 {name}-*.odpack 가 하나여야 한다: {hits:?}", dir.display())),

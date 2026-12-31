@@ -24,7 +24,7 @@ use zip::{CompressionMethod, ZipArchive, ZipWriter, write::SimpleFileOptions};
 type TestResult = Result<(), Box<dyn StdError>>;
 
 /// 계산 팩이 없을 때의 안내.
-const NO_PACK: &str = "내 선정기 계산 팩(MYSEL)이 없거나 손상됐습니다. '팩 가져오기' 단추로 MYSEL 팩(.odpack)을 설치하세요.";
+const NO_PACK: &str = "지금은 내 선정기 계산 팩(MYSEL)이 제공되지 않아 내 선정기를 계산할 수 없습니다.";
 
 /// 시험 폴더: `<root>/in` 에 입력 파일, `<root>/out` 에 내보내기, `<root>/store` 가 내 선정기 폴더(처음엔 없다). 끝나면 지운다.
 struct Tmp {

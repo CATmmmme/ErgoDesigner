@@ -104,7 +104,7 @@
       const box = ce(document, "div", "wb-parts-body");
       if (!docOpen()) box.append(ce(document, "p", "wb-note", "열린 문서가 없습니다 — 도구를 고르면 새 판을 만들어 넣고 작업대를 엽니다."));
       if (!families.length) {
-        box.append(ce(document, "p", "wb-empty", "작업대가 있는 부품이 없습니다 — 부품 팩을 가져오세요."));
+        box.append(ce(document, "p", "wb-empty", "작업대가 있는 부품이 없습니다 — 지금은 부품 팩이 제공되지 않습니다."));
         panel.body.replaceChildren(box);
         return;
       }

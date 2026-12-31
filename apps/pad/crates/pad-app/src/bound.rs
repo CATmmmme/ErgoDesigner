@@ -25,6 +25,8 @@ pub const SELF_USE_LINE: &str = "본인 사용 한정 — 제조사 카탈로그
 pub const CODE_RUNS_LINE: &str = "이 팩의 계산 코드가 PC 에서 실행됩니다.";
 /// 교재가 든 팩의 확인 문구에 더하는 한 줄(교재 팩 설계서 1-4) — 교재 html 은 스크립트가 들 수 있고, 패드는 그것을 격리된 틀에서만 연다.
 pub const BOOKS_LINE: &str = "이 팩은 스크립트가 든 교재를 싣습니다 — 교재는 격리된 틀 안에서만 열립니다.";
+/// 계산기 화면이 든 팩을 받을 때 더하는 줄(R0768)
+pub const SCREENS_LINE: &str = "이 팩에는 계산기 화면이 들어 있습니다 — 화면은 격리된 틀 안에서만 열리고 파일과 인터넷에 닿지 못합니다.";
 
 /// `PackHost::import_pack_file` 의 결과.
 #[derive(Debug)]
@@ -62,11 +64,16 @@ pub fn odpacks_in(dir: &Path) -> Result<Vec<PathBuf>, String> {
     Ok(found)
 }
 
+/// 팩에 든 것 가운데 스크립트가 든 것(교재·계산기 화면)을 알리는 줄.
+fn contents_lines(books: bool, screens: bool) -> String {
+    [(books, BOOKS_LINE), (screens, SCREENS_LINE)].iter().filter(|(on, _)| *on).map(|(_, line)| format!("\n{line}")).collect()
+}
+
 /// 묶음 확인 문구 하나 — 믿음·낮은 판·옛 팩 빼기를 한 창에 모아 보여 준다.
 fn batch_ask_text(asks: &BatchAsks) -> String {
     let mut parts: Vec<String> = Vec::new();
     for t in &asks.trust {
-        let books_line = if t.books { format!("\n{BOOKS_LINE}") } else { String::new() };
+        let books_line = contents_lines(t.books, t.screens);
         parts.push(format!(
             "{} 팩(계산 항목 {}개)은 처음 보는 만든 이(키 지문 {})가 서명했습니다.\n{SELF_USE_LINE}\n{CODE_RUNS_LINE}{books_line}\n이 만든 이를 믿고 받을까요?",
             t.packs.join("·"),
@@ -112,8 +119,8 @@ fn batch_json(done: &BatchDone) -> Value {
 
 fn ask_text(hold: &Hold) -> String {
     match hold {
-        Hold::NeedsTrust { name, title, tools, fingerprint, books } => {
-            let books_line = if *books { format!("\n{BOOKS_LINE}") } else { String::new() };
+        Hold::NeedsTrust { name, title, tools, fingerprint, books, screens } => {
+            let books_line = contents_lines(*books, *screens);
             let shown = tools.iter().take(5).cloned().collect::<Vec<_>>().join(", ");
             let more = if tools.len() > 5 { " …" } else { "" };
             format!(

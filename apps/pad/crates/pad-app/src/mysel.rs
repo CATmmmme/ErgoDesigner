@@ -16,8 +16,8 @@ use std::{
 };
 use zip::{ZipArchive, ZipWriter, write::SimpleFileOptions};
 
-/// `mysel` 도구를 가진 정상 팩이 없을 때의 안내(단추 이름은 index.html `pack-import`).
-const NO_PACK: &str = "내 선정기 계산 팩(MYSEL)이 없거나 손상됐습니다. '팩 가져오기' 단추로 MYSEL 팩(.odpack)을 설치하세요.";
+/// `mysel` 도구를 가진 정상 팩이 없을 때의 안내. MYSEL 팩은 지금 내놓지 않아 가져오라고 권하지 않는다(R0768).
+const NO_PACK: &str = "지금은 내 선정기 계산 팩(MYSEL)이 제공되지 않아 내 선정기를 계산할 수 없습니다.";
 const PACK_DEFINITION: &str = "definition.mdsel";
 const PACK_PDF_PREFIX: &str = "pdf/";
 /// 묶음 항목 수 상한(디렉터리 항목 포함) `[AI 제안]`.

@@ -303,6 +303,7 @@ fn preview_refusals_and_engine_failures() -> TestResult {
     assert!(err(o.docs.preview_job("wb", &json!([1]))).contains("JSON 객체"));
     assert!(err(o.docs.preview_job("wb", &json!("글"))).contains("JSON 객체"));
     assert!(err(o.docs.preview_job("nope", &json!({}))).contains("계산 항목 'nope' 가 없습니다"));
+    assert_eq!(err(o.docs.preview_job("ballscrew", &json!({}))), "계산 항목 'ballscrew' 는 걷은 옛 도구라 새로 계산할 수 없습니다");
     let big = json!({"k": "x".repeat(256 * 1024)});
     assert!(err(o.docs.preview_job("wb", &big)).contains("너무 큽니다"));
     assert!(err(Docs::default().preview_job("wb", &json!({}))).contains("엔진이 묶여 있지 않습니다"));

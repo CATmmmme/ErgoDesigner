@@ -30,6 +30,7 @@ function boot(count = 100, { rich = false, limits = null } = {}) {
     }
     append(...els) { for (const el of els) { if (el.fragment) { this.append(...el.childNodes); continue; } el.remove(); this.childNodes.push(el); el.parentElement = this; } }
     insertBefore(el, before) { el.remove(); const i = this.childNodes.indexOf(before); this.childNodes.splice(i < 0 ? this.childNodes.length : i, 0, el); el.parentElement = this; }
+    after(...els) { const p = this.parentElement, next = p.childNodes[p.childNodes.indexOf(this) + 1]; for (const el of els) p.insertBefore(el, next); }
     remove() { if (this.parentElement) { const a = this.parentElement.childNodes; a.splice(a.indexOf(this), 1); } this.parentElement = null; }
     replaceChildren(...els) { for (const el of this.childNodes) el.parentElement = null; this.childNodes = []; this.append(...els); }
     setAttribute(k, v) { this.attrs[k] = String(v); }

@@ -693,6 +693,7 @@ try {
     await keyPress("j", "KeyJ", 74, MOD_CTRL_ALT);
     check(`팩 없음 안내가 뜬다(${theme})`, await waitFor(`document.querySelector(".eb-empty")?.textContent.includes("교재는 설계북(BOOK) 팩에 들어 있어요")`, 8000));
     const empty = await ev(`[...document.querySelectorAll(".eb-empty button")].map((b) => b.textContent)`);
+    check(`안내 글은 팩이 제공되지 않는다고 알림(${theme})`, await ev(`!/팩을 가져오면/.test(document.body.innerText) && /교재\\(BOOK\\) 팩이 제공되지 않아/.test(document.body.innerText)`));
     check(`안내에 팩 가져오기·팩 목록·다시 확인 단추(${theme})`, JSON.stringify(empty) === JSON.stringify(["팩 가져오기", "팩 목록", "다시 확인"]), JSON.stringify(empty));
     await sleep(300);
     const r = await page("Page.captureScreenshot", { format: "png" });

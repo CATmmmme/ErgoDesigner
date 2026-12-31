@@ -135,7 +135,7 @@ impl Docs {
             return Err("미리 보기 입력이 너무 큽니다".into());
         }
         if engine.tool(tool).is_none() {
-            return Err(format!("계산 항목 '{tool}' 가 없습니다 — 그 계산 항목의 팩을 가져오세요"));
+            return Err(pad_core::missing_tool_text(engine.as_ref(), tool, false));
         }
         let epoch = Arc::clone(&self.selector_gen);
         let at = epoch.load(Ordering::SeqCst);

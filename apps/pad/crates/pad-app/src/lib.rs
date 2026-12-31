@@ -17,7 +17,7 @@ mod fileio;
 mod image;
 mod held;
 mod mcdx;
-pub mod lmcalc;
+pub mod calcfile;
 pub mod mysel;
 mod odsel;
 mod project;
@@ -44,7 +44,7 @@ pub use pad_sel::bound::BoundSelector;
 use held::Held;
 use pad_core::selector_extras::{partial_input, partial_reply};
 use pad_core::{
-    Document, EditOp, Engine, Environment, Evaluation, RegionBody, Section, SectionKind, SelectorEngine, SymbolicEngine, Validity, Value,
+    Document, EditOp, Engine, Environment, Evaluation, MissingTool, RegionBody, Section, SectionKind, SelectorEngine, SymbolicEngine, Validity, Value,
 };
 use pad_file::Journal;
 use pad_file::looks::{Looks, region_format_json};
@@ -795,7 +795,7 @@ fn spec_view(body: &RegionBody) -> String {
             "cells": t.cells,
         }),
         RegionBody::Image(s) | RegionBody::Control(s) | RegionBody::Include(s) | RegionBody::Drawing(s) | RegionBody::Mechanism(s) | RegionBody::Verify(s) | RegionBody::Block(s)
-        | RegionBody::Program(s) | RegionBody::Solve(s) | RegionBody::Plot(s) | RegionBody::Analysis(s) | RegionBody::Frozen(s) | RegionBody::Sheet(s) | RegionBody::Cite(s) | RegionBody::LmCalc(s) => fields(s),
+        | RegionBody::Program(s) | RegionBody::Solve(s) | RegionBody::Plot(s) | RegionBody::Analysis(s) | RegionBody::Frozen(s) | RegionBody::Sheet(s) | RegionBody::Cite(s) | RegionBody::CalcDoc(s) => fields(s),
         _ => Json::Null,
     }
     .to_string()
@@ -2042,19 +2042,26 @@ impl Docs {
         Ok(item)
     }
 
-    /// 엔진에 없는 도구를 쓰는 셀렉터 영역을 팩 이름별로 세어 알린다(팩 설계 4절). 문서는 멈추지 않고 열리고 그 영역은 `unsupported` 다.
+    /// 엔진에 없는 도구를 쓰는 셀렉터 영역을 까닭(팩 이름)별로 세어 알린다(팩 설계 4절). 문서는 멈추지 않고 열리고 그 영역은 `unsupported` 다.
     fn missing_pack_warnings(&self, id: &str) -> Vec<String> {
         let (Some(engine), Some(open)) = (self.selector.as_deref(), self.open.get(id)) else { return Vec::new() };
-        let mut by_pack: BTreeMap<String, usize> = BTreeMap::new();
+        let mut by_why: BTreeMap<String, usize> = BTreeMap::new();
         each_region(&open.engine.document().sections, &mut |_, r| {
             if let RegionBody::Selector(spec) = &r.body
                 && engine.tool(&spec.tool_id).is_none()
             {
-                let label = engine.pack_of(&spec.tool_id).map_or_else(|| format!("계산 항목 '{}' 의 팩", spec.tool_id), |p| format!("{p} 팩"));
-                *by_pack.entry(label).or_default() += 1;
+                let need = |label: String| format!("{label}이 필요합니다 — 띠의 팩 가져오기 단추로 넣으세요");
+                let why = match pad_core::missing_tool(engine, &spec.tool_id) {
+                    MissingTool::Pack(p) => need(format!("{p} 팩")),
+                    MissingTool::Unknown => need(format!("계산 항목 '{}' 의 팩", spec.tool_id)),
+                    MissingTool::OldPack(p) => format!("깔린 {p} 팩을 쓸 수 없어 계산하지 못합니다 — 그 팩은 지금 제공되지 않습니다"),
+                    MissingTool::Unreadable(folders) => format!("읽지 못한 팩(폴더 {folders}) 때문에 계산하지 못할 수 있습니다 — 그 팩을 다시 가져오세요"),
+                    MissingTool::Retired => format!("{} — 문서에 저장한 입력과 기록은 그대로입니다", pad_core::RETIRED_NOTE),
+                };
+                *by_why.entry(why).or_default() += 1;
             }
         });
-        by_pack.into_iter().map(|(label, n)| format!("이 문서의 선정기 영역 {n}개는 {label}이 필요합니다 — 띠의 팩 가져오기 단추로 넣으세요")).collect()
+        by_why.into_iter().map(|(why, n)| format!("이 문서의 선정기 영역 {n}개는 {why}")).collect()
     }
 
     fn open_real(&mut self, path: &Path, shown: Option<&str>, local_trust: bool, text: Option<&str>) -> Result<Json, String> {

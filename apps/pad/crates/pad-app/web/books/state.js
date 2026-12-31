@@ -149,7 +149,7 @@
    * `foreignObject`·`script`·`image`·`use`·`a` 등 허용 밖 요소는 자식까지 뺀다. 요소 수 `SVG_MAX_ELEMENTS`·겹 `SVG_MAX_DEPTH` 를 넘는 것도 뺀다. 못 읽거나 뿌리가 svg 가 아니거나 비면 null. `DP` 는 DOMParser 생성자(시험·브라우저).
    * `svgJudge` 는 `{out, dropped}` — `dropped` 는 지운 요소·속성 수(0 이면 원문이 그대로 통과한 것, `xmlns*` 는 세지 않음). Rust `svg_check` 의 거절과 같은 판정을 시험하려고 드러낸다.
    */
-  function svgJudge(svg, DP) {
+  function svgJudge(svg, DP, max = CITE_MAX_SVG) {
     const Ctor = DP || (typeof DOMParser === "function" ? DOMParser : null);
     if (!Ctor || typeof svg !== "string" || !svg.trim()) return { out: null, dropped: 0 };
     let doc;
@@ -183,9 +183,9 @@
     };
     let out;
     try { out = walk(root, 1); } catch { return { out: null, dropped }; }
-    return { out: out && utf8Bytes(out) <= CITE_MAX_SVG ? out : null, dropped };
+    return { out: out && utf8Bytes(out) <= max ? out : null, dropped };
   }
-  const sanitizeSvg = (svg, DP) => svgJudge(svg, DP).out;
+  const sanitizeSvg = (svg, DP, max) => svgJudge(svg, DP, max).out;
   /** 정화된 SVG → 화면에 그릴 `data:` 주소(`<img src>` 로만 쓴다 — 그림 안 스크립트는 안 돈다) */
   const svgDataUrl = (svg) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 

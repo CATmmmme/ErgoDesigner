@@ -122,7 +122,7 @@ test("엔진 오류·엔진 없음은 그 글을 그대로 보인다", async () 
 });
 
 test("edge_계산 팩이 없으면 열기·가져오기·첨부는 안내를 보이고 목록·내보내기는 된다", async () => {
-  const why = "내 선정기 계산 팩(MYSEL)이 없거나 손상됐습니다. '팩 가져오기' 단추로 MYSEL 팩(.odpack)을 설치하세요.";
+  const why = "지금은 내 선정기 계산 팩(MYSEL)이 제공되지 않아 내 선정기를 계산할 수 없습니다.";
   const no = new Error(why);
   const { v, box, calls, status } = setup({
     replies: { mysel_list: ITEMS, mysel_open: no, mysel_import: no, mysel_attach_pdf: no, dialog_pick: "C:/a.mdsel", mysel_export: { format: "mdsel", pdf_count: 0 } },

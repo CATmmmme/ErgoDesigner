@@ -1505,15 +1505,22 @@ test("대입값 보이기: 글 영역에는 단추와 줄이 없고, 오류 결�
 });
 
 // ---- 선정기 팩(띠의 팩 가져오기·팩 목록) ----
-const PACK_TOOL = { id: "thk_x", title: "THK X", maker: "THK", status: "검증 완료", inputs: [] };
+const PACK_TOOL = { id: "thk_x", title: "THK X", maker: "THK", status: "검증 완료", inputs: [{ key: "a", kind: "num", label: "a" }] };
 const line = (extra = {}) => ({ file: "thk.odpack", name: "thk", title: "THK", version: "1.0", status: "installed", tools: 2, replaced: false, superseded: [], ...extra });
 const batchDone = (lines, removed = []) => ({ lines, removed, counts: { installed: lines.filter((l) => l.status === "installed").length, unchanged: lines.filter((l) => l.status === "unchanged").length, failed: lines.filter((l) => l.status === "failed").length, removed: removed.length } });
+
+test("팩: 계산기 팩(입력 칸 없는 도구)만 있으면 선택기에는 쓸 수 있는 선정기가 없고 팩을 권하지 않는다", async () => {
+  const app = boot();
+  await settle();
+  app.fn("useTools", [{ id: "lm_calc", title: "LM 가이드 계산기", status: "검증 중", inputs: [] }]);
+  assert.deepEqual(app.get("pick-tool").children.map((o) => o.textContent), ["쓸 수 있는 선정기 없음"]);
+});
 
 test("팩: 가져오기 단추는 pack_import_many 만 부르고(mode 만, 경로 인자 없음) 끝나면 도구 목록을 다시 받아 선택기를 채운다", async () => {
   let tools = [];
   const app = boot({ rpc: { selector_tools: () => tools, pack_import_many: () => ((tools = [PACK_TOOL]), batchDone([line()])) } });
   await settle();
-  assert.deepEqual(app.get("pick-tool").children.map((o) => o.textContent), ["선정기 없음 — 팩을 가져오세요"], "팩이 없으면 빈 목록 안내");
+  assert.deepEqual(app.get("pick-tool").children.map((o) => o.textContent), ["쓸 수 있는 선정기 없음"], "팩이 없으면 빈 목록 안내");
   await app.get("pack-import").onclick();
   await settle();
   assert.deepEqual(app.cmds("pack_import_many").map((c) => c.args), [{ mode: "files" }]);
@@ -1591,7 +1598,7 @@ test("팩: 목록이 비면 안내만, 있으면 팩마다 한 줄이고 지우�
   await p;
   await settle();
   assert.deepEqual(app.cmds("pack_remove").map((c) => c.args), [{ name: "thk" }]);
-  assert.deepEqual(app.get("pick-tool").children.map((o) => o.textContent), ["선정기 없음 — 팩을 가져오세요"]);
+  assert.deepEqual(app.get("pick-tool").children.map((o) => o.textContent), ["쓸 수 있는 선정기 없음"]);
   assert.equal(app.note().textContent, "THK 팩을 지웠습니다");
 });
 

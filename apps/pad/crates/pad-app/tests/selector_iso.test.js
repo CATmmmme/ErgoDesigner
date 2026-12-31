@@ -113,7 +113,10 @@ test("카드: 보기 단추는 장면의 views 만큼, 끌기·방향키가 방�
 });
 
 const SELECTOR_SCENES = path.join(process.env.SELECTOR_ROOT || "", "webapp/scene/tools");
-test("나머지 장면 종류 전부: 셀렉터 저장소의 tools/ 아래 모든 장면을 등각으로 그려도 예외·넘침·NaN 이 없다", { skip: !fs.existsSync(SELECTOR_SCENES) && "SELECTOR_ROOT 가 없다" }, async () => {
+// 아래 시험은 옛 도구의 장면이 든 셀렉터 체크아웃에서만 뜻이 있다. 지금 선정기에는 그 장면이 없어(R0768) 폴더만 보지 않고 장면 파일이 있는지 본다.
+const haveScenes = !!process.env.SELECTOR_ROOT && fs.existsSync(SELECTOR_SCENES) && fs.readdirSync(SELECTOR_SCENES, { recursive: true }).some((f) => f.endsWith(".json"));
+const noScenes = !haveScenes && "SELECTOR_ROOT 에 옛 도구의 장면이 없다";
+test("나머지 장면 종류 전부: 셀렉터 저장소의 tools/ 아래 모든 장면을 등각으로 그려도 예외·넘침·NaN 이 없다", { skip: noScenes }, async () => {
   const core = await loadCore();
   const files = [];
   const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).forEach((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : e.name.endsWith(".json") && files.push(path.join(d, e.name))));
@@ -140,9 +143,8 @@ test("나머지 장면 종류 전부: 셀렉터 저장소의 tools/ 아래 모�
 
 const SELECTOR_TOOLS = path.join(process.env.SELECTOR_ROOT || "", "webapp/scene/tools");
 const sceneFile = (rel) => JSON.parse(fs.readFileSync(path.join(SELECTOR_TOOLS, rel), "utf8"));
-const haveScenes = fs.existsSync(SELECTOR_TOOLS);
 
-test("볼나사 고정-고정: 스트로크 원통은 축을 덮지 않는 유령 띠, 질량 상자는 너트 윗면 위에 얹힌다", { skip: !haveScenes && "SELECTOR_ROOT 가 없다" }, async () => {
+test("볼나사 고정-고정: 스트로크 원통은 축을 덮지 않는 유령 띠, 질량 상자는 너트 윗면 위에 얹힌다", { skip: noScenes }, async () => {
   const core = await loadCore();
   const sc = sceneFile("ballscrew_fixed_fixed.json");
   const m = iso.build(core, sc, core.valuesOf(sc));
@@ -153,7 +155,7 @@ test("볼나사 고정-고정: 스트로크 원통은 축을 덮지 않는 유�
   assert.ok(box.c[2] - box.size[2] / 2 >= flange.c0[2] + flange.r - 1e-6, "상자 바닥이 플랜지 윗면 이상");
 });
 
-test("좁은 폭은 번호 점 + 목록(라벨 글이 그림 위에 없다), 안내 글은 notes, 베어링 고리 쌍·롤러는 묶인다", { skip: !haveScenes && "SELECTOR_ROOT 가 없다" }, async () => {
+test("좁은 폭은 번호 점 + 목록(라벨 글이 그림 위에 없다), 안내 글은 notes, 베어링 고리 쌍·롤러는 묶인다", { skip: noScenes }, async () => {
   const core = await loadCore();
   const sc = sceneFile("bearing/tapered_pair.json");
   const narrow = iso.render(core, sc, core.valuesOf(sc), VIEW, 360), wide = iso.render(core, sc, core.valuesOf(sc), VIEW, 720);
@@ -246,7 +248,7 @@ const KINDS = [ // [장면, 기대 부품 종류, 평면 여부]
   ["misumi_linear_life/misumi_linear_life_mean.json", "flat", true], ["misumi_chain/misumi_chain.json", "flat", true],
   ["spring/spring_series.json", "coil", false], ["jis_spring/jis_spring_compression.json", "coil", false],
 ];
-test("선 묶음 장면 9종류: 대표 장면은 선 묶음 길(wire 부품)을 안 타고 입체·평면 도식으로 알아본다", { skip: !haveScenes && "SELECTOR_ROOT 가 없다" }, async () => {
+test("선 묶음 장면 9종류: 대표 장면은 선 묶음 길(wire 부품)을 안 타고 입체·평면 도식으로 알아본다", { skip: noScenes }, async () => {
   const core = await loadCore();
   for (const [rel, type, flat] of KINDS) {
     const sc = sceneFile(rel), m = iso.build(core, sc, core.valuesOf(sc));
@@ -272,7 +274,7 @@ test("선 묶음 알아보기 방어: 점이 NaN·같은 자리·하나뿐이어
   assert.ok(/si-flat-area/.test(iso.render(core, flatSc, core.valuesOf(flatSc), VIEW, 400).svg), "닫힌 평면 선은 면");
 });
 
-test("알아본 장면의 실시간 값: 라벨이 보이는 값(이름 값 단위)만, 손잡이 좌표·그림 좌표는 안 나오고 보일 값이 없으면 빈 글", { skip: !haveScenes && "SELECTOR_ROOT 가 없다" }, async () => {
+test("알아본 장면의 실시간 값: 라벨이 보이는 값(이름 값 단위)만, 손잡이 좌표·그림 좌표는 안 나오고 보일 값이 없으면 빈 글", { skip: noScenes }, async () => {
   const core = await loadCore(), read = (rel) => { const sc = sceneFile(rel); return iso.render(core, sc, core.valuesOf(sc), iso.angles(sc.camera.views.iso), 520).readout; };
   assert.equal(read("section_properties/section_properties_weight_1889-V7_2.json"), "안 지름 16.000 mm · 높이 50.000 mm");
   assert.equal(read("mathbook/vector_sum.json"), "");
@@ -295,7 +297,7 @@ test("평면 도식 카드: 보기 단추가 숨고 끌기·방향키로 돌지 
 const V7 = "section_properties/section_properties_weight_1889-V7_2.json";
 const v7Values = (core, sc, z) => { const v = core.valuesOf(sc); v.v_1889_V7_2_h = z; for (const k of Object.keys(v)) if (/^p\d+_z$/.test(k) && v[k] > 1) v[k] = z; return v; };
 
-test("결함1(2차): 목록으로 옮긴 치수가 인쇄 그림에도 실린다(spring_single 5, 그림 높이도 그만큼 늘어난다)", { skip: !haveScenes && "SELECTOR_ROOT 가 없다" }, async () => {
+test("결함1(2차): 목록으로 옮긴 치수가 인쇄 그림에도 실린다(spring_single 5, 그림 높이도 그만큼 늘어난다)", { skip: noScenes }, async () => {
   const core = await loadCore();
   for (const [rel, n] of [["spring/spring_single.json", 5]]) {
     const sc = sceneFile(rel), doc = fakeDoc();
@@ -310,21 +312,21 @@ test("결함1(2차): 목록으로 옮긴 치수가 인쇄 그림에도 실린다
   }
 });
 
-test("결함2(2차): 높이 치수는 높이 후보에 붙고, 같은 길이의 안쪽 반경에는 붙지 않는다", { skip: !haveScenes && "SELECTOR_ROOT 가 없다" }, async () => {
+test("결함2(2차): 높이 치수는 높이 후보에 붙고, 같은 길이의 안쪽 반경에는 붙지 않는다", { skip: noScenes }, async () => {
   const core = await loadCore(), sc = sceneFile(V7), values = v7Values(core, sc, 8), m = iso.build(core, sc, values);
   const att = iso.attachDims(m.items, sc, m.ref, iso.angles(sc.camera.views.iso), values), h = att.get("dim1");
   assert.ok(h, "높이 치수가 붙는다");
   assert.ok(Math.abs(Math.abs(h[0][2] - h[1][2]) - 8) < 1e-6, `높이 치수는 두 끝의 높이가 8 mm 다르다 ${h[0][2]} ${h[1][2]}`);
 });
 
-test("결함3(2차): 가늘고 긴 입체(높이 1000 mm)는 평면이 아니고, 원래 평면 도식은 평면으로 남는다", { skip: !haveScenes && "SELECTOR_ROOT 가 없다" }, async () => {
+test("결함3(2차): 가늘고 긴 입체(높이 1000 mm)는 평면이 아니고, 원래 평면 도식은 평면으로 남는다", { skip: noScenes }, async () => {
   const core = await loadCore(), sc = sceneFile(V7);
   assert.equal(iso.build(core, sc, v7Values(core, sc, 1000)).flat, undefined);
   const vs = sceneFile("mathbook/vector_sum.json");
   assert.notEqual(iso.build(core, vs, core.valuesOf(vs)).flat, undefined);
 });
 
-test("결함4(2차): 코일 분할 수에 상한 — 10,000분할이어도 그림 노드가 수백 개, 기본 스프링도 가볍다", { skip: !haveScenes && "SELECTOR_ROOT 가 없다" }, async () => {
+test("결함4(2차): 코일 분할 수에 상한 — 10,000분할이어도 그림 노드가 수백 개, 기본 스프링도 가볍다", { skip: noScenes }, async () => {
   const core = await loadCore(), n = 10000, turns = 8;
   const sc = scene({ points: Array.from({ length: n }, (_, i) => ({ id: `h${i}`, at: [10 * Math.cos((turns * 2 * Math.PI * i) / n), 10 * Math.sin((turns * 2 * Math.PI * i) / n), (100 * i) / n] })), shapes: Array.from({ length: n - 1 }, (_, i) => ({ id: `coil_edge${i}`, kind: "line", p0: `h${i}`, p1: `h${i + 1}`, color: "text-muted", style: "solid" })) });
   const nodes = (svg) => (svg.match(/<(path|g|rect|text)\b/g) || []).length;

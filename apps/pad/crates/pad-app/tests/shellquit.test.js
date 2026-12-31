@@ -70,6 +70,6 @@ test("contract: index.html 이 app.js 보다 먼저 shellquit.js 를 불러오�
   const i = html.indexOf('src="shellquit.js"'), j = html.indexOf('src="app.js"');
   assert.ok(i > 0 && j > i, "shellquit.js 는 app.js 앞");
   const app = fs.readFileSync(path.join(__dirname, "../web/app.js"), "utf8");
-  assert.match(app, /window\.__ergoQuit = padShellQuit\.create\(\{ flush: async \(\) => \{[^}]*padLm\?\.flush\(\)[^}]*flushBoard\(\)/); // 판은 확정 뒤 저장까지(보드 1단계 결함 찾기 1회차 1) · LM 계산 파일도(R0762)
+  assert.match(app, /window\.__ergoQuit = padShellQuit\.create\(\{ flush: async \(\) => \{[^}]*padCalcShell\?\.flush\(\)[^}]*flushBoard\(\)/); // 판은 확정 뒤 저장까지(보드 1단계 결함 찾기 1회차 1) · LM 계산 파일도(R0762)
   assert.ok(!/window\.__ergoQuit = async/.test(app), "옛 인라인 처리기(편집 줄 전체를 기다림)가 남았다");
 });
